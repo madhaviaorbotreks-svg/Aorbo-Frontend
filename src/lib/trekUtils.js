@@ -22,7 +22,11 @@ export const getTrekImageUrl = (imageName) => {
     }
 
     // If it's a relative path, prefix with backend URL
-    if (imageName.startsWith("/storage/") || imageName.startsWith("storage/")) {
+    if (
+        imageName.startsWith("/storage/") ||
+        imageName.startsWith("storage/") ||
+        imageName.startsWith("trek-images/")
+    ) {
         const backendUrl =
             import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
         const result = `${backendUrl}/${imageName.replace(/^\/+/, "")}`;

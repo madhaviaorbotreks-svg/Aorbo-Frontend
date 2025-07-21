@@ -66,6 +66,19 @@ const Treks = () => {
             const response = await apiVendor.getTreks();
             console.log("Raw trek data from backend:", response.data[0]); // Debug log
             console.log("Images in first trek:", response.data[0]?.images); // Debug images
+
+            // Log image details for debugging
+            if (response.data && response.data.length > 0) {
+                response.data.forEach((trek, index) => {
+                    console.log(`Trek ${index + 1} (${trek.title}):`, {
+                        hasImages: !!trek.images,
+                        imageCount: trek.images?.length || 0,
+                        firstImage: trek.images?.[0],
+                        imageUrls: trek.images?.map((img) => img.url),
+                    });
+                });
+            }
+
             setTreks(response.data);
         } catch (error) {
             console.error("Error loading treks:", error);
@@ -168,6 +181,22 @@ const Treks = () => {
     // Get a placeholder image for treks
     const getTrekImage = (imageName) => {
         return getTrekImageUrl(imageName);
+    };
+
+    // Get the best image for display (prioritize cover image)
+    const getBestTrekImage = (images) => {
+        if (!images || images.length === 0) return null;
+
+        // First try to find cover image
+        const coverImage = images.find((img) => img.is_cover);
+        if (coverImage) {
+            console.log("Using cover image:", coverImage.url);
+            return coverImage.url;
+        }
+
+        // Fallback to first image
+        console.log("Using first image:", images[0].url);
+        return images[0].url;
     };
 
     return (
@@ -354,30 +383,57 @@ const Treks = () => {
                         <div className="space-y-6">
                             {/* Trek Images */}
                             {selectedTrek.images &&
-                                selectedTrek.images.length > 0 && (
-                                    <div>
-                                        <h3 className="font-semibold mb-2">
-                                            Images
-                                        </h3>
-                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                            {selectedTrek.images.map(
-                                                (image, index) => (
+                            selectedTrek.images.length > 0 ? (
+                                <div>
+                                    <h3 className="font-semibold mb-3 flex items-center">
+                                        <span>
+                                            Images ({selectedTrek.images.length}
+                                            )
+                                        </span>
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        {selectedTrek.images.map(
+                                            (image, index) => (
+                                                <div
+                                                    key={index}
+                                                    className="relative group"
+                                                >
                                                     <img
-                                                        key={index}
-                                                        src={
-                                                            image.url ||
-                                                            getTrekImage(image)
-                                                        }
+                                                        src={getTrekImageUrl(
+                                                            image.url
+                                                        )}
                                                         alt={`Trek ${
                                                             index + 1
                                                         }`}
-                                                        className="w-full h-32 object-cover rounded-md"
+                                                        className="w-full h-40 object-cover rounded-lg shadow-sm hover:shadow-md transition-shadow"
+                                                        onError={(e) => {
+                                                            e.target.src =
+                                                                "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
+                                                        }}
                                                     />
-                                                )
-                                            )}
-                                        </div>
+                                                    {image.is_cover && (
+                                                        <Badge className="absolute top-2 left-2 bg-green-600 text-white text-xs">
+                                                            Cover
+                                                        </Badge>
+                                                    )}
+                                                    {image.caption && (
+                                                        <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs p-2 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            {image.caption}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )
+                                        )}
                                     </div>
-                                )}
+                                </div>
+                            ) : (
+                                <div className="text-center py-8 bg-gray-50 rounded-lg">
+                                    <div className="text-4xl mb-2">🏔️</div>
+                                    <p className="text-gray-500">
+                                        No images available for this trek
+                                    </p>
+                                </div>
+                            )}
 
                             {/* Basic Info */}
                             <div className="grid grid-cols-2 gap-4">
@@ -763,18 +819,66 @@ const TrekCard = ({
         ) || 0;
     const availableSlots = totalCapacity - totalBooked;
 
+    // Get the best image for display (prioritize cover image)
+    const getBestTrekImage = (images) => {
+        if (!images || images.length === 0) return null;
+
+        console.log("TrekCard - Images data:", images);
+        console.log("TrekCard - Trek title:", trek.title);
+
+        // First try to find cover image
+        const coverImage = images.find((img) => img.is_cover);
+        if (coverImage) {
+            console.log("Using cover image:", coverImage.url);
+            return coverImage.url;
+        }
+
+        // Fallback to first image
+        console.log("Using first image:", images[0].url);
+        return images[0].url;
+    };
+
+    // Debug the final image URL
+    const finalImageUrl =
+        trek.images && trek.images.length > 0
+            ? getTrekImageUrl(getBestTrekImage(trek.images))
+            : null;
+
+    console.log("TrekCard - Final image URL:", finalImageUrl);
+    console.log("TrekCard - API Base URL:", import.meta.env.VITE_API_BASE_URL);
+
     return (
         <Card className="hover:shadow-md transition-shadow">
             <CardContent className="p-0">
                 <div className="relative">
-                    <img
-                        src={
-                            trek.images?.[0]?.url ||
-                            getTrekImage(trek.images?.[0])
-                        }
-                        alt={trek.title}
-                        className="w-full h-48 object-cover rounded-t-md"
-                    />
+                    {trek.images && trek.images.length > 0 ? (
+                        <img
+                            src={finalImageUrl}
+                            alt={trek.title}
+                            className="w-full h-48 object-cover rounded-t-md"
+                            onError={(e) => {
+                                console.log(
+                                    "Image failed to load:",
+                                    e.target.src
+                                );
+                                e.target.src =
+                                    "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
+                            }}
+                            onLoad={(e) => {
+                                console.log(
+                                    "Image loaded successfully:",
+                                    e.target.src
+                                );
+                            }}
+                        />
+                    ) : (
+                        <div className="w-full h-48 bg-gradient-to-br from-blue-100 to-indigo-200 rounded-t-md flex items-center justify-center">
+                            <div className="text-center text-gray-500">
+                                <div className="text-4xl mb-2">🏔️</div>
+                                <div className="text-sm">No Image</div>
+                            </div>
+                        </div>
+                    )}
                     <Badge
                         variant={
                             trek.status === "active" ? "default" : "secondary"
@@ -783,6 +887,22 @@ const TrekCard = ({
                     >
                         {trek.status}
                     </Badge>
+                    {trek.images && trek.images.length > 1 && (
+                        <Badge
+                            variant="secondary"
+                            className="absolute top-2 left-2 bg-black/70 text-white"
+                        >
+                            +{trek.images.length - 1} more
+                        </Badge>
+                    )}
+                    {trek.images && trek.images.find((img) => img.is_cover) && (
+                        <Badge
+                            variant="secondary"
+                            className="absolute bottom-2 left-2 bg-green-600 text-white text-xs"
+                        >
+                            Cover
+                        </Badge>
+                    )}
                 </div>
                 <div className="p-4">
                     <h3 className="font-semibold text-lg mb-2">{trek.title}</h3>
