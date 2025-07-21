@@ -5650,11 +5650,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         <strong>
                                                             Destination:
                                                         </strong>{" "}
-                                                        {destinations.find(
-                                                            (d) =>
-                                                                d.id ===
-                                                                formData.destination_id
-                                                        )?.name || "Not set"}
+                                                        {formData.destination ||
+                                                            "Not set"}
                                                     </p>
                                                     <p>
                                                         <strong>
