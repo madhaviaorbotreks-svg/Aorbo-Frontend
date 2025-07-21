@@ -150,6 +150,26 @@ export const apiAdmin = {
         }),
 
     // Location endpoints
+    // States
+    getStates: (params = {}) =>
+        apiCall("/api/admin/locations/states", { params }),
+    getStateById: (id) => apiCall(`/api/admin/locations/states/${id}`),
+    createState: (stateData) =>
+        apiCall("/api/admin/locations/states", {
+            method: "POST",
+            body: JSON.stringify(stateData),
+        }),
+    updateState: (id, stateData) =>
+        apiCall(`/api/admin/locations/states/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(stateData),
+        }),
+    deleteState: (id) =>
+        apiCall(`/api/admin/locations/states/${id}`, {
+            method: "DELETE",
+        }),
+
+    // Cities
     getCities: (params = {}) =>
         apiCall("/api/admin/locations/cities", { params }),
     getCityById: (id) => apiCall(`/api/admin/locations/cities/${id}`),
@@ -168,30 +188,45 @@ export const apiAdmin = {
             method: "DELETE",
         }),
 
-    // State endpoints
-    getStates: (params = {}) => apiCall("/api/admin/states", { params }),
-    getStateById: (id) => apiCall(`/api/admin/states/${id}`),
-    createState: (stateData) =>
-        apiCall("/api/admin/states", {
+    // Destinations
+    getDestinations: (params = {}) =>
+        apiCall("/api/admin/locations/destinations", { params }),
+    getDestinationById: (id) =>
+        apiCall(`/api/admin/locations/destinations/${id}`),
+    createDestination: (destinationData) =>
+        apiCall("/api/admin/locations/destinations", {
             method: "POST",
-            body: JSON.stringify(stateData),
+            body: JSON.stringify(destinationData),
         }),
-    updateState: (id, stateData) =>
-        apiCall(`/api/admin/states/${id}`, {
+    updateDestination: (id, destinationData) =>
+        apiCall(`/api/admin/locations/destinations/${id}`, {
             method: "PUT",
-            body: JSON.stringify(stateData),
+            body: JSON.stringify(destinationData),
         }),
-    deleteState: (id) =>
-        apiCall(`/api/admin/states/${id}`, {
+    deleteDestination: (id) =>
+        apiCall(`/api/admin/locations/destinations/${id}`, {
             method: "DELETE",
         }),
-    toggleStatePopularity: (id) =>
-        apiCall(`/api/admin/states/${id}/popularity`, {
-            method: "PATCH",
+
+    // Pickup Points
+    getPickupPoints: (params = {}) =>
+        apiCall("/api/admin/locations/pickup-points", { params }),
+    getPickupPointById: (id) =>
+        apiCall(`/api/admin/locations/pickup-points/${id}`),
+    createPickupPoint: (pickupData) =>
+        apiCall("/api/admin/locations/pickup-points", {
+            method: "POST",
+            body: JSON.stringify(pickupData),
         }),
-    getPopularStates: () => apiCall("/api/admin/states/popular"),
-    getStatesByRegion: (region) =>
-        apiCall(`/api/admin/states/region/${region}`),
+    updatePickupPoint: (id, pickupData) =>
+        apiCall(`/api/admin/locations/pickup-points/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(pickupData),
+        }),
+    deletePickupPoint: (id) =>
+        apiCall(`/api/admin/locations/pickup-points/${id}`, {
+            method: "DELETE",
+        }),
 
     // Booking endpoints
     getAllBookings: (params = {}) => {
@@ -315,6 +350,49 @@ export const apiVendor = {
             body: JSON.stringify(batchData),
         }),
 
+    // Itinerary items endpoints
+    createItineraryItems: (trekId, itineraryData) =>
+        apiCall(`/api/vendor/treks/${trekId}/itinerary-items`, {
+            method: "POST",
+            body: JSON.stringify(itineraryData),
+        }),
+    updateItineraryItems: (trekId, itineraryData) =>
+        apiCall(`/api/vendor/treks/${trekId}/itinerary-items`, {
+            method: "PUT",
+            body: JSON.stringify(itineraryData),
+        }),
+
+    // Trek stages endpoints
+    createTrekStages: (trekId, stagesData) =>
+        apiCall(`/api/vendor/treks/${trekId}/stages`, {
+            method: "POST",
+            body: JSON.stringify(stagesData),
+        }),
+    updateTrekStages: (trekId, stagesData) =>
+        apiCall(`/api/vendor/treks/${trekId}/stages`, {
+            method: "PUT",
+            body: JSON.stringify(stagesData),
+        }),
+
+    // Accommodations endpoints
+    createAccommodations: (trekId, accommodationsData) =>
+        apiCall(`/api/vendor/treks/${trekId}/accommodations`, {
+            method: "POST",
+            body: JSON.stringify(accommodationsData),
+        }),
+    updateAccommodations: (trekId, accommodationsData) =>
+        apiCall(`/api/vendor/treks/${trekId}/accommodations`, {
+            method: "PUT",
+            body: JSON.stringify(accommodationsData),
+        }),
+
+    // Image upload endpoints
+    uploadTrekImages: (trekId, imagesData) =>
+        apiCall(`/api/vendor/treks/${trekId}/images`, {
+            method: "POST",
+            body: JSON.stringify(imagesData),
+        }),
+
     // Booking endpoints
     getBookings: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
@@ -415,6 +493,16 @@ export const apiVendor = {
 
     // State endpoints
     getStates: () => apiCall("/api/vendor/states"),
+    searchStates: (searchTerm, limit = 10) => {
+        console.log("🌐 API searchStates called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ q: searchTerm, limit });
+        const url = `/api/vendor/states/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
     getStateById: (id) => apiCall(`/api/vendor/states/${id}`),
     createState: (stateData) =>
         apiCall("/api/vendor/states", {
@@ -765,6 +853,16 @@ export const apiV1 = {
 
     // State endpoints (public - for mobile app)
     getStates: () => apiCall("/api/v1/states"),
+    searchStates: (searchTerm, limit = 10) => {
+        console.log("🌐 API v1 searchStates called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ q: searchTerm, limit });
+        const url = `/api/v1/states/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
     getStateById: (id) => apiCall(`/api/v1/states/${id}`),
     getPopularStates: () => apiCall("/api/v1/states/popular"),
     getStatesByRegion: (region) => apiCall(`/api/v1/states/region/${region}`),

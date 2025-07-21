@@ -129,12 +129,18 @@ const AdminLayout = () => {
             path: "/admin/activities",
             subItems: [],
         },
+
         {
             id: "cancellation-policies",
             title: "Cancellation Policies",
             icon: FileX,
             path: "/admin/cancellation-policies",
-            subItems: [],
+            subItems: [
+                {
+                    title: "All Policies",
+                    path: "/admin/cancellation-policies",
+                },
+            ],
         },
         {
             id: "bookings",
@@ -247,24 +253,28 @@ const AdminLayout = () => {
             path: "/admin/locations",
             subItems: [
                 {
-                    title: "States",
-                    path: "/admin/locations/states",
+                    title: "All Locations",
+                    path: "/admin/locations",
+                },
+            ],
+        },
+        {
+            id: "destinations",
+            title: "Destination Management",
+            icon: Map,
+            path: "/admin/destinations",
+            subItems: [
+                {
+                    title: "All Destinations",
+                    path: "/admin/destinations",
                 },
                 {
-                    title: "Operating Cities",
-                    path: "/admin/locations/cities",
+                    title: "Popular Destinations",
+                    path: "/admin/destinations?filter=popular",
                 },
                 {
-                    title: "Trek Mapping",
-                    path: "/admin/locations/mapping",
-                },
-                {
-                    title: "Pickup Points",
-                    path: "/admin/locations/pickup",
-                },
-                {
-                    title: "Weather Input",
-                    path: "/admin/locations/weather",
+                    title: "Active Destinations",
+                    path: "/admin/destinations?filter=active",
                 },
             ],
         },

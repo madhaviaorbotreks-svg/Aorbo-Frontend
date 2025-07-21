@@ -564,23 +564,6 @@ const Treks = () => {
                                     )}
                             </div>
 
-                            {/* Meeting Information */}
-                            {selectedTrek.meeting_point && (
-                                <div>
-                                    <h3 className="font-semibold mb-2">
-                                        Meeting Information
-                                    </h3>
-                                    <div className="space-y-2 text-sm">
-                                        <div>
-                                            <span className="font-medium">
-                                                Meeting Point:
-                                            </span>{" "}
-                                            {selectedTrek.meeting_point}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
                             {/* Additional Information */}
                             {(selectedTrek.short_description ||
                                 selectedTrek.trekking_rules ||
@@ -746,27 +729,6 @@ const Treks = () => {
                                             </ul>
                                         </div>
                                     )}
-                            </div>
-
-                            {/* Meeting Details */}
-                            <div>
-                                <h3 className="font-semibold mb-2">
-                                    Meeting Details
-                                </h3>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                                    <div>
-                                        <span className="font-medium">
-                                            Meeting Point:
-                                        </span>{" "}
-                                        {selectedTrek.meetingPoint}
-                                    </div>
-                                    <div>
-                                        <span className="font-medium">
-                                            Meeting Time:
-                                        </span>{" "}
-                                        {selectedTrek.meetingTime}
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     )}

@@ -54,7 +54,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { api } from "@/lib/api";
+import { apiAdmin } from "@/lib/api";
 
 const AdminCancellationPolicies = () => {
     const [policies, setPolicies] = useState([]);
@@ -73,6 +73,7 @@ const AdminCancellationPolicies = () => {
         is_active: true,
         sort_order: 0,
     });
+    const [formErrors, setFormErrors] = useState({});
     const { toast } = useToast();
 
     useEffect(() => {
@@ -82,9 +83,17 @@ const AdminCancellationPolicies = () => {
     const fetchPolicies = async () => {
         try {
             setLoading(true);
-            const response = await api.get("/admin/cancellation-policies");
-            if (response.data.success) {
-                setPolicies(response.data.data);
+            const response = await apiAdmin.get(
+                "/api/admin/cancellation-policies"
+            );
+            if (response.success) {
+                setPolicies(response.data || []);
+            } else {
+                toast({
+                    title: "Error",
+                    description: "Failed to fetch cancellation policies",
+                    variant: "destructive",
+                });
             }
         } catch (error) {
             console.error("Error fetching policies:", error);
@@ -99,69 +108,85 @@ const AdminCancellationPolicies = () => {
     };
 
     const handleCreate = async () => {
+        if (!validateForm()) {
+            toast({
+                title: "Validation Error",
+                description: "Please fix the errors in the form",
+                variant: "destructive",
+            });
+            return;
+        }
+
         try {
-            const response = await api.post(
-                "/admin/cancellation-policies",
+            const response = await apiAdmin.post(
+                "/api/admin/cancellation-policies",
                 editingPolicy
             );
-            if (response.data.success) {
+            if (response.success) {
                 toast({
                     title: "Success",
                     description: "Cancellation policy created successfully",
                 });
                 setIsCreateOpen(false);
-                setEditingPolicy({
-                    title: "",
-                    description: "",
-                    rules: [],
-                    descriptionPoints: [],
-                    is_active: true,
-                    sort_order: 0,
-                });
+                resetForm();
                 fetchPolicies();
+            } else {
+                toast({
+                    title: "Error",
+                    description:
+                        response.message ||
+                        "Failed to create cancellation policy",
+                    variant: "destructive",
+                });
             }
         } catch (error) {
             console.error("Error creating policy:", error);
             toast({
                 title: "Error",
-                description:
-                    error.response?.data?.message ||
-                    "Failed to create cancellation policy",
+                description: "Failed to create cancellation policy",
                 variant: "destructive",
             });
         }
     };
 
     const handleUpdate = async () => {
+        if (!validateForm()) {
+            toast({
+                title: "Validation Error",
+                description: "Please fix the errors in the form",
+                variant: "destructive",
+            });
+            return;
+        }
+
         try {
-            const response = await api.put(
-                `/admin/cancellation-policies/${selectedPolicy.id}`,
+            const response = await apiAdmin.put(
+                `/api/admin/cancellation-policies/${selectedPolicy.id}`,
                 editingPolicy
             );
-            if (response.data.success) {
+            if (response.success) {
                 toast({
                     title: "Success",
                     description: "Cancellation policy updated successfully",
                 });
                 setIsEditOpen(false);
                 setSelectedPolicy(null);
-                setEditingPolicy({
-                    title: "",
-                    description: "",
-                    rules: [],
-                    descriptionPoints: [],
-                    is_active: true,
-                    sort_order: 0,
-                });
+                resetForm();
                 fetchPolicies();
+            } else {
+                toast({
+                    title: "Error",
+                    description:
+                        response.message ||
+                        "Failed to update cancellation policy",
+                    variant: "destructive",
+                });
             }
         } catch (error) {
             console.error("Error updating policy:", error);
             toast({
                 title: "Error",
-                description:
-                    error.response?.data?.message ||
-                    "Failed to update cancellation policy",
+                description: "Failed to update cancellation policy",
                 variant: "destructive",
             });
         }
@@ -172,23 +197,29 @@ const AdminCancellationPolicies = () => {
             return;
 
         try {
-            const response = await api.delete(
-                `/admin/cancellation-policies/${policy.id}`
+            const response = await apiAdmin.delete(
+                `/api/admin/cancellation-policies/${policy.id}`
             );
-            if (response.data.success) {
+            if (response.success) {
                 toast({
                     title: "Success",
                     description: "Cancellation policy deleted successfully",
                 });
                 fetchPolicies();
+            } else {
+                toast({
+                    title: "Error",
+                    description:
+                        response.message ||
+                        "Failed to delete cancellation policy",
+                    variant: "destructive",
+                });
             }
         } catch (error) {
             console.error("Error deleting policy:", error);
             toast({
                 title: "Error",
-                description:
-                    error.response?.data?.message ||
-                    "Failed to delete cancellation policy",
+                description: "Failed to delete cancellation policy",
                 variant: "destructive",
             });
         }
@@ -196,10 +227,10 @@ const AdminCancellationPolicies = () => {
 
     const handleToggleStatus = async (policy) => {
         try {
-            const response = await api.patch(
-                `/admin/cancellation-policies/${policy.id}/toggle`
+            const response = await apiAdmin.patch(
+                `/api/admin/cancellation-policies/${policy.id}/toggle`
             );
-            if (response.data.success) {
+            if (response.success) {
                 toast({
                     title: "Success",
                     description: `Cancellation policy ${
@@ -207,6 +238,13 @@ const AdminCancellationPolicies = () => {
                     } successfully`,
                 });
                 fetchPolicies();
+            } else {
+                toast({
+                    title: "Error",
+                    description:
+                        response.message || "Failed to toggle policy status",
+                    variant: "destructive",
+                });
             }
         } catch (error) {
             console.error("Error toggling policy status:", error);
@@ -269,6 +307,72 @@ const AdminCancellationPolicies = () => {
         }));
     };
 
+    // Validation functions
+    const validateForm = () => {
+        const errors = {};
+
+        // Validate title
+        if (!editingPolicy.title.trim()) {
+            errors.title = "Title is required";
+        } else if (editingPolicy.title.length < 3) {
+            errors.title = "Title must be at least 3 characters";
+        }
+
+        // Validate rules
+        if (editingPolicy.rules.length === 0) {
+            errors.rules = "At least one rule is required";
+        } else {
+            editingPolicy.rules.forEach((rule, index) => {
+                if (!rule.rule.trim()) {
+                    errors[`rule_${index}`] = "Rule description is required";
+                }
+                if (
+                    rule.deduction === undefined ||
+                    rule.deduction === null ||
+                    rule.deduction < 0
+                ) {
+                    errors[`deduction_${index}`] =
+                        "Deduction must be a positive number";
+                }
+                if (
+                    rule.deduction_type === "percentage" &&
+                    rule.deduction > 100
+                ) {
+                    errors[`deduction_${index}`] =
+                        "Percentage cannot exceed 100%";
+                }
+            });
+        }
+
+        // Validate description points
+        editingPolicy.descriptionPoints.forEach((point, index) => {
+            if (!point.trim()) {
+                errors[`descriptionPoint_${index}`] =
+                    "Description point cannot be empty";
+            }
+        });
+
+        // Validate sort order
+        if (editingPolicy.sort_order < 0) {
+            errors.sort_order = "Sort order must be a positive number";
+        }
+
+        setFormErrors(errors);
+        return Object.keys(errors).length === 0;
+    };
+
+    const resetForm = () => {
+        setEditingPolicy({
+            title: "",
+            description: "",
+            rules: [],
+            descriptionPoints: [],
+            is_active: true,
+            sort_order: 0,
+        });
+        setFormErrors({});
+    };
+
     const openEditDialog = (policy) => {
         setSelectedPolicy(policy);
         setEditingPolicy({
@@ -279,6 +383,7 @@ const AdminCancellationPolicies = () => {
             is_active: policy.is_active,
             sort_order: policy.sort_order,
         });
+        setFormErrors({});
         setIsEditOpen(true);
     };
 
@@ -323,7 +428,15 @@ const AdminCancellationPolicies = () => {
                         Manage cancellation policies for treks
                     </p>
                 </div>
-                <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <Dialog
+                    open={isCreateOpen}
+                    onOpenChange={(open) => {
+                        setIsCreateOpen(open);
+                        if (!open) {
+                            resetForm();
+                        }
+                    }}
+                >
                     <DialogTrigger asChild>
                         <Button>
                             <Plus className="mr-2 h-4 w-4" />
@@ -353,7 +466,15 @@ const AdminCancellationPolicies = () => {
                                         }))
                                     }
                                     placeholder="e.g., Flexible Policy"
+                                    className={
+                                        formErrors.title ? "border-red-500" : ""
+                                    }
                                 />
+                                {formErrors.title && (
+                                    <p className="text-sm text-red-500 mt-1">
+                                        {formErrors.title}
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <Label htmlFor="description">Description</Label>
@@ -372,6 +493,11 @@ const AdminCancellationPolicies = () => {
                             <div>
                                 <Label>Rules *</Label>
                                 <div className="space-y-2">
+                                    {formErrors.rules && (
+                                        <p className="text-sm text-red-500">
+                                            {formErrors.rules}
+                                        </p>
+                                    )}
                                     {editingPolicy.rules.map((rule, index) => (
                                         <div
                                             key={index}
@@ -388,7 +514,25 @@ const AdminCancellationPolicies = () => {
                                                             e.target.value
                                                         )
                                                     }
+                                                    className={
+                                                        formErrors[
+                                                            `rule_${index}`
+                                                        ]
+                                                            ? "border-red-500"
+                                                            : ""
+                                                    }
                                                 />
+                                                {formErrors[
+                                                    `rule_${index}`
+                                                ] && (
+                                                    <p className="text-sm text-red-500">
+                                                        {
+                                                            formErrors[
+                                                                `rule_${index}`
+                                                            ]
+                                                        }
+                                                    </p>
+                                                )}
                                                 <div className="flex gap-2">
                                                     <Input
                                                         type="number"
@@ -404,7 +548,25 @@ const AdminCancellationPolicies = () => {
                                                                 ) || 0
                                                             )
                                                         }
+                                                        className={
+                                                            formErrors[
+                                                                `deduction_${index}`
+                                                            ]
+                                                                ? "border-red-500"
+                                                                : ""
+                                                        }
                                                     />
+                                                    {formErrors[
+                                                        `deduction_${index}`
+                                                    ] && (
+                                                        <p className="text-sm text-red-500">
+                                                            {
+                                                                formErrors[
+                                                                    `deduction_${index}`
+                                                                ]
+                                                            }
+                                                        </p>
+                                                    )}
                                                     <Select
                                                         value={
                                                             rule.deduction_type
@@ -516,7 +678,17 @@ const AdminCancellationPolicies = () => {
                                                     0,
                                             }))
                                         }
+                                        className={
+                                            formErrors.sort_order
+                                                ? "border-red-500"
+                                                : ""
+                                        }
                                     />
+                                    {formErrors.sort_order && (
+                                        <p className="text-sm text-red-500">
+                                            {formErrors.sort_order}
+                                        </p>
+                                    )}
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <input
@@ -762,7 +934,16 @@ const AdminCancellationPolicies = () => {
             </Card>
 
             {/* Edit Dialog */}
-            <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+            <Dialog
+                open={isEditOpen}
+                onOpenChange={(open) => {
+                    setIsEditOpen(open);
+                    if (!open) {
+                        setSelectedPolicy(null);
+                        resetForm();
+                    }
+                }}
+            >
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
                         <DialogTitle>Edit Cancellation Policy</DialogTitle>
@@ -783,7 +964,15 @@ const AdminCancellationPolicies = () => {
                                     }))
                                 }
                                 placeholder="e.g., Flexible Policy"
+                                className={
+                                    formErrors.title ? "border-red-500" : ""
+                                }
                             />
+                            {formErrors.title && (
+                                <p className="text-sm text-red-500 mt-1">
+                                    {formErrors.title}
+                                </p>
+                            )}
                         </div>
                         <div>
                             <Label htmlFor="edit-description">

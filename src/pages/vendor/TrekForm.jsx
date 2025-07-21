@@ -59,6 +59,7 @@ import {
 import { apiVendor } from "@/lib/api";
 import ActivitySelector from "@/components/trek/ActivitySelector";
 import { api } from "@/lib/api";
+import { TimePickerComponent } from "@/components/ui/time-picker";
 import {
     format,
     differenceInDays,
@@ -76,14 +77,11 @@ const initialFormData = {
     duration: "",
     duration_days: "",
     duration_nights: "",
-    start_date: "",
-    end_date: "",
     base_price: "",
     max_participants: "",
     difficulty: "",
     trek_type: "mountain",
     category: "",
-    meeting_point: "",
     short_description: "", // Added
     trekking_rules: "", // Added
     emergency_protocols: "", // Added
@@ -149,7 +147,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [loading, setLoading] = useState(false);
     const [destinations, setDestinations] = useState([]);
     const [cities, setCities] = useState([]);
-    const [states, setStates] = useState([]);
     const [cancellationPolicies, setCancellationPolicies] = useState([]);
     const [badges, setBadges] = useState([]);
     const [validationErrors, setValidationErrors] = useState({});
@@ -172,10 +169,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 const cityRes = await apiVendor.getCities({ status: "active" });
                 console.log("📡 Cities response:", cityRes);
 
-                console.log("📡 Fetching states...");
-                const stateRes = await apiVendor.getStates();
-                console.log("📡 States response:", stateRes);
-
                 console.log("📡 Fetching cancellation policies...");
                 setPoliciesLoading(true);
                 const policyRes = await apiVendor.getCancellationPolicies();
@@ -186,7 +179,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 console.log("📡 Badges response:", badgeRes);
 
                 setCities(cityRes.data?.cities || []);
-                setStates(stateRes.data || []);
                 setCancellationPolicies(policyRes.data || []);
                 setBadges(badgeRes.data || []);
 
@@ -215,9 +207,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
     }, [mode, trekId]);
 
-    // Auto-generate itinerary days when duration changes
+    // Auto-generate itinerary days when duration changes (only if not in edit mode or data not loaded)
     useEffect(() => {
-        if (formData.duration_days && formData.duration_days > 0) {
+        if (
+            formData.duration_days &&
+            formData.duration_days > 0 &&
+            !isDataLoaded
+        ) {
             const newItineraryDays = generateItineraryDays(
                 formData.duration_days
             );
@@ -226,7 +222,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 itineraryDays: newItineraryDays,
             }));
         }
-    }, [formData.duration_days]);
+    }, [formData.duration_days, isDataLoaded]);
 
     // Debug: Monitor formData changes
     useEffect(() => {
@@ -237,18 +233,22 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         });
     }, [formData.destination, formData.destination_id, destinationSuggestions]);
 
-    // Auto-generate accommodations when duration changes
+    // Auto-generate accommodations when duration changes (only if not in edit mode or data not loaded)
     useEffect(() => {
-        if (formData.duration_days && formData.duration_days > 0) {
+        if (
+            formData.duration_nights !== undefined &&
+            formData.duration_nights >= 0 &&
+            !isDataLoaded
+        ) {
             const newAccommodations = generateAccommodations(
-                formData.duration_days
+                formData.duration_nights
             );
             setFormData((prev) => ({
                 ...prev,
                 accommodations: newAccommodations,
             }));
         }
-    }, [formData.duration_days]);
+    }, [formData.duration_nights, isDataLoaded]);
 
     // Auto-populate service dates when service days are selected
     useEffect(() => {
@@ -283,22 +283,24 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
     }, [formData.selectedServiceDays, formData.duration_days]);
 
-    // Close destination dropdown when clicking outside
+    // Close destination and state dropdowns when clicking outside
     useEffect(() => {
         const handleClickOutside = (event) => {
             const destinationInput = document.getElementById("destination");
-            const suggestionsDropdown = document.querySelector(
+            const destinationSuggestionsDropdown = document.querySelector(
                 '[data-suggestions="destination"]'
             );
 
-            // Check if click is outside both the input and the suggestions dropdown
+            // Check if click is outside destination input and suggestions dropdown
             if (
                 destinationInput &&
                 !destinationInput.contains(event.target) &&
-                suggestionsDropdown &&
-                !suggestionsDropdown.contains(event.target)
+                destinationSuggestionsDropdown &&
+                !destinationSuggestionsDropdown.contains(event.target)
             ) {
-                console.log("🖱️ Click outside detected, clearing suggestions");
+                console.log(
+                    "🖱️ Click outside detected, clearing destination suggestions"
+                );
                 setDestinationSuggestions([]);
             }
         };
@@ -352,7 +354,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const loadTrek = async () => {
         try {
             setLoading(true);
-            const response = await apiVendor.getTrek(trekId);
+            const response = await apiVendor.getTrekById(trekId);
             if (response.success) {
                 const trekData = response.data;
 
@@ -367,8 +369,221 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     );
                 }
 
-                setFormData(trekData);
+                // Map city_ids to selectedCities for frontend form
+                if (trekData.city_ids && Array.isArray(trekData.city_ids)) {
+                    trekData.selectedCities = trekData.city_ids;
+                } else {
+                    trekData.selectedCities = [];
+                }
+
+                // Map destination data
+                if (trekData.destinationData) {
+                    trekData.destination = trekData.destinationData.name;
+                    trekData.destination_id = trekData.destinationData.id;
+                }
+
+                // Map state data
+                if (trekData.state) {
+                    trekData.state_id = trekData.state.id;
+                }
+
+                // Merge with initial form data to preserve default values
+                const mergedData = {
+                    ...initialFormData,
+                    ...trekData,
+                };
+
+                // Map trek stages data
+                if (
+                    trekData.trek_stages &&
+                    Array.isArray(trekData.trek_stages)
+                ) {
+                    mergedData.trekStages = trekData.trek_stages.map(
+                        (stage) => {
+                            // Parse date_time to extract time and ampm
+                            let time = "";
+                            let ampm = "AM";
+
+                            if (stage.date_time) {
+                                const timeMatch = stage.date_time.match(
+                                    /(\d{1,2}):(\d{2})\s*(AM|PM)/i
+                                );
+                                if (timeMatch) {
+                                    time = `${timeMatch[1]}:${timeMatch[2]}`;
+                                    ampm = timeMatch[3].toUpperCase();
+                                }
+                            }
+
+                            return {
+                                type: stage.stage_name || "meeting",
+                                time: time,
+                                ampm: ampm,
+                                destination: stage.destination || "",
+                                transport: stage.means_of_transport || "",
+                            };
+                        }
+                    );
+
+                    // Ensure we have at least 3 stages (boarding, meeting, return)
+                    while (mergedData.trekStages.length < 3) {
+                        mergedData.trekStages.push({
+                            type:
+                                mergedData.trekStages.length === 0
+                                    ? "boarding"
+                                    : mergedData.trekStages.length === 1
+                                    ? "meeting"
+                                    : "return",
+                            time: "",
+                            ampm:
+                                mergedData.trekStages.length === 2
+                                    ? "PM"
+                                    : "AM",
+                            destination:
+                                mergedData.trekStages.length === 2
+                                    ? "Home Location"
+                                    : "",
+                            transport: "",
+                        });
+                    }
+
+                    mergedData.maxStages = Math.max(
+                        3,
+                        mergedData.trekStages.length
+                    );
+                }
+
+                // Map itinerary items data
+                if (
+                    trekData.itinerary_items &&
+                    Array.isArray(trekData.itinerary_items)
+                ) {
+                    mergedData.itineraryDays = trekData.itinerary_items.map(
+                        (item, index) => {
+                            // Backend sends activities as array, but frontend expects 5 slots
+                            const backendActivities =
+                                item.activities &&
+                                Array.isArray(item.activities)
+                                    ? item.activities
+                                    : [];
+
+                            // Create array of 5 activities, filling with backend data first
+                            const activities = [];
+                            for (let i = 0; i < 5; i++) {
+                                activities[i] = backendActivities[i] || "";
+                            }
+
+                            return {
+                                day: index + 1,
+                                activities: activities,
+                            };
+                        }
+                    );
+                }
+
+                // Map accommodations data
+                if (
+                    trekData.accommodations &&
+                    Array.isArray(trekData.accommodations)
+                ) {
+                    mergedData.accommodations = trekData.accommodations.map(
+                        (acc, index) => ({
+                            night: acc.details?.night || index + 1,
+                            location: acc.details?.location || "",
+                            type: acc.type || "",
+                        })
+                    );
+                }
+
+                // Map inclusions and exclusions data
+                if (trekData.inclusions && Array.isArray(trekData.inclusions)) {
+                    // For now, treat all inclusions as custom inclusions
+                    mergedData.customInclusions = trekData.inclusions;
+                    mergedData.selectedInclusions = [];
+                }
+
+                if (trekData.exclusions && Array.isArray(trekData.exclusions)) {
+                    mergedData.customExclusions = trekData.exclusions;
+                }
+
+                // Map images data
+                if (trekData.images && Array.isArray(trekData.images)) {
+                    const API_BASE_URL =
+                        import.meta.env.VITE_API_BASE_URL ||
+                        "http://localhost:5000";
+
+                    // Filter out cover images from media array
+                    const nonCoverImages = trekData.images.filter(
+                        (image) => !image.is_cover
+                    );
+
+                    mergedData.media = nonCoverImages.map((image) => ({
+                        url: image.url,
+                        caption: image.caption || "",
+                        isCover: false, // Always false for media array
+                        // For existing images, create a preview URL and file-like structure
+                        preview: `${API_BASE_URL}/${image.url}`,
+                        file: {
+                            name: image.caption || `Image ${image.id}`,
+                            type: "image/jpeg", // Default type
+                            size: 0, // Unknown size for existing images
+                        },
+                    }));
+
+                    // Set cover image if one exists
+                    const coverImage = trekData.images.find(
+                        (img) => img.is_cover
+                    );
+                    if (coverImage) {
+                        mergedData.coverImage = `${API_BASE_URL}/${coverImage.url}`;
+                    }
+                }
+
+                setFormData(mergedData);
                 setIsDataLoaded(true);
+
+                // Auto-expand accordions if data exists
+                const accordionsToExpand = [];
+
+                if (trekData.trek_stages && trekData.trek_stages.length > 0) {
+                    accordionsToExpand.push("stages");
+                }
+
+                if (
+                    trekData.itinerary_items &&
+                    trekData.itinerary_items.length > 0
+                ) {
+                    accordionsToExpand.push("itinerary");
+                }
+
+                if (
+                    trekData.accommodations &&
+                    trekData.accommodations.length > 0
+                ) {
+                    accordionsToExpand.push("logistics");
+                }
+
+                if (
+                    (trekData.inclusions && trekData.inclusions.length > 0) ||
+                    (trekData.exclusions && trekData.exclusions.length > 0)
+                ) {
+                    accordionsToExpand.push("inclusions");
+                }
+
+                if (trekData.images && trekData.images.length > 0) {
+                    accordionsToExpand.push("media");
+                }
+
+                if (accordionsToExpand.length > 0) {
+                    setActiveAccordion((prev) => {
+                        const newAccordion = [...prev];
+                        accordionsToExpand.forEach((accordion) => {
+                            if (!newAccordion.includes(accordion)) {
+                                newAccordion.push(accordion);
+                            }
+                        });
+                        return newAccordion;
+                    });
+                }
             } else {
                 toast.error("Failed to load trek data");
             }
@@ -390,7 +605,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
             // Auto-calculate nights when days change
             if (field === "duration_days") {
-                const days = parseInt(value) || 0;
+                const days = value === "" ? 0 : parseInt(value) || 0;
                 const nights = Math.max(0, days - 1); // Nights = Days - 1
                 newData.duration_nights = nights;
 
@@ -403,28 +618,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     }`;
                 } else {
                     newData.duration = "";
-                }
-            }
-
-            // Auto-calculate duration from start and end dates
-            if (field === "start_date" || field === "end_date") {
-                const startDate = newData.start_date
-                    ? new Date(newData.start_date)
-                    : null;
-                const endDate = newData.end_date
-                    ? new Date(newData.end_date)
-                    : null;
-
-                if (startDate && endDate && endDate >= startDate) {
-                    const days = differenceInDays(endDate, startDate) + 1;
-                    const nights = Math.max(0, days - 1);
-                    newData.duration_days = days;
-                    newData.duration_nights = nights;
-                    newData.duration = `${days} Day${days > 1 ? "s" : ""}${
-                        nights > 0
-                            ? ` ${nights} Night${nights > 1 ? "s" : ""}`
-                            : ""
-                    }`;
                 }
             }
 
@@ -788,8 +981,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 "Please select a destination from the list",
             ];
         }
+
         if (!formData.selectedCities || formData.selectedCities.length === 0) {
             errors.selectedCities = ["At least one city must be selected"];
+        } else if (formData.selectedCities.length > 5) {
+            errors.selectedCities = ["Maximum 5 cities can be selected"];
         }
         if (!formData.media || formData.media.length === 0) {
             errors.media = ["At least one trek image is required"];
@@ -817,11 +1013,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
         if (!formData.base_price || formData.base_price <= 0) {
             errors.base_price = ["Base price must be greater than 0"];
-        }
-
-        // Meeting Information validation
-        if (!formData.meeting_point?.trim()) {
-            errors.meeting_point = ["Meeting point is required"];
         }
 
         // Cancellation Policy validation
@@ -881,13 +1072,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         // Accommodations validation
-        const hasAccommodations = formData.accommodations.every(
-            (acc) => acc.location.trim() !== "" && acc.type !== ""
-        );
-        if (!hasAccommodations) {
-            errors.accommodations = [
-                "All accommodations must have location and type filled",
-            ];
+        if (formData.accommodations && formData.accommodations.length > 0) {
+            const hasAccommodations = formData.accommodations.every(
+                (acc) => acc.location.trim() !== "" && acc.type !== ""
+            );
+            if (!hasAccommodations) {
+                errors.accommodations = [
+                    "All accommodations must have location and type filled",
+                ];
+            }
         }
 
         // Trek policies validation
@@ -896,24 +1089,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
         if (!formData.emergency_protocols?.trim()) {
             errors.emergency_protocols = ["Emergency protocols are required"];
-        }
-
-        if (!formData.trek_type) {
-            toast.error("Trek type is required");
-            return;
-        }
-        if (!formData.meeting_point?.trim()) {
-            toast.error("Meeting point is required");
-            return;
-        }
-
-        if (inclusions.length === 0) {
-            toast.error("At least one inclusion is required");
-            return;
-        }
-        if (!formData.cancellation_policy_id) {
-            toast.error("Cancellation policy is required");
-            return;
         }
 
         setValidationErrors(errors);
@@ -930,11 +1105,235 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         return getFieldErrors(fieldName).length > 0;
     };
 
+    const getFirstErrorField = () => {
+        // Field name mapping for user-friendly display
+        const fieldLabels = {
+            title: "Trek Name",
+            destination: "Destination",
+            selectedCities: "Cities",
+            media: "Trek Images",
+            trek_type: "Trek Type",
+            difficulty: "Difficulty Level",
+            max_participants: "Maximum Participants",
+            duration_days: "Duration Days",
+            duration_nights: "Duration Nights",
+            base_price: "Base Price",
+            cancellation_policy_id: "Cancellation Policy",
+            inclusions: "Inclusions",
+            discount_type: "Discount Type",
+            discount_value: "Discount Value",
+            maxStages: "Number of Stages",
+            trekStages: "Trek Stages",
+            itineraryDays: "Itinerary",
+            accommodations: "Accommodations",
+            trekking_rules: "Trekking Rules",
+            emergency_protocols: "Emergency Protocols",
+        };
+
+        // List of field IDs in order of appearance in the form
+        const fieldOrder = [
+            "title",
+            "destination",
+            "selectedCities",
+            "media",
+            "trek_type",
+            "difficulty",
+            "max_participants",
+            "duration_days",
+            "duration_nights",
+            "base_price",
+            "cancellation_policy_id",
+            "inclusions",
+            "discount_type",
+            "discount_value",
+            "maxStages",
+            "trekStages",
+            "itineraryDays",
+            "accommodations",
+            "trekking_rules",
+            "emergency_protocols",
+        ];
+
+        // Find the first field with errors
+        for (const fieldName of fieldOrder) {
+            if (hasFieldErrors(fieldName)) {
+                // Get the error message
+                const errorMessage = getFieldErrors(fieldName)[0];
+                const fieldLabel = fieldLabels[fieldName] || fieldName;
+
+                console.log(
+                    `🔍 Found first error field: ${fieldName} (${fieldLabel})`
+                );
+
+                // Return field information for toast message
+                return {
+                    fieldName,
+                    fieldLabel,
+                    errorMessage,
+                };
+            }
+        }
+
+        return null;
+    };
+
+    const scrollToFirstError = () => {
+        // Field name mapping for user-friendly display
+        const fieldLabels = {
+            title: "Trek Name",
+            destination: "Destination",
+            selectedCities: "Cities",
+            media: "Trek Images",
+            trek_type: "Trek Type",
+            difficulty: "Difficulty Level",
+            max_participants: "Maximum Participants",
+            duration_days: "Duration Days",
+            duration_nights: "Duration Nights",
+            base_price: "Base Price",
+            cancellation_policy_id: "Cancellation Policy",
+            inclusions: "Inclusions",
+            discount_type: "Discount Type",
+            discount_value: "Discount Value",
+            maxStages: "Number of Stages",
+            trekStages: "Trek Stages",
+            itineraryDays: "Itinerary",
+            accommodations: "Accommodations",
+            trekking_rules: "Trekking Rules",
+            emergency_protocols: "Emergency Protocols",
+        };
+
+        // List of field IDs in order of appearance in the form
+        const fieldOrder = [
+            "title",
+            "destination",
+            "selectedCities",
+            "media",
+            "trek_type",
+            "difficulty",
+            "max_participants",
+            "duration_days",
+            "duration_nights",
+            "base_price",
+            "cancellation_policy_id",
+            "inclusions",
+            "discount_type",
+            "discount_value",
+            "maxStages",
+            "trekStages",
+            "itineraryDays",
+            "accommodations",
+            "trekking_rules",
+            "emergency_protocols",
+        ];
+
+        // Find the first field with errors
+        for (const fieldName of fieldOrder) {
+            if (hasFieldErrors(fieldName)) {
+                // Try to find the element by ID first
+                let element = document.getElementById(fieldName);
+
+                // If not found by ID, try to find by name attribute
+                if (!element) {
+                    element = document.querySelector(`[name="${fieldName}"]`);
+                }
+
+                // If still not found, try to find by data attribute
+                if (!element) {
+                    element = document.querySelector(
+                        `[data-field="${fieldName}"]`
+                    );
+                }
+
+                // For special fields that might have different selectors
+                if (!element) {
+                    switch (fieldName) {
+                        case "selectedCities":
+                            element = document.querySelector(
+                                '[data-field="cities"]'
+                            );
+                            break;
+                        case "media":
+                            element = document.querySelector(
+                                '[data-field="trek-images"]'
+                            );
+                            break;
+                        case "inclusions":
+                            element = document.querySelector(
+                                '[data-field="inclusions"]'
+                            );
+                            break;
+                        case "trekStages":
+                            element = document.querySelector(
+                                '[data-field="trek-stages"]'
+                            );
+                            break;
+                        case "itineraryDays":
+                            element = document.querySelector(
+                                '[data-field="itinerary"]'
+                            );
+                            break;
+                        case "accommodations":
+                            element = document.querySelector(
+                                '[data-field="accommodations"]'
+                            );
+                            break;
+                    }
+                }
+
+                if (element) {
+                    // Scroll to the element with smooth behavior
+                    element.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                    });
+
+                    // Add a visual highlight to the field
+                    element.style.borderColor = "#ef4444";
+                    element.style.boxShadow =
+                        "0 0 0 3px rgba(239, 68, 68, 0.1)";
+
+                    // Remove the highlight after 3 seconds
+                    setTimeout(() => {
+                        element.style.borderColor = "";
+                        element.style.boxShadow = "";
+                    }, 3000);
+
+                    const fieldLabel = fieldLabels[fieldName] || fieldName;
+                    console.log(
+                        `🔍 Scrolled to field with error: ${fieldName} (${fieldLabel})`
+                    );
+                    return;
+                }
+            }
+        }
+
+        // If no specific field found, scroll to the top of the form
+        const formElement = document.querySelector("form");
+        if (formElement) {
+            formElement.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!validateForm()) {
-            toast.error("Please fix the validation errors before submitting");
+            // Get field info immediately after validation
+            const fieldInfo = getFirstErrorField();
+            if (fieldInfo) {
+                toast.error(
+                    `${fieldInfo.fieldLabel}: ${fieldInfo.errorMessage}`
+                );
+            } else {
+                toast.error(
+                    "Please fix the validation errors before submitting"
+                );
+            }
+
+            // Scroll to the field after a short delay to ensure DOM is updated
+            setTimeout(() => {
+                scrollToFirstError();
+            }, 100);
             return;
         }
 
@@ -976,53 +1375,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                       },
                   ]
                 : [];
-
-            // Validate required fields before submission
-            if (!formData.title?.trim()) {
-                toast.error("Trek title is required");
-                return;
-            }
-            if (!formData.destination_id) {
-                toast.error("Destination is required");
-                return;
-            }
-            if (!formData.duration_days || formData.duration_days <= 0) {
-                toast.error("Duration days is required");
-                return;
-            }
-            if (!formData.duration_nights || formData.duration_nights < 0) {
-                toast.error("Duration nights is required");
-                return;
-            }
-            if (!formData.base_price || formData.base_price <= 0) {
-                toast.error("Base price is required");
-                return;
-            }
-            if (!formData.max_participants || formData.max_participants <= 0) {
-                toast.error("Maximum participants is required");
-                return;
-            }
-            if (!formData.difficulty) {
-                toast.error("Difficulty level is required");
-                return;
-            }
-            if (!formData.trek_type) {
-                toast.error("Trek type is required");
-                return;
-            }
-            if (!formData.meeting_point?.trim()) {
-                toast.error("Meeting point is required");
-                return;
-            }
-
-            if (inclusions.length === 0) {
-                toast.error("At least one inclusion is required");
-                return;
-            }
-            if (cancellation_policies.length === 0) {
-                toast.error("Cancellation policy is required");
-                return;
-            }
 
             // Prepare other policies array
             const other_policies = [];
@@ -1089,6 +1441,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 title: formData.title,
                 description: formData.description || formData.short_description,
                 destination_id: parseInt(formData.destination_id),
+                state_id: formData.state_id
+                    ? parseInt(formData.state_id)
+                    : null,
                 city_ids:
                     formData.selectedCities.length > 0
                         ? formData.selectedCities
@@ -1096,18 +1451,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                 // Duration and pricing
                 duration: `${formData.duration_days} days, ${formData.duration_nights} nights`,
-                duration_days: parseInt(formData.duration_days),
-                duration_nights: parseInt(formData.duration_nights),
+                duration_days: parseInt(formData.duration_days) || 0,
+                duration_nights: parseInt(formData.duration_nights) || 0,
                 base_price: parseFloat(formData.base_price),
-                maxParticipants: parseInt(formData.max_participants),
+                max_participants: parseInt(formData.max_participants),
 
                 // Trek details
                 difficulty: formData.difficulty,
                 trek_type: formData.trek_type,
                 category: formData.category || "",
-
-                // Meeting information
-                meeting_point: formData.meeting_point || "",
 
                 // New text fields
                 short_description: formData.short_description || "",
@@ -1153,7 +1505,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 customExclusions: undefined,
                 media: undefined,
                 destination: undefined,
-                region: undefined,
                 coverImage: undefined,
                 assignedCaptain: undefined,
                 selectedCities: undefined,
@@ -1169,6 +1520,144 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             }
 
             if (response.success) {
+                const trekId = response.data.id || trekId;
+
+                // Create/Update itinerary items, trek stages, and accommodations
+                try {
+                    // Create/Update itinerary items
+                    if (itineraryItems && itineraryItems.length > 0) {
+                        if (mode === "create") {
+                            await apiVendor.createItineraryItems(trekId, {
+                                itineraryItems,
+                            });
+                            console.log(
+                                "✅ Itinerary items created successfully"
+                            );
+                        } else {
+                            await apiVendor.updateItineraryItems(trekId, {
+                                itineraryItems,
+                            });
+                            console.log(
+                                "✅ Itinerary items updated successfully"
+                            );
+                        }
+                    }
+
+                    // Create/Update trek stages
+                    if (trekStages && trekStages.length > 0) {
+                        if (mode === "create") {
+                            await apiVendor.createTrekStages(trekId, {
+                                trekStages,
+                            });
+                            console.log("✅ Trek stages created successfully");
+                        } else {
+                            await apiVendor.updateTrekStages(trekId, {
+                                trekStages,
+                            });
+                            console.log("✅ Trek stages updated successfully");
+                        }
+                    }
+
+                    // Create/Update accommodations
+                    if (accommodations && accommodations.length > 0) {
+                        if (mode === "create") {
+                            await apiVendor.createAccommodations(trekId, {
+                                accommodations,
+                            });
+                            console.log(
+                                "✅ Accommodations created successfully"
+                            );
+                        } else {
+                            await apiVendor.updateAccommodations(trekId, {
+                                accommodations,
+                            });
+                            console.log(
+                                "✅ Accommodations updated successfully"
+                            );
+                        }
+                    }
+                } catch (relatedDataError) {
+                    console.error(
+                        "Error creating/updating related data:",
+                        relatedDataError
+                    );
+                    // Continue with success message even if related data creation fails
+                }
+
+                // Upload images if any (including cover image)
+                if (
+                    (formData.media && formData.media.length > 0) ||
+                    formData.coverImage
+                ) {
+                    try {
+                        console.log("📸 Uploading images...");
+
+                        // Convert files to base64 and prepare image data for upload
+                        const imagesToUpload = [];
+
+                        // Add cover image if it exists
+                        if (
+                            formData.coverImage &&
+                            formData.coverImage instanceof File
+                        ) {
+                            const coverBase64Data = await new Promise(
+                                (resolve) => {
+                                    const reader = new FileReader();
+                                    reader.onload = () =>
+                                        resolve(reader.result);
+                                    reader.readAsDataURL(formData.coverImage);
+                                }
+                            );
+
+                            imagesToUpload.push({
+                                data: coverBase64Data,
+                                caption: formData.coverImage.name,
+                                isCover: true,
+                            });
+                        }
+
+                        // Add media images
+                        for (const image of formData.media) {
+                            if (image.file && image.file instanceof File) {
+                                // Convert file to base64
+                                const base64Data = await new Promise(
+                                    (resolve) => {
+                                        const reader = new FileReader();
+                                        reader.onload = () =>
+                                            resolve(reader.result);
+                                        reader.readAsDataURL(image.file);
+                                    }
+                                );
+
+                                imagesToUpload.push({
+                                    data: base64Data,
+                                    caption: image.caption || image.file.name,
+                                    isCover: image.isCover || false,
+                                });
+                            }
+                        }
+
+                        if (imagesToUpload.length > 0) {
+                            const imageResponse =
+                                await apiVendor.uploadTrekImages(trekId, {
+                                    images: imagesToUpload,
+                                });
+
+                            if (imageResponse.success) {
+                                console.log("✅ Images uploaded successfully");
+                            } else {
+                                console.error(
+                                    "❌ Image upload failed:",
+                                    imageResponse.message
+                                );
+                            }
+                        }
+                    } catch (imageError) {
+                        console.error("Error uploading images:", imageError);
+                        // Continue with success message even if image upload fails
+                    }
+                }
+
                 // Create batches if service dates are selected
                 console.log(
                     "🔍 Debug - selectedServiceDates:",
@@ -1442,6 +1931,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }));
     };
 
+    const updateStageTime = (stageIndex, timeData) => {
+        setFormData((prev) => ({
+            ...prev,
+            trekStages: prev.trekStages.map((stage, index) =>
+                index === stageIndex
+                    ? { ...stage, time: timeData.time, ampm: timeData.ampm }
+                    : stage
+            ),
+        }));
+    };
+
     const updateStagesCount = (count) => {
         const newStages = [];
 
@@ -1583,12 +2083,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }));
     };
 
-    const generateAccommodations = (duration) => {
-        if (!duration || duration <= 0)
+    const generateAccommodations = (nights) => {
+        if (nights === 0) {
+            return []; // No accommodations needed for day trips
+        }
+        if (!nights || nights < 0) {
             return [{ night: 1, location: "", type: "" }];
+        }
 
         const accommodations = [];
-        for (let i = 1; i <= duration; i++) {
+        for (let i = 1; i <= nights; i++) {
             accommodations.push({
                 night: i,
                 location: "",
@@ -1604,7 +2108,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             accommodations: [
                 ...prev.accommodations,
                 {
-                    night: prev.accommodations.length + 1,
+                    night: (prev.accommodations.length || 0) + 1,
                     location: "",
                     type: "",
                 },
@@ -1703,6 +2207,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const expandAllAccordions = () => {
         const allAccordionValues = [
             "basic-info",
+            "classification",
             "dates-pricing",
             "stages",
             "itinerary",
@@ -1807,8 +2312,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             Trek Name *
                                         </Label>
                                         <Input
-                                            id="name"
-                                            name="name"
+                                            id="title"
+                                            name="title"
                                             value={formData.title}
                                             onChange={(e) =>
                                                 handleInputChange(
@@ -1817,7 +2322,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 )
                                             }
                                             placeholder="Enter trek name"
-                                            data-field="name"
+                                            data-field="title"
                                             className={
                                                 hasFieldErrors("title")
                                                     ? "border-red-500"
@@ -2200,9 +2705,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </p>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
-                                            <div>
+                                            <div data-field="cities">
                                                 <Label className="text-sm font-semibold text-gray-700">
-                                                    Available Cities *
+                                                    Available Cities * (Max 5)
                                                 </Label>
                                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
                                                     {cities.length > 0 ? (
@@ -2216,12 +2721,33 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                     checked={formData.selectedCities.includes(
                                                                         city.id
                                                                     )}
+                                                                    disabled={
+                                                                        !formData.selectedCities.includes(
+                                                                            city.id
+                                                                        ) &&
+                                                                        formData
+                                                                            .selectedCities
+                                                                            .length >=
+                                                                            5
+                                                                    }
                                                                     onCheckedChange={(
                                                                         checked
                                                                     ) => {
                                                                         if (
                                                                             checked
                                                                         ) {
+                                                                            // Check if we can add more cities
+                                                                            if (
+                                                                                formData
+                                                                                    .selectedCities
+                                                                                    .length >=
+                                                                                5
+                                                                            ) {
+                                                                                toast.error(
+                                                                                    "Maximum 5 cities can be selected"
+                                                                                );
+                                                                                return;
+                                                                            }
                                                                             setFormData(
                                                                                 (
                                                                                     prev
@@ -2255,7 +2781,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 />
                                                                 <Label
                                                                     htmlFor={`city-${city.id}`}
-                                                                    className="text-sm cursor-pointer"
+                                                                    className={`text-sm ${
+                                                                        !formData.selectedCities.includes(
+                                                                            city.id
+                                                                        ) &&
+                                                                        formData
+                                                                            .selectedCities
+                                                                            .length >=
+                                                                            5
+                                                                            ? "cursor-not-allowed text-gray-400"
+                                                                            : "cursor-pointer"
+                                                                    }`}
                                                                 >
                                                                     {
                                                                         city.cityName
@@ -2282,6 +2818,34 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 </div>
                                             </div>
 
+                                            <div
+                                                className={`mt-3 text-sm ${
+                                                    formData.selectedCities
+                                                        .length >= 5
+                                                        ? "text-orange-600 font-medium"
+                                                        : "text-gray-600"
+                                                }`}
+                                            >
+                                                Selected:{" "}
+                                                {formData.selectedCities.length}
+                                                /5 cities
+                                                {formData.selectedCities
+                                                    .length >= 5 && (
+                                                    <span className="ml-2 text-xs">
+                                                        (Maximum reached)
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {formData.selectedCities.length >=
+                                                5 && (
+                                                <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded-md">
+                                                    <p className="text-xs text-orange-700">
+                                                        Maximum 5 cities
+                                                        selected. Deselect a
+                                                        city to add another one.
+                                                    </p>
+                                                </div>
+                                            )}
                                             {formData.selectedCities.length >
                                                 0 && (
                                                 <div className="bg-white p-4 rounded-lg border-2 border-green-200">
@@ -2324,50 +2888,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         </CardContent>
                                     </Card>
 
-                                    <div>
-                                        <Label htmlFor="region">
-                                            State/Region (Optional)
-                                        </Label>
-                                        <Select
-                                            value={formData.region}
-                                            onValueChange={(value) =>
-                                                handleSelectChange(
-                                                    "region",
-                                                    value
-                                                )
-                                            }
-                                        >
-                                            <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
-                                                <SelectValue placeholder="Select state or region" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {states.length > 0 ? (
-                                                    states.map((state) => (
-                                                        <SelectItem
-                                                            key={state.id}
-                                                            value={state.name.toLowerCase()}
-                                                        >
-                                                            {state.name}
-                                                            {state.isPopular && (
-                                                                <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
-                                                                    Popular
-                                                                </Badge>
-                                                            )}
-                                                        </SelectItem>
-                                                    ))
-                                                ) : (
-                                                    <div className="flex items-center justify-center gap-2 text-gray-500 p-4">
-                                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                                        <span className="text-sm">
-                                                            Loading states...
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-
-                                    <div>
+                                    <div data-field="trek-images">
                                         <Label className="text-sm font-semibold text-gray-700">
                                             Trek Cover Image *
                                         </Label>
@@ -2536,14 +3057,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     name="durationDays"
                                                     type="number"
                                                     value={
-                                                        formData.duration_days
+                                                        formData.duration_days ||
+                                                        ""
                                                     }
                                                     onChange={(e) =>
                                                         handleInputChange(
                                                             "duration_days",
-                                                            parseInt(
-                                                                e.target.value
-                                                            )
+                                                            e.target.value ===
+                                                                ""
+                                                                ? ""
+                                                                : parseInt(
+                                                                      e.target
+                                                                          .value
+                                                                  ) || 0
                                                         )
                                                     }
                                                     placeholder="Enter days"
@@ -2785,59 +3311,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     </div>
                                                 </div>
                                             )}
-                                        </div>
-                                    </div>
-
-                                    {/* Meeting Information Section */}
-                                    <div>
-                                        <h4 className="text-md font-medium mb-4">
-                                            Meeting Information
-                                        </h4>
-                                        <p className="text-sm text-gray-600 mb-4">
-                                            Meeting point can be derived from
-                                            your selected cities, but you can
-                                            specify additional details below.
-                                        </p>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div>
-                                                <Label htmlFor="meetingPoint">
-                                                    Meeting Point *
-                                                </Label>
-                                                <Input
-                                                    id="meetingPoint"
-                                                    name="meetingPoint"
-                                                    type="text"
-                                                    value={
-                                                        formData.meeting_point
-                                                    }
-                                                    onChange={(e) =>
-                                                        handleInputChange(
-                                                            "meeting_point",
-                                                            e.target.value
-                                                        )
-                                                    }
-                                                    placeholder="Enter meeting point location"
-                                                    data-field="meeting_point"
-                                                    className={
-                                                        hasFieldErrors(
-                                                            "meeting_point"
-                                                        )
-                                                            ? "border-red-500"
-                                                            : ""
-                                                    }
-                                                />
-                                                {hasFieldErrors(
-                                                    "meeting_point"
-                                                ) && (
-                                                    <p className="text-red-500 text-xs mt-1">
-                                                        {
-                                                            getFieldErrors(
-                                                                "meeting_point"
-                                                            )[0]
-                                                        }
-                                                    </p>
-                                                )}
-                                            </div>
                                         </div>
                                     </div>
 
@@ -3288,7 +3761,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                         formData.selectedServiceDays,
                                                                         parseInt(
                                                                             formData.duration_days
-                                                                        ) || 0
+                                                                        ) || 1
                                                                     )
                                                                         .slice(
                                                                             0,
@@ -3610,7 +4083,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 )
                                             }
                                         >
-                                            <SelectTrigger className="mt-2 h-12 border-2 focus:border-green-500">
+                                            <SelectTrigger
+                                                className="mt-2 h-12 border-2 focus:border-green-500"
+                                                data-field="trek_type"
+                                            >
                                                 <SelectValue placeholder="Select trek type" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -3658,7 +4134,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 )
                                             }
                                         >
-                                            <SelectTrigger className="mt-2 h-12 border-2 focus:border-green-500">
+                                            <SelectTrigger
+                                                className="mt-2 h-12 border-2 focus:border-green-500"
+                                                data-field="difficulty"
+                                            >
                                                 <SelectValue placeholder="Select difficulty level" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -3668,11 +4147,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 <SelectItem value="moderate">
                                                     🟡 Moderate
                                                 </SelectItem>
-                                                <SelectItem value="hard">
-                                                    🟠 Hard
+                                                <SelectItem value="difficult">
+                                                    🟠 Difficult
                                                 </SelectItem>
-                                                <SelectItem value="expert">
-                                                    🔴 Expert
+                                                <SelectItem value="extreme">
+                                                    🔴 Extreme
                                                 </SelectItem>
                                             </SelectContent>
                                         </Select>
@@ -3684,67 +4163,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     )[0]
                                                 }
                                             </p>
-                                        )}
-                                    </div>
-
-                                    {/* Duration (Auto-calculated) */}
-                                    <div>
-                                        <Label className="text-sm font-semibold text-gray-700">
-                                            Duration (Auto-calculated)
-                                        </Label>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                                            <div>
-                                                <Label
-                                                    htmlFor="durationDays"
-                                                    className="text-sm text-gray-600"
-                                                >
-                                                    Days
-                                                </Label>
-                                                <Input
-                                                    id="durationDays"
-                                                    type="number"
-                                                    value={
-                                                        formData.duration_days
-                                                    }
-                                                    onChange={(e) =>
-                                                        handleInputChange(
-                                                            "duration_days",
-                                                            parseInt(
-                                                                e.target.value
-                                                            ) || 0
-                                                        )
-                                                    }
-                                                    placeholder="Enter days"
-                                                    min="1"
-                                                    className="mt-1 h-12 border-2 focus:border-green-500"
-                                                />
-                                            </div>
-                                            <div>
-                                                <Label
-                                                    htmlFor="durationNights"
-                                                    className="text-sm text-gray-600"
-                                                >
-                                                    Nights
-                                                </Label>
-                                                <Input
-                                                    id="durationNights"
-                                                    type="number"
-                                                    value={
-                                                        formData.duration_nights
-                                                    }
-                                                    readOnly
-                                                    className="mt-1 h-12 border-2 focus:border-green-500 bg-gray-50"
-                                                    placeholder="Auto-calculated"
-                                                />
-                                            </div>
-                                        </div>
-                                        {formData.duration && (
-                                            <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-                                                <p className="text-sm font-medium text-green-800">
-                                                    Duration:{" "}
-                                                    {formData.duration}
-                                                </p>
-                                            </div>
                                         )}
                                     </div>
 
@@ -3916,70 +4334,36 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 <Label className="text-sm font-medium">
                                                                     Time
                                                                 </Label>
-                                                                <div className="flex gap-2 mt-1">
-                                                                    <div className="relative flex-1">
-                                                                        <Input
-                                                                            type="time"
-                                                                            value={
-                                                                                stage.time
-                                                                            }
-                                                                            onChange={(
-                                                                                e
-                                                                            ) =>
-                                                                                updateStageField(
-                                                                                    index,
-                                                                                    "time",
-                                                                                    e
-                                                                                        .target
-                                                                                        .value
-                                                                                )
-                                                                            }
-                                                                            className="border-2 focus:border-purple-500"
-                                                                        />
-                                                                        {stage.time && (
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="ghost"
-                                                                                size="sm"
-                                                                                className="absolute right-1 top-1 h-8 w-8 p-0"
-                                                                                onClick={() =>
-                                                                                    clearStageField(
-                                                                                        index,
-                                                                                        "time"
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                <X className="h-3 w-3" />
-                                                                            </Button>
-                                                                        )}
-                                                                    </div>
-                                                                    <Select
-                                                                        value={
-                                                                            stage.ampm ||
-                                                                            "AM"
-                                                                        }
-                                                                        onValueChange={(
-                                                                            value
+                                                                <div className="mt-1">
+                                                                    <TimePickerComponent
+                                                                        value={{
+                                                                            time: stage.time,
+                                                                            ampm:
+                                                                                stage.ampm ||
+                                                                                "AM",
+                                                                        }}
+                                                                        onChange={(
+                                                                            timeData
                                                                         ) =>
-                                                                            updateStageField(
+                                                                            updateStageTime(
                                                                                 index,
-                                                                                "ampm",
-                                                                                value
+                                                                                timeData
                                                                             )
                                                                         }
-                                                                    >
-                                                                        <SelectTrigger className="w-20 border-2 focus:border-purple-500">
-                                                                            <SelectValue />
-                                                                        </SelectTrigger>
-                                                                        <SelectContent>
-                                                                            <SelectItem value="AM">
-                                                                                AM
-                                                                            </SelectItem>
-                                                                            <SelectItem value="PM">
-                                                                                PM
-                                                                            </SelectItem>
-                                                                        </SelectContent>
-                                                                    </Select>
+                                                                        placeholder="Select time"
+                                                                        showClear={
+                                                                            true
+                                                                        }
+                                                                        onClear={() => {
+                                                                            updateStageTime(
+                                                                                index,
+                                                                                {
+                                                                                    time: "",
+                                                                                    ampm: "AM",
+                                                                                }
+                                                                            );
+                                                                        }}
+                                                                    />
                                                                 </div>
                                                             </div>
 
@@ -4350,104 +4734,119 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     )}
 
                                     <div className="space-y-6">
-                                        {formData.accommodations.map(
-                                            (accommodation, index) => (
-                                                <Card
-                                                    key={index}
-                                                    className="border-2 border-teal-200 bg-gradient-to-br from-white to-teal-50"
-                                                >
-                                                    <CardHeader>
-                                                        <CardTitle className="text-lg flex items-center gap-2">
-                                                            <Bed className="h-5 w-5 text-teal-600" />
-                                                            Night{" "}
-                                                            {
-                                                                accommodation.night
-                                                            }{" "}
-                                                            Accommodation
-                                                        </CardTitle>
-                                                    </CardHeader>
-                                                    <CardContent>
-                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                                            <div>
-                                                                <Label className="text-sm font-semibold text-gray-700">
-                                                                    Location *
-                                                                </Label>
-                                                                <Input
-                                                                    placeholder="e.g., Base Camp, Mountain Lodge, Hotel Name"
-                                                                    className="mt-2 h-12 border-2 focus:border-teal-500"
-                                                                    value={
-                                                                        accommodation.location ||
-                                                                        ""
-                                                                    }
-                                                                    onChange={(
-                                                                        e
-                                                                    ) =>
-                                                                        updateAccommodationField(
-                                                                            index,
-                                                                            "location",
+                                        {formData.accommodations &&
+                                        formData.accommodations.length > 0 ? (
+                                            formData.accommodations.map(
+                                                (accommodation, index) => (
+                                                    <Card
+                                                        key={index}
+                                                        className="border-2 border-teal-200 bg-gradient-to-br from-white to-teal-50"
+                                                    >
+                                                        <CardHeader>
+                                                            <CardTitle className="text-lg flex items-center gap-2">
+                                                                <Bed className="h-5 w-5 text-teal-600" />
+                                                                Night{" "}
+                                                                {
+                                                                    accommodation.night
+                                                                }{" "}
+                                                                Accommodation
+                                                            </CardTitle>
+                                                        </CardHeader>
+                                                        <CardContent>
+                                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                                <div>
+                                                                    <Label className="text-sm font-semibold text-gray-700">
+                                                                        Location
+                                                                        *
+                                                                    </Label>
+                                                                    <Input
+                                                                        placeholder="e.g., Base Camp, Mountain Lodge, Hotel Name"
+                                                                        className="mt-2 h-12 border-2 focus:border-teal-500"
+                                                                        value={
+                                                                            accommodation.location ||
+                                                                            ""
+                                                                        }
+                                                                        onChange={(
                                                                             e
-                                                                                .target
-                                                                                .value
-                                                                        )
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div>
-                                                                <Label className="text-sm font-semibold text-gray-700">
-                                                                    Accommodation
-                                                                    Type *
-                                                                </Label>
-                                                                <Select
-                                                                    value={
-                                                                        accommodation.type ||
-                                                                        ""
-                                                                    }
-                                                                    onValueChange={(
-                                                                        value
-                                                                    ) =>
-                                                                        updateAccommodationField(
-                                                                            index,
-                                                                            "type",
+                                                                        ) =>
+                                                                            updateAccommodationField(
+                                                                                index,
+                                                                                "location",
+                                                                                e
+                                                                                    .target
+                                                                                    .value
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                                <div>
+                                                                    <Label className="text-sm font-semibold text-gray-700">
+                                                                        Accommodation
+                                                                        Type *
+                                                                    </Label>
+                                                                    <Select
+                                                                        value={
+                                                                            accommodation.type ||
+                                                                            ""
+                                                                        }
+                                                                        onValueChange={(
                                                                             value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <SelectTrigger className="mt-2 h-12 border-2 focus:border-teal-500">
-                                                                        <SelectValue placeholder="Select accommodation type" />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem value="tent">
-                                                                            🏕️
-                                                                            Tent
-                                                                            Stay
-                                                                        </SelectItem>
-                                                                        <SelectItem value="hotel">
-                                                                            🏨
-                                                                            Hotel
-                                                                        </SelectItem>
-                                                                        <SelectItem value="guesthouse">
-                                                                            🏠
-                                                                            Guesthouse
-                                                                        </SelectItem>
-                                                                        <SelectItem value="homestay">
-                                                                            🏡
-                                                                            Homestay
-                                                                        </SelectItem>
-                                                                        <SelectItem value="houseboat">
-                                                                            🛥️
-                                                                            Houseboat
-                                                                        </SelectItem>
-                                                                        <SelectItem value="resort">
-                                                                            🏖️
-                                                                            Resort
-                                                                        </SelectItem>
-                                                                    </SelectContent>
-                                                                </Select>
+                                                                        ) =>
+                                                                            updateAccommodationField(
+                                                                                index,
+                                                                                "type",
+                                                                                value
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <SelectTrigger className="mt-2 h-12 border-2 focus:border-teal-500">
+                                                                            <SelectValue placeholder="Select accommodation type" />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="tent">
+                                                                                🏕️
+                                                                                Tent
+                                                                                Stay
+                                                                            </SelectItem>
+                                                                            <SelectItem value="hotel">
+                                                                                🏨
+                                                                                Hotel
+                                                                            </SelectItem>
+                                                                            <SelectItem value="guesthouse">
+                                                                                🏠
+                                                                                Guesthouse
+                                                                            </SelectItem>
+                                                                            <SelectItem value="homestay">
+                                                                                🏡
+                                                                                Homestay
+                                                                            </SelectItem>
+                                                                            <SelectItem value="houseboat">
+                                                                                🛥️
+                                                                                Houseboat
+                                                                            </SelectItem>
+                                                                            <SelectItem value="resort">
+                                                                                🏖️
+                                                                                Resort
+                                                                            </SelectItem>
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
+                                                        </CardContent>
+                                                    </Card>
+                                                )
                                             )
+                                        ) : (
+                                            <div className="text-center py-8 text-gray-500">
+                                                <Bed className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+                                                <p className="text-lg font-medium">
+                                                    No Accommodations Needed
+                                                </p>
+                                                <p className="text-sm">
+                                                    This appears to be a day
+                                                    trip (0 nights)
+                                                </p>
+                                            </div>
                                         )}
                                     </div>
 
@@ -4492,7 +4891,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent className="px-6 pb-6">
-                                <div className="space-y-8">
+                                <div
+                                    className="space-y-8"
+                                    data-field="inclusions"
+                                >
                                     {hasFieldErrors("inclusions") && (
                                         <Alert className="border-red-200 bg-red-50">
                                             <AlertCircle className="h-4 w-4 text-red-600" />
@@ -4994,7 +5396,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 available
                                             </div>
                                         ) : (
-                                            <div className="space-y-3">
+                                            <div
+                                                className="space-y-3"
+                                                data-field="cancellation_policy_id"
+                                            >
                                                 {cancellationPolicies.map(
                                                     (policy) => (
                                                         <div
@@ -5082,6 +5487,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             }
                                             rows={4}
                                             className="mt-2"
+                                            data-field="trekking_rules"
                                         />
                                         {hasFieldErrors("trekking_rules") && (
                                             <p className="text-red-500 text-xs mt-1">
@@ -5114,6 +5520,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             }
                                             rows={4}
                                             className="mt-2"
+                                            data-field="emergency_protocols"
                                         />
                                         {hasFieldErrors(
                                             "emergency_protocols"

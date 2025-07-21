@@ -72,6 +72,7 @@ import AdminSupportVendorIssues from "./pages/admin/support/VendorIssues";
 import AdminSupportRefunds from "./pages/admin/support/Refunds";
 import AdminSupportRouting from "./pages/admin/support/Routing";
 import AdminLocations from "./pages/admin/Locations";
+import AdminDestinations from "./pages/admin/Destinations";
 import AdminLocationCities from "./pages/admin/locations/Cities";
 import AdminLocationStates from "./pages/admin/locations/States";
 import AdminLocationMapping from "./pages/admin/locations/Mapping";
@@ -272,6 +273,13 @@ function App() {
                                             ),
                                         }),
                                         /*#__PURE__*/ _jsx(Route, {
+                                            path: "destinations",
+                                            element: /*#__PURE__*/ _jsx(
+                                                AdminDestinations,
+                                                {}
+                                            ),
+                                        }),
+                                        /*#__PURE__*/ _jsx(Route, {
                                             path: "cancellation-policies",
                                             element: /*#__PURE__*/ _jsx(
                                                 AdminCancellationPolicies,
@@ -426,6 +434,13 @@ function App() {
                                             ),
                                         }),
                                         /*#__PURE__*/ _jsx(Route, {
+                                            path: "destinations",
+                                            element: /*#__PURE__*/ _jsx(
+                                                AdminDestinations,
+                                                {}
+                                            ),
+                                        }),
+                                        /*#__PURE__*/ _jsx(Route, {
                                             path: "locations/cities",
                                             element: /*#__PURE__*/ _jsx(
                                                 AdminLocationCities,
@@ -436,6 +451,13 @@ function App() {
                                             path: "locations/states",
                                             element: /*#__PURE__*/ _jsx(
                                                 AdminLocationStates,
+                                                {}
+                                            ),
+                                        }),
+                                        /*#__PURE__*/ _jsx(Route, {
+                                            path: "locations/destinations",
+                                            element: /*#__PURE__*/ _jsx(
+                                                AdminDestinations,
                                                 {}
                                             ),
                                         }),

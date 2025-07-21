@@ -16,7 +16,7 @@ const EditTrek = () => {
     const loadTrek = async () => {
         try {
             setLoading(true);
-            const response = await apiVendor.getTrek(id);
+            const response = await apiVendor.getTrekById(id);
             if (response.success) {
                 setTrekData(response.data);
             } else {

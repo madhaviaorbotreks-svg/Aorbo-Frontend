@@ -1218,62 +1218,7 @@ const AdminTreks = () => {
                                         ],
                                     }),
                                     /*#__PURE__*/ _jsx(Separator, {}),
-                                    /*#__PURE__*/ _jsxs("div", {
-                                        children: [
-                                            /*#__PURE__*/ _jsx("h3", {
-                                                className: "font-semibold mb-4",
-                                                children: "Meeting Details",
-                                            }),
-                                            /*#__PURE__*/ _jsxs("div", {
-                                                className:
-                                                    "grid grid-cols-1 md:grid-cols-2 gap-4",
-                                                children: [
-                                                    /*#__PURE__*/ _jsxs("div", {
-                                                        children: [
-                                                            /*#__PURE__*/ _jsx(
-                                                                "h4",
-                                                                {
-                                                                    className:
-                                                                        "text-sm font-medium text-gray-500 mb-1",
-                                                                    children:
-                                                                        "Meeting Point",
-                                                                }
-                                                            ),
-                                                            /*#__PURE__*/ _jsx(
-                                                                "p",
-                                                                {
-                                                                    children:
-                                                                        selectedTrek.meetingPoint ||
-                                                                        "Not specified",
-                                                                }
-                                                            ),
-                                                        ],
-                                                    }),
-                                                    /*#__PURE__*/ _jsxs("div", {
-                                                        children: [
-                                                            /*#__PURE__*/ _jsx(
-                                                                "h4",
-                                                                {
-                                                                    className:
-                                                                        "text-sm font-medium text-gray-500 mb-1",
-                                                                    children:
-                                                                        "Meeting Time",
-                                                                }
-                                                            ),
-                                                            /*#__PURE__*/ _jsx(
-                                                                "p",
-                                                                {
-                                                                    children:
-                                                                        selectedTrek.meetingTime ||
-                                                                        "Not specified",
-                                                                }
-                                                            ),
-                                                        ],
-                                                    }),
-                                                ],
-                                            }),
-                                        ],
-                                    }),
+
                                     /*#__PURE__*/ _jsx("div", {
                                         className: "flex justify-end pt-4",
                                         children: /*#__PURE__*/ _jsx(Button, {
