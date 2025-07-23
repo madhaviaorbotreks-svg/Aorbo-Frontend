@@ -44,6 +44,7 @@ const ManageLocations = () => {
     const [selectedState, setSelectedState] = useState("");
     const [newCity, setNewCity] = useState("");
     const [newState, setNewState] = useState("");
+    const [newPickupPoint, setNewPickupPoint] = useState("");
     const [isPopular, setIsPopular] = useState(false);
     const [isAddingCity, setIsAddingCity] = useState(false);
     const [isAddingState, setIsAddingState] = useState(false);
@@ -51,6 +52,13 @@ const ManageLocations = () => {
     const [isAddingStateLoading, setIsAddingStateLoading] = useState(false);
     const [isDeletingCity, setIsDeletingCity] = useState(null);
     const [expandedStates, setExpandedStates] = useState(new Set());
+    const [isEditingCity, setIsEditingCity] = useState(false);
+    const [editingCity, setEditingCity] = useState(null);
+    const [editCityName, setEditCityName] = useState("");
+    const [editPickupPoint, setEditPickupPoint] = useState("");
+    const [editIsPopular, setEditIsPopular] = useState(false);
+    const [editSelectedState, setEditSelectedState] = useState("");
+    const [isUpdatingCity, setIsUpdatingCity] = useState(false);
 
     // Group cities by state for display
     const statesWithCities = states.map((state) => ({
@@ -175,6 +183,7 @@ const ManageLocations = () => {
             const cityData = {
                 cityName: newCity,
                 stateId: parseInt(selectedState),
+                pickupPoint: newPickupPoint,
                 isPopular: isPopular,
             };
 
@@ -184,6 +193,7 @@ const ManageLocations = () => {
                 toast.success(`Added ${newCity}`);
                 setNewCity("");
                 setSelectedState("");
+                setNewPickupPoint("");
                 setIsPopular(false);
                 setIsAddingCity(false);
                 await fetchData();
@@ -236,6 +246,59 @@ const ManageLocations = () => {
         } finally {
             setIsDeletingCity(null);
         }
+    };
+
+    const openEditCity = (city) => {
+        setEditingCity(city);
+        setEditCityName(city.cityName);
+        setEditPickupPoint(city.pickupPoint || "");
+        setEditIsPopular(city.isPopular);
+        setEditSelectedState(city.stateId.toString());
+        setIsEditingCity(true);
+    };
+
+    const updateCity = async () => {
+        if (!editCityName.trim() || !editSelectedState) {
+            toast.error("Please fill in all required fields");
+            return;
+        }
+
+        try {
+            setIsUpdatingCity(true);
+            const cityData = {
+                cityName: editCityName.trim(),
+                stateId: parseInt(editSelectedState),
+                pickupPoint: editPickupPoint.trim(),
+                isPopular: editIsPopular,
+            };
+
+            const response = await apiVendor.updateCity(
+                editingCity.id,
+                cityData
+            );
+
+            if (response.success) {
+                toast.success("City updated successfully");
+                setIsEditingCity(false);
+                setEditingCity(null);
+                resetEditForm();
+                await fetchData();
+            } else {
+                toast.error(response.message || "Failed to update city");
+            }
+        } catch (error) {
+            console.error("Error updating city:", error);
+            toast.error("Failed to update city");
+        } finally {
+            setIsUpdatingCity(false);
+        }
+    };
+
+    const resetEditForm = () => {
+        setEditCityName("");
+        setEditPickupPoint("");
+        setEditIsPopular(false);
+        setEditSelectedState("");
     };
 
     if (loading) {
@@ -355,6 +418,19 @@ const ManageLocations = () => {
                                         value={newCity}
                                         onChange={(e) =>
                                             setNewCity(e.target.value)
+                                        }
+                                    />
+                                </div>
+                                <div>
+                                    <Label htmlFor="pickupPoint">
+                                        Pickup Point
+                                    </Label>
+                                    <Input
+                                        id="pickupPoint"
+                                        placeholder="e.g., Railway Station, Bus Stand, Airport"
+                                        value={newPickupPoint}
+                                        onChange={(e) =>
+                                            setNewPickupPoint(e.target.value)
                                         }
                                     />
                                 </div>
@@ -618,6 +694,14 @@ const ManageLocations = () => {
                                                                                 <Star className="w-3 h-3 text-yellow-500" />
                                                                             )}
                                                                         </span>
+                                                                        {city.pickupPoint && (
+                                                                            <span className="text-xs text-gray-600 mt-1">
+                                                                                📍{" "}
+                                                                                {
+                                                                                    city.pickupPoint
+                                                                                }
+                                                                            </span>
+                                                                        )}
                                                                         <div className="flex items-center gap-2 mt-1">
                                                                             <Checkbox
                                                                                 checked={
@@ -639,27 +723,41 @@ const ManageLocations = () => {
                                                                         </div>
                                                                     </div>
                                                                 </div>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    onClick={() =>
-                                                                        deleteCity(
+                                                                <div className="flex items-center gap-1">
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            openEditCity(
+                                                                                city
+                                                                            )
+                                                                        }
+                                                                        className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                                                    >
+                                                                        <Edit className="w-3 h-3" />
+                                                                    </Button>
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            deleteCity(
+                                                                                city.id
+                                                                            )
+                                                                        }
+                                                                        disabled={
+                                                                            isDeletingCity ===
                                                                             city.id
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        isDeletingCity ===
-                                                                        city.id
-                                                                    }
-                                                                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                                                >
-                                                                    {isDeletingCity ===
-                                                                    city.id ? (
-                                                                        <Loader2 className="w-3 h-3 animate-spin" />
-                                                                    ) : (
-                                                                        <Trash2 className="w-3 h-3" />
-                                                                    )}
-                                                                </Button>
+                                                                        }
+                                                                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                                                    >
+                                                                        {isDeletingCity ===
+                                                                        city.id ? (
+                                                                            <Loader2 className="w-3 h-3 animate-spin" />
+                                                                        ) : (
+                                                                            <Trash2 className="w-3 h-3" />
+                                                                        )}
+                                                                    </Button>
+                                                                </div>
                                                             </div>
                                                         )
                                                     )}
@@ -691,6 +789,110 @@ const ManageLocations = () => {
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Edit City Dialog */}
+            <Dialog open={isEditingCity} onOpenChange={setIsEditingCity}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Edit className="h-5 w-5" />
+                            Edit City
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div>
+                            <Label htmlFor="editStateName">Select State</Label>
+                            <Select
+                                value={editSelectedState}
+                                onValueChange={setEditSelectedState}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a state" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {states.map((state) => (
+                                        <SelectItem
+                                            key={state.id}
+                                            value={state.id.toString()}
+                                        >
+                                            {state.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div>
+                            <Label htmlFor="editCityName">City Name</Label>
+                            <Input
+                                id="editCityName"
+                                placeholder="Enter city name"
+                                value={editCityName}
+                                onChange={(e) =>
+                                    setEditCityName(e.target.value)
+                                }
+                            />
+                        </div>
+                        <div>
+                            <Label htmlFor="editPickupPoint">
+                                Pickup Point
+                            </Label>
+                            <Input
+                                id="editPickupPoint"
+                                placeholder="e.g., Railway Station, Bus Stand, Airport"
+                                value={editPickupPoint}
+                                onChange={(e) =>
+                                    setEditPickupPoint(e.target.value)
+                                }
+                            />
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="editIsPopular"
+                                checked={editIsPopular}
+                                onCheckedChange={setEditIsPopular}
+                            />
+                            <Label
+                                htmlFor="editIsPopular"
+                                className="flex items-center gap-2"
+                            >
+                                <Star className="w-4 h-4 text-yellow-500" />
+                                Mark as Popular City
+                            </Label>
+                        </div>
+                        <div className="flex gap-2">
+                            <Button
+                                onClick={updateCity}
+                                className="flex-1"
+                                disabled={
+                                    isUpdatingCity ||
+                                    !editCityName ||
+                                    !editSelectedState
+                                }
+                            >
+                                {isUpdatingCity ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                        Updating City...
+                                    </>
+                                ) : (
+                                    "Update City"
+                                )}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setIsEditingCity(false);
+                                    setEditingCity(null);
+                                    resetEditForm();
+                                }}
+                                disabled={isUpdatingCity}
+                            >
+                                Cancel
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };
