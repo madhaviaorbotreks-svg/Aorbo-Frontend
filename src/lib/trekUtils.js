@@ -125,6 +125,15 @@ export const formatTrekDataForAPI = ({
         : trekData.city_id || null;
     console.log("formatTrekDataForAPI - final city_id:", finalCityId);
 
+    // Process accommodations to match backend structure
+    const processedAccommodations = accommodations.map((acc) => ({
+        type: acc.type || "",
+        details: {
+            night: acc.night || 1,
+            location: acc.location || "",
+        },
+    }));
+
     return {
         name: trekData.name || "",
         destination_id: trekData.destination_id || null,
@@ -147,7 +156,7 @@ export const formatTrekDataForAPI = ({
             meetingPoint?.locationDetails || trekData.meetingPoint || "",
 
         itinerary: itinerary,
-        accommodations: accommodations,
+        accommodations: processedAccommodations,
         trekStages: trekStages,
         images: images,
         batches: batches,
@@ -234,6 +243,24 @@ export const processBatches = (batches) => {
 };
 
 /**
+ * Process accommodations from API data
+ * @param {Array} accommodations - Accommodations from API
+ * @returns {Array} Processed accommodations for form
+ */
+export const processAccommodations = (accommodations) => {
+    if (!Array.isArray(accommodations) || accommodations.length === 0) {
+        return [{ night: 1, location: "", type: "" }];
+    }
+
+    return accommodations.map((acc) => ({
+        id: acc.id,
+        night: acc.details?.night || 1,
+        location: acc.details?.location || "",
+        type: acc.type || "",
+    }));
+};
+
+/**
  * Process cancellation policies from API data
  * @param {Array} cancellationPolicies - Cancellation policies from API
  * @returns {Object} Processed cancellation policy for form
@@ -260,6 +287,83 @@ export const processCancellationPolicy = (cancellationPolicies) => {
     }
 
     return cancellationPolicies[0];
+};
+
+/**
+ * Process trek stages from API data
+ * @param {Array} trekStages - Trek stages from API
+ * @returns {Array} Processed trek stages for form
+ */
+export const processTrekStages = (trekStages) => {
+    if (!Array.isArray(trekStages) || trekStages.length === 0) {
+        return [
+            {
+                type: "boarding",
+                time: "",
+                ampm: "AM",
+                destination: "",
+                transport: "",
+                is_boarding_point: true,
+                city_id: null,
+            },
+            {
+                type: "meeting",
+                time: "",
+                ampm: "AM",
+                destination: "",
+                transport: "",
+                is_boarding_point: false,
+                city_id: null,
+            },
+            {
+                type: "return",
+                time: "",
+                ampm: "PM",
+                destination: "Home Location",
+                transport: "",
+                is_boarding_point: false,
+                city_id: null,
+            },
+        ];
+    }
+
+    return trekStages.map((stage) => {
+        // Parse date_time to separate time and ampm
+        let time = "";
+        let ampm = "AM";
+
+        if (stage.date_time) {
+            // Try multiple time formats
+            let timeMatch = stage.date_time.match(/(\d{1,2}:\d{2})\s*(AM|PM)/i);
+
+            if (!timeMatch) {
+                // Try format without space: "09:00AM"
+                timeMatch = stage.date_time.match(/(\d{1,2}:\d{2})(AM|PM)/i);
+            }
+
+            if (!timeMatch) {
+                // Try format with different spacing: "09:00 AM"
+                timeMatch = stage.date_time.match(/(\d{1,2}:\d{2})\s+(AM|PM)/i);
+            }
+
+            if (timeMatch) {
+                time = timeMatch[1];
+                ampm = timeMatch[2].toUpperCase();
+            }
+        }
+
+        return {
+            type: stage.stage_name || "meeting",
+            time: time,
+            ampm: ampm,
+            destination: stage.destination || "",
+            transport: stage.means_of_transport || "",
+            is_boarding_point: stage.is_boarding_point || false,
+            city_id: stage.city_id || null,
+            cityId: stage.city_id || null, // For backward compatibility
+            cityName: stage.city?.cityName || "", // If city is populated
+        };
+    });
 };
 
 /**

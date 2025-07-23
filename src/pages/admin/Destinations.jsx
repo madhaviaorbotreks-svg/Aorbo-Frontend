@@ -64,7 +64,6 @@ const AdminDestinations = () => {
         state: "",
         is_popular: false,
         status: "active",
-        boarding_location: "",
     });
 
     // Load data on component mount
@@ -124,12 +123,7 @@ const AdminDestinations = () => {
     const filteredDestinations = destinations.filter((destination) => {
         const matchesSearch =
             destination.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            destination.state
-                .toLowerCase()
-                .includes(searchTerm.toLowerCase()) ||
-            destination.boarding_location
-                ?.toLowerCase()
-                .includes(searchTerm.toLowerCase());
+            destination.state.toLowerCase().includes(searchTerm.toLowerCase());
 
         const matchesStatus =
             statusFilter === "all" || destination.status === statusFilter;
@@ -314,7 +308,6 @@ const AdminDestinations = () => {
             state: destination.state || "",
             is_popular: destination.is_popular || false,
             status: destination.status || "active",
-            boarding_location: destination.boarding_location || "",
         });
         setShowEditDialog(true);
     };
@@ -332,7 +325,6 @@ const AdminDestinations = () => {
             state: "",
             is_popular: false,
             status: "active",
-            boarding_location: "",
         });
     };
 
@@ -431,25 +423,6 @@ const AdminDestinations = () => {
                                             )}
                                         </SelectContent>
                                     </Select>
-                                </div>
-                                <div>
-                                    <Label htmlFor="boardingLocation">
-                                        Boarding Location
-                                    </Label>
-                                    <Input
-                                        id="boardingLocation"
-                                        value={
-                                            destinationForm.boarding_location
-                                        }
-                                        onChange={(e) =>
-                                            setDestinationForm({
-                                                ...destinationForm,
-                                                boarding_location:
-                                                    e.target.value,
-                                            })
-                                        }
-                                        placeholder="Enter boarding location"
-                                    />
                                 </div>
 
                                 <div>
@@ -584,7 +557,7 @@ const AdminDestinations = () => {
                             <TableRow>
                                 <TableHead>Destination</TableHead>
                                 <TableHead>State</TableHead>
-                                <TableHead>Boarding Location</TableHead>
+
                                 <TableHead>Popular</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead>Actions</TableHead>
@@ -599,9 +572,6 @@ const AdminDestinations = () => {
                                         </div>
                                     </TableCell>
                                     <TableCell>{destination.state}</TableCell>
-                                    <TableCell>
-                                        {destination.boarding_location || "-"}
-                                    </TableCell>
 
                                     <TableCell>
                                         <Button
@@ -734,22 +704,6 @@ const AdminDestinations = () => {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div>
-                            <Label htmlFor="editBoardingLocation">
-                                Boarding Location
-                            </Label>
-                            <Input
-                                id="editBoardingLocation"
-                                value={destinationForm.boarding_location}
-                                onChange={(e) =>
-                                    setDestinationForm({
-                                        ...destinationForm,
-                                        boarding_location: e.target.value,
-                                    })
-                                }
-                                placeholder="Enter boarding location"
-                            />
-                        </div>
 
                         <div>
                             <Label htmlFor="editStatus">Status</Label>
@@ -855,16 +809,6 @@ const AdminDestinations = () => {
                                         {viewingDestination.is_popular
                                             ? "Yes"
                                             : "No"}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <Label className="font-semibold">
-                                        Boarding Location
-                                    </Label>
-                                    <p>
-                                        {viewingDestination.boarding_location ||
-                                            "Not specified"}
                                     </p>
                                 </div>
                             </div>

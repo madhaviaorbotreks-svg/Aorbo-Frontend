@@ -59,6 +59,17 @@ import {
 import { apiVendor } from "@/lib/api";
 import ActivitySelector from "@/components/trek/ActivitySelector";
 import { api } from "@/lib/api";
+import {
+    processTrekStages,
+    processAccommodations,
+    formatTrekDataForAPI,
+    formatTrekDataForForm,
+    processInclusions,
+    processExclusions,
+    processBatches,
+    processCancellationPolicy,
+    processActivities,
+} from "@/lib/trekUtils";
 import { TimePickerComponent } from "@/components/ui/time-picker";
 import {
     format,
@@ -398,54 +409,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     trekData.trek_stages &&
                     Array.isArray(trekData.trek_stages)
                 ) {
-                    mergedData.trekStages = trekData.trek_stages.map(
-                        (stage) => {
-                            // Parse date_time to extract time and ampm
-                            let time = "";
-                            let ampm = "AM";
-
-                            if (stage.date_time) {
-                                const timeMatch = stage.date_time.match(
-                                    /(\d{1,2}):(\d{2})\s*(AM|PM)/i
-                                );
-                                if (timeMatch) {
-                                    time = `${timeMatch[1]}:${timeMatch[2]}`;
-                                    ampm = timeMatch[3].toUpperCase();
-                                }
-                            }
-
-                            return {
-                                type: stage.stage_name || "meeting",
-                                time: time,
-                                ampm: ampm,
-                                destination: stage.destination || "",
-                                transport: stage.means_of_transport || "",
-                            };
-                        }
+                    mergedData.trekStages = processTrekStages(
+                        trekData.trek_stages
                     );
-
-                    // Ensure we have at least 3 stages (boarding, meeting, return)
-                    while (mergedData.trekStages.length < 3) {
-                        mergedData.trekStages.push({
-                            type:
-                                mergedData.trekStages.length === 0
-                                    ? "boarding"
-                                    : mergedData.trekStages.length === 1
-                                    ? "meeting"
-                                    : "return",
-                            time: "",
-                            ampm:
-                                mergedData.trekStages.length === 2
-                                    ? "PM"
-                                    : "AM",
-                            destination:
-                                mergedData.trekStages.length === 2
-                                    ? "Home Location"
-                                    : "",
-                            transport: "",
-                        });
-                    }
-
                     mergedData.maxStages = Math.max(
                         3,
                         mergedData.trekStages.length
@@ -485,12 +451,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     trekData.accommodations &&
                     Array.isArray(trekData.accommodations)
                 ) {
-                    mergedData.accommodations = trekData.accommodations.map(
-                        (acc, index) => ({
-                            night: acc.details?.night || index + 1,
-                            location: acc.details?.location || "",
-                            type: acc.type || "",
-                        })
+                    mergedData.accommodations = processAccommodations(
+                        trekData.accommodations
                     );
                 }
 
@@ -1052,8 +1014,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         // Trek Stages validation
-        if (formData.maxStages < 3 || formData.maxStages > 10) {
-            errors.maxStages = ["Number of stages must be between 3 and 10"];
+        const boardingStagesCount = formData.trekStages.filter(
+            (stage) => stage.type === "boarding"
+        ).length;
+        const minimumStages = boardingStagesCount + 1; // boarding stages + return stage
+
+        if (formData.maxStages < minimumStages || formData.maxStages > 10) {
+            errors.maxStages = [
+                `Number of stages must be between ${minimumStages} and 10 (minimum ${minimumStages} based on ${boardingStagesCount} boarding cities + 1 return stage)`,
+            ];
         }
 
         const completedStages = getCompletedStages();
@@ -1410,6 +1379,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 ampm: stage.ampm,
                 destination: stage.destination,
                 transport: stage.transport,
+                is_boarding_point: stage.is_boarding_point || false,
+                city_id: stage.city_id || null,
             }));
 
             // Prepare itinerary data
@@ -1420,12 +1391,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 ),
             }));
 
-            // Prepare accommodations data
-            const accommodations = formData.accommodations.map((acc) => ({
-                night: acc.night,
-                location: acc.location,
-                type: acc.type,
-            }));
+            // Prepare accommodations data - will be processed by formatTrekDataForAPI
+            const accommodations = formData.accommodations;
 
             // Note: Images will be handled separately after trek creation
             // For now, we'll create the trek without images
@@ -1680,14 +1647,62 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             selectedServiceDates
                         );
 
-                        const batchData = {
-                            serviceDates: selectedServiceDates.map((date) =>
+                        // Create batches with boarding point information
+                        const batches = [];
+
+                        // Get boarding stages to determine which cities are boarding points
+                        const boardingStages = formData.trekStages.filter(
+                            (stage) => stage.type === "boarding"
+                        );
+
+                        for (const date of selectedServiceDates) {
+                            const startDate =
                                 typeof date === "string"
                                     ? date
-                                    : date.toISOString().split("T")[0]
-                            ),
-                            capacity: parseInt(formData.max_participants) || 20,
-                        };
+                                    : date.toISOString().split("T")[0];
+
+                            // Calculate end date based on trek duration
+                            const endDate = new Date(startDate);
+                            endDate.setDate(
+                                endDate.getDate() +
+                                    (parseInt(formData.duration_days) || 1) -
+                                    1
+                            );
+                            const endDateStr = endDate
+                                .toISOString()
+                                .split("T")[0];
+
+                            // Create a batch for each boarding point (city)
+                            for (const stage of boardingStages) {
+                                if (stage.cityId) {
+                                    batches.push({
+                                        start_date: startDate,
+                                        end_date: endDateStr,
+                                        capacity:
+                                            parseInt(
+                                                formData.max_participants
+                                            ) || 20,
+                                        is_boarding_point: true,
+                                        city_id: stage.cityId,
+                                    });
+                                }
+                            }
+
+                            // If no boarding points, create a regular batch
+                            if (boardingStages.length === 0) {
+                                batches.push({
+                                    start_date: startDate,
+                                    end_date: endDateStr,
+                                    capacity:
+                                        parseInt(formData.max_participants) ||
+                                        20,
+                                    is_boarding_point: false,
+                                    city_id: null,
+                                });
+                            }
+                        }
+
+                        const batchData = { batches };
 
                         console.log(
                             "🔍 Debug - Batch data being sent:",
@@ -1943,35 +1958,80 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     };
 
     const updateStagesCount = (count) => {
-        const newStages = [];
+        // Get current boarding stages (preserve them with their data)
+        const currentBoardingStages = formData.trekStages.filter(
+            (stage) => stage.type === "boarding"
+        );
 
-        // Always add boarding point as first stage
-        newStages.push({
-            type: "boarding",
-            time: "",
-            ampm: "AM",
-            destination: "",
-            transport: "",
+        // Get current meeting stages (preserve them with their data)
+        const currentMeetingStages = formData.trekStages.filter(
+            (stage) => stage.type === "meeting"
+        );
+
+        // Get current return stage (preserve it with its data)
+        const currentReturnStage = formData.trekStages.find(
+            (stage) => stage.type === "return"
+        );
+
+        // Calculate how many meeting stages we need
+        // Total stages = boarding stages + meeting stages + return stage
+        const boardingStagesCount = currentBoardingStages.length;
+        const meetingStagesNeeded = Math.max(
+            0,
+            count - boardingStagesCount - 1
+        ); // -1 for return stage, ensure non-negative
+
+        console.log("🔄 Updating stages count:", {
+            requestedCount: count,
+            boardingStagesCount,
+            meetingStagesNeeded,
+            currentTotal: formData.trekStages.length,
         });
 
-        // Add meeting stages in between
-        for (let i = 1; i < count - 1; i++) {
+        const newStages = [];
+
+        // Add existing boarding stages (preserve them with all their data)
+        newStages.push(...currentBoardingStages);
+
+        // Add meeting stages (preserve existing ones, add new ones if needed)
+        for (let i = 0; i < meetingStagesNeeded; i++) {
+            if (currentMeetingStages[i]) {
+                // Use existing meeting stage with its data
+                newStages.push(currentMeetingStages[i]);
+            } else {
+                // Create new meeting stage
+                newStages.push({
+                    type: "meeting",
+                    time: "",
+                    ampm: "AM",
+                    destination: "",
+                    transport: "",
+                    is_boarding_point: false,
+                    city_id: null,
+                });
+            }
+        }
+
+        // Always add return journey as last stage (preserve existing data)
+        if (currentReturnStage) {
+            newStages.push(currentReturnStage);
+        } else {
             newStages.push({
-                type: "meeting",
+                type: "return",
                 time: "",
-                ampm: "AM",
-                destination: "",
+                ampm: "PM",
+                destination: "Home Location",
                 transport: "",
+                is_boarding_point: false,
+                city_id: null,
             });
         }
 
-        // Always add return journey as last stage
-        newStages.push({
-            type: "return",
-            time: "",
-            ampm: "PM",
-            destination: "Home Location",
-            transport: "",
+        console.log("✅ New stages structure:", {
+            boarding: newStages.filter((s) => s.type === "boarding").length,
+            meeting: newStages.filter((s) => s.type === "meeting").length,
+            return: newStages.filter((s) => s.type === "return").length,
+            total: newStages.length,
         });
 
         setFormData((prev) => ({
@@ -2224,6 +2284,97 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const collapseAllAccordions = () => {
         setActiveAccordion([]);
     };
+
+    // Helper function to get stage breakdown
+    const getStageBreakdown = () => {
+        const boardingStages = formData.trekStages.filter(
+            (stage) => stage.type === "boarding"
+        );
+        const meetingStages = formData.trekStages.filter(
+            (stage) => stage.type === "meeting"
+        );
+        const returnStages = formData.trekStages.filter(
+            (stage) => stage.type === "return"
+        );
+
+        return {
+            boarding: boardingStages.length,
+            meeting: meetingStages.length,
+            return: returnStages.length,
+            total: formData.trekStages.length,
+        };
+    };
+
+    // Add this useEffect after formData and cities are loaded
+    useEffect(() => {
+        // Only run if cities are loaded
+        if (!cities || cities.length === 0) return;
+        // Only run if selectedCities is an array
+        if (!Array.isArray(formData.selectedCities)) return;
+
+        // Get existing boarding stages to preserve their data
+        const existingBoardingStages = formData.trekStages.filter(
+            (s) => s.type === "boarding"
+        );
+
+        // Generate boarding stages for each selected city, preserving existing data
+        const boardingStages = formData.selectedCities.map((cityId) => {
+            const city = cities.find(
+                (c) => c.id === parseInt(cityId) || c.id === cityId
+            );
+
+            // Try to find existing boarding stage for this city to preserve data
+            const existingStage = existingBoardingStages.find(
+                (stage) =>
+                    stage.city_id === (city ? city.id : cityId) ||
+                    stage.cityId === (city ? city.id : cityId)
+            );
+
+            return {
+                type: "boarding",
+                time: existingStage?.time || "",
+                ampm: existingStage?.ampm || "AM",
+                destination:
+                    existingStage?.destination ||
+                    (city ? city.pickupPoint || "No pickup point set" : ""),
+                transport: existingStage?.transport || "",
+                cityId: city ? city.id : cityId,
+                cityName: city ? city.cityName : "",
+                is_boarding_point: true,
+                city_id: city ? city.id : cityId,
+            };
+        });
+
+        // Preserve existing meeting and return stages
+        const existingMeetingStages = formData.trekStages
+            .filter((s) => s.type === "meeting")
+            .map((stage) => ({
+                ...stage,
+                is_boarding_point: false,
+                city_id: null,
+            }));
+        const existingReturnStage = formData.trekStages.find(
+            (s) => s.type === "return"
+        ) || {
+            type: "return",
+            time: "",
+            ampm: "PM",
+            destination: "Home Location",
+            transport: "",
+            is_boarding_point: false,
+            city_id: null,
+        };
+
+        setFormData((prev) => ({
+            ...prev,
+            trekStages: [
+                ...boardingStages,
+                ...existingMeetingStages,
+                existingReturnStage,
+            ],
+        }));
+        // eslint-disable-next-line
+    }, [formData.selectedCities, cities]);
 
     const formProgress = calculateFormProgress();
 
@@ -4226,12 +4377,37 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     {/* Number of Stages */}
                                     <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-xl border border-purple-200">
                                         <Label className="text-sm font-semibold text-gray-700">
-                                            Number of Stages (3-10)
+                                            Number of Stages (
+                                            {(() => {
+                                                const boardingCount =
+                                                    formData.trekStages.filter(
+                                                        (stage) =>
+                                                            stage.type ===
+                                                            "boarding"
+                                                    ).length;
+                                                const min = Math.max(
+                                                    3,
+                                                    boardingCount + 1
+                                                );
+                                                return `${min}-10`;
+                                            })()}
+                                            )
                                         </Label>
                                         <div className="flex items-center gap-4 mt-3">
                                             <Input
                                                 type="number"
-                                                min="3"
+                                                min={(() => {
+                                                    const boardingCount =
+                                                        formData.trekStages.filter(
+                                                            (stage) =>
+                                                                stage.type ===
+                                                                "boarding"
+                                                        ).length;
+                                                    return Math.max(
+                                                        3,
+                                                        boardingCount + 1
+                                                    );
+                                                })()}
                                                 max="10"
                                                 value={formData.maxStages}
                                                 onChange={(e) =>
@@ -4260,6 +4436,39 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             >
                                                 Update Stages
                                             </Button>
+                                        </div>
+                                        {/* Stage Breakdown */}
+                                        <div className="mt-3 text-xs text-gray-600">
+                                            {(() => {
+                                                const breakdown =
+                                                    getStageBreakdown();
+                                                return (
+                                                    <div className="flex gap-4">
+                                                        <span>
+                                                            Boarding:{" "}
+                                                            {breakdown.boarding}
+                                                        </span>
+                                                        <span>
+                                                            Meeting:{" "}
+                                                            {breakdown.meeting}
+                                                        </span>
+                                                        <span>
+                                                            Return:{" "}
+                                                            {breakdown.return}
+                                                        </span>
+                                                        <span className="font-semibold">
+                                                            Total:{" "}
+                                                            {breakdown.total}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
+                                        <div className="mt-2 text-xs text-gray-500">
+                                            💡 Boarding stages are based on
+                                            selected cities. Meeting stages are
+                                            added/removed when you update the
+                                            total number.
                                         </div>
                                         {hasFieldErrors("maxStages") && (
                                             <div className="mt-2">
@@ -4320,7 +4529,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             Stage {index + 1}:{" "}
                                                             {stage.type ===
                                                             "boarding"
-                                                                ? "Boarding Point"
+                                                                ? `Boarding Point (City -> ${
+                                                                      stage.cityName ||
+                                                                      "Unknown"
+                                                                  })`
                                                                 : stage.type ===
                                                                   "meeting"
                                                                 ? "Next Stage"
@@ -4366,7 +4578,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                     />
                                                                 </div>
                                                             </div>
-
                                                             {/* Location/Destination */}
                                                             <div>
                                                                 <Label className="text-sm font-medium">
@@ -4380,39 +4591,42 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                         stage.type ===
                                                                         "return"
                                                                             ? "Home Location"
-                                                                            : "Enter location"
+                                                                            : "Boarding Point"
                                                                     }
                                                                     className="mt-1 border-2 focus:border-purple-500"
                                                                     readOnly={
                                                                         stage.type ===
-                                                                        "return"
+                                                                            "boarding" ||
+                                                                        stage.type ===
+                                                                            "return"
                                                                     }
                                                                     value={
-                                                                        stage.type ===
-                                                                        "return"
-                                                                            ? "Home Location"
-                                                                            : stage.destination ||
-                                                                              ""
+                                                                        stage.destination ||
+                                                                        ""
                                                                     }
-                                                                    onChange={(
-                                                                        e
-                                                                    ) =>
-                                                                        updateStageField(
-                                                                            index,
-                                                                            "destination",
-                                                                            e
-                                                                                .target
-                                                                                .value
-                                                                        )
+                                                                    onChange={
+                                                                        stage.type ===
+                                                                        "meeting"
+                                                                            ? (
+                                                                                  e
+                                                                              ) =>
+                                                                                  updateStageField(
+                                                                                      index,
+                                                                                      "destination",
+                                                                                      e
+                                                                                          .target
+                                                                                          .value
+                                                                                  )
+                                                                            : undefined
                                                                     }
                                                                 />
                                                             </div>
-
                                                             {/* Transportation */}
                                                             <div>
                                                                 <Label className="text-sm font-medium">
                                                                     Transportation
                                                                 </Label>
+
                                                                 <Select
                                                                     value={
                                                                         stage.transport ||

@@ -589,6 +589,79 @@ export const apiVendor = {
             method: "POST",
             body: JSON.stringify(paymentData),
         }),
+
+    // Trek endpoints
+    createTrek: (trekData) =>
+        apiCall("/api/vendor/treks", {
+            method: "POST",
+            body: JSON.stringify(trekData),
+        }),
+    updateTrek: (id, trekData) =>
+        apiCall(`/api/vendor/treks/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(trekData),
+        }),
+    getTrekById: (id) => apiCall(`/api/vendor/treks/${id}`),
+    deleteTrek: (id) =>
+        apiCall(`/api/vendor/treks/${id}`, {
+            method: "DELETE",
+        }),
+
+    // Trek stages endpoints
+    createTrekStages: (trekId, stagesData) =>
+        apiCall(`/api/vendor/treks/${trekId}/stages`, {
+            method: "POST",
+            body: JSON.stringify(stagesData),
+        }),
+    updateTrekStages: (trekId, stagesData) =>
+        apiCall(`/api/vendor/treks/${trekId}/stages`, {
+            method: "PUT",
+            body: JSON.stringify(stagesData),
+        }),
+
+    // Itinerary endpoints
+    createItineraryItems: (trekId, itineraryData) =>
+        apiCall(`/api/vendor/treks/${trekId}/itinerary-items`, {
+            method: "POST",
+            body: JSON.stringify(itineraryData),
+        }),
+    updateItineraryItems: (trekId, itineraryData) =>
+        apiCall(`/api/vendor/treks/${trekId}/itinerary-items`, {
+            method: "PUT",
+            body: JSON.stringify(itineraryData),
+        }),
+
+    // Accommodation endpoints
+    createAccommodations: (trekId, accommodationData) =>
+        apiCall(`/api/vendor/treks/${trekId}/accommodations`, {
+            method: "POST",
+            body: JSON.stringify(accommodationData),
+        }),
+    updateAccommodations: (trekId, accommodationData) =>
+        apiCall(`/api/vendor/treks/${trekId}/accommodations`, {
+            method: "PUT",
+            body: JSON.stringify(accommodationData),
+        }),
+
+    // Image upload endpoints
+    uploadTrekImages: (trekId, imageData) =>
+        apiCall(`/api/vendor/treks/${trekId}/images`, {
+            method: "POST",
+            body: JSON.stringify(imageData),
+        }),
+
+    // Batch endpoints
+    createBatches: (trekId, batchData) =>
+        apiCall(`/api/vendor/treks/${trekId}/batches`, {
+            method: "POST",
+            body: JSON.stringify(batchData),
+        }),
+    updateBatches: (trekId, batchData) =>
+        apiCall(`/api/vendor/treks/${trekId}/batches`, {
+            method: "PUT",
+            body: JSON.stringify(batchData),
+        }),
+    getBatches: (trekId) => apiCall(`/api/vendor/treks/${trekId}/batches`),
 };
 
 // Legacy API methods (for backward compatibility)
