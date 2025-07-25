@@ -2336,7 +2336,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 ampm: existingStage?.ampm || "AM",
                 destination:
                     existingStage?.destination ||
-                    (city ? city.pickupPoint || "No pickup point set" : ""),
+                    (city &&
+                    city.boardingPoints &&
+                    city.boardingPoints.length > 0
+                        ? city.boardingPoints.map((bp) => bp.name).join(", ")
+                        : "No boarding points set"),
                 transport: existingStage?.transport || "",
                 cityId: city ? city.id : cityId,
                 cityName: city ? city.cityName : "",
@@ -2365,14 +2369,41 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             city_id: null,
         };
 
-        setFormData((prev) => ({
-            ...prev,
-            trekStages: [
-                ...boardingStages,
-                ...existingMeetingStages,
-                existingReturnStage,
-            ],
-        }));
+        // Calculate the new minimum stages count based on selected cities
+        const newMinStages = Math.max(3, boardingStages.length + 1);
+
+        setFormData((prev) => {
+            const newMaxStages = Math.max(prev.maxStages, newMinStages);
+            const wasUpdated = newMaxStages > prev.maxStages;
+
+            // Show notification if stages count was automatically increased and cities were just selected
+            if (
+                wasUpdated &&
+                boardingStages.length > 0 &&
+                formData.selectedCities.length > 0
+            ) {
+                // Only show notification if this is not the initial load (when trekStages already has boarding stages)
+                const existingBoardingCount = prev.trekStages.filter(
+                    (stage) => stage.type === "boarding"
+                ).length;
+                if (boardingStages.length > existingBoardingCount) {
+                    toast.success(
+                        `Stages count automatically updated to ${newMaxStages} to accommodate ${boardingStages.length} boarding point(s)`
+                    );
+                }
+            }
+
+            return {
+                ...prev,
+                trekStages: [
+                    ...boardingStages,
+                    ...existingMeetingStages,
+                    existingReturnStage,
+                ],
+                // Automatically update maxStages if it's less than the new minimum
+                maxStages: newMaxStages,
+            };
+        });
         // eslint-disable-next-line
     }, [formData.selectedCities, cities]);
 
@@ -4391,40 +4422,92 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 );
                                                 return `${min}-10`;
                                             })()}
-                                            )
+                                            ) - Auto-updated based on selected
+                                            cities
                                         </Label>
                                         <div className="flex items-center gap-4 mt-3">
-                                            <Input
-                                                type="number"
-                                                min={(() => {
-                                                    const boardingCount =
-                                                        formData.trekStages.filter(
-                                                            (stage) =>
-                                                                stage.type ===
-                                                                "boarding"
-                                                        ).length;
-                                                    return Math.max(
-                                                        3,
-                                                        boardingCount + 1
-                                                    );
-                                                })()}
-                                                max="10"
-                                                value={formData.maxStages}
-                                                onChange={(e) =>
-                                                    setFormData((prev) => ({
-                                                        ...prev,
-                                                        maxStages:
-                                                            Number.parseInt(
-                                                                e.target.value
-                                                            ) || 3,
-                                                    }))
-                                                }
-                                                className={`w-20 h-10 border-2 focus:border-purple-500 ${
-                                                    hasFieldErrors("maxStages")
-                                                        ? "border-red-500"
-                                                        : ""
-                                                }`}
-                                            />
+                                            <div className="flex items-center gap-2">
+                                                <Input
+                                                    type="number"
+                                                    min="1"
+                                                    max="10"
+                                                    value={formData.maxStages}
+                                                    onChange={(e) => {
+                                                        const value =
+                                                            e.target.value;
+                                                        if (value === "") {
+                                                            // Allow empty input for clearing
+                                                            setFormData(
+                                                                (prev) => ({
+                                                                    ...prev,
+                                                                    maxStages:
+                                                                        "",
+                                                                })
+                                                            );
+                                                        } else {
+                                                            const numValue =
+                                                                Number.parseInt(
+                                                                    value
+                                                                );
+                                                            if (
+                                                                !isNaN(
+                                                                    numValue
+                                                                ) &&
+                                                                numValue >= 1 &&
+                                                                numValue <= 10
+                                                            ) {
+                                                                setFormData(
+                                                                    (prev) => ({
+                                                                        ...prev,
+                                                                        maxStages:
+                                                                            numValue,
+                                                                    })
+                                                                );
+                                                            }
+                                                        }
+                                                    }}
+                                                    onBlur={(e) => {
+                                                        // Validate and set minimum value on blur if empty or invalid
+                                                        const value =
+                                                            e.target.value;
+                                                        if (
+                                                            value === "" ||
+                                                            isNaN(
+                                                                Number.parseInt(
+                                                                    value
+                                                                )
+                                                            )
+                                                        ) {
+                                                            const boardingCount =
+                                                                formData.trekStages.filter(
+                                                                    (stage) =>
+                                                                        stage.type ===
+                                                                        "boarding"
+                                                                ).length;
+                                                            const minStages =
+                                                                Math.max(
+                                                                    3,
+                                                                    boardingCount +
+                                                                        1
+                                                                );
+                                                            setFormData(
+                                                                (prev) => ({
+                                                                    ...prev,
+                                                                    maxStages:
+                                                                        minStages,
+                                                                })
+                                                            );
+                                                        }
+                                                    }}
+                                                    className={`w-20 h-10 border-2 focus:border-purple-500 ${
+                                                        hasFieldErrors(
+                                                            "maxStages"
+                                                        )
+                                                            ? "border-red-500"
+                                                            : ""
+                                                    }`}
+                                                />
+                                            </div>
                                             <Button
                                                 type="button"
                                                 onClick={() =>
@@ -4465,10 +4548,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             })()}
                                         </div>
                                         <div className="mt-2 text-xs text-gray-500">
-                                            💡 Boarding stages are based on
-                                            selected cities. Meeting stages are
-                                            added/removed when you update the
-                                            total number.
+                                            💡 Boarding points are automatically
+                                            created for each selected city with
+                                            Time and Transportation fields.
+                                            Select one boarding point per city
+                                            from the dropdown. Meeting and
+                                            return stages are shown separately.
                                         </div>
                                         {hasFieldErrors("maxStages") && (
                                             <div className="mt-2">
@@ -4506,170 +4591,408 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 </AlertDescription>
                                             </Alert>
                                         )}
-                                        {formData.trekStages.map(
-                                            (stage, index) => (
-                                                <Card
-                                                    key={index}
-                                                    className="border-2 border-purple-200 bg-gradient-to-br from-white to-purple-50"
-                                                >
-                                                    <CardHeader className="pb-4">
-                                                        <CardTitle className="text-lg flex items-center gap-2">
-                                                            {stage.type ===
-                                                                "boarding" && (
-                                                                <Train className="h-5 w-5 text-blue-600" />
+
+                                        {/* Boarding Points Section */}
+                                        {(() => {
+                                            const boardingStages =
+                                                formData.trekStages.filter(
+                                                    (stage) =>
+                                                        stage.type ===
+                                                        "boarding"
+                                                );
+                                            if (boardingStages.length > 0) {
+                                                return (
+                                                    <div className="space-y-4 border-2 border-blue-300 rounded-lg p-6 bg-gradient-to-br from-blue-50 to-indigo-50">
+                                                        <div className="flex items-center gap-2">
+                                                            <Train className="h-5 w-5 text-blue-600" />
+                                                            <h3 className="text-lg font-semibold text-gray-800">
+                                                                Stage 1:
+                                                                Boarding Points
+                                                            </h3>
+                                                        </div>
+                                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                            {boardingStages.map(
+                                                                (
+                                                                    stage,
+                                                                    index
+                                                                ) => {
+                                                                    const stageIndex =
+                                                                        formData.trekStages.findIndex(
+                                                                            (
+                                                                                s
+                                                                            ) =>
+                                                                                s ===
+                                                                                stage
+                                                                        );
+                                                                    return (
+                                                                        <Card
+                                                                            key={
+                                                                                index
+                                                                            }
+                                                                            className="border-2 border-blue-200 bg-gradient-to-br from-white to-blue-50"
+                                                                        >
+                                                                            <CardHeader className="pb-3">
+                                                                                <CardTitle className="text-md flex items-center gap-2">
+                                                                                    <MapPin className="h-4 w-4 text-blue-600" />
+                                                                                    {stage.cityName ||
+                                                                                        `City ${
+                                                                                            index +
+                                                                                            1
+                                                                                        }`}
+                                                                                </CardTitle>
+                                                                            </CardHeader>
+                                                                            <CardContent className="space-y-4">
+                                                                                {/* Time */}
+                                                                                <div>
+                                                                                    <Label className="text-sm font-medium">
+                                                                                        Time
+                                                                                    </Label>
+                                                                                    <div className="mt-1">
+                                                                                        <TimePickerComponent
+                                                                                            value={{
+                                                                                                time: stage.time,
+                                                                                                ampm:
+                                                                                                    stage.ampm ||
+                                                                                                    "AM",
+                                                                                            }}
+                                                                                            onChange={(
+                                                                                                timeData
+                                                                                            ) =>
+                                                                                                updateStageTime(
+                                                                                                    stageIndex,
+                                                                                                    timeData
+                                                                                                )
+                                                                                            }
+                                                                                            placeholder="Select time"
+                                                                                            showClear={
+                                                                                                true
+                                                                                            }
+                                                                                            onClear={() => {
+                                                                                                updateStageTime(
+                                                                                                    stageIndex,
+                                                                                                    {
+                                                                                                        time: "",
+                                                                                                        ampm: "AM",
+                                                                                                    }
+                                                                                                );
+                                                                                            }}
+                                                                                        />
+                                                                                    </div>
+                                                                                </div>
+                                                                                {/* Boarding Points */}
+                                                                                <div>
+                                                                                    <Label className="text-sm font-medium">
+                                                                                        Boarding
+                                                                                        Points
+                                                                                    </Label>
+                                                                                    <div className="mt-1">
+                                                                                        {(() => {
+                                                                                            const city =
+                                                                                                cities.find(
+                                                                                                    (
+                                                                                                        c
+                                                                                                    ) =>
+                                                                                                        c.id ===
+                                                                                                        stage.cityId
+                                                                                                );
+                                                                                            const availableBoardingPoints =
+                                                                                                city?.boardingPoints ||
+                                                                                                [];
+
+                                                                                            if (
+                                                                                                availableBoardingPoints.length ===
+                                                                                                0
+                                                                                            ) {
+                                                                                                return (
+                                                                                                    <div className="text-sm text-gray-500 italic">
+                                                                                                        No
+                                                                                                        boarding
+                                                                                                        points
+                                                                                                        available
+                                                                                                        for
+                                                                                                        this
+                                                                                                        city
+                                                                                                    </div>
+                                                                                                );
+                                                                                            }
+
+                                                                                            return (
+                                                                                                <Select
+                                                                                                    value={
+                                                                                                        stage.destination &&
+                                                                                                        stage.destination.trim() !==
+                                                                                                            ""
+                                                                                                            ? stage.destination
+                                                                                                            : undefined
+                                                                                                    }
+                                                                                                    onValueChange={(
+                                                                                                        value
+                                                                                                    ) => {
+                                                                                                        // Store the selected boarding point value directly
+                                                                                                        updateStageField(
+                                                                                                            stageIndex,
+                                                                                                            "destination",
+                                                                                                            value
+                                                                                                        );
+                                                                                                    }}
+                                                                                                >
+                                                                                                    <SelectTrigger className="mt-1 border-2 focus:border-blue-500">
+                                                                                                        <SelectValue
+                                                                                                            placeholder={`Select boarding point for ${
+                                                                                                                stage.cityName ||
+                                                                                                                "this city"
+                                                                                                            }`}
+                                                                                                        >
+                                                                                                            {stage.destination &&
+                                                                                                            stage.destination.trim() !==
+                                                                                                                ""
+                                                                                                                ? `📍 ${stage.destination}`
+                                                                                                                : null}
+                                                                                                        </SelectValue>
+                                                                                                    </SelectTrigger>
+                                                                                                    <SelectContent>
+                                                                                                        {availableBoardingPoints.map(
+                                                                                                            (
+                                                                                                                bp
+                                                                                                            ) => (
+                                                                                                                <SelectItem
+                                                                                                                    key={
+                                                                                                                        bp.id
+                                                                                                                    }
+                                                                                                                    value={
+                                                                                                                        bp.name
+                                                                                                                    }
+                                                                                                                >
+                                                                                                                    📍{" "}
+                                                                                                                    {
+                                                                                                                        bp.name
+                                                                                                                    }
+                                                                                                                </SelectItem>
+                                                                                                            )
+                                                                                                        )}
+                                                                                                    </SelectContent>
+                                                                                                </Select>
+                                                                                            );
+                                                                                        })()}
+                                                                                    </div>
+                                                                                </div>
+                                                                                {/* Transportation */}
+                                                                                <div>
+                                                                                    <Label className="text-sm font-medium">
+                                                                                        Transportation
+                                                                                    </Label>
+                                                                                    <Select
+                                                                                        value={
+                                                                                            stage.transport ||
+                                                                                            ""
+                                                                                        }
+                                                                                        onValueChange={(
+                                                                                            value
+                                                                                        ) =>
+                                                                                            updateStageField(
+                                                                                                stageIndex,
+                                                                                                "transport",
+                                                                                                value
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        <SelectTrigger className="mt-1 border-2 focus:border-blue-500">
+                                                                                            <SelectValue placeholder="Select mode" />
+                                                                                        </SelectTrigger>
+                                                                                        <SelectContent>
+                                                                                            <SelectItem value="train">
+                                                                                                🚂
+                                                                                                Train
+                                                                                            </SelectItem>
+                                                                                            <SelectItem value="bus">
+                                                                                                🚌
+                                                                                                Bus
+                                                                                            </SelectItem>
+                                                                                            <SelectItem value="minibus">
+                                                                                                🚐
+                                                                                                Minibus
+                                                                                            </SelectItem>
+                                                                                            <SelectItem value="car">
+                                                                                                🚗
+                                                                                                Car
+                                                                                            </SelectItem>
+                                                                                        </SelectContent>
+                                                                                    </Select>
+                                                                                </div>
+                                                                            </CardContent>
+                                                                        </Card>
+                                                                    );
+                                                                }
                                                             )}
-                                                            {stage.type ===
-                                                                "meeting" && (
-                                                                <MapPin className="h-5 w-5 text-green-600" />
-                                                            )}
-                                                            {stage.type ===
-                                                                "return" && (
-                                                                <ArrowLeft className="h-5 w-5 text-orange-600" />
-                                                            )}
-                                                            Stage {index + 1}:{" "}
-                                                            {stage.type ===
-                                                            "boarding"
-                                                                ? `Boarding Point (City -> ${
-                                                                      stage.cityName ||
-                                                                      "Unknown"
-                                                                  })`
-                                                                : stage.type ===
-                                                                  "meeting"
-                                                                ? "Next Stage"
-                                                                : "Return Journey"}
-                                                        </CardTitle>
-                                                    </CardHeader>
-                                                    <CardContent>
-                                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                                            {/* Time */}
-                                                            <div>
-                                                                <Label className="text-sm font-medium">
-                                                                    Time
-                                                                </Label>
-                                                                <div className="mt-1">
-                                                                    <TimePickerComponent
-                                                                        value={{
-                                                                            time: stage.time,
-                                                                            ampm:
-                                                                                stage.ampm ||
-                                                                                "AM",
-                                                                        }}
-                                                                        onChange={(
-                                                                            timeData
-                                                                        ) =>
-                                                                            updateStageTime(
-                                                                                index,
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                            return null;
+                                        })()}
+
+                                        {/* Meeting and Return Stages */}
+                                        {formData.trekStages
+                                            .filter(
+                                                (stage) =>
+                                                    stage.type !== "boarding"
+                                            )
+                                            .map((stage, index) => {
+                                                const stageIndex =
+                                                    formData.trekStages.findIndex(
+                                                        (s) => s === stage
+                                                    );
+                                                return (
+                                                    <Card
+                                                        key={index}
+                                                        className="border-2 border-purple-200 bg-gradient-to-br from-white to-purple-50"
+                                                    >
+                                                        <CardHeader className="pb-4">
+                                                            <CardTitle className="text-lg flex items-center gap-2">
+                                                                {stage.type ===
+                                                                    "meeting" && (
+                                                                    <MapPin className="h-5 w-5 text-green-600" />
+                                                                )}
+                                                                {stage.type ===
+                                                                    "return" && (
+                                                                    <ArrowLeft className="h-5 w-5 text-orange-600" />
+                                                                )}
+                                                                Stage{" "}
+                                                                {index + 2}:{" "}
+                                                                {stage.type ===
+                                                                "meeting"
+                                                                    ? "Next Stage"
+                                                                    : "Return Journey"}
+                                                            </CardTitle>
+                                                        </CardHeader>
+                                                        <CardContent>
+                                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                                                {/* Time */}
+                                                                <div>
+                                                                    <Label className="text-sm font-medium">
+                                                                        Time
+                                                                    </Label>
+                                                                    <div className="mt-1">
+                                                                        <TimePickerComponent
+                                                                            value={{
+                                                                                time: stage.time,
+                                                                                ampm:
+                                                                                    stage.ampm ||
+                                                                                    "AM",
+                                                                            }}
+                                                                            onChange={(
                                                                                 timeData
-                                                                            )
+                                                                            ) =>
+                                                                                updateStageTime(
+                                                                                    stageIndex,
+                                                                                    timeData
+                                                                                )
+                                                                            }
+                                                                            placeholder="Select time"
+                                                                            showClear={
+                                                                                true
+                                                                            }
+                                                                            onClear={() => {
+                                                                                updateStageTime(
+                                                                                    stageIndex,
+                                                                                    {
+                                                                                        time: "",
+                                                                                        ampm: "AM",
+                                                                                    }
+                                                                                );
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                                {/* Location/Destination */}
+                                                                <div>
+                                                                    <Label className="text-sm font-medium">
+                                                                        {stage.type ===
+                                                                        "return"
+                                                                            ? "Destination"
+                                                                            : "Location"}
+                                                                    </Label>
+                                                                    <Input
+                                                                        placeholder={
+                                                                            stage.type ===
+                                                                            "return"
+                                                                                ? "Home Location"
+                                                                                : "Meeting Point"
                                                                         }
-                                                                        placeholder="Select time"
-                                                                        showClear={
-                                                                            true
+                                                                        className="mt-1 border-2 focus:border-purple-500"
+                                                                        readOnly={
+                                                                            stage.type ===
+                                                                            "return"
                                                                         }
-                                                                        onClear={() => {
-                                                                            updateStageTime(
-                                                                                index,
-                                                                                {
-                                                                                    time: "",
-                                                                                    ampm: "AM",
-                                                                                }
-                                                                            );
-                                                                        }}
+                                                                        value={
+                                                                            stage.destination ||
+                                                                            ""
+                                                                        }
+                                                                        onChange={
+                                                                            stage.type ===
+                                                                            "meeting"
+                                                                                ? (
+                                                                                      e
+                                                                                  ) =>
+                                                                                      updateStageField(
+                                                                                          stageIndex,
+                                                                                          "destination",
+                                                                                          e
+                                                                                              .target
+                                                                                              .value
+                                                                                      )
+                                                                                : undefined
+                                                                        }
                                                                     />
                                                                 </div>
-                                                            </div>
-                                                            {/* Location/Destination */}
-                                                            <div>
-                                                                <Label className="text-sm font-medium">
-                                                                    {stage.type ===
-                                                                    "return"
-                                                                        ? "Destination"
-                                                                        : "Location"}
-                                                                </Label>
-                                                                <Input
-                                                                    placeholder={
-                                                                        stage.type ===
-                                                                        "return"
-                                                                            ? "Home Location"
-                                                                            : "Boarding Point"
-                                                                    }
-                                                                    className="mt-1 border-2 focus:border-purple-500"
-                                                                    readOnly={
-                                                                        stage.type ===
-                                                                            "boarding" ||
-                                                                        stage.type ===
-                                                                            "return"
-                                                                    }
-                                                                    value={
-                                                                        stage.destination ||
-                                                                        ""
-                                                                    }
-                                                                    onChange={
-                                                                        stage.type ===
-                                                                        "meeting"
-                                                                            ? (
-                                                                                  e
-                                                                              ) =>
-                                                                                  updateStageField(
-                                                                                      index,
-                                                                                      "destination",
-                                                                                      e
-                                                                                          .target
-                                                                                          .value
-                                                                                  )
-                                                                            : undefined
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            {/* Transportation */}
-                                                            <div>
-                                                                <Label className="text-sm font-medium">
-                                                                    Transportation
-                                                                </Label>
-
-                                                                <Select
-                                                                    value={
-                                                                        stage.transport ||
-                                                                        ""
-                                                                    }
-                                                                    onValueChange={(
-                                                                        value
-                                                                    ) =>
-                                                                        updateStageField(
-                                                                            index,
-                                                                            "transport",
+                                                                {/* Transportation */}
+                                                                <div>
+                                                                    <Label className="text-sm font-medium">
+                                                                        Transportation
+                                                                    </Label>
+                                                                    <Select
+                                                                        value={
+                                                                            stage.transport ||
+                                                                            ""
+                                                                        }
+                                                                        onValueChange={(
                                                                             value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <SelectTrigger className="mt-1 border-2 focus:border-purple-500">
-                                                                        <SelectValue placeholder="Select mode" />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        <SelectItem value="train">
-                                                                            🚂
-                                                                            Train
-                                                                        </SelectItem>
-                                                                        <SelectItem value="bus">
-                                                                            🚌
-                                                                            Bus
-                                                                        </SelectItem>
-                                                                        <SelectItem value="minibus">
-                                                                            🚐
-                                                                            Minibus
-                                                                        </SelectItem>
-                                                                        <SelectItem value="car">
-                                                                            🚗
-                                                                            Car
-                                                                        </SelectItem>
-                                                                    </SelectContent>
-                                                                </Select>
+                                                                        ) =>
+                                                                            updateStageField(
+                                                                                stageIndex,
+                                                                                "transport",
+                                                                                value
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <SelectTrigger className="mt-1 border-2 focus:border-purple-500">
+                                                                            <SelectValue placeholder="Select mode" />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="train">
+                                                                                🚂
+                                                                                Train
+                                                                            </SelectItem>
+                                                                            <SelectItem value="bus">
+                                                                                🚌
+                                                                                Bus
+                                                                            </SelectItem>
+                                                                            <SelectItem value="minibus">
+                                                                                🚐
+                                                                                Minibus
+                                                                            </SelectItem>
+                                                                            <SelectItem value="car">
+                                                                                🚗
+                                                                                Car
+                                                                            </SelectItem>
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                            )
-                                        )}
+                                                        </CardContent>
+                                                    </Card>
+                                                );
+                                            })}
                                     </div>
 
                                     {/* Live Preview */}

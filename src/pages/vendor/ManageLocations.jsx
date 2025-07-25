@@ -45,6 +45,7 @@ const ManageLocations = () => {
     const [newCity, setNewCity] = useState("");
     const [newState, setNewState] = useState("");
     const [newPickupPoint, setNewPickupPoint] = useState("");
+    const [currentBoardingPoint, setCurrentBoardingPoint] = useState("");
     const [isPopular, setIsPopular] = useState(false);
     const [isAddingCity, setIsAddingCity] = useState(false);
     const [isAddingState, setIsAddingState] = useState(false);
@@ -56,6 +57,8 @@ const ManageLocations = () => {
     const [editingCity, setEditingCity] = useState(null);
     const [editCityName, setEditCityName] = useState("");
     const [editPickupPoint, setEditPickupPoint] = useState("");
+    const [currentEditBoardingPoint, setCurrentEditBoardingPoint] =
+        useState("");
     const [editIsPopular, setEditIsPopular] = useState(false);
     const [editSelectedState, setEditSelectedState] = useState("");
     const [isUpdatingCity, setIsUpdatingCity] = useState(false);
@@ -183,7 +186,9 @@ const ManageLocations = () => {
             const cityData = {
                 cityName: newCity,
                 stateId: parseInt(selectedState),
-                pickupPoint: newPickupPoint,
+                boarding_points: newPickupPoint.trim()
+                    ? newPickupPoint.split(",").filter((p) => p.trim())
+                    : [],
                 isPopular: isPopular,
             };
 
@@ -194,6 +199,7 @@ const ManageLocations = () => {
                 setNewCity("");
                 setSelectedState("");
                 setNewPickupPoint("");
+                setCurrentBoardingPoint("");
                 setIsPopular(false);
                 setIsAddingCity(false);
                 await fetchData();
@@ -251,7 +257,12 @@ const ManageLocations = () => {
     const openEditCity = (city) => {
         setEditingCity(city);
         setEditCityName(city.cityName);
-        setEditPickupPoint(city.pickupPoint || "");
+        setEditPickupPoint(
+            city.boardingPoints && city.boardingPoints.length > 0
+                ? city.boardingPoints.map((bp) => bp.name).join(", ")
+                : ""
+        );
+        setCurrentEditBoardingPoint("");
         setEditIsPopular(city.isPopular);
         setEditSelectedState(city.stateId.toString());
         setIsEditingCity(true);
@@ -268,7 +279,9 @@ const ManageLocations = () => {
             const cityData = {
                 cityName: editCityName.trim(),
                 stateId: parseInt(editSelectedState),
-                pickupPoint: editPickupPoint.trim(),
+                boarding_points: editPickupPoint.trim()
+                    ? editPickupPoint.split(",").filter((p) => p.trim())
+                    : [],
                 isPopular: editIsPopular,
             };
 
@@ -297,6 +310,7 @@ const ManageLocations = () => {
     const resetEditForm = () => {
         setEditCityName("");
         setEditPickupPoint("");
+        setCurrentEditBoardingPoint("");
         setEditIsPopular(false);
         setEditSelectedState("");
     };
@@ -423,16 +437,143 @@ const ManageLocations = () => {
                                 </div>
                                 <div>
                                     <Label htmlFor="pickupPoint">
-                                        Pickup Point
+                                        Boarding Points
                                     </Label>
-                                    <Input
-                                        id="pickupPoint"
-                                        placeholder="e.g., Railway Station, Bus Stand, Airport"
-                                        value={newPickupPoint}
-                                        onChange={(e) =>
-                                            setNewPickupPoint(e.target.value)
-                                        }
-                                    />
+                                    <div className="mt-1 space-y-2">
+                                        <div className="flex items-center space-x-2">
+                                            <Input
+                                                id="pickupPoint"
+                                                placeholder="Enter boarding point name"
+                                                value={currentBoardingPoint}
+                                                onChange={(e) =>
+                                                    setCurrentBoardingPoint(
+                                                        e.target.value
+                                                    )
+                                                }
+                                                onKeyPress={(e) => {
+                                                    if (
+                                                        e.key === "Enter" &&
+                                                        currentBoardingPoint.trim()
+                                                    ) {
+                                                        e.preventDefault();
+                                                        const currentPoints =
+                                                            newPickupPoint
+                                                                ? newPickupPoint
+                                                                      .split(
+                                                                          ","
+                                                                      )
+                                                                      .filter(
+                                                                          (p) =>
+                                                                              p.trim()
+                                                                      )
+                                                                : [];
+                                                        if (
+                                                            !currentPoints.includes(
+                                                                currentBoardingPoint.trim()
+                                                            )
+                                                        ) {
+                                                            setNewPickupPoint(
+                                                                [
+                                                                    ...currentPoints,
+                                                                    currentBoardingPoint.trim(),
+                                                                ].join(", ")
+                                                            );
+                                                            setCurrentBoardingPoint(
+                                                                ""
+                                                            );
+                                                        }
+                                                    }
+                                                }}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    if (
+                                                        currentBoardingPoint.trim()
+                                                    ) {
+                                                        const currentPoints =
+                                                            newPickupPoint
+                                                                ? newPickupPoint
+                                                                      .split(
+                                                                          ","
+                                                                      )
+                                                                      .filter(
+                                                                          (p) =>
+                                                                              p.trim()
+                                                                      )
+                                                                : [];
+                                                        if (
+                                                            !currentPoints.includes(
+                                                                currentBoardingPoint.trim()
+                                                            )
+                                                        ) {
+                                                            setNewPickupPoint(
+                                                                [
+                                                                    ...currentPoints,
+                                                                    currentBoardingPoint.trim(),
+                                                                ].join(", ")
+                                                            );
+                                                            setCurrentBoardingPoint(
+                                                                ""
+                                                            );
+                                                        }
+                                                    }
+                                                }}
+                                            >
+                                                <Plus className="w-4 h-4" />
+                                            </Button>
+                                        </div>
+                                        {newPickupPoint &&
+                                            newPickupPoint
+                                                .split(",")
+                                                .filter((p) => p.trim())
+                                                .length > 0 && (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {newPickupPoint
+                                                        .split(",")
+                                                        .filter((p) => p.trim())
+                                                        .map((point, index) => (
+                                                            <Badge
+                                                                key={index}
+                                                                variant="secondary"
+                                                                className="flex items-center gap-1"
+                                                            >
+                                                                {point.trim()}
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        const points =
+                                                                            newPickupPoint
+                                                                                .split(
+                                                                                    ","
+                                                                                )
+                                                                                .filter(
+                                                                                    (
+                                                                                        p
+                                                                                    ) =>
+                                                                                        p.trim()
+                                                                                );
+                                                                        points.splice(
+                                                                            index,
+                                                                            1
+                                                                        );
+                                                                        setNewPickupPoint(
+                                                                            points.join(
+                                                                                ", "
+                                                                            )
+                                                                        );
+                                                                    }}
+                                                                    className="ml-1 hover:text-red-500"
+                                                                >
+                                                                    ×
+                                                                </button>
+                                                            </Badge>
+                                                        ))}
+                                                </div>
+                                            )}
+                                    </div>
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <Checkbox
@@ -694,14 +835,27 @@ const ManageLocations = () => {
                                                                                 <Star className="w-3 h-3 text-yellow-500" />
                                                                             )}
                                                                         </span>
-                                                                        {city.pickupPoint && (
-                                                                            <span className="text-xs text-gray-600 mt-1">
-                                                                                📍{" "}
-                                                                                {
-                                                                                    city.pickupPoint
-                                                                                }
-                                                                            </span>
-                                                                        )}
+                                                                        {city.boardingPoints &&
+                                                                            city
+                                                                                .boardingPoints
+                                                                                .length >
+                                                                                0 && (
+                                                                                <div className="text-xs text-gray-600 mt-1">
+                                                                                    📍
+                                                                                    Boarding
+                                                                                    Points:{" "}
+                                                                                    {city.boardingPoints
+                                                                                        .map(
+                                                                                            (
+                                                                                                bp
+                                                                                            ) =>
+                                                                                                bp.name
+                                                                                        )
+                                                                                        .join(
+                                                                                            ", "
+                                                                                        )}
+                                                                                </div>
+                                                                            )}
                                                                         <div className="flex items-center gap-2 mt-1">
                                                                             <Checkbox
                                                                                 checked={
@@ -834,16 +988,136 @@ const ManageLocations = () => {
                         </div>
                         <div>
                             <Label htmlFor="editPickupPoint">
-                                Pickup Point
+                                Boarding Points
                             </Label>
-                            <Input
-                                id="editPickupPoint"
-                                placeholder="e.g., Railway Station, Bus Stand, Airport"
-                                value={editPickupPoint}
-                                onChange={(e) =>
-                                    setEditPickupPoint(e.target.value)
-                                }
-                            />
+                            <div className="mt-1 space-y-2">
+                                <div className="flex items-center space-x-2">
+                                    <Input
+                                        id="editPickupPoint"
+                                        placeholder="Enter boarding point name"
+                                        value={currentEditBoardingPoint}
+                                        onChange={(e) =>
+                                            setCurrentEditBoardingPoint(
+                                                e.target.value
+                                            )
+                                        }
+                                        onKeyPress={(e) => {
+                                            if (
+                                                e.key === "Enter" &&
+                                                currentEditBoardingPoint.trim()
+                                            ) {
+                                                e.preventDefault();
+                                                const currentPoints =
+                                                    editPickupPoint
+                                                        ? editPickupPoint
+                                                              .split(",")
+                                                              .filter((p) =>
+                                                                  p.trim()
+                                                              )
+                                                        : [];
+                                                if (
+                                                    !currentPoints.includes(
+                                                        currentEditBoardingPoint.trim()
+                                                    )
+                                                ) {
+                                                    setEditPickupPoint(
+                                                        [
+                                                            ...currentPoints,
+                                                            currentEditBoardingPoint.trim(),
+                                                        ].join(", ")
+                                                    );
+                                                    setCurrentEditBoardingPoint(
+                                                        ""
+                                                    );
+                                                }
+                                            }
+                                        }}
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            if (
+                                                currentEditBoardingPoint.trim()
+                                            ) {
+                                                const currentPoints =
+                                                    editPickupPoint
+                                                        ? editPickupPoint
+                                                              .split(",")
+                                                              .filter((p) =>
+                                                                  p.trim()
+                                                              )
+                                                        : [];
+                                                if (
+                                                    !currentPoints.includes(
+                                                        currentEditBoardingPoint.trim()
+                                                    )
+                                                ) {
+                                                    setEditPickupPoint(
+                                                        [
+                                                            ...currentPoints,
+                                                            currentEditBoardingPoint.trim(),
+                                                        ].join(", ")
+                                                    );
+                                                    setCurrentEditBoardingPoint(
+                                                        ""
+                                                    );
+                                                }
+                                            }
+                                        }}
+                                    >
+                                        <Plus className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                                {editPickupPoint &&
+                                    editPickupPoint
+                                        .split(",")
+                                        .filter((p) => p.trim()).length > 0 && (
+                                        <div className="flex flex-wrap gap-2">
+                                            {editPickupPoint
+                                                .split(",")
+                                                .filter((p) => p.trim())
+                                                .map((point, index) => (
+                                                    <Badge
+                                                        key={index}
+                                                        variant="secondary"
+                                                        className="flex items-center gap-1"
+                                                    >
+                                                        {point.trim()}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const points =
+                                                                    editPickupPoint
+                                                                        .split(
+                                                                            ","
+                                                                        )
+                                                                        .filter(
+                                                                            (
+                                                                                p
+                                                                            ) =>
+                                                                                p.trim()
+                                                                        );
+                                                                points.splice(
+                                                                    index,
+                                                                    1
+                                                                );
+                                                                setEditPickupPoint(
+                                                                    points.join(
+                                                                        ", "
+                                                                    )
+                                                                );
+                                                            }}
+                                                            className="ml-1 hover:text-red-500"
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </Badge>
+                                                ))}
+                                        </div>
+                                    )}
+                            </div>
                         </div>
                         <div className="flex items-center space-x-2">
                             <Checkbox

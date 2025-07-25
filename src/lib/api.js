@@ -228,6 +228,27 @@ export const apiAdmin = {
             method: "DELETE",
         }),
 
+    // Boarding Points
+    getBoardingPoints: (params = {}) =>
+        apiCall("/api/admin/boarding-points", { params }),
+    getBoardingPointsByCity: (cityId) =>
+        apiCall(`/api/admin/boarding-points/city/${cityId}`),
+    getBoardingPointById: (id) => apiCall(`/api/admin/boarding-points/${id}`),
+    createBoardingPoint: (boardingPointData) =>
+        apiCall("/api/admin/boarding-points", {
+            method: "POST",
+            body: JSON.stringify(boardingPointData),
+        }),
+    updateBoardingPoint: (id, boardingPointData) =>
+        apiCall(`/api/admin/boarding-points/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(boardingPointData),
+        }),
+    deleteBoardingPoint: (id) =>
+        apiCall(`/api/admin/boarding-points/${id}`, {
+            method: "DELETE",
+        }),
+
     // Booking endpoints
     getAllBookings: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
@@ -488,6 +509,27 @@ export const apiVendor = {
         }),
     deletePickupPoint: (id) =>
         apiCall(`/api/vendor/locations/pickup-points/${id}`, {
+            method: "DELETE",
+        }),
+
+    // Boarding Points
+    getBoardingPoints: (params = {}) =>
+        apiCall("/api/vendor/boarding-points", { params }),
+    getBoardingPointsByCity: (cityId) =>
+        apiCall(`/api/vendor/boarding-points/city/${cityId}`),
+    getBoardingPointById: (id) => apiCall(`/api/vendor/boarding-points/${id}`),
+    createBoardingPoint: (boardingPointData) =>
+        apiCall("/api/vendor/boarding-points", {
+            method: "POST",
+            body: JSON.stringify(boardingPointData),
+        }),
+    updateBoardingPoint: (id, boardingPointData) =>
+        apiCall(`/api/vendor/boarding-points/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(boardingPointData),
+        }),
+    deleteBoardingPoint: (id) =>
+        apiCall(`/api/vendor/boarding-points/${id}`, {
             method: "DELETE",
         }),
 
