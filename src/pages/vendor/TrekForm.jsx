@@ -164,6 +164,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [backendErrors, setBackendErrors] = useState({});
     const [isDataLoaded, setIsDataLoaded] = useState(false);
     const [activeAccordion, setActiveAccordion] = useState(["basic-info"]);
+    const [accordionType, setAccordionType] = useState("multiple");
     const [showCalendarView, setShowCalendarView] = useState(false);
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [destinationSuggestions, setDestinationSuggestions] = useState([]);
@@ -2261,7 +2262,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         )
             completedFields++;
 
-        return Math.round((completedFields / totalFields) * 100);
+        const progress = Math.round((completedFields / totalFields) * 100);
+
+        // Return both progress percentage and status
+        return {
+            percentage: progress,
+            status:
+                progress === 100
+                    ? "Completed"
+                    : progress > 50
+                    ? "In Progress"
+                    : "Incomplete",
+        };
     };
 
     const expandAllAccordions = () => {
@@ -2303,6 +2315,231 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             return: returnStages.length,
             total: formData.trekStages.length,
         };
+    };
+
+    // Helper functions to calculate section completion status
+    const getBasicInfoStatus = () => {
+        const fields = [
+            formData.title?.trim(),
+            formData.destination_id,
+            formData.selectedCities?.length > 0,
+            formData.media?.length > 0,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 4,
+            percentage: Math.round((completed / 4) * 100),
+            status:
+                completed === 4
+                    ? "Completed"
+                    : completed > 2
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getClassificationStatus = () => {
+        const fields = [
+            formData.trek_type,
+            formData.difficulty,
+            formData.max_participants > 0,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 3,
+            percentage: Math.round((completed / 3) * 100),
+            status:
+                completed === 3
+                    ? "Completed"
+                    : completed > 1
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getDatesPricingStatus = () => {
+        const fields = [
+            formData.duration_days > 0,
+            formData.base_price > 0,
+            formData.selectedServiceDays?.length > 0,
+            formData.cancellation_policy_id,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 4,
+            percentage: Math.round((completed / 4) * 100),
+            status:
+                completed === 4
+                    ? "Completed"
+                    : completed > 2
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getStagesStatus = () => {
+        const fields = [
+            formData.maxStages > 0,
+            formData.trekStages?.length > 0,
+            formData.trekStages?.some(
+                (stage) => stage.time && stage.destination
+            ),
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 3,
+            percentage: Math.round((completed / 3) * 100),
+            status:
+                completed === 3
+                    ? "Completed"
+                    : completed > 1
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getItineraryStatus = () => {
+        const fields = [
+            formData.itineraryDays?.length > 0,
+            formData.itineraryDays?.some((day) =>
+                day.activities?.some((activity) => activity.trim())
+            ),
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100),
+            status:
+                completed === 2
+                    ? "Completed"
+                    : completed > 0
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getLogisticsStatus = () => {
+        const fields = [
+            formData.accommodations?.length > 0,
+            formData.accommodations?.some((acc) => acc.type && acc.description),
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100),
+            status:
+                completed === 2
+                    ? "Completed"
+                    : completed > 0
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getInclusionsStatus = () => {
+        const fields = [
+            formData.inclusions?.length > 0,
+            formData.exclusions?.length > 0,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100),
+            status:
+                completed === 2
+                    ? "Completed"
+                    : completed > 0
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getActivitiesStatus = () => {
+        const fields = [formData.activities?.length > 0];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 1,
+            percentage: Math.round((completed / 1) * 100),
+            status: completed === 1 ? "Completed" : "Incomplete",
+        };
+    };
+
+    const getMediaStatus = () => {
+        const fields = [formData.coverImage, formData.media?.length > 0];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100),
+            status:
+                completed === 2
+                    ? "Completed"
+                    : completed > 0
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getPoliciesStatus = () => {
+        const fields = [
+            formData.cancellation_policy_id,
+            formData.otherPolicies?.length > 0,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100),
+            status:
+                completed === 2
+                    ? "Completed"
+                    : completed > 0
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getReviewStatus = () => {
+        const fields = [
+            formData.title?.trim(),
+            formData.destination_id,
+            formData.trek_type,
+            formData.difficulty,
+            formData.duration_days > 0,
+            formData.base_price > 0,
+            formData.coverImage,
+        ];
+        const completed = fields.filter(Boolean).length;
+        return {
+            completed,
+            total: 7,
+            percentage: Math.round((completed / 7) * 100),
+            status:
+                completed === 7
+                    ? "Completed"
+                    : completed > 4
+                    ? "In Progress"
+                    : "Incomplete",
+        };
+    };
+
+    const getStatusBadge = (status) => {
+        const colors = {
+            Completed: "bg-green-100 text-green-800",
+            "In Progress": "bg-yellow-100 text-yellow-800",
+            Incomplete: "bg-red-100 text-red-800",
+        };
+        return `text-xs font-medium px-2 py-1 rounded-full ${
+            colors[status] || colors["Incomplete"]
+        }`;
     };
 
     // Add this useEffect after formData and cities are loaded
@@ -2473,22 +2710,31 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 1. Basic Info */}
                     <Card>
                         <AccordionItem value="basic-info" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <MapPin className="w-5 h-5 text-blue-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Basic Info
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Essential trek information and cover
-                                            image
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <MapPin className="w-5 h-5 text-blue-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Basic Info
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Essential trek information and
+                                                cover image
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getBasicInfoStatus().status
+                                        )}
+                                    >
+                                        {getBasicInfoStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
-                                <div className="space-y-4">
+                            <AccordionContent className="px-6 pb-6 pt-2">
+                                <div className="space-y-6">
                                     <div>
                                         <Label htmlFor="name">
                                             Trek Name *
@@ -3209,20 +3455,29 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             value="dates-pricing"
                             className="border-0"
                         >
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <DollarSign className="w-5 h-5 text-orange-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Dates & Pricing
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Schedule and cost information
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <DollarSign className="w-5 h-5 text-orange-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Dates & Pricing
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Schedule and cost information
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getDatesPricingStatus().status
+                                        )}
+                                    >
+                                        {getDatesPricingStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-6">
                                     {/* Trek Duration Section */}
                                     <div>
@@ -4232,21 +4487,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             value="classification"
                             className="border-0"
                         >
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Mountain className="w-5 h-5 text-green-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Trek Classification
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Type, difficulty, duration and group
-                                            details
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Mountain className="w-5 h-5 text-green-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Trek Classification
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Type, difficulty, duration and
+                                                group details
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getClassificationStatus().status
+                                        )}
+                                    >
+                                        {getClassificationStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-6">
                                     {/* Trek Type */}
                                     <div>
@@ -4389,21 +4653,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 4. Trek Stages & Route */}
                     <Card>
                         <AccordionItem value="stages" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Route className="w-5 h-5 text-purple-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Trek Stages & Route
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Transportation stages and route
-                                            planning
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Route className="w-5 h-5 text-purple-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Trek Stages & Route
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Transportation stages and route
+                                                planning
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getStagesStatus().status
+                                        )}
+                                    >
+                                        {getStagesStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-8">
                                     {/* Number of Stages */}
                                     <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-xl border border-purple-200">
@@ -5086,21 +5359,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 5. Day-wise Itinerary */}
                     <Card>
                         <AccordionItem value="itinerary" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Clock className="w-5 h-5 text-indigo-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Day-wise Itinerary
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Detailed daily activities (max 5
-                                            points per day)
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Clock className="w-5 h-5 text-indigo-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Day-wise Itinerary
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Detailed daily activities (max 5
+                                                points per day)
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getItineraryStatus().status
+                                        )}
+                                    >
+                                        {getItineraryStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-6">
                                     <Alert className="border-indigo-200 bg-indigo-50">
                                         <Clock className="h-4 w-4" />
@@ -5230,20 +5512,29 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 6. Stays & Accommodations */}
                     <Card>
                         <AccordionItem value="logistics" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Bed className="w-5 h-5 text-teal-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Stays & Accommodations
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Night-wise accommodation details
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Bed className="w-5 h-5 text-teal-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Stays & Accommodations
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Night-wise accommodation details
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getLogisticsStatus().status
+                                        )}
+                                    >
+                                        {getLogisticsStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-8">
                                     <Alert className="border-teal-200 bg-teal-50">
                                         <Bed className="h-4 w-4" />
@@ -5413,21 +5704,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 7. Inclusions & Exclusions */}
                     <Card>
                         <AccordionItem value="inclusions" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Users className="w-5 h-5 text-cyan-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Inclusions & Exclusions
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            What's included and excluded in the
-                                            package
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Users className="w-5 h-5 text-cyan-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Inclusions & Exclusions
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                What's included and excluded in
+                                                the package
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getInclusionsStatus().status
+                                        )}
+                                    >
+                                        {getInclusionsStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div
                                     className="space-y-8"
                                     data-field="inclusions"
@@ -5672,21 +5972,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 8. Activities Offered */}
                     <Card>
                         <AccordionItem value="activities" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Activity className="w-5 h-5 text-emerald-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Activities Offered
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Adventure activities and experiences
-                                            available
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Activity className="w-5 h-5 text-emerald-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Activities Offered
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Adventure activities and
+                                                experiences available
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getActivitiesStatus().status
+                                        )}
+                                    >
+                                        {getActivitiesStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <ActivitySelector
                                     selectedActivities={
                                         formData.activities || []
@@ -5705,21 +6014,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 9. Media & Visuals */}
                     <Card>
                         <AccordionItem value="media" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Camera className="w-5 h-5 text-pink-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Media & Visuals
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Photos and videos (Premium feature
-                                            for videos)
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Camera className="w-5 h-5 text-pink-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Media & Visuals
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Photos and videos (Premium
+                                                feature for videos)
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getMediaStatus().status
+                                        )}
+                                    >
+                                        {getMediaStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-8">
                                     <Alert className="border-amber-200 bg-amber-50">
                                         <AlertCircle className="h-4 w-4" />
@@ -5896,21 +6214,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 10. Trek Policies */}
                     <Card>
                         <AccordionItem value="policies" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Shield className="w-5 h-5 text-red-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Trek Policies
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Rules, safety protocols and
-                                            cancellation policy
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Shield className="w-5 h-5 text-red-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Trek Policies
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Rules, safety protocols and
+                                                cancellation policy
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getPoliciesStatus().status
+                                        )}
+                                    >
+                                        {getPoliciesStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-6">
                                     {/* Cancellation Policy Selection */}
                                     <div>
@@ -6111,20 +6438,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     {/* 11. Review & Publish */}
                     <Card>
                         <AccordionItem value="review" className="border-0">
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4">
-                                <div className="flex items-center space-x-3 text-left">
-                                    <Eye className="w-5 h-5 text-gray-600" />
-                                    <div>
-                                        <div className="font-semibold">
-                                            Review & Publish
-                                        </div>
-                                        <div className="text-sm font-normal text-gray-500">
-                                            Final review and publishing options
+                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex items-center space-x-3 text-left">
+                                        <Eye className="w-5 h-5 text-gray-600" />
+                                        <div>
+                                            <div className="font-semibold">
+                                                Review & Publish
+                                            </div>
+                                            <div className="text-sm font-normal text-gray-500">
+                                                Final review and publishing
+                                                options
+                                            </div>
                                         </div>
                                     </div>
+                                    <span
+                                        className={getStatusBadge(
+                                            getReviewStatus().status
+                                        )}
+                                    >
+                                        {getReviewStatus().status}
+                                    </span>
                                 </div>
                             </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6">
+                            <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-8">
                                     <Alert className="border-blue-200 bg-blue-50">
                                         <Eye className="h-4 w-4" />
@@ -6152,16 +6489,37 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         Overall Progress
                                                     </span>
                                                     <span className="text-sm font-bold text-blue-600">
-                                                        {formProgress}%
+                                                        {
+                                                            formProgress.percentage
+                                                        }
+                                                        %
                                                     </span>
                                                 </div>
                                                 <div className="w-full bg-gray-200 rounded-full h-2">
                                                     <div
                                                         className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                                                         style={{
-                                                            width: `${formProgress}%`,
+                                                            width: `${formProgress.percentage}%`,
                                                         }}
                                                     ></div>
+                                                </div>
+                                                <div className="flex items-center justify-between mt-2">
+                                                    <span className="text-xs text-gray-500">
+                                                        Status:
+                                                    </span>
+                                                    <span
+                                                        className={`text-xs font-medium px-2 py-1 rounded-full ${
+                                                            formProgress.status ===
+                                                            "Completed"
+                                                                ? "bg-green-100 text-green-800"
+                                                                : formProgress.status ===
+                                                                  "In Progress"
+                                                                ? "bg-yellow-100 text-yellow-800"
+                                                                : "bg-red-100 text-red-800"
+                                                        }`}
+                                                    >
+                                                        {formProgress.status}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </CardContent>

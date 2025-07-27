@@ -4,7 +4,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Trash2 } from "lucide-react";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 
 const DynamicItinerary = ({ duration, itinerary, onChange }) => {
     const [days, setDays] = useState(0);
@@ -78,133 +77,102 @@ const DynamicItinerary = ({ duration, itinerary, onChange }) => {
     };
 
     if (days === 0) {
-        return /*#__PURE__*/ _jsx("div", {
-            className: "text-center py-8 text-gray-500",
-            children:
-                "Please set the trek duration first to configure the itinerary.",
-        });
+        return (
+            <div className="text-center py-8 text-gray-500">
+                Please set the trek duration first to configure the itinerary.
+            </div>
+        );
     }
 
-    return /*#__PURE__*/ _jsx("div", {
-        className: "space-y-6",
-        children: itinerary.map((day, dayIndex) => {
-            // Add defensive programming and debugging
-            console.log(`Processing day ${dayIndex + 1}:`, day);
-            console.log(`Activities for day ${dayIndex + 1}:`, day.activities);
+    return (
+        <div className="space-y-6">
+            {itinerary.map((day, dayIndex) => {
+                // Add defensive programming and debugging
+                console.log(`Processing day ${dayIndex + 1}:`, day);
+                console.log(
+                    `Activities for day ${dayIndex + 1}:`,
+                    day.activities
+                );
 
-            // Ensure activities is always an array
-            const activities = Array.isArray(day.activities)
-                ? day.activities
-                : [];
+                // Ensure activities is always an array
+                const activities = Array.isArray(day.activities)
+                    ? day.activities
+                    : [];
 
-            return /*#__PURE__*/ _jsxs(
-                Card,
-                {
-                    className: "border-l-4 border-l-blue-500",
-                    children: [
-                        /*#__PURE__*/ _jsx(CardHeader, {
-                            children: /*#__PURE__*/ _jsxs(CardTitle, {
-                                className: "text-lg",
-                                children: ["Day ", day.day || dayIndex + 1],
-                            }),
-                        }),
-                        /*#__PURE__*/ _jsxs(CardContent, {
-                            className: "space-y-4",
-                            children: [
-                                activities.map((activity, activityIndex) =>
-                                    /*#__PURE__*/ _jsxs(
-                                        "div",
-                                        {
-                                            className: "flex gap-2 items-end",
-                                            children: [
-                                                /*#__PURE__*/ _jsxs("div", {
-                                                    className: "flex-1",
-                                                    children: [
-                                                        /*#__PURE__*/ _jsxs(
-                                                            Label,
-                                                            {
-                                                                htmlFor: `activity-${
-                                                                    day.day ||
-                                                                    dayIndex + 1
-                                                                }-${activityIndex}`,
-                                                                children: [
-                                                                    "Activity ",
-                                                                    activityIndex +
-                                                                        1,
-                                                                ],
-                                                            }
-                                                        ),
-                                                        /*#__PURE__*/ _jsx(
-                                                            Textarea,
-                                                            {
-                                                                id: `activity-${
-                                                                    day.day ||
-                                                                    dayIndex + 1
-                                                                }-${activityIndex}`,
-                                                                placeholder:
-                                                                    "Describe the activity for this day",
-                                                                value:
-                                                                    activity.activity ||
-                                                                    "",
-                                                                onChange: (e) =>
-                                                                    updateActivity(
-                                                                        dayIndex,
-                                                                        activityIndex,
-                                                                        e.target
-                                                                            .value
-                                                                    ),
-                                                                rows: 2,
-                                                            }
-                                                        ),
-                                                    ],
-                                                }),
-                                                /*#__PURE__*/ _jsx(Button, {
-                                                    type: "button",
-                                                    variant: "outline",
-                                                    size: "icon",
-                                                    onClick: () =>
-                                                        removeActivity(
-                                                            dayIndex,
-                                                            activityIndex
-                                                        ),
-                                                    disabled:
-                                                        activities.length === 1,
-                                                    children:
-                                                        /*#__PURE__*/ _jsx(
-                                                            Trash2,
-                                                            {
-                                                                className:
-                                                                    "h-4 w-4",
-                                                            }
-                                                        ),
-                                                }),
-                                            ],
-                                        },
+                return (
+                    <Card
+                        key={day.day || dayIndex + 1}
+                        className="border-l-4 border-l-blue-500"
+                    >
+                        <CardHeader>
+                            <CardTitle className="text-lg">
+                                Day {day.day || dayIndex + 1}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {activities.map((activity, activityIndex) => (
+                                <div
+                                    key={
                                         activity.id ||
-                                            `activity-${dayIndex}-${activityIndex}`
-                                    )
-                                ),
-                                /*#__PURE__*/ _jsxs(Button, {
-                                    type: "button",
-                                    variant: "outline",
-                                    onClick: () => addActivity(dayIndex),
-                                    className: "w-full",
-                                    children: [
-                                        /*#__PURE__*/ _jsx(Plus, {
-                                            className: "h-4 w-4 mr-2",
-                                        }),
-                                        "Add Activity for Day ",
-                                        day.day || dayIndex + 1,
-                                    ],
-                                }),
-                            ],
-                        }),
-                    ],
-                },
-                day.day || dayIndex + 1
-            );
-        }),
-    });
+                                        `activity-${dayIndex}-${activityIndex}`
+                                    }
+                                    className="flex gap-2 items-end"
+                                >
+                                    <div className="flex-1">
+                                        <Label
+                                            htmlFor={`activity-${
+                                                day.day || dayIndex + 1
+                                            }-${activityIndex}`}
+                                        >
+                                            Activity {activityIndex + 1}
+                                        </Label>
+                                        <Textarea
+                                            id={`activity-${
+                                                day.day || dayIndex + 1
+                                            }-${activityIndex}`}
+                                            placeholder="Describe the activity for this day"
+                                            value={activity.activity || ""}
+                                            onChange={(e) =>
+                                                updateActivity(
+                                                    dayIndex,
+                                                    activityIndex,
+                                                    e.target.value
+                                                )
+                                            }
+                                            rows={2}
+                                        />
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={() =>
+                                            removeActivity(
+                                                dayIndex,
+                                                activityIndex
+                                            )
+                                        }
+                                        disabled={activities.length === 1}
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            ))}
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => addActivity(dayIndex)}
+                                className="w-full"
+                            >
+                                <Plus className="h-4 w-4 mr-2" />
+                                Add Activity for Day {day.day || dayIndex + 1}
+                            </Button>
+                        </CardContent>
+                    </Card>
+                );
+            })}
+        </div>
+    );
 };
 
 export default DynamicItinerary;

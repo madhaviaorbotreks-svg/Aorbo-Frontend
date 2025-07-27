@@ -205,7 +205,7 @@ const Treks = () => {
                 <h1 className="text-2xl font-bold mb-4 md:mb-0">
                     Trek Management
                 </h1>
-                <Link to="/vendor/treks/create">
+                <Link to="/vendor/create-trek">
                     <Button className="flex items-center">
                         <Plus className="h-4 w-4 mr-2" />
                         Add New Trek
@@ -290,7 +290,7 @@ const Treks = () => {
                                 : "No treks match your search criteria."}
                         </div>
                         {treks.length === 0 && (
-                            <Link to="/vendor/treks/create">
+                            <Link to="/vendor/create-trek">
                                 <Button>
                                     <Plus className="h-4 w-4 mr-2" />
                                     Create Your First Trek
@@ -309,9 +309,7 @@ const Treks = () => {
                                     trek={trek}
                                     getTrekImage={getTrekImage}
                                     onEdit={(trek) =>
-                                        navigate(
-                                            `/vendor/treks/edit/${trek.id}`
-                                        )
+                                        navigate(`/vendor/edit-trek/${trek.id}`)
                                     }
                                     onView={viewTrekDetails}
                                     onDelete={(trek) => {
@@ -327,7 +325,7 @@ const Treks = () => {
                             treks={filteredTreks}
                             loading={loading}
                             onEdit={(trek) =>
-                                navigate(`/vendor/treks/edit/${trek.id}`)
+                                navigate(`/vendor/edit-trek/${trek.id}`)
                             }
                             onView={viewTrekDetails}
                             onDelete={(trek) => {

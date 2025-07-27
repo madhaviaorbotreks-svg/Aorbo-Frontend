@@ -29,12 +29,13 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+
 const AdminLayout = () => {
     const { user, logout } = useAuth();
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [expandedMenus, setExpandedMenus] = useState([]);
     const location = useLocation();
+
     const toggleMenu = (menuId) => {
         setExpandedMenus((prev) =>
             prev.includes(menuId)
@@ -42,6 +43,7 @@ const AdminLayout = () => {
                 : [...prev, menuId]
         );
     };
+
     const menuItems = [
         {
             id: "dashboard",
@@ -100,7 +102,7 @@ const AdminLayout = () => {
         },
         {
             id: "treks",
-            title: "Trek Control Panel",
+            title: "Trek Management",
             icon: Map,
             path: "/admin/treks",
             subItems: [
@@ -109,11 +111,11 @@ const AdminLayout = () => {
                     path: "/admin/treks",
                 },
                 {
-                    title: "Trek Categories",
+                    title: "Categories",
                     path: "/admin/treks/categories",
                 },
                 {
-                    title: "Safety Rules",
+                    title: "Safety Guidelines",
                     path: "/admin/treks/safety",
                 },
                 {
@@ -123,28 +125,8 @@ const AdminLayout = () => {
             ],
         },
         {
-            id: "activities",
-            title: "Activities Management",
-            icon: Activity,
-            path: "/admin/activities",
-            subItems: [],
-        },
-
-        {
-            id: "cancellation-policies",
-            title: "Cancellation Policies",
-            icon: FileX,
-            path: "/admin/cancellation-policies",
-            subItems: [
-                {
-                    title: "All Policies",
-                    path: "/admin/cancellation-policies",
-                },
-            ],
-        },
-        {
             id: "bookings",
-            title: "Booking & Payment",
+            title: "Booking Management",
             icon: Calendar,
             path: "/admin/bookings",
             subItems: [
@@ -153,59 +135,63 @@ const AdminLayout = () => {
                     path: "/admin/bookings",
                 },
                 {
-                    title: "Cancellations & Refunds",
+                    title: "Cancellations",
                     path: "/admin/bookings/cancellations",
                 },
                 {
-                    title: "Payment Gateway Logs",
+                    title: "Payment Logs",
                     path: "/admin/bookings/payment-logs",
                 },
                 {
-                    title: "Manual Adjustments",
+                    title: "Adjustments",
                     path: "/admin/bookings/adjustments",
                 },
                 {
-                    title: "Reconciliation Reports",
+                    title: "Reconciliation",
                     path: "/admin/bookings/reconciliation",
                 },
             ],
         },
         {
             id: "coupons",
-            title: "Coupons & Campaigns",
+            title: "Coupon Management",
             icon: Percent,
             path: "/admin/coupons",
             subItems: [
                 {
-                    title: "Manage Coupons",
+                    title: "All Coupons",
                     path: "/admin/coupons",
                 },
                 {
-                    title: "Usage Tracking",
+                    title: "Tracking",
                     path: "/admin/coupons/tracking",
                 },
                 {
-                    title: "Assign to Vendors",
+                    title: "Assign Coupons",
                     path: "/admin/coupons/assign",
                 },
                 {
-                    title: "Campaign Management",
+                    title: "Campaigns",
                     path: "/admin/coupons/campaigns",
                 },
             ],
         },
         {
             id: "communications",
-            title: "Communication & Notifications",
+            title: "Communications",
             icon: MessageSquare,
             path: "/admin/communications",
             subItems: [
                 {
-                    title: "SMS/WhatsApp Templates",
+                    title: "Overview",
+                    path: "/admin/communications",
+                },
+                {
+                    title: "Templates",
                     path: "/admin/communications/templates",
                 },
                 {
-                    title: "Email Templates",
+                    title: "Email Campaigns",
                     path: "/admin/communications/email",
                 },
                 {
@@ -213,23 +199,27 @@ const AdminLayout = () => {
                     path: "/admin/communications/push",
                 },
                 {
-                    title: "Scheduled Notifications",
+                    title: "Scheduled Messages",
                     path: "/admin/communications/scheduled",
                 },
                 {
-                    title: "System Alerts",
+                    title: "Alerts",
                     path: "/admin/communications/alerts",
                 },
             ],
         },
         {
             id: "support",
-            title: "Support & Tickets",
+            title: "Support",
             icon: Headphones,
             path: "/admin/support",
             subItems: [
                 {
-                    title: "User Complaints",
+                    title: "Overview",
+                    path: "/admin/support",
+                },
+                {
+                    title: "Complaints",
                     path: "/admin/support/complaints",
                 },
                 {
@@ -237,11 +227,11 @@ const AdminLayout = () => {
                     path: "/admin/support/vendor-issues",
                 },
                 {
-                    title: "Refund Escalations",
+                    title: "Refunds",
                     path: "/admin/support/refunds",
                 },
                 {
-                    title: "Team Routing",
+                    title: "Routing",
                     path: "/admin/support/routing",
                 },
             ],
@@ -253,61 +243,79 @@ const AdminLayout = () => {
             path: "/admin/locations",
             subItems: [
                 {
-                    title: "All Locations",
+                    title: "Overview",
                     path: "/admin/locations",
+                },
+                {
+                    title: "Cities",
+                    path: "/admin/locations/cities",
+                },
+                {
+                    title: "States",
+                    path: "/admin/locations/states",
+                },
+                {
+                    title: "Mapping",
+                    path: "/admin/locations/mapping",
+                },
+                {
+                    title: "Pickup Points",
+                    path: "/admin/locations/pickup",
+                },
+                {
+                    title: "Weather",
+                    path: "/admin/locations/weather",
                 },
             ],
         },
         {
             id: "destinations",
-            title: "Destination Management",
+            title: "Destinations",
             icon: Map,
             path: "/admin/destinations",
-            subItems: [
-                {
-                    title: "All Destinations",
-                    path: "/admin/destinations",
-                },
-                {
-                    title: "Popular Destinations",
-                    path: "/admin/destinations?filter=popular",
-                },
-                {
-                    title: "Active Destinations",
-                    path: "/admin/destinations?filter=active",
-                },
-            ],
+            subItems: [],
+        },
+        {
+            id: "activities",
+            title: "Activities",
+            icon: Activity,
+            path: "/admin/activities",
+            subItems: [],
+        },
+        {
+            id: "cancellation-policies",
+            title: "Cancellation Policies",
+            icon: FileX,
+            path: "/admin/cancellation-policies",
+            subItems: [],
         },
         {
             id: "finance",
-            title: "Finance & Reports",
+            title: "Finance",
             icon: CreditCard,
             path: "/admin/finance",
             subItems: [
                 {
-                    title: "Sales Reports",
+                    title: "Overview",
+                    path: "/admin/finance",
+                },
+                {
+                    title: "Sales",
                     path: "/admin/finance/sales",
                 },
                 {
-                    title: "Vendor Settlements",
+                    title: "Settlements",
                     path: "/admin/finance/settlements",
                 },
                 {
-                    title: "Tax Reports",
+                    title: "Tax",
                     path: "/admin/finance/tax",
                 },
                 {
-                    title: "Manual Payment Logs",
+                    title: "Manual Payments",
                     path: "/admin/finance/manual-payments",
                 },
             ],
-        },
-        {
-            id: "withdrawals",
-            title: "Withdrawals",
-            icon: Wallet,
-            path: "/admin/withdrawals",
-            subItems: [],
         },
         {
             id: "roles",
@@ -316,20 +324,56 @@ const AdminLayout = () => {
             path: "/admin/roles",
             subItems: [
                 {
+                    title: "Overview",
+                    path: "/admin/roles",
+                },
+                {
                     title: "Admin Roles",
                     path: "/admin/roles/admin",
                 },
                 {
-                    title: "Permission Settings",
+                    title: "Permissions",
                     path: "/admin/roles/permissions",
                 },
                 {
-                    title: "Activity Log",
+                    title: "Activity Logs",
                     path: "/admin/roles/activity",
                 },
                 {
-                    title: "Two-Step Auth",
+                    title: "2FA Settings",
                     path: "/admin/roles/2fa",
+                },
+            ],
+        },
+        {
+            id: "system",
+            title: "System",
+            icon: Server,
+            path: "/admin/system",
+            subItems: [
+                {
+                    title: "Overview",
+                    path: "/admin/system",
+                },
+                {
+                    title: "API Keys",
+                    path: "/admin/system/api-keys",
+                },
+                {
+                    title: "Version Info",
+                    path: "/admin/system/version",
+                },
+                {
+                    title: "Maintenance",
+                    path: "/admin/system/maintenance",
+                },
+                {
+                    title: "Policies",
+                    path: "/admin/system/policies",
+                },
+                {
+                    title: "Health",
+                    path: "/admin/system/health",
                 },
             ],
         },
@@ -341,32 +385,11 @@ const AdminLayout = () => {
             subItems: [],
         },
         {
-            id: "system",
-            title: "App & System Settings",
-            icon: Server,
-            path: "/admin/system",
-            subItems: [
-                {
-                    title: "API Key Management",
-                    path: "/admin/system/api-keys",
-                },
-                {
-                    title: "Version Control",
-                    path: "/admin/system/version",
-                },
-                {
-                    title: "Maintenance Mode",
-                    path: "/admin/system/maintenance",
-                },
-                {
-                    title: "Legal Policies",
-                    path: "/admin/system/policies",
-                },
-                {
-                    title: "Server Health",
-                    path: "/admin/system/health",
-                },
-            ],
+            id: "withdrawals",
+            title: "Withdrawals",
+            icon: Wallet,
+            path: "/admin/withdrawals",
+            subItems: [],
         },
         {
             id: "settings",
@@ -376,263 +399,141 @@ const AdminLayout = () => {
             subItems: [],
         },
     ];
+
     const isMenuActive = (item) => {
-        if (item.subItems && item.subItems.length > 0) {
-            return item.subItems.some(
-                (subItem) => location.pathname === subItem.path
-            );
-        }
-        return location.pathname === item.path;
+        return (
+            location.pathname === item.path ||
+            location.pathname.startsWith(`${item.path}/`)
+        );
     };
+
     const isSubItemActive = (path) => {
         return location.pathname === path;
     };
-    return /*#__PURE__*/ _jsxs("div", {
-        className: "flex min-h-screen",
-        children: [
-            /*#__PURE__*/ _jsx("div", {
-                className: "fixed inset-0 z-20 bg-black/50 lg:hidden",
-                onClick: () => setSidebarOpen(false),
-                style: {
+
+    return (
+        <div className="flex min-h-screen">
+            <div
+                className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+                onClick={() => setSidebarOpen(false)}
+                style={{
                     display: sidebarOpen ? "block" : "none",
-                },
-            }),
-            /*#__PURE__*/ _jsxs("aside", {
-                className: `fixed inset-y-0 left-0 z-30 w-64 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
+                }}
+            />
+            <aside
+                className={`fixed inset-y-0 left-0 z-30 w-64 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
                     sidebarOpen ? "translate-x-0" : "-translate-x-full"
-                }`,
-                children: [
-                    /*#__PURE__*/ _jsx("div", {
-                        className:
-                            "flex h-16 items-center justify-center px-4 bg-gray-800",
-                        children: /*#__PURE__*/ _jsxs(Link, {
-                            to: "/admin",
-                            className: "flex items-center gap-2",
-                            children: [
-                                /*#__PURE__*/ _jsx("div", {
-                                    className:
-                                        "w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center",
-                                    children: /*#__PURE__*/ _jsx("span", {
-                                        className:
-                                            "text-black font-bold text-lg",
-                                        children: "A",
-                                    }),
-                                }),
-                                /*#__PURE__*/ _jsx("span", {
-                                    className: "text-xl font-bold",
-                                    children: "Aorbo Admin",
-                                }),
-                            ],
-                        }),
-                    }),
-                    /*#__PURE__*/ _jsxs("nav", {
-                        className:
-                            "mt-5 px-2 h-[calc(100vh-5rem)] overflow-y-auto",
-                        children: [
-                            menuItems.map((item) =>
-                                /*#__PURE__*/ _jsx(
-                                    "div",
-                                    {
-                                        className: "mb-1",
-                                        children:
-                                            item.subItems &&
-                                            item.subItems.length > 0
-                                                ? /*#__PURE__*/ _jsxs(
-                                                      Collapsible,
-                                                      {
-                                                          open: expandedMenus.includes(
-                                                              item.id
-                                                          ),
-                                                          onOpenChange: () =>
-                                                              toggleMenu(
-                                                                  item.id
-                                                              ),
-                                                          children: [
-                                                              /*#__PURE__*/ _jsxs(
-                                                                  CollapsibleTrigger,
-                                                                  {
-                                                                      className: `w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                                                          isMenuActive(
-                                                                              item
-                                                                          )
-                                                                              ? "bg-white bg-opacity-10"
-                                                                              : ""
-                                                                      }`,
-                                                                      children:
-                                                                          [
-                                                                              /*#__PURE__*/ _jsxs(
-                                                                                  "div",
-                                                                                  {
-                                                                                      className:
-                                                                                          "flex items-center",
-                                                                                      children:
-                                                                                          [
-                                                                                              /*#__PURE__*/ _jsx(
-                                                                                                  item.icon,
-                                                                                                  {
-                                                                                                      className:
-                                                                                                          "mr-3 h-5 w-5",
-                                                                                                  }
-                                                                                              ),
-                                                                                              /*#__PURE__*/ _jsx(
-                                                                                                  "span",
-                                                                                                  {
-                                                                                                      children:
-                                                                                                          item.title,
-                                                                                                  }
-                                                                                              ),
-                                                                                          ],
-                                                                                  }
-                                                                              ),
-                                                                              expandedMenus.includes(
-                                                                                  item.id
-                                                                              )
-                                                                                  ? /*#__PURE__*/ _jsx(
-                                                                                        ChevronDown,
-                                                                                        {
-                                                                                            className:
-                                                                                                "h-4 w-4",
-                                                                                        }
-                                                                                    )
-                                                                                  : /*#__PURE__*/ _jsx(
-                                                                                        ChevronRight,
-                                                                                        {
-                                                                                            className:
-                                                                                                "h-4 w-4",
-                                                                                        }
-                                                                                    ),
-                                                                          ],
-                                                                  }
-                                                              ),
-                                                              /*#__PURE__*/ _jsx(
-                                                                  CollapsibleContent,
-                                                                  {
-                                                                      className:
-                                                                          "ml-4 mt-1",
-                                                                      children:
-                                                                          item.subItems.map(
-                                                                              (
-                                                                                  subItem
-                                                                              ) =>
-                                                                                  /*#__PURE__*/ _jsx(
-                                                                                      Link,
-                                                                                      {
-                                                                                          to: subItem.path,
-                                                                                          className: `block px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                                                                              isSubItemActive(
-                                                                                                  subItem.path
-                                                                                              )
-                                                                                                  ? "bg-white bg-opacity-10 text-white"
-                                                                                                  : ""
-                                                                                          }`,
-                                                                                          children:
-                                                                                              subItem.title,
-                                                                                      },
-                                                                                      subItem.path
-                                                                                  )
-                                                                          ),
-                                                                  }
-                                                              ),
-                                                          ],
-                                                      }
-                                                  )
-                                                : /*#__PURE__*/ _jsxs(Link, {
-                                                      to: item.path,
-                                                      className: `group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                                          isMenuActive(item)
-                                                              ? "bg-white bg-opacity-10"
-                                                              : ""
-                                                      }`,
-                                                      children: [
-                                                          /*#__PURE__*/ _jsx(
-                                                              item.icon,
-                                                              {
-                                                                  className:
-                                                                      "mr-3 h-5 w-5",
-                                                              }
-                                                          ),
-                                                          /*#__PURE__*/ _jsx(
-                                                              "span",
-                                                              {
-                                                                  children:
-                                                                      item.title,
-                                                              }
-                                                          ),
-                                                      ],
-                                                  }),
-                                    },
-                                    item.id
-                                )
-                            ),
-                            /*#__PURE__*/ _jsxs("button", {
-                                onClick: logout,
-                                className:
-                                    "w-full mt-4 group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all",
-                                children: [
-                                    /*#__PURE__*/ _jsx(LogOut, {
-                                        className: "mr-3 h-5 w-5",
-                                    }),
-                                    /*#__PURE__*/ _jsx("span", {
-                                        children: "Logout",
-                                    }),
-                                ],
-                            }),
-                        ],
-                    }),
-                ],
-            }),
-            /*#__PURE__*/ _jsxs("div", {
-                className: "flex-1",
-                children: [
-                    /*#__PURE__*/ _jsxs("header", {
-                        className:
-                            "bg-white border-b h-16 flex items-center justify-between px-4 lg:px-8",
-                        children: [
-                            /*#__PURE__*/ _jsx("button", {
-                                onClick: () => setSidebarOpen(true),
-                                className:
-                                    "block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100",
-                                children: /*#__PURE__*/ _jsx(Menu, {
-                                    className: "h-6 w-6",
-                                }),
-                            }),
-                            /*#__PURE__*/ _jsx("div", {
-                                className: "lg:hidden text-center flex-1",
-                                children: /*#__PURE__*/ _jsx("span", {
-                                    className: "font-semibold text-lg",
-                                    children: "Aorbo Admin",
-                                }),
-                            }),
-                            /*#__PURE__*/ _jsxs("div", {
-                                className: "flex items-center space-x-4",
-                                children: [
-                                    /*#__PURE__*/ _jsx("div", {
-                                        className: "hidden md:block",
-                                        children: /*#__PURE__*/ _jsx("span", {
-                                            className: "text-sm font-medium",
-                                            children: user?.name,
-                                        }),
-                                    }),
-                                    /*#__PURE__*/ _jsx("div", {
-                                        className:
-                                            "h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center",
-                                        children: /*#__PURE__*/ _jsx("span", {
-                                            className: "font-medium",
-                                            children: user?.name?.[0] || "A",
-                                        }),
-                                    }),
-                                ],
-                            }),
-                        ],
-                    }),
-                    /*#__PURE__*/ _jsx("main", {
-                        className:
-                            "flex-1 p-4 lg:p-8 bg-gray-50 min-h-[calc(100vh-4rem)]",
-                        children: /*#__PURE__*/ _jsx(Outlet, {}),
-                    }),
-                ],
-            }),
-        ],
-    });
+                }`}
+            >
+                <div className="flex h-16 items-center justify-center px-4 bg-gray-800">
+                    <Link to="/admin" className="flex items-center gap-2">
+                        <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
+                            <span className="text-black font-bold text-lg">
+                                A
+                            </span>
+                        </div>
+                        <span className="text-xl font-bold">Aorbo Admin</span>
+                    </Link>
+                </div>
+                <nav className="mt-5 px-2 h-[calc(100vh-5rem)] overflow-y-auto">
+                    {menuItems.map((item) => (
+                        <div key={item.id} className="mb-1">
+                            {item.subItems && item.subItems.length > 0 ? (
+                                <Collapsible
+                                    open={expandedMenus.includes(item.id)}
+                                    onOpenChange={() => toggleMenu(item.id)}
+                                >
+                                    <CollapsibleTrigger
+                                        className={`w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                            isMenuActive(item)
+                                                ? "bg-white bg-opacity-10"
+                                                : ""
+                                        }`}
+                                    >
+                                        <div className="flex items-center">
+                                            <item.icon className="mr-3 h-5 w-5" />
+                                            <span>{item.title}</span>
+                                        </div>
+                                        {expandedMenus.includes(item.id) ? (
+                                            <ChevronDown className="h-4 w-4" />
+                                        ) : (
+                                            <ChevronRight className="h-4 w-4" />
+                                        )}
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent className="ml-4 mt-1">
+                                        {item.subItems.map((subItem) => (
+                                            <Link
+                                                key={subItem.path}
+                                                to={subItem.path}
+                                                className={`block px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                                    isSubItemActive(
+                                                        subItem.path
+                                                    )
+                                                        ? "bg-white bg-opacity-10 text-white"
+                                                        : ""
+                                                }`}
+                                            >
+                                                {subItem.title}
+                                            </Link>
+                                        ))}
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            ) : (
+                                <Link
+                                    to={item.path}
+                                    className={`group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                        isMenuActive(item)
+                                            ? "bg-white bg-opacity-10"
+                                            : ""
+                                    }`}
+                                >
+                                    <item.icon className="mr-3 h-5 w-5" />
+                                    <span>{item.title}</span>
+                                </Link>
+                            )}
+                        </div>
+                    ))}
+                    <button
+                        onClick={logout}
+                        className="w-full mt-4 group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all"
+                    >
+                        <LogOut className="mr-3 h-5 w-5" />
+                        <span>Logout</span>
+                    </button>
+                </nav>
+            </aside>
+            <div className="flex-1">
+                <header className="bg-white border-b h-16 flex items-center justify-between px-4 lg:px-8">
+                    <button
+                        onClick={() => setSidebarOpen(true)}
+                        className="block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100"
+                    >
+                        <Menu className="h-6 w-6" />
+                    </button>
+                    <div className="lg:hidden text-center flex-1">
+                        <span className="font-semibold text-lg">
+                            Aorbo Admin
+                        </span>
+                    </div>
+                    <div className="flex items-center space-x-4">
+                        <div className="hidden md:block">
+                            <span className="text-sm font-medium">
+                                {user?.name}
+                            </span>
+                        </div>
+                        <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center">
+                            <span className="font-medium">
+                                {user?.name?.[0] || "A"}
+                            </span>
+                        </div>
+                    </div>
+                </header>
+                <main className="flex-1 p-4 lg:p-8 bg-gray-50 min-h-[calc(100vh-4rem)]">
+                    <Outlet />
+                </main>
+            </div>
+        </div>
+    );
 };
+
 export default AdminLayout;

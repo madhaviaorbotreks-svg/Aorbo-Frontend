@@ -95,655 +95,361 @@ import AdminSystemMaintenance from "./pages/admin/system/Maintenance";
 import AdminSystemPolicies from "./pages/admin/system/Policies";
 import AdminSystemHealth from "./pages/admin/system/Health";
 import AdminSettings from "./pages/admin/Settings";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+
 const queryClient = new QueryClient();
+
 function App() {
-    return /*#__PURE__*/ _jsx(QueryClientProvider, {
-        client: queryClient,
-        children: /*#__PURE__*/ _jsx(AuthProvider, {
-            children: /*#__PURE__*/ _jsx(BrowserRouter, {
-                children: /*#__PURE__*/ _jsxs("div", {
-                    className: "min-h-screen bg-gray-50",
-                    children: [
-                        /*#__PURE__*/ _jsxs(Routes, {
-                            children: [
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/",
-                                    element: /*#__PURE__*/ _jsx(Index, {}),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/login",
-                                    element: /*#__PURE__*/ _jsx(AuthRedirect, {
-                                        children: /*#__PURE__*/ _jsx(Login, {}),
-                                    }),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/admin/login",
-                                    element: /*#__PURE__*/ _jsx(AuthRedirect, {
-                                        children: /*#__PURE__*/ _jsx(
-                                            AdminLogin,
-                                            {}
-                                        ),
-                                    }),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/vendor/login",
-                                    element: /*#__PURE__*/ _jsx(AuthRedirect, {
-                                        children: /*#__PURE__*/ _jsx(
-                                            VendorLogin,
-                                            {}
-                                        ),
-                                    }),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/register",
-                                    element: /*#__PURE__*/ _jsx(AuthRedirect, {
-                                        children: /*#__PURE__*/ _jsx(
-                                            Register,
-                                            {}
-                                        ),
-                                    }),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/debug/admin-login",
-                                    element: /*#__PURE__*/ _jsx(
-                                        AdminLoginDebug,
-                                        {}
-                                    ),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/registration-flow",
-                                    element: /*#__PURE__*/ _jsx(
-                                        RegistrationFlow,
-                                        {}
-                                    ),
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "/registration-success",
-                                    element: /*#__PURE__*/ _jsx(
-                                        RegistrationSuccess,
-                                        {}
-                                    ),
-                                }),
-                                /*#__PURE__*/ _jsxs(Route, {
-                                    path: "/admin",
-                                    element: /*#__PURE__*/ _jsx(Protected, {
-                                        children: /*#__PURE__*/ _jsx(
-                                            AdminLayout,
-                                            {}
-                                        ),
-                                    }),
-                                    children: [
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            index: true,
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminDashboard,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "users",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminUsers,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "users/activity",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminUserActivity,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "users/tickets",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminUserTickets,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "users/emergency",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminUserEmergency,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "vendors",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminVendors,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "vendors/verification",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminVendorVerification,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "vendors/performance",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminVendorPerformance,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "vendors/commission",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminVendorCommission,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminTreks,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks/categories",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminTrekCategories,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks/safety",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminTrekSafety,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks/batches",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminTrekBatches,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "activities",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminActivities,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "destinations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminDestinations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "cancellation-policies",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCancellationPolicies,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminBookings,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings/cancellations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminBookingCancellations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings/payment-logs",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminBookingPaymentLogs,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings/adjustments",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminBookingAdjustments,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings/reconciliation",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminBookingReconciliation,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "coupons",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCoupons,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "coupons/tracking",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCouponTracking,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "coupons/assign",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCouponAssign,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "coupons/campaigns",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCouponCampaigns,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunications,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications/templates",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunicationTemplates,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications/email",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunicationEmail,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications/push",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunicationPush,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications/scheduled",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunicationScheduled,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "communications/alerts",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminCommunicationAlerts,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "support",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSupport,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "support/complaints",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSupportComplaints,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "support/vendor-issues",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSupportVendorIssues,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "support/refunds",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSupportRefunds,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "support/routing",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSupportRouting,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "destinations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminDestinations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/cities",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocationCities,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/states",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocationStates,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/destinations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminDestinations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/mapping",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocationMapping,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/pickup",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocationPickup,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations/weather",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminLocationWeather,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "finance",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminFinance,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "finance/sales",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminFinanceSales,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "finance/settlements",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminFinanceSettlements,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "finance/tax",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminFinanceTax,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "finance/manual-payments",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminFinanceManualPayments,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "roles",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminRoles,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "roles/admin",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminRolesAdmin,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "roles/permissions",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminRolesPermissions,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "roles/activity",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminRolesActivity,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "roles/2fa",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminRoles2FA,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystem,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system/api-keys",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystemApiKeys,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system/version",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystemVersion,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system/maintenance",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystemMaintenance,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system/policies",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystemPolicies,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "system/health",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSystemHealth,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "withdrawals",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminWithdrawals,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "analytics",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Analytics,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "settings",
-                                            element: /*#__PURE__*/ _jsx(
-                                                AdminSettings,
-                                                {}
-                                            ),
-                                        }),
-                                    ],
-                                }),
-                                /*#__PURE__*/ _jsxs(Route, {
-                                    path: "/vendor",
-                                    element: /*#__PURE__*/ _jsx(Protected, {
-                                        children: /*#__PURE__*/ _jsx(
-                                            VendorLayout,
-                                            {}
-                                        ),
-                                    }),
-                                    children: [
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            index: true,
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorDashboard,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks",
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorTreks,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks/create",
-                                            element: /*#__PURE__*/ _jsx(
-                                                CreateTrek,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "treks/edit/:id",
-                                            element: /*#__PURE__*/ _jsx(
-                                                EditTrek,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "bookings",
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorBookings,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "customers",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Customers,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "locations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                ManageLocations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "destinations",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Destinations,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "payments",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Payments,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "withdrawals",
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorWithdrawals,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "coupons",
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorCoupons,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "reviews",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Reviews,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "messages",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Messages,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "reports",
-                                            element: /*#__PURE__*/ _jsx(
-                                                Reports,
-                                                {}
-                                            ),
-                                        }),
-                                        /*#__PURE__*/ _jsx(Route, {
-                                            path: "settings",
-                                            element: /*#__PURE__*/ _jsx(
-                                                VendorSettings,
-                                                {}
-                                            ),
-                                        }),
-                                    ],
-                                }),
-                                /*#__PURE__*/ _jsx(Route, {
-                                    path: "*",
-                                    element: /*#__PURE__*/ _jsx(NotFound, {}),
-                                }),
-                            ],
-                        }),
-                        /*#__PURE__*/ _jsx(Toaster, {}),
-                    ],
-                }),
-            }),
-        }),
-    });
+    return (
+        <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+                <BrowserRouter>
+                    <div className="min-h-screen bg-gray-50">
+                        <Routes>
+                            <Route path="/" element={<Index />} />
+                            <Route
+                                path="/login"
+                                element={
+                                    <AuthRedirect>
+                                        <Login />
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/admin/login"
+                                element={
+                                    <AuthRedirect>
+                                        <AdminLogin />
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/vendor/login"
+                                element={
+                                    <AuthRedirect>
+                                        <VendorLogin />
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/register"
+                                element={
+                                    <AuthRedirect>
+                                        <Register />
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/debug/admin-login"
+                                element={<AdminLoginDebug />}
+                            />
+                            <Route
+                                path="/registration-flow"
+                                element={<RegistrationFlow />}
+                            />
+                            <Route
+                                path="/registration-success"
+                                element={<RegistrationSuccess />}
+                            />
+                            <Route
+                                path="/admin"
+                                element={
+                                    <Protected>
+                                        <AdminLayout />
+                                    </Protected>
+                                }
+                            >
+                                <Route index element={<AdminDashboard />} />
+                                <Route path="users" element={<AdminUsers />} />
+                                <Route
+                                    path="users/activity"
+                                    element={<AdminUserActivity />}
+                                />
+                                <Route
+                                    path="users/tickets"
+                                    element={<AdminUserTickets />}
+                                />
+                                <Route
+                                    path="users/emergency"
+                                    element={<AdminUserEmergency />}
+                                />
+                                <Route
+                                    path="vendors"
+                                    element={<AdminVendors />}
+                                />
+                                <Route
+                                    path="vendors/verification"
+                                    element={<AdminVendorVerification />}
+                                />
+                                <Route
+                                    path="vendors/performance"
+                                    element={<AdminVendorPerformance />}
+                                />
+                                <Route
+                                    path="vendors/commission"
+                                    element={<AdminVendorCommission />}
+                                />
+                                <Route path="treks" element={<AdminTreks />} />
+                                <Route
+                                    path="treks/categories"
+                                    element={<AdminTrekCategories />}
+                                />
+                                <Route
+                                    path="treks/safety"
+                                    element={<AdminTrekSafety />}
+                                />
+                                <Route
+                                    path="treks/batches"
+                                    element={<AdminTrekBatches />}
+                                />
+                                <Route
+                                    path="bookings"
+                                    element={<AdminBookings />}
+                                />
+                                <Route
+                                    path="bookings/cancellations"
+                                    element={<AdminBookingCancellations />}
+                                />
+                                <Route
+                                    path="bookings/payment-logs"
+                                    element={<AdminBookingPaymentLogs />}
+                                />
+                                <Route
+                                    path="bookings/adjustments"
+                                    element={<AdminBookingAdjustments />}
+                                />
+                                <Route
+                                    path="bookings/reconciliation"
+                                    element={<AdminBookingReconciliation />}
+                                />
+                                <Route
+                                    path="coupons"
+                                    element={<AdminCoupons />}
+                                />
+                                <Route
+                                    path="coupons/tracking"
+                                    element={<AdminCouponTracking />}
+                                />
+                                <Route
+                                    path="coupons/assign"
+                                    element={<AdminCouponAssign />}
+                                />
+                                <Route
+                                    path="coupons/campaigns"
+                                    element={<AdminCouponCampaigns />}
+                                />
+                                <Route
+                                    path="communications"
+                                    element={<AdminCommunications />}
+                                />
+                                <Route
+                                    path="communications/templates"
+                                    element={<AdminCommunicationTemplates />}
+                                />
+                                <Route
+                                    path="communications/email"
+                                    element={<AdminCommunicationEmail />}
+                                />
+                                <Route
+                                    path="communications/push"
+                                    element={<AdminCommunicationPush />}
+                                />
+                                <Route
+                                    path="communications/scheduled"
+                                    element={<AdminCommunicationScheduled />}
+                                />
+                                <Route
+                                    path="communications/alerts"
+                                    element={<AdminCommunicationAlerts />}
+                                />
+                                <Route
+                                    path="support"
+                                    element={<AdminSupport />}
+                                />
+                                <Route
+                                    path="support/complaints"
+                                    element={<AdminSupportComplaints />}
+                                />
+                                <Route
+                                    path="support/vendor-issues"
+                                    element={<AdminSupportVendorIssues />}
+                                />
+                                <Route
+                                    path="support/refunds"
+                                    element={<AdminSupportRefunds />}
+                                />
+                                <Route
+                                    path="support/routing"
+                                    element={<AdminSupportRouting />}
+                                />
+                                <Route
+                                    path="locations"
+                                    element={<AdminLocations />}
+                                />
+                                <Route
+                                    path="locations/cities"
+                                    element={<AdminLocationCities />}
+                                />
+                                <Route
+                                    path="locations/states"
+                                    element={<AdminLocationStates />}
+                                />
+                                <Route
+                                    path="locations/mapping"
+                                    element={<AdminLocationMapping />}
+                                />
+                                <Route
+                                    path="locations/pickup"
+                                    element={<AdminLocationPickup />}
+                                />
+                                <Route
+                                    path="locations/weather"
+                                    element={<AdminLocationWeather />}
+                                />
+                                <Route
+                                    path="destinations"
+                                    element={<AdminDestinations />}
+                                />
+                                <Route
+                                    path="activities"
+                                    element={<AdminActivities />}
+                                />
+                                <Route
+                                    path="cancellation-policies"
+                                    element={<AdminCancellationPolicies />}
+                                />
+                                <Route
+                                    path="finance"
+                                    element={<AdminFinance />}
+                                />
+                                <Route
+                                    path="finance/sales"
+                                    element={<AdminFinanceSales />}
+                                />
+                                <Route
+                                    path="finance/settlements"
+                                    element={<AdminFinanceSettlements />}
+                                />
+                                <Route
+                                    path="finance/tax"
+                                    element={<AdminFinanceTax />}
+                                />
+                                <Route
+                                    path="finance/manual-payments"
+                                    element={<AdminFinanceManualPayments />}
+                                />
+                                <Route path="roles" element={<AdminRoles />} />
+                                <Route
+                                    path="roles/admin"
+                                    element={<AdminRolesAdmin />}
+                                />
+                                <Route
+                                    path="roles/permissions"
+                                    element={<AdminRolesPermissions />}
+                                />
+                                <Route
+                                    path="roles/activity"
+                                    element={<AdminRolesActivity />}
+                                />
+                                <Route
+                                    path="roles/2fa"
+                                    element={<AdminRoles2FA />}
+                                />
+                                <Route
+                                    path="system"
+                                    element={<AdminSystem />}
+                                />
+                                <Route
+                                    path="system/api-keys"
+                                    element={<AdminSystemApiKeys />}
+                                />
+                                <Route
+                                    path="system/version"
+                                    element={<AdminSystemVersion />}
+                                />
+                                <Route
+                                    path="system/maintenance"
+                                    element={<AdminSystemMaintenance />}
+                                />
+                                <Route
+                                    path="system/policies"
+                                    element={<AdminSystemPolicies />}
+                                />
+                                <Route
+                                    path="system/health"
+                                    element={<AdminSystemHealth />}
+                                />
+                                <Route
+                                    path="settings"
+                                    element={<AdminSettings />}
+                                />
+                                <Route
+                                    path="analytics"
+                                    element={<Analytics />}
+                                />
+                                <Route
+                                    path="withdrawals"
+                                    element={<AdminWithdrawals />}
+                                />
+                            </Route>
+                            <Route
+                                path="/vendor"
+                                element={
+                                    <Protected role="vendor">
+                                        <VendorLayout />
+                                    </Protected>
+                                }
+                            >
+                                <Route index element={<VendorDashboard />} />
+                                <Route path="treks" element={<VendorTreks />} />
+                                <Route
+                                    path="create-trek"
+                                    element={<CreateTrek />}
+                                />
+                                <Route
+                                    path="edit-trek/:id"
+                                    element={<EditTrek />}
+                                />
+                                <Route
+                                    path="bookings"
+                                    element={<VendorBookings />}
+                                />
+                                <Route
+                                    path="customers"
+                                    element={<Customers />}
+                                />
+                                <Route
+                                    path="manage-locations"
+                                    element={<ManageLocations />}
+                                />
+                                <Route path="payments" element={<Payments />} />
+                                <Route path="reviews" element={<Reviews />} />
+                                <Route path="messages" element={<Messages />} />
+                                <Route path="reports" element={<Reports />} />
+                                <Route
+                                    path="settings"
+                                    element={<VendorSettings />}
+                                />
+                                <Route
+                                    path="withdrawals"
+                                    element={<VendorWithdrawals />}
+                                />
+                                <Route
+                                    path="coupons"
+                                    element={<VendorCoupons />}
+                                />
+                                <Route
+                                    path="destinations"
+                                    element={<Destinations />}
+                                />
+                            </Route>
+                            <Route path="*" element={<NotFound />} />
+                        </Routes>
+                        <Toaster />
+                    </div>
+                </BrowserRouter>
+            </AuthProvider>
+        </QueryClientProvider>
+    );
 }
+
 export default App;
