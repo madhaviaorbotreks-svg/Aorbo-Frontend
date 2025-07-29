@@ -1,0 +1,1023 @@
+import React, { useState, useEffect, useMemo } from "react";
+import { format } from "date-fns";
+import {
+    CalendarIcon,
+    Save,
+    MoreHorizontal,
+    Edit,
+    PauseCircle,
+    Info,
+    Clock,
+    TrendingUp,
+    Users,
+    Calendar as CalendarIcon2,
+    X,
+    Check,
+    ChevronDown,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+    CardDescription,
+} from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+    Command,
+    CommandEmpty,
+    CommandGroup,
+    CommandInput,
+    CommandItem,
+    CommandList,
+} from "@/components/ui/command";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import { toast } from "sonner";
+import { apiVendor } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+// MultiSelect Component (reused from Treks.jsx)
+const MultiSelect = ({
+    options,
+    selected,
+    onSelect,
+    placeholder,
+    className,
+}) => {
+    const [open, setOpen] = useState(false);
+
+    const handleSelect = (value) => {
+        const newSelected = selected.includes(value)
+            ? selected.filter((item) => item !== value)
+            : [...selected, value];
+        onSelect(newSelected);
+    };
+
+    const handleRemove = (value) => {
+        onSelect(selected.filter((item) => item !== value));
+    };
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={open}
+                    className={cn(
+                        "w-full justify-between h-10 min-h-[40px]",
+                        className
+                    )}
+                >
+                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
+                        {selected.length === 0 ? (
+                            <span className="text-muted-foreground text-sm">
+                                {placeholder || "Select options..."}
+                            </span>
+                        ) : (
+                            selected.map((value) => {
+                                const option = options.find(
+                                    (o) => o.value === value
+                                );
+                                return (
+                                    <Badge
+                                        key={value}
+                                        variant="secondary"
+                                        className="px-2 py-1 text-xs flex items-center gap-1.5 max-w-full"
+                                    >
+                                        <span className="truncate">
+                                            {option?.label || value}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleRemove(value);
+                                            }}
+                                            className="ml-0.5 rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2 flex-shrink-0"
+                                        >
+                                            <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                                        </button>
+                                    </Badge>
+                                );
+                            })
+                        )}
+                    </div>
+                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent
+                className="w-[--radix-popper-anchor-width] p-0"
+                align="start"
+            >
+                <Command>
+                    <CommandInput
+                        placeholder="Search options..."
+                        className="h-9"
+                    />
+                    <CommandList className="max-h-[200px]">
+                        <CommandEmpty className="py-6 text-center text-sm">
+                            No options found.
+                        </CommandEmpty>
+                        <CommandGroup>
+                            {options.map((option) => (
+                                <CommandItem
+                                    key={option.value}
+                                    value={option.value}
+                                    onSelect={() => handleSelect(option.value)}
+                                    className="cursor-pointer"
+                                >
+                                    <Check
+                                        className={cn(
+                                            "mr-2 h-4 w-4",
+                                            selected.includes(option.value)
+                                                ? "opacity-100"
+                                                : "opacity-0"
+                                        )}
+                                    />
+                                    <span className="truncate">
+                                        {option.label}
+                                    </span>
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+};
+
+// Stat Card Component
+const StatCard = ({ title, value, description, trend }) => {
+    return (
+        <Card>
+            <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <p className="text-sm font-medium text-muted-foreground">
+                            {title}
+                        </p>
+                        <p className="text-2xl font-bold">{value}</p>
+                        <p className="text-xs text-muted-foreground">
+                            {description}
+                        </p>
+                    </div>
+                    {trend && (
+                        <div
+                            className={`text-sm ${
+                                trend.isPositive
+                                    ? "text-green-600"
+                                    : "text-red-600"
+                            }`}
+                        >
+                            {trend.isPositive ? "+" : "-"}
+                            {trend.value}%
+                        </div>
+                    )}
+                </div>
+            </CardContent>
+        </Card>
+    );
+};
+
+const SlotManagement = () => {
+    const [treks, setTreks] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [selectedDates, setSelectedDates] = useState([]);
+    const [blockedDates, setBlockedDates] = useState([]);
+    const [activeTab, setActiveTab] = useState("calendar");
+
+    // Hold Service Request states
+    const [holdType, setHoldType] = useState("all");
+    const [holdDateRange, setHoldDateRange] = useState({
+        from: undefined,
+        to: undefined,
+    });
+    const [reason, setReason] = useState("");
+    const [selectedTreks, setSelectedTreks] = useState([]);
+    const [isSubmittingHoldRequest, setIsSubmittingHoldRequest] =
+        useState(false);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Load treks from API
+    const loadTreks = async () => {
+        try {
+            setLoading(true);
+            const response = await apiVendor.getTreks();
+            setTreks(response.data);
+        } catch (error) {
+            console.error("Error loading treks:", error);
+            toast.error("Failed to load treks. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadTreks();
+    }, []);
+
+    // Transform treks into batch-wise listing
+    const getBatchListings = () => {
+        const batchListings = [];
+
+        treks.forEach((trek) => {
+            if (trek.batches && trek.batches.length > 0) {
+                trek.batches.forEach((batch) => {
+                    batchListings.push({
+                        ...batch,
+                        trek: trek,
+                        trekId: trek.id,
+                        trekTitle: trek.title,
+                        trekDescription: trek.description,
+                        trekStatus: trek.status,
+                        trekImages: trek.images,
+                        destinationData: trek.destinationData,
+                        cityDetails: trek.cityDetails,
+                        duration: trek.duration,
+                        difficulty: trek.difficulty,
+                        trek_type: trek.trek_type,
+                        base_price: trek.base_price,
+                        activityDetails: trek.activityDetails,
+                        inclusions: trek.inclusions,
+                        exclusions: trek.exclusions,
+                    });
+                });
+            } else {
+                // If trek has no batches, create a placeholder batch
+                batchListings.push({
+                    id: `trek-${trek.id}`,
+                    tbr_id: null,
+                    trek_id: trek.id,
+                    start_date: null,
+                    end_date: null,
+                    capacity: 0,
+                    booked_slots: 0,
+                    available_slots: 0,
+                    is_boarding_point: false,
+                    city_id: null,
+                    trek: trek,
+                    trekId: trek.id,
+                    trekTitle: trek.title,
+                    trekDescription: trek.description,
+                    trekStatus: trek.status,
+                    trekImages: trek.images,
+                    destinationData: trek.destinationData,
+                    cityDetails: trek.cityDetails,
+                    duration: trek.duration,
+                    difficulty: trek.difficulty,
+                    trek_type: trek.trek_type,
+                    base_price: trek.base_price,
+                    activityDetails: trek.activityDetails,
+                    inclusions: trek.inclusions,
+                    exclusions: trek.exclusions,
+                    hasNoBatches: true,
+                });
+            }
+        });
+
+        return batchListings;
+    };
+
+    const activeBatchListings = getBatchListings().filter(
+        (batch) =>
+            !batch.hasNoBatches &&
+            batch.start_date &&
+            new Date(batch.start_date) >= today
+    );
+
+    // Auto-select weekends for current year
+    const autoSelectWeekends = () => {
+        const year = new Date().getFullYear();
+        const newSelectedDates = [];
+        for (let month = 0; month < 12; month++) {
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const currentDate = new Date(year, month, day);
+                const dayOfWeek = currentDate.getDay();
+                if (dayOfWeek === 4 || dayOfWeek === 5 || dayOfWeek === 6) {
+                    // Thursday (4), Friday (5), Saturday (6)
+                    newSelectedDates.push(currentDate);
+                }
+            }
+        }
+        setSelectedDates(newSelectedDates);
+    };
+
+    // Toggle blocked day
+    const toggleBlockedDay = (day) => {
+        if (blockedDates.some((d) => d.toDateString() === day.toDateString())) {
+            setBlockedDates(
+                blockedDates.filter(
+                    (d) => d.toDateString() !== day.toDateString()
+                )
+            );
+        } else {
+            setBlockedDates([...blockedDates, day]);
+        }
+    };
+
+    const modifiers = {
+        selected: selectedDates,
+        blocked: blockedDates,
+    };
+
+    const modifiersStyles = {
+        selected: {
+            backgroundColor: "hsl(var(--primary))",
+            color: "hsl(var(--primary-foreground))",
+            borderRadius: "0.375rem",
+        },
+        blocked: {
+            backgroundColor: "hsl(var(--destructive))",
+            color: "hsl(var(--destructive-foreground))",
+            borderRadius: "0.375rem",
+            textDecoration: "line-through",
+        },
+    };
+
+    // Get unique trek options for hold request
+    const activeTrekOptions = useMemo(() => {
+        const uniqueTreks = new Map();
+        activeBatchListings.forEach((batch) => {
+            if (!batch.hasNoBatches) {
+                uniqueTreks.set(batch.trekId, {
+                    value: batch.trekId,
+                    label: batch.trekTitle,
+                });
+            }
+        });
+        return Array.from(uniqueTreks.values());
+    }, [activeBatchListings]);
+
+    // Handle hold request submission
+    const handleHoldRequestSubmit = async (e) => {
+        e.preventDefault();
+        setIsSubmittingHoldRequest(true);
+
+        if (!holdDateRange?.from || !holdDateRange?.to) {
+            toast.error(
+                "Please select a 'From Date' and 'To Date' for the hold request."
+            );
+            setIsSubmittingHoldRequest(false);
+            return;
+        }
+
+        if (reason.length < 15) {
+            toast.error("Please provide a reason of at least 15 characters.");
+            setIsSubmittingHoldRequest(false);
+            return;
+        }
+
+        if (holdType === "specific" && selectedTreks.length === 0) {
+            toast.error("Please select at least one trek to hold.");
+            setIsSubmittingHoldRequest(false);
+            return;
+        }
+
+        try {
+            // Simulate API call - replace with actual API endpoint
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+
+            toast.success(
+                "Your hold service request has been submitted to the admin for review."
+            );
+
+            // Reset form
+            setHoldType("all");
+            setHoldDateRange({ from: undefined, to: undefined });
+            setReason("");
+            setSelectedTreks([]);
+        } catch (error) {
+            toast.error("Failed to submit hold request. Please try again.");
+        } finally {
+            setIsSubmittingHoldRequest(false);
+        }
+    };
+
+    // Calculate statistics
+    const stats = {
+        availableSlots: activeBatchListings.length,
+        bookedSlots: activeBatchListings.reduce(
+            (sum, batch) => sum + (batch.booked_slots || 0),
+            0
+        ),
+        blockedDates: blockedDates.length,
+        fillRate:
+            activeBatchListings.length > 0
+                ? Math.round(
+                      (activeBatchListings.reduce(
+                          (sum, batch) => sum + (batch.booked_slots || 0),
+                          0
+                      ) /
+                          activeBatchListings.reduce(
+                              (sum, batch) => sum + (batch.capacity || 0),
+                              0
+                          )) *
+                          100
+                  )
+                : 0,
+    };
+
+    if (loading) {
+        return (
+            <div className="flex justify-center items-center h-64">
+                <div className="text-center space-y-2">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+                    <div className="text-lg text-muted-foreground">
+                        Loading slot management...
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight">
+                        Slot & Date Management
+                    </h1>
+                    <p className="text-muted-foreground">
+                        Manage your trek dates and availability.
+                    </p>
+                </div>
+            </div>
+
+            {/* Statistics */}
+            <div className="grid gap-4 md:grid-cols-4">
+                <StatCard
+                    title="Available Slots"
+                    value={stats.availableSlots}
+                    description="Active slots"
+                />
+                <StatCard
+                    title="Booked Slots"
+                    value={stats.bookedSlots}
+                    description="Across active slots"
+                />
+                <StatCard
+                    title="Blocked Dates"
+                    value={stats.blockedDates.toString()}
+                    description="Currently unavailable"
+                />
+                <StatCard
+                    title="Fill Rate"
+                    value={`${stats.fillRate}%`}
+                    description="Average occupancy"
+                    trend={{ value: 5, isPositive: true }}
+                />
+            </div>
+
+            {/* Main Content */}
+            <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="space-y-4"
+            >
+                <TabsList className="grid w-full md:w-auto grid-cols-3 lg:grid-cols-3">
+                    <TabsTrigger
+                        value="calendar"
+                        className="flex items-center gap-2"
+                    >
+                        Calendar View <CalendarIcon2 className="h-4 w-4" />
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="list"
+                        className="flex items-center gap-2"
+                    >
+                        List View <Info className="h-4 w-4" />
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="hold-request"
+                        className="flex items-center gap-2"
+                    >
+                        Hold Service Request <PauseCircle className="h-4 w-4" />
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="calendar">
+                    <Card className="overflow-hidden">
+                        <CardHeader className="bg-muted/50">
+                            <CardTitle>Slot Planner</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <div className="flex flex-col lg:flex-row">
+                                <div className="flex-1 p-6 border-r">
+                                    <Calendar
+                                        mode="multiple"
+                                        selected={selectedDates}
+                                        onSelect={setSelectedDates}
+                                        modifiers={modifiers}
+                                        modifiersStyles={modifiersStyles}
+                                        className="rounded-md border shadow"
+                                    />
+                                    <div className="mt-4 flex gap-2">
+                                        <Button onClick={autoSelectWeekends}>
+                                            Auto-Select Thu, Fri, Sat
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => setSelectedDates([])}
+                                        >
+                                            Clear Selections
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="flex-1 p-6 space-y-4 bg-muted/10">
+                                    <h3 className="font-semibold">
+                                        Manage Slots
+                                    </h3>
+                                    <Alert>
+                                        <Info className="h-4 w-4" />
+                                        <AlertTitle>
+                                            Calendar Management
+                                        </AlertTitle>
+                                        <AlertDescription>
+                                            Click on dates in the calendar to
+                                            select them for your trek slots. Use
+                                            the buttons below to manage your
+                                            availability.
+                                        </AlertDescription>
+                                    </Alert>
+                                    <div className="grid gap-2">
+                                        <Label className="text-sm font-medium">
+                                            Blocked/Unavailable Days
+                                        </Label>
+                                        <div className="flex flex-wrap gap-2 min-h-[100px] p-4 border rounded-md bg-background">
+                                            {blockedDates.length === 0 && (
+                                                <span className="text-muted-foreground text-sm">
+                                                    No blocked days.
+                                                </span>
+                                            )}
+                                            {blockedDates.map((date, index) => (
+                                                <Badge
+                                                    key={index}
+                                                    variant="destructive"
+                                                    className="flex items-center gap-1"
+                                                >
+                                                    {date.toLocaleDateString()}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-4 w-4 p-0 text-destructive-foreground hover:bg-destructive-foreground/20"
+                                                        onClick={() =>
+                                                            toggleBlockedDay(
+                                                                date
+                                                            )
+                                                        }
+                                                    >
+                                                        &times;
+                                                    </Button>
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            onClick={() =>
+                                                toggleBlockedDay(new Date())
+                                            }
+                                        >
+                                            Toggle Today as Blocked
+                                        </Button>
+                                    </div>
+                                    <Button className="w-full mt-4">
+                                        <Save className="h-4 w-4 mr-2" /> Save
+                                        Slot Configuration
+                                    </Button>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="list">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>All Available Trek Slots</CardTitle>
+                            <CardDescription>
+                                View and manage all your active trek slots.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>TBR ID</TableHead>
+                                        <TableHead>Service Name</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>
+                                            Slots (Booked/Total)
+                                        </TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="w-[50px] text-right">
+                                            Actions
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {activeBatchListings.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell
+                                                colSpan={6}
+                                                className="text-center text-muted-foreground py-8"
+                                            >
+                                                No active trek slots found.
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        activeBatchListings.map((batch) => (
+                                            <TableRow
+                                                key={batch.id}
+                                                className="table-row-hover"
+                                            >
+                                                <TableCell className="font-medium">
+                                                    {batch.tbr_id || "N/A"}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {batch.trekTitle}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {batch.start_date
+                                                        ? new Date(
+                                                              batch.start_date
+                                                          ).toLocaleDateString(
+                                                              "en-US",
+                                                              {
+                                                                  month: "short",
+                                                                  day: "numeric",
+                                                                  year: "numeric",
+                                                              }
+                                                          )
+                                                        : "Not set"}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {batch.booked_slots || 0}/
+                                                    {batch.capacity || 0}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge
+                                                            variant={
+                                                                batch.trekStatus ===
+                                                                "active"
+                                                                    ? "default"
+                                                                    : "secondary"
+                                                            }
+                                                        >
+                                                            {batch.trekStatus}
+                                                        </Badge>
+                                                        <Switch
+                                                            checked={
+                                                                batch.trekStatus ===
+                                                                "active"
+                                                            }
+                                                            onCheckedChange={() => {
+                                                                // Handle status toggle
+                                                                toast.info(
+                                                                    "Status toggle functionality to be implemented"
+                                                                );
+                                                            }}
+                                                            aria-label={`Toggle status for ${batch.trekTitle}`}
+                                                        />
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger
+                                                            asChild
+                                                        >
+                                                            <Button
+                                                                aria-haspopup="true"
+                                                                size="icon"
+                                                                variant="ghost"
+                                                            >
+                                                                <MoreHorizontal className="h-4 w-4" />
+                                                                <span className="sr-only">
+                                                                    Toggle menu
+                                                                </span>
+                                                            </Button>
+                                                        </DropdownMenuTrigger>
+                                                        <DropdownMenuContent align="end">
+                                                            <DropdownMenuItem
+                                                                onClick={() =>
+                                                                    toast.info(
+                                                                        "Edit functionality to be implemented"
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Edit className="h-4 w-4 mr-2" />{" "}
+                                                                Edit Slot
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                onClick={() =>
+                                                                    toast.info(
+                                                                        "Hold/Stop functionality to be implemented"
+                                                                    )
+                                                                }
+                                                            >
+                                                                <PauseCircle className="h-4 w-4 mr-2" />{" "}
+                                                                Request
+                                                                Hold/Stop
+                                                            </DropdownMenuItem>
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="hold-request">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div className="lg:col-span-2 space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Hold Service Request</CardTitle>
+                                    <CardDescription>
+                                        Request a temporary pause on your trek
+                                        services for admin review.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <Alert variant="default" className="mb-4">
+                                        <Info className="h-4 w-4" />
+                                        <AlertTitle>Heads Up!</AlertTitle>
+                                        <AlertDescription>
+                                            ⚠️ All hold requests are reviewed by
+                                            admin manually. Expect a reply
+                                            within 24h.
+                                        </AlertDescription>
+                                    </Alert>
+
+                                    <form
+                                        onSubmit={handleHoldRequestSubmit}
+                                        className="space-y-6"
+                                    >
+                                        {/* Hold Type Selection */}
+                                        <div className="space-y-2">
+                                            <Label>Hold Type</Label>
+                                            <Tabs
+                                                value={holdType}
+                                                onValueChange={setHoldType}
+                                            >
+                                                <TabsList className="grid w-full grid-cols-2">
+                                                    <TabsTrigger value="all">
+                                                        Hold All Trek Services
+                                                    </TabsTrigger>
+                                                    <TabsTrigger value="specific">
+                                                        Hold Specific Trek(s)
+                                                    </TabsTrigger>
+                                                </TabsList>
+                                            </Tabs>
+                                        </div>
+
+                                        {/* Date Range Picker */}
+                                        <div className="space-y-2">
+                                            <Label htmlFor="hold-date-range-picker">
+                                                From Date - To Date
+                                            </Label>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button
+                                                        id="hold-date-range-picker"
+                                                        variant={"outline"}
+                                                        className={cn(
+                                                            "w-full justify-start text-left font-normal",
+                                                            !holdDateRange?.from &&
+                                                                "text-muted-foreground"
+                                                        )}
+                                                    >
+                                                        <CalendarIcon2 className="mr-2 h-4 w-4" />
+                                                        {holdDateRange?.from ? (
+                                                            holdDateRange.to ? (
+                                                                <>
+                                                                    {format(
+                                                                        holdDateRange.from,
+                                                                        "LLL dd, y"
+                                                                    )}{" "}
+                                                                    -{" "}
+                                                                    {format(
+                                                                        holdDateRange.to,
+                                                                        "LLL dd, y"
+                                                                    )}
+                                                                </>
+                                                            ) : (
+                                                                format(
+                                                                    holdDateRange.from,
+                                                                    "LLL dd, y"
+                                                                )
+                                                            )
+                                                        ) : (
+                                                            <span>
+                                                                Pick a date
+                                                                range
+                                                            </span>
+                                                        )}
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent
+                                                    className="w-auto p-0"
+                                                    align="start"
+                                                >
+                                                    <Calendar
+                                                        initialFocus
+                                                        mode="range"
+                                                        defaultMonth={
+                                                            holdDateRange?.from
+                                                        }
+                                                        selected={holdDateRange}
+                                                        onSelect={
+                                                            setHoldDateRange
+                                                        }
+                                                        numberOfMonths={2}
+                                                        disabled={(date) =>
+                                                            date < today
+                                                        }
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                            <p className="text-sm text-muted-foreground">
+                                                You cannot request a hold on
+                                                current or past trek days.
+                                            </p>
+                                        </div>
+
+                                        {/* Reason Field */}
+                                        <div className="space-y-2">
+                                            <Label htmlFor="reason">
+                                                Reason for Hold
+                                            </Label>
+                                            <Textarea
+                                                id="reason"
+                                                placeholder="e.g., Due to unforeseen weather conditions, we need to temporarily pause services..."
+                                                value={reason}
+                                                onChange={(e) =>
+                                                    setReason(e.target.value)
+                                                }
+                                                rows={5}
+                                                minLength={15}
+                                                required
+                                            />
+                                            <p className="text-sm text-muted-foreground">
+                                                Minimum 15 characters.
+                                            </p>
+                                        </div>
+
+                                        {/* Specific Treks Selection (Conditional) */}
+                                        {holdType === "specific" && (
+                                            <div className="space-y-2">
+                                                <Label htmlFor="specific-treks-select">
+                                                    Active Trek Titles
+                                                </Label>
+                                                <MultiSelect
+                                                    id="specific-treks-select"
+                                                    options={activeTrekOptions}
+                                                    selected={selectedTreks}
+                                                    onSelect={setSelectedTreks}
+                                                    placeholder="Select active treks..."
+                                                />
+                                            </div>
+                                        )}
+
+                                        <Button
+                                            type="submit"
+                                            className="w-full"
+                                            disabled={isSubmittingHoldRequest}
+                                        >
+                                            {isSubmittingHoldRequest
+                                                ? "Submitting Request..."
+                                                : "Submit Request"}
+                                        </Button>
+                                    </form>
+                                </CardContent>
+                            </Card>
+
+                            {/* Admin Approval Table (Future) */}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>
+                                        Past Hold Requests Status
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Track the status of your previous
+                                        service hold requests.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="rounded-lg border bg-muted/50 p-8 text-center">
+                                        <h3 className="text-lg font-medium">
+                                            Admin Approval Table
+                                        </h3>
+                                        <p className="mt-2 text-sm text-muted-foreground">
+                                            This section will display the status
+                                            of your past hold requests (e.g.,
+                                            Pending, Approved, Rejected).
+                                        </p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        {/* Upcoming Treks Panel (Read-Only) */}
+                        <div className="lg:col-span-1">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Your Upcoming Treks</CardTitle>
+                                    <CardDescription>
+                                        A quick overview of your active treks.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    {activeBatchListings.length === 0 ? (
+                                        <p className="text-muted-foreground text-sm">
+                                            No upcoming treks found.
+                                        </p>
+                                    ) : (
+                                        <ul className="space-y-3">
+                                            {activeBatchListings
+                                                .slice(0, 5)
+                                                .map((batch) => (
+                                                    <li
+                                                        key={batch.id}
+                                                        className="flex flex-col text-sm"
+                                                    >
+                                                        <span className="font-medium">
+                                                            {batch.trekTitle}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                            {batch.start_date
+                                                                ? new Date(
+                                                                      batch.start_date
+                                                                  ).toLocaleDateString(
+                                                                      "en-US",
+                                                                      {
+                                                                          month: "short",
+                                                                          day: "numeric",
+                                                                          year: "numeric",
+                                                                      }
+                                                                  )
+                                                                : "Date not set"}{" "}
+                                                            (
+                                                            {batch.booked_slots ||
+                                                                0}
+                                                            /
+                                                            {batch.capacity ||
+                                                                0}{" "}
+                                                            booked)
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            TBR ID:{" "}
+                                                            {batch.tbr_id ||
+                                                                "N/A"}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                        </ul>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                </TabsContent>
+            </Tabs>
+        </div>
+    );
+};
+
+export default SlotManagement;

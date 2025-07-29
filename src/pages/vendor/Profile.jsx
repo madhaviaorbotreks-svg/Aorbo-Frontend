@@ -1,0 +1,552 @@
+import React, { useState, useEffect } from "react";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Separator } from "@/components/ui/separator";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+    User,
+    Mail,
+    Phone,
+    MapPin,
+    Building,
+    Globe,
+    Calendar,
+    Edit,
+    Save,
+    X,
+    Camera,
+    Shield,
+    CheckCircle,
+    Clock,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiVendor } from "@/lib/api";
+
+const Profile = () => {
+    const { user } = useAuth();
+    const [loading, setLoading] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    const [profileData, setProfileData] = useState({
+        name: user?.name || "",
+        email: user?.email || "",
+        phone: "",
+        company_name: "",
+        business_type: "",
+        address: "",
+        city: "",
+        state: "",
+        country: "",
+        website: "",
+        description: "",
+        experience_years: "",
+        specialties: [],
+        certifications: [],
+        profile_image: null,
+    });
+
+    // Load profile data from API
+    const loadProfileData = async () => {
+        try {
+            setLoading(true);
+            // TODO: Replace with actual API call when endpoint is available
+            // const response = await apiVendor.getProfile();
+            // setProfileData(response.data);
+
+            // For now, use mock data
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            setProfileData({
+                ...profileData,
+                phone: "+91 98765 43210",
+                company_name: "Aorbo Treks & Adventures",
+                business_type: "Travel Agency",
+                address: "123 Adventure Street, Thamel",
+                city: "Kathmandu",
+                state: "Bagmati",
+                country: "Nepal",
+                website: "www.aorbo.com",
+                description:
+                    "Leading adventure travel company specializing in trekking and outdoor activities across the Himalayas.",
+                experience_years: "8",
+                specialties: ["Trekking", "Mountaineering", "Adventure Sports"],
+                certifications: [
+                    "Licensed Travel Agent",
+                    "First Aid Certified",
+                    "Mountain Guide License",
+                ],
+            });
+        } catch (error) {
+            console.error("Error loading profile:", error);
+            toast.error("Failed to load profile data. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadProfileData();
+    }, []);
+
+    const handleSave = async () => {
+        try {
+            setLoading(true);
+            // TODO: Replace with actual API call
+            // await apiVendor.updateProfile(profileData);
+
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            setIsEditing(false);
+            toast.success("Profile updated successfully");
+        } catch (error) {
+            toast.error("Failed to update profile");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleCancel = () => {
+        setIsEditing(false);
+        loadProfileData(); // Reload original data
+    };
+
+    const handleInputChange = (field, value) => {
+        setProfileData((prev) => ({
+            ...prev,
+            [field]: value,
+        }));
+    };
+
+    if (loading) {
+        return (
+            <div className="flex justify-center items-center h-64">
+                <div className="text-center space-y-2">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+                    <div className="text-lg text-muted-foreground">
+                        Loading profile...
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight">
+                        Profile
+                    </h1>
+                    <p className="text-muted-foreground">
+                        Manage your profile information and business details.
+                    </p>
+                </div>
+                <div className="flex gap-2">
+                    {!isEditing ? (
+                        <Button onClick={() => setIsEditing(true)}>
+                            <Edit className="h-4 w-4 mr-2" />
+                            Edit Profile
+                        </Button>
+                    ) : (
+                        <>
+                            <Button onClick={handleCancel} variant="outline">
+                                <X className="h-4 w-4 mr-2" />
+                                Cancel
+                            </Button>
+                            <Button onClick={handleSave} disabled={loading}>
+                                <Save className="h-4 w-4 mr-2" />
+                                Save Changes
+                            </Button>
+                        </>
+                    )}
+                </div>
+            </div>
+
+            {/* Profile Overview */}
+            <div className="grid gap-6 lg:grid-cols-3">
+                {/* Profile Card */}
+                <div className="lg:col-span-1">
+                    <Card className="shadow-md">
+                        <CardContent className="p-6">
+                            <div className="flex flex-col items-center space-y-4">
+                                <div className="relative">
+                                    <Avatar className="h-24 w-24">
+                                        <AvatarImage
+                                            src={profileData.profile_image}
+                                        />
+                                        <AvatarFallback className="text-2xl">
+                                            {profileData.name?.charAt(0) || "V"}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    {isEditing && (
+                                        <Button
+                                            size="sm"
+                                            className="absolute -bottom-2 -right-2 rounded-full h-8 w-8 p-0"
+                                        >
+                                            <Camera className="h-4 w-4" />
+                                        </Button>
+                                    )}
+                                </div>
+                                <div className="text-center">
+                                    <h2 className="text-xl font-semibold">
+                                        {profileData.name}
+                                    </h2>
+                                    <p className="text-muted-foreground">
+                                        {profileData.company_name}
+                                    </p>
+                                    <Badge variant="secondary" className="mt-2">
+                                        {profileData.business_type}
+                                    </Badge>
+                                </div>
+                                <div className="w-full space-y-2">
+                                    <div className="flex items-center space-x-2 text-sm">
+                                        <Mail className="h-4 w-4 text-muted-foreground" />
+                                        <span>{profileData.email}</span>
+                                    </div>
+                                    <div className="flex items-center space-x-2 text-sm">
+                                        <Phone className="h-4 w-4 text-muted-foreground" />
+                                        <span>{profileData.phone}</span>
+                                    </div>
+                                    <div className="flex items-center space-x-2 text-sm">
+                                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                                        <span>
+                                            {profileData.city},{" "}
+                                            {profileData.state}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Verification Status */}
+                    <Card className="shadow-md mt-6">
+                        <CardHeader>
+                            <CardTitle className="text-lg">
+                                Verification Status
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm">
+                                        Email Verified
+                                    </span>
+                                    <Badge
+                                        variant="default"
+                                        className="flex items-center gap-1"
+                                    >
+                                        <CheckCircle className="h-3 w-3" />
+                                        Verified
+                                    </Badge>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm">
+                                        Phone Verified
+                                    </span>
+                                    <Badge
+                                        variant="default"
+                                        className="flex items-center gap-1"
+                                    >
+                                        <CheckCircle className="h-3 w-3" />
+                                        Verified
+                                    </Badge>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm">KYC Status</span>
+                                    <Badge
+                                        variant="secondary"
+                                        className="flex items-center gap-1"
+                                    >
+                                        <Clock className="h-3 w-3" />
+                                        Pending
+                                    </Badge>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-sm">
+                                        Business License
+                                    </span>
+                                    <Badge
+                                        variant="outline"
+                                        className="flex items-center gap-1"
+                                    >
+                                        <Shield className="h-3 w-3" />
+                                        Not Uploaded
+                                    </Badge>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Profile Details */}
+                <div className="lg:col-span-2 space-y-6">
+                    {/* Basic Information */}
+                    <Card className="shadow-md">
+                        <CardHeader>
+                            <CardTitle>Basic Information</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="name">Full Name</Label>
+                                    <Input
+                                        id="name"
+                                        value={profileData.name}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "name",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="email">Email</Label>
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        value={profileData.email}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "email",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="phone">Phone Number</Label>
+                                    <Input
+                                        id="phone"
+                                        value={profileData.phone}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "phone",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="website">Website</Label>
+                                    <Input
+                                        id="website"
+                                        value={profileData.website}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "website",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Business Information */}
+                    <Card className="shadow-md">
+                        <CardHeader>
+                            <CardTitle>Business Information</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="company_name">
+                                        Company Name
+                                    </Label>
+                                    <Input
+                                        id="company_name"
+                                        value={profileData.company_name}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "company_name",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="business_type">
+                                        Business Type
+                                    </Label>
+                                    <Input
+                                        id="business_type"
+                                        value={profileData.business_type}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "business_type",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="description">
+                                    Business Description
+                                </Label>
+                                <Textarea
+                                    id="description"
+                                    value={profileData.description}
+                                    onChange={(e) =>
+                                        handleInputChange(
+                                            "description",
+                                            e.target.value
+                                        )
+                                    }
+                                    disabled={!isEditing}
+                                    rows={3}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="experience_years">
+                                        Years of Experience
+                                    </Label>
+                                    <Input
+                                        id="experience_years"
+                                        value={profileData.experience_years}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "experience_years",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Address Information */}
+                    <Card className="shadow-md">
+                        <CardHeader>
+                            <CardTitle>Address Information</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="address">Address</Label>
+                                <Textarea
+                                    id="address"
+                                    value={profileData.address}
+                                    onChange={(e) =>
+                                        handleInputChange(
+                                            "address",
+                                            e.target.value
+                                        )
+                                    }
+                                    disabled={!isEditing}
+                                    rows={2}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="city">City</Label>
+                                    <Input
+                                        id="city"
+                                        value={profileData.city}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "city",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="state">State</Label>
+                                    <Input
+                                        id="state"
+                                        value={profileData.state}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "state",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="country">Country</Label>
+                                    <Input
+                                        id="country"
+                                        value={profileData.country}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                "country",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={!isEditing}
+                                    />
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Specialties and Certifications */}
+                    <div className="grid gap-6 md:grid-cols-2">
+                        <Card className="shadow-md">
+                            <CardHeader>
+                                <CardTitle>Specialties</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex flex-wrap gap-2">
+                                    {profileData.specialties.map(
+                                        (specialty, index) => (
+                                            <Badge
+                                                key={index}
+                                                variant="secondary"
+                                            >
+                                                {specialty}
+                                            </Badge>
+                                        )
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card className="shadow-md">
+                            <CardHeader>
+                                <CardTitle>Certifications</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="flex flex-wrap gap-2">
+                                    {profileData.certifications.map(
+                                        (cert, index) => (
+                                            <Badge
+                                                key={index}
+                                                variant="outline"
+                                            >
+                                                {cert}
+                                            </Badge>
+                                        )
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default Profile;

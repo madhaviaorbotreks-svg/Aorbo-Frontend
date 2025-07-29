@@ -42,6 +42,15 @@ import Destinations from "@/pages/vendor/Destinations";
 import AdminActivities from "@/pages/admin/Activities";
 import AdminCancellationPolicies from "@/pages/admin/CancellationPolicies";
 
+// Import new vendor pages
+import SlotManagement from "@/pages/vendor/SlotManagement";
+import Performance from "@/pages/vendor/Performance";
+import Support from "@/pages/vendor/Support";
+import ServiceLocations from "@/pages/vendor/ServiceLocations";
+import Profile from "@/pages/vendor/Profile";
+import EditDetails from "@/pages/vendor/EditDetails";
+import Kyc from "@/pages/vendor/Kyc";
+
 // Import new admin pages
 import AdminUsers from "./pages/admin/Users";
 import AdminUserActivity from "./pages/admin/users/Activity";
@@ -441,6 +450,25 @@ function App() {
                                     path="destinations"
                                     element={<Destinations />}
                                 />
+                                <Route
+                                    path="slot-management"
+                                    element={<SlotManagement />}
+                                />
+                                <Route
+                                    path="performance"
+                                    element={<Performance />}
+                                />
+                                <Route path="support" element={<Support />} />
+                                <Route
+                                    path="service-locations"
+                                    element={<ServiceLocations />}
+                                />
+                                <Route path="profile" element={<Profile />} />
+                                <Route
+                                    path="edit-details"
+                                    element={<EditDetails />}
+                                />
+                                <Route path="kyc" element={<Kyc />} />
                             </Route>
                             <Route path="*" element={<NotFound />} />
                         </Routes>

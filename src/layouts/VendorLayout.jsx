@@ -15,11 +15,21 @@ import {
     LogOut,
     MapPin,
     Mountain,
+    Clock,
+    CreditCard,
+    HelpCircle,
+    User,
+    Edit,
+    Shield,
+    Gift,
+    TrendingUp,
+    FileText,
 } from "lucide-react";
 
 const VendorLayout = () => {
     const { user, logout } = useAuth();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -32,6 +42,17 @@ const VendorLayout = () => {
         return (
             location.pathname === path ||
             location.pathname.startsWith(`${path}/`)
+        );
+    };
+
+    const isSettingsActive = () => {
+        return (
+            isActive("/vendor/settings") ||
+            isActive("/vendor/profile") ||
+            isActive("/vendor/edit-details") ||
+            isActive("/vendor/kyc") ||
+            isActive("/vendor/coupons") ||
+            isActive("/vendor/withdrawals")
         );
     };
 
@@ -59,23 +80,20 @@ const VendorLayout = () => {
                         <span className="text-xl font-bold">Aorbo Treks</span>
                     </Link>
                 </div>
-                <nav className="mt-5 px-2">
+                <nav className="mt-5 px-2 space-y-1">
+                    {/* Dashboard */}
                     <Link
                         to="/vendor"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
                             isActive("/vendor") &&
+                            !isSettingsActive() &&
                             !isActive("/vendor/treks") &&
+                            !isActive("/vendor/slot-management") &&
                             !isActive("/vendor/bookings") &&
-                            !isActive("/vendor/customers") &&
-                            !isActive("/vendor/payments") &&
                             !isActive("/vendor/reviews") &&
-                            !isActive("/vendor/messages") &&
-                            !isActive("/vendor/reports") &&
-                            !isActive("/vendor/settings") &&
-                            !isActive("/vendor/locations") &&
-                            !isActive("/vendor/destinations") &&
-                            !isActive("/vendor/withdrawals") &&
-                            !isActive("/vendor/coupons")
+                            !isActive("/vendor/service-locations") &&
+                            !isActive("/vendor/performance") &&
+                            !isActive("/vendor/support")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
@@ -83,6 +101,8 @@ const VendorLayout = () => {
                         <Home className="mr-3 h-5 w-5" />
                         <span>Dashboard</span>
                     </Link>
+
+                    {/* Trek Management */}
                     <Link
                         to="/vendor/treks"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
@@ -94,39 +114,35 @@ const VendorLayout = () => {
                         <Map className="mr-3 h-5 w-5" />
                         <span>Trek Management</span>
                     </Link>
+
+                    {/* Slot & Date Management */}
                     <Link
-                        to="/vendor/bookings"
+                        to="/vendor/slot-management"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/bookings")
+                            isActive("/vendor/slot-management")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
                     >
-                        <Calendar className="mr-3 h-5 w-5" />
-                        <span>Bookings</span>
+                        <Clock className="mr-3 h-5 w-5" />
+                        <span>Slot & Date Management</span>
                     </Link>
+
+                    {/* Bookings & Customers */}
                     <Link
-                        to="/vendor/customers"
+                        to="/vendor/bookings"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
+                            isActive("/vendor/bookings") ||
                             isActive("/vendor/customers")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
                     >
                         <Users className="mr-3 h-5 w-5" />
-                        <span>Customers</span>
+                        <span>Bookings & Customers</span>
                     </Link>
-                    <Link
-                        to="/vendor/payments"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/payments")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <BarChart3 className="mr-3 h-5 w-5" />
-                        <span>Payments</span>
-                    </Link>
+
+                    {/* Reviews & Feedback */}
                     <Link
                         to="/vendor/reviews"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
@@ -136,85 +152,139 @@ const VendorLayout = () => {
                         }`}
                     >
                         <Star className="mr-3 h-5 w-5" />
-                        <span>Reviews</span>
+                        <span>Reviews & Feedback</span>
                     </Link>
+
+                    {/* Service Locations */}
                     <Link
-                        to="/vendor/messages"
+                        to="/vendor/service-locations"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/messages")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <MessageSquare className="mr-3 h-5 w-5" />
-                        <span>Messages</span>
-                    </Link>
-                    <Link
-                        to="/vendor/reports"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/reports")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <BarChart3 className="mr-3 h-5 w-5" />
-                        <span>Reports</span>
-                    </Link>
-                    <Link
-                        to="/vendor/manage-locations"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/manage-locations")
+                            isActive("/vendor/service-locations")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
                     >
                         <MapPin className="mr-3 h-5 w-5" />
-                        <span>Manage Locations</span>
+                        <span>Service Locations</span>
                     </Link>
+
+                    {/* Performance Insights */}
                     <Link
-                        to="/vendor/destinations"
+                        to="/vendor/performance"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/destinations")
+                            isActive("/vendor/performance")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
                     >
-                        <Mountain className="mr-3 h-5 w-5" />
-                        <span>Destinations</span>
+                        <TrendingUp className="mr-3 h-5 w-5" />
+                        <span>Performance Insights</span>
                     </Link>
+
+                    {/* Support & FAQs */}
                     <Link
-                        to="/vendor/withdrawals"
+                        to="/vendor/support"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/withdrawals")
+                            isActive("/vendor/support")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}
                     >
-                        <BarChart3 className="mr-3 h-5 w-5" />
-                        <span>Withdrawals</span>
+                        <HelpCircle className="mr-3 h-5 w-5" />
+                        <span>Support & FAQs</span>
                     </Link>
-                    <Link
-                        to="/vendor/coupons"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/coupons")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <BarChart3 className="mr-3 h-5 w-5" />
-                        <span>Coupons</span>
-                    </Link>
-                    <Link
-                        to="/vendor/settings"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/settings")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <Settings className="mr-3 h-5 w-5" />
-                        <span>Settings</span>
-                    </Link>
+
+                    {/* Settings Dropdown */}
+                    <div className="relative">
+                        <button
+                            onClick={() => setSettingsOpen(!settingsOpen)}
+                            className={`group flex items-center justify-between w-full px-4 py-3 rounded-md transition-all ${
+                                isSettingsActive()
+                                    ? "bg-white bg-opacity-20 text-white"
+                                    : "text-white hover:bg-white hover:bg-opacity-10"
+                            }`}
+                        >
+                            <div className="flex items-center">
+                                <Settings className="mr-3 h-5 w-5" />
+                                <span>Settings</span>
+                            </div>
+                            <svg
+                                className={`w-4 h-4 transition-transform ${
+                                    settingsOpen ? "rotate-180" : ""
+                                }`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M19 9l-7 7-7-7"
+                                />
+                            </svg>
+                        </button>
+
+                        {settingsOpen && (
+                            <div className="mt-1 ml-4 space-y-1">
+                                <Link
+                                    to="/vendor/profile"
+                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
+                                        isActive("/vendor/profile")
+                                            ? "bg-white bg-opacity-20 text-white"
+                                            : "text-white hover:bg-white hover:bg-opacity-10"
+                                    }`}
+                                >
+                                    <User className="mr-3 h-4 w-4" />
+                                    <span>Profile</span>
+                                </Link>
+                                <Link
+                                    to="/vendor/edit-details"
+                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
+                                        isActive("/vendor/edit-details")
+                                            ? "bg-white bg-opacity-20 text-white"
+                                            : "text-white hover:bg-white hover:bg-opacity-10"
+                                    }`}
+                                >
+                                    <Edit className="mr-3 h-4 w-4" />
+                                    <span>Edit Details</span>
+                                </Link>
+                                <Link
+                                    to="/vendor/kyc"
+                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
+                                        isActive("/vendor/kyc")
+                                            ? "bg-white bg-opacity-20 text-white"
+                                            : "text-white hover:bg-white hover:bg-opacity-10"
+                                    }`}
+                                >
+                                    <Shield className="mr-3 h-4 w-4" />
+                                    <span>Update (KYC)</span>
+                                </Link>
+                                <Link
+                                    to="/vendor/coupons"
+                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
+                                        isActive("/vendor/coupons")
+                                            ? "bg-white bg-opacity-20 text-white"
+                                            : "text-white hover:bg-white hover:bg-opacity-10"
+                                    }`}
+                                >
+                                    <Gift className="mr-3 h-4 w-4" />
+                                    <span>Manage Coupons</span>
+                                </Link>
+                                <Link
+                                    to="/vendor/withdrawals"
+                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
+                                        isActive("/vendor/withdrawals")
+                                            ? "bg-white bg-opacity-20 text-white"
+                                            : "text-white hover:bg-white hover:bg-opacity-10"
+                                    }`}
+                                >
+                                    <CreditCard className="mr-3 h-4 w-4" />
+                                    <span>Withdrawals</span>
+                                </Link>
+                            </div>
+                        )}
+                    </div>
                 </nav>
                 <div className="absolute bottom-0 left-0 right-0 p-4">
                     <div className="flex items-center justify-between mb-4">
