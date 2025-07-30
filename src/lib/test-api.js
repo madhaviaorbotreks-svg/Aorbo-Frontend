@@ -6,7 +6,7 @@ export const testApiConnection = async () => {
         console.log("Testing API connection...");
         console.log(
             "API Base URL:",
-            import.meta.env.VITE_API_BASE_URL || "http://localhost:5000"
+            import.meta.env.VITE_API_BASE_URL || "http://localhost:5050"
         );
 
         // Test a simple API call (this will fail if no user is logged in, but we can see the URL)

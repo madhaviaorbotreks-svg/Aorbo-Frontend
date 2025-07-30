@@ -50,6 +50,7 @@ import ServiceLocations from "@/pages/vendor/ServiceLocations";
 import Profile from "@/pages/vendor/Profile";
 import EditDetails from "@/pages/vendor/EditDetails";
 import Kyc from "@/pages/vendor/Kyc";
+import TrekCaptains from "@/pages/vendor/TrekCaptains";
 
 // Import new admin pages
 import AdminUsers from "./pages/admin/Users";
@@ -469,6 +470,7 @@ function App() {
                                     element={<EditDetails />}
                                 />
                                 <Route path="kyc" element={<Kyc />} />
+                                <Route path="trek-captains" element={<TrekCaptains />} />
                             </Route>
                             <Route path="*" element={<NotFound />} />
                         </Routes>

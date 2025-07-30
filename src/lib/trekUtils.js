@@ -28,7 +28,7 @@ export const getTrekImageUrl = (imageName) => {
         imageName.startsWith("trek-images/")
     ) {
         const backendUrl =
-            import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+            import.meta.env.VITE_API_BASE_URL || "http://localhost:5050";
         const result = `${backendUrl}/${imageName.replace(/^\/+/, "")}`;
         console.log(
             "getTrekImageUrl - relative path detected, returning:",
@@ -40,7 +40,7 @@ export const getTrekImageUrl = (imageName) => {
     // If it's just a filename, assume it's in the storage directory
     if (!imageName.includes("/")) {
         const backendUrl =
-            import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+            import.meta.env.VITE_API_BASE_URL || "http://localhost:5050";
         const result = `${backendUrl}/storage/trek-images/${imageName}`;
         console.log("getTrekImageUrl - filename detected, returning:", result);
         return result;

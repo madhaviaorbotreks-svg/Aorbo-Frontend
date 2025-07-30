@@ -62,6 +62,19 @@ import { toast } from "sonner";
 import { apiVendor } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
+// Helper function to format dates in dd-mm-yyyy format
+const formatDateDDMMYYYY = (dateString) => {
+    if (!dateString) return "Not set";
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return "Invalid date";
+    
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear();
+    
+    return `${day}-${month}-${year}`;
+};
+
 // MultiSelect Component (reused from Treks.jsx)
 const MultiSelect = ({
     options,
@@ -224,6 +237,10 @@ const SlotManagement = () => {
     const [selectedTreks, setSelectedTreks] = useState([]);
     const [isSubmittingHoldRequest, setIsSubmittingHoldRequest] =
         useState(false);
+    
+    // Hold requests state
+    const [holdRequests, setHoldRequests] = useState([]);
+    const [holdRequestsLoading, setHoldRequestsLoading] = useState(false);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -244,7 +261,22 @@ const SlotManagement = () => {
 
     useEffect(() => {
         loadTreks();
+        loadHoldRequests();
     }, []);
+
+    // Load hold requests from API
+    const loadHoldRequests = async () => {
+        try {
+            setHoldRequestsLoading(true);
+            const response = await apiVendor.getHoldRequests();
+            setHoldRequests(response.data);
+        } catch (error) {
+            console.error("Error loading hold requests:", error);
+            toast.error("Failed to load hold requests. Please try again.");
+        } finally {
+            setHoldRequestsLoading(false);
+        }
+    };
 
     // Transform treks into batch-wise listing
     const getBatchListings = () => {
@@ -405,11 +437,74 @@ const SlotManagement = () => {
         }
 
         try {
-            // Simulate API call - replace with actual API endpoint
-            await new Promise((resolve) => setTimeout(resolve, 1500));
+            // Get all trek IDs and batch IDs for the selected date range
+            const allBatchIds = [];
+            const allTrekIds = [];
+            
+            if (holdType === "all") {
+                // For "all treks", get all trek IDs and batch IDs from activeBatchListings
+                const uniqueTrekIds = new Set();
+                
+                activeBatchListings.forEach(batch => {
+                    if (batch.start_date && batch.end_date) {
+                        const batchStart = new Date(batch.start_date);
+                        const batchEnd = new Date(batch.end_date);
+                        const holdStart = new Date(holdDateRange.from);
+                        const holdEnd = new Date(holdDateRange.to);
+                        
+                        // Check if batch overlaps with hold period
+                        if (batchStart <= holdEnd && batchEnd >= holdStart) {
+                            allBatchIds.push(batch.id);
+                            // Add trek ID to unique set
+                            if (batch.trekId) {
+                                uniqueTrekIds.add(batch.trekId);
+                            }
+                        }
+                    }
+                });
+                
+                // Convert Set to Array
+                allTrekIds.push(...uniqueTrekIds);
+            } else {
+                // For specific treks, get batch IDs for selected treks
+                selectedTreks.forEach(trekId => {
+                    const trekBatches = activeBatchListings.filter(batch => 
+                        batch.trekId === trekId && 
+                        batch.start_date && 
+                        batch.end_date
+                    );
+                    trekBatches.forEach(batch => {
+                        const batchStart = new Date(batch.start_date);
+                        const batchEnd = new Date(batch.end_date);
+                        const holdStart = new Date(holdDateRange.from);
+                        const holdEnd = new Date(holdDateRange.to);
+                        
+                        // Check if batch overlaps with hold period
+                        if (batchStart <= holdEnd && batchEnd >= holdStart) {
+                            allBatchIds.push(batch.id);
+                        }
+                    });
+                });
+                
+                // For specific treks, use the selected trek IDs
+                allTrekIds.push(...selectedTreks);
+            }
+
+            // Prepare hold request data
+            const holdRequestData = {
+                trek_ids: holdType === "all" ? allTrekIds : selectedTreks,
+                batch_ids: allBatchIds,
+                request_type: "date_hold",
+                hold_start_date: holdDateRange.from,
+                hold_end_date: holdDateRange.to,
+                reason: reason,
+            };
+
+            // Submit hold request to API
+            const response = await apiVendor.createHoldRequest(holdRequestData);
 
             toast.success(
-                "Your hold service request has been submitted to the admin for review."
+                "Your hold service request has been submitted successfully and is pending admin review."
             );
 
             // Reset form
@@ -417,10 +512,46 @@ const SlotManagement = () => {
             setHoldDateRange({ from: undefined, to: undefined });
             setReason("");
             setSelectedTreks([]);
+
+            // Refresh hold requests list
+            await loadHoldRequests();
         } catch (error) {
-            toast.error("Failed to submit hold request. Please try again.");
+            console.error("Error submitting hold request:", error);
+            toast.error(
+                error.message || "Failed to submit hold request. Please try again."
+            );
         } finally {
             setIsSubmittingHoldRequest(false);
+        }
+    };
+
+    // Cancel hold request
+    const handleCancelHoldRequest = async (requestId) => {
+        try {
+            await apiVendor.cancelHoldRequest(requestId);
+            toast.success("Hold request cancelled successfully.");
+            loadHoldRequests(); // Reload the list
+        } catch (error) {
+            console.error("Error cancelling hold request:", error);
+            toast.error(
+                error.message || "Failed to cancel hold request. Please try again."
+            );
+        }
+    };
+
+    // Get status badge variant
+    const getStatusBadgeVariant = (status) => {
+        switch (status) {
+            case "pending":
+                return "secondary";
+            case "approved":
+                return "default";
+            case "rejected":
+                return "destructive";
+            case "expired":
+                return "outline";
+            default:
+                return "secondary";
         }
     };
 
@@ -670,16 +801,7 @@ const SlotManagement = () => {
                                                 </TableCell>
                                                 <TableCell>
                                                     {batch.start_date
-                                                        ? new Date(
-                                                              batch.start_date
-                                                          ).toLocaleDateString(
-                                                              "en-US",
-                                                              {
-                                                                  month: "short",
-                                                                  day: "numeric",
-                                                                  year: "numeric",
-                                                              }
-                                                          )
+                                                        ? formatDateDDMMYYYY(batch.start_date)
                                                         : "Not set"}
                                                 </TableCell>
                                                 <TableCell>
@@ -928,28 +1050,85 @@ const SlotManagement = () => {
                                 </CardContent>
                             </Card>
 
-                            {/* Admin Approval Table (Future) */}
+                            {/* Hold Requests Status */}
                             <Card>
                                 <CardHeader>
                                     <CardTitle>
-                                        Past Hold Requests Status
+                                        Hold Requests Status
                                     </CardTitle>
                                     <CardDescription>
-                                        Track the status of your previous
-                                        service hold requests.
+                                        Track the status of your service hold requests.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <div className="rounded-lg border bg-muted/50 p-8 text-center">
-                                        <h3 className="text-lg font-medium">
-                                            Admin Approval Table
-                                        </h3>
-                                        <p className="mt-2 text-sm text-muted-foreground">
-                                            This section will display the status
-                                            of your past hold requests (e.g.,
-                                            Pending, Approved, Rejected).
-                                        </p>
-                                    </div>
+                                    {holdRequestsLoading ? (
+                                        <div className="flex justify-center items-center py-8">
+                                            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                                        </div>
+                                    ) : holdRequests.length === 0 ? (
+                                        <div className="rounded-lg border bg-muted/50 p-8 text-center">
+                                            <h3 className="text-lg font-medium">
+                                                No Hold Requests
+                                            </h3>
+                                            <p className="mt-2 text-sm text-muted-foreground">
+                                                You haven't submitted any hold requests yet.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {holdRequests.map((request) => (
+                                                <div
+                                                    key={request.id}
+                                                    className="flex items-center justify-between p-4 border rounded-lg"
+                                                >
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center gap-2 mb-2">
+                                                            <Badge
+                                                                variant={getStatusBadgeVariant(request.status)}
+                                                            >
+                                                                {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                                            </Badge>
+                                                            <span className="text-sm text-muted-foreground">
+                                                                #{request.id}
+                                                            </span>
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <p className="text-sm font-medium">
+                                                                {request.trek_ids && request.trek_ids.length > 0 
+                                                                    ? `${request.trek_ids.length} Trek(s)` 
+                                                                    : "All Treks"}
+                                                            </p>
+                                                            <p className="text-sm text-muted-foreground">
+                                                                Period: {formatDateDDMMYYYY(request.hold_start_date)} - {formatDateDDMMYYYY(request.hold_end_date)}
+                                                            </p>
+                                                            <p className="text-sm text-muted-foreground">
+                                                                Batches: {request.batch_ids ? request.batch_ids.length : 0} affected
+                                                            </p>
+                                                            <p className="text-sm text-muted-foreground">
+                                                                Expires: {formatDateDDMMYYYY(request.expires_at)}
+                                                            </p>
+                                                            {request.reason && (
+                                                                <p className="text-sm text-muted-foreground mt-2">
+                                                                    {request.reason}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {request.status === "pending" && (
+                                                            <Button
+                                                                variant="outline"
+                                                                size="sm"
+                                                                onClick={() => handleCancelHoldRequest(request.id)}
+                                                            >
+                                                                Cancel
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
                         </div>
@@ -982,16 +1161,7 @@ const SlotManagement = () => {
                                                         </span>
                                                         <span className="text-muted-foreground">
                                                             {batch.start_date
-                                                                ? new Date(
-                                                                      batch.start_date
-                                                                  ).toLocaleDateString(
-                                                                      "en-US",
-                                                                      {
-                                                                          month: "short",
-                                                                          day: "numeric",
-                                                                          year: "numeric",
-                                                                      }
-                                                                  )
+                                                                ? formatDateDDMMYYYY(batch.start_date)
                                                                 : "Date not set"}{" "}
                                                             (
                                                             {batch.booked_slots ||

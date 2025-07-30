@@ -1,6 +1,6 @@
 // API configuration
 const API_BASE_URL =
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:5050";
 
 // Helper function to make API calls
 export const apiCall = async (endpoint, options = {}) => {
@@ -481,6 +481,16 @@ export const apiVendor = {
             }`
         );
     },
+    searchCities: (searchTerm, limit = 10) => {
+        console.log("🌐 API searchCities called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ q: searchTerm, limit });
+        const url = `/api/vendor/locations/cities/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
     getCityById: (id) => apiCall(`/api/vendor/locations/cities/${id}`),
     createCity: (cityData) =>
         apiCall("/api/vendor/locations/cities", {
@@ -496,41 +506,110 @@ export const apiVendor = {
         apiCall(`/api/vendor/locations/cities/${id}`, {
             method: "DELETE",
         }),
-    getPickupPoints: () => apiCall("/api/vendor/locations/pickup-points"),
-    createPickupPoint: (pickupPointData) =>
-        apiCall("/api/vendor/locations/pickup-points", {
-            method: "POST",
-            body: JSON.stringify(pickupPointData),
-        }),
-    updatePickupPoint: (id, pickupPointData) =>
-        apiCall(`/api/vendor/locations/pickup-points/${id}`, {
-            method: "PUT",
-            body: JSON.stringify(pickupPointData),
-        }),
-    deletePickupPoint: (id) =>
-        apiCall(`/api/vendor/locations/pickup-points/${id}`, {
-            method: "DELETE",
-        }),
-
-    // Boarding Points
+    // Boarding Points (used for pickup points)
     getBoardingPoints: (params = {}) =>
-        apiCall("/api/vendor/boarding-points", { params }),
+        apiCall("/api/vendor/locations/boarding-points", { params }),
     getBoardingPointsByCity: (cityId) =>
-        apiCall(`/api/vendor/boarding-points/city/${cityId}`),
-    getBoardingPointById: (id) => apiCall(`/api/vendor/boarding-points/${id}`),
+        apiCall(`/api/vendor/locations/cities/${cityId}/boarding-points`),
+    getBoardingPointById: (id) => apiCall(`/api/vendor/locations/boarding-points/${id}`),
     createBoardingPoint: (boardingPointData) =>
-        apiCall("/api/vendor/boarding-points", {
+        apiCall("/api/vendor/locations/boarding-points", {
             method: "POST",
             body: JSON.stringify(boardingPointData),
         }),
     updateBoardingPoint: (id, boardingPointData) =>
-        apiCall(`/api/vendor/boarding-points/${id}`, {
+        apiCall(`/api/vendor/locations/boarding-points/${id}`, {
             method: "PUT",
             body: JSON.stringify(boardingPointData),
         }),
     deleteBoardingPoint: (id) =>
-        apiCall(`/api/vendor/boarding-points/${id}`, {
+        apiCall(`/api/vendor/locations/boarding-points/${id}`, {
             method: "DELETE",
+        }),
+
+    // Inclusion endpoints
+    getInclusions: () => apiCall("/api/vendor/inclusions"),
+    searchInclusions: (searchTerm, limit = 10) => {
+        console.log("🌐 API searchInclusions called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ search: searchTerm, limit });
+        const url = `/api/vendor/inclusions/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
+    getInclusionById: (id) => apiCall(`/api/vendor/inclusions/${id}`),
+    createInclusion: (inclusionData) =>
+        apiCall("/api/vendor/inclusions", {
+            method: "POST",
+            body: JSON.stringify(inclusionData),
+        }),
+    updateInclusion: (id, inclusionData) =>
+        apiCall(`/api/vendor/inclusions/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(inclusionData),
+        }),
+    deleteInclusion: (id) =>
+        apiCall(`/api/vendor/inclusions/${id}`, {
+            method: "DELETE",
+        }),
+
+    // Exclusion endpoints
+    getExclusions: () => apiCall("/api/vendor/exclusions"),
+    searchExclusions: (searchTerm, limit = 10) => {
+        console.log("🌐 API searchExclusions called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ search: searchTerm, limit });
+        const url = `/api/vendor/exclusions/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
+    getExclusionById: (id) => apiCall(`/api/vendor/exclusions/${id}`),
+    createExclusion: (exclusionData) =>
+        apiCall("/api/vendor/exclusions", {
+            method: "POST",
+            body: JSON.stringify(exclusionData),
+        }),
+    updateExclusion: (id, exclusionData) =>
+        apiCall(`/api/vendor/exclusions/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(exclusionData),
+        }),
+    deleteExclusion: (id) =>
+        apiCall(`/api/vendor/exclusions/${id}`, {
+            method: "DELETE",
+        }),
+
+    // Activity endpoints
+    getActivities: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/activities${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    searchActivities: (searchTerm, limit = 10) => {
+        console.log("🌐 API searchActivities called with:", {
+            searchTerm,
+            limit,
+        });
+        const params = new URLSearchParams({ search: searchTerm, limit });
+        const url = `/api/vendor/activities/search?${params}`;
+        console.log("🌐 API URL:", url);
+        return apiCall(url);
+    },
+    getActivityCategories: () => apiCall("/api/vendor/activities/categories"),
+    createActivity: (activityData) =>
+        apiCall("/api/vendor/activities", {
+            method: "POST",
+            body: JSON.stringify(activityData),
+        }),
+    createActivityCategory: (categoryData) =>
+        apiCall("/api/vendor/activities/categories", {
+            method: "POST",
+            body: JSON.stringify(categoryData),
         }),
 
     // State endpoints
@@ -611,6 +690,28 @@ export const apiVendor = {
             `/api/admin/badges${queryString ? `?${queryString}` : ""}`
         );
     },
+
+    // Trek Captain endpoints
+    getTrekCaptains: () => apiCall("/api/vendor/trek-captains"),
+    getTrekCaptainById: (id) => apiCall(`/api/vendor/trek-captains/${id}`),
+    createTrekCaptain: (captainData) =>
+        apiCall("/api/vendor/trek-captains", {
+            method: "POST",
+            body: JSON.stringify(captainData),
+        }),
+    updateTrekCaptain: (id, captainData) =>
+        apiCall(`/api/vendor/trek-captains/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(captainData),
+        }),
+    deleteTrekCaptain: (id) =>
+        apiCall(`/api/vendor/trek-captains/${id}`, {
+            method: "DELETE",
+        }),
+    toggleTrekCaptainStatus: (id) =>
+        apiCall(`/api/vendor/trek-captains/${id}/toggle-status`, {
+            method: "PATCH",
+        }),
 
     // Coupon endpoints
     getCoupons: () => apiCall("/api/vendor/coupons"),
@@ -704,6 +805,25 @@ export const apiVendor = {
             body: JSON.stringify(batchData),
         }),
     getBatches: (trekId) => apiCall(`/api/vendor/treks/${trekId}/batches`),
+
+    // Hold Request endpoints
+    getHoldRequests: () => apiCall("/api/vendor/hold-requests"),
+    getHoldRequestById: (id) => apiCall(`/api/vendor/hold-requests/${id}`),
+    createHoldRequest: (holdRequestData) =>
+        apiCall("/api/vendor/hold-requests", {
+            method: "POST",
+            body: JSON.stringify(holdRequestData),
+        }),
+    updateHoldRequest: (id, holdRequestData) =>
+        apiCall(`/api/vendor/hold-requests/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(holdRequestData),
+        }),
+    cancelHoldRequest: (id) =>
+        apiCall(`/api/vendor/hold-requests/${id}`, {
+            method: "DELETE",
+        }),
+    getHoldRequestStats: () => apiCall("/api/vendor/hold-requests/stats"),
 };
 
 // Legacy API methods (for backward compatibility)
@@ -849,6 +969,28 @@ export const api = {
             }`
         );
     },
+
+    // Trek Captain endpoints
+    getTrekCaptains: () => apiCall("/api/vendor/trek-captains"),
+    getTrekCaptainById: (id) => apiCall(`/api/vendor/trek-captains/${id}`),
+    createTrekCaptain: (captainData) =>
+        apiCall("/api/vendor/trek-captains", {
+            method: "POST",
+            body: JSON.stringify(captainData),
+        }),
+    updateTrekCaptain: (id, captainData) =>
+        apiCall(`/api/vendor/trek-captains/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(captainData),
+        }),
+    deleteTrekCaptain: (id) =>
+        apiCall(`/api/vendor/trek-captains/${id}`, {
+            method: "DELETE",
+        }),
+    toggleTrekCaptainStatus: (id) =>
+        apiCall(`/api/vendor/trek-captains/${id}/toggle-status`, {
+            method: "PATCH",
+        }),
 };
 
 // V1 API methods (for mobile app)

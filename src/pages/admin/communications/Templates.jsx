@@ -265,7 +265,7 @@ const AdminCommunicationTemplates = () => {
             booking_id: "BOOK001",
             trek_name: "Everest Base Camp",
             date: "2025-06-15",
-            amount: "25000",
+            amount: "25050",
             due_date: "2025-06-10",
             payment_link: "https://pay.example.com/abc123",
             vendor_name: "Mountain Adventures",

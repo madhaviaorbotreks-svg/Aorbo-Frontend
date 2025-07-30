@@ -35,7 +35,7 @@ const mockInsights = {
     },
     conversionRate: 3.2, // views to bookings in percent
     revenue: {
-        current: 45000,
+        current: 45050,
         previous: 38000,
         growth: 18.4,
     },

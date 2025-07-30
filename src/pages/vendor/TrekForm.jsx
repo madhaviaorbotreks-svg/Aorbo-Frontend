@@ -16,6 +16,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Switch } from "@/components/ui/switch";
 import {
     Accordion,
     AccordionContent,
@@ -55,6 +56,7 @@ import {
     Search,
     ChevronDown,
     ChevronUp,
+    User,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 import ActivitySelector from "@/components/trek/ActivitySelector";
@@ -147,6 +149,7 @@ const initialFormData = {
     // New fields from addnewtrek
     destination: "", // Destination display name
     destination_id: "", // Destination ID for form submission
+            captain_id: "none", // Captain ID for form submission
     coverImage: null,
     assignedCaptain: "",
     selectedCities: [], // This will be mapped to city_ids
@@ -170,6 +173,43 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [destinationSuggestions, setDestinationSuggestions] = useState([]);
     const [destinationLoading, setDestinationLoading] = useState(false);
     const [policiesLoading, setPoliciesLoading] = useState(false);
+    const [captains, setCaptains] = useState([]);
+    const [citySearchTerm, setCitySearchTerm] = useState("");
+    const [citySearchResults, setCitySearchResults] = useState([]);
+    const [showCityDropdown, setShowCityDropdown] = useState(false);
+    const [showPickupPointModal, setShowPickupPointModal] = useState(false);
+    const [selectedCityForPickup, setSelectedCityForPickup] = useState(null);
+    const [newPickupPoint, setNewPickupPoint] = useState("");
+    const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState("");
+    const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
+    const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
+    const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
+    
+    // Inclusions and Exclusions state
+    const [inclusions, setInclusions] = useState([]);
+    const [exclusions, setExclusions] = useState([]);
+    const [inclusionSearchTerm, setInclusionSearchTerm] = useState("");
+    const [inclusionSearchResults, setInclusionSearchResults] = useState([]);
+    const [showInclusionDropdown, setShowInclusionDropdown] = useState(false);
+    const [exclusionSearchTerm, setExclusionSearchTerm] = useState("");
+    const [exclusionSearchResults, setExclusionSearchResults] = useState([]);
+    const [showExclusionDropdown, setShowExclusionDropdown] = useState(false);
+    const [showInclusionModal, setShowInclusionModal] = useState(false);
+    const [showExclusionModal, setShowExclusionModal] = useState(false);
+    const [newInclusion, setNewInclusion] = useState("");
+    const [newExclusion, setNewExclusion] = useState("");
+    
+    // Activities state
+    const [activities, setActivities] = useState([]);
+    const [activityCategories, setActivityCategories] = useState([]);
+    const [activitySearchTerm, setActivitySearchTerm] = useState("");
+    const [activitySearchResults, setActivitySearchResults] = useState([]);
+    const [showActivityDropdown, setShowActivityDropdown] = useState(false);
+    const [showActivityModal, setShowActivityModal] = useState(false);
+    const [newActivity, setNewActivity] = useState({ name: "", category_name: "" });
+    const [categorySearchTerm, setCategorySearchTerm] = useState("");
+    const [categorySearchResults, setCategorySearchResults] = useState([]);
+    const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
     // Fetch cities, states, and cancellation policies from API on mount
     useEffect(() => {
@@ -190,9 +230,34 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 const badgeRes = await apiVendor.getBadges({ is_active: true });
                 console.log("📡 Badges response:", badgeRes);
 
+                console.log("📡 Fetching trek captains...");
+                const captainRes = await apiVendor.getTrekCaptains();
+                console.log("📡 Captains response:", captainRes);
+
+                console.log("📡 Fetching inclusions...");
+                const inclusionRes = await apiVendor.getInclusions();
+                console.log("📡 Inclusions response:", inclusionRes);
+
+                console.log("📡 Fetching exclusions...");
+                const exclusionRes = await apiVendor.getExclusions();
+                console.log("📡 Exclusions response:", exclusionRes);
+
+                console.log("📡 Fetching activities...");
+                const activityRes = await apiVendor.getActivities();
+                console.log("📡 Activities response:", activityRes);
+
+                console.log("📡 Fetching activity categories...");
+                const categoryRes = await apiVendor.getActivityCategories();
+                console.log("📡 Activity categories response:", categoryRes);
+
                 setCities(cityRes.data?.cities || []);
                 setCancellationPolicies(policyRes.data || []);
                 setBadges(badgeRes.data || []);
+                setCaptains(captainRes.data || []);
+                setInclusions(inclusionRes.data || []);
+                setExclusions(exclusionRes.data || []);
+                setActivities(activityRes.data || []);
+                setActivityCategories(categoryRes.data || []);
 
                 console.log("✅ All data fetched successfully");
             } catch (err) {
@@ -214,10 +279,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     // Load trek data for edit mode
     useEffect(() => {
-        if (mode === "edit" && trekId) {
+        if (mode === "edit" && trekId && inclusions.length > 0) {
             loadTrek();
         }
-    }, [mode, trekId]);
+    }, [mode, trekId, inclusions]);
 
     // Auto-generate itinerary days when duration changes (only if not in edit mode or data not loaded)
     useEffect(() => {
@@ -245,6 +310,48 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         });
     }, [formData.destination, formData.destination_id, destinationSuggestions]);
 
+    // Handle city search
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            searchCities(citySearchTerm);
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [citySearchTerm, cities, formData.selectedCities]);
+
+    // Handle click outside for city dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (showCityDropdown && !event.target.closest('.city-search-container')) {
+                setShowCityDropdown(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showCityDropdown]);
+
+    // Handle pickup point search (debounced)
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            searchPickupPoints(pickupPointSearchTerm);
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [pickupPointSearchTerm, selectedCityForPickup]);
+
+    // Handle click outside for pickup point dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (showPickupPointDropdown && !event.target.closest('.pickup-point-search-container')) {
+                setShowPickupPointDropdown(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showPickupPointDropdown]);
+
     // Auto-generate accommodations when duration changes (only if not in edit mode or data not loaded)
     useEffect(() => {
         if (
@@ -267,33 +374,27 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         if (
             formData.selectedServiceDays &&
             formData.selectedServiceDays.length > 0 &&
-            formData.selectedServiceDates.length === 0
+            formData.selectedServiceDates.length === 0 &&
+            !autoSelectWeekendsEnabled // Only auto-populate when toggle is OFF
         ) {
             console.log(
-                "🔍 Debug - Auto-populating service dates based on selectedServiceDays:",
+                "🔍 Debug - Auto-populating service dates based on selectedServiceDays (toggle OFF):",
                 formData.selectedServiceDays
             );
 
-            // Generate upcoming slots for the next 4 weeks
-            const upcomingSlots = getUpcomingSlots(
-                formData.selectedServiceDays,
-                parseInt(formData.duration_days) || 1
-            );
-            const upcomingDates = upcomingSlots.slice(0, 8).map((slot) => {
-                // Convert "dd MMM yyyy" format to Date object
-                const [day, month, year] = slot.startDate.split(" ");
-                const monthIndex = new Date(`${month} 1, 2000`).getMonth();
-                return new Date(parseInt(year), monthIndex, parseInt(day));
-            });
-
-            console.log("🔍 Debug - Generated upcoming dates:", upcomingDates);
+            // Get next occurrence of each selected operating day
+            const nextOccurrences = getNextOccurrences(formData.selectedServiceDays);
+            
+            console.log("🔍 Debug - Next occurrences of selected days:", nextOccurrences);
 
             setFormData((prev) => ({
                 ...prev,
-                selectedServiceDates: upcomingDates,
+                selectedServiceDates: nextOccurrences,
             }));
+
+            toast.info(`Auto-selected ${nextOccurrences.length} upcoming dates based on operating days`);
         }
-    }, [formData.selectedServiceDays, formData.duration_days]);
+    }, [formData.selectedServiceDays, formData.duration_days, autoSelectWeekendsEnabled]);
 
     // Close destination and state dropdowns when clicking outside
     useEffect(() => {
@@ -337,6 +438,118 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
     }, []);
 
+    // Debounced search for inclusions
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            if (inclusionSearchTerm) {
+                searchInclusions(inclusionSearchTerm);
+            } else {
+                setInclusionSearchResults([]);
+            }
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [inclusionSearchTerm]);
+
+    // Debounced search for exclusions
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            if (exclusionSearchTerm) {
+                searchExclusions(exclusionSearchTerm);
+            } else {
+                setExclusionSearchResults([]);
+            }
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [exclusionSearchTerm]);
+
+    // Click outside handler for inclusion dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (
+                !event.target.closest(".inclusion-dropdown") &&
+                !event.target.closest(".inclusion-search")
+            ) {
+                setShowInclusionDropdown(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    // Click outside handler for exclusion dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (
+                !event.target.closest(".exclusion-dropdown") &&
+                !event.target.closest(".exclusion-search")
+            ) {
+                setShowExclusionDropdown(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    // Debounced search for activities
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            if (activitySearchTerm) {
+                searchActivities(activitySearchTerm);
+            } else {
+                setActivitySearchResults([]);
+            }
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [activitySearchTerm]);
+
+    // Click outside handler for activity dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (
+                !event.target.closest(".activity-dropdown") &&
+                !event.target.closest(".activity-search")
+            ) {
+                setShowActivityDropdown(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    // Debounced search for categories
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            if (categorySearchTerm) {
+                searchCategories(categorySearchTerm);
+            } else {
+                setCategorySearchResults([]);
+            }
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [categorySearchTerm]);
+
+    // Click outside handler for category dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (
+                !event.target.closest(".category-dropdown") &&
+                !event.target.closest(".category-search")
+            ) {
+                setShowCategoryDropdown(false);
+            }
+        };
+
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
     const searchDestinations = async (searchTerm) => {
         console.log("🔍 searchDestinations called with:", searchTerm);
         try {
@@ -360,6 +573,432 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         } finally {
             setDestinationLoading(false);
             console.log("🏁 searchDestinations completed");
+        }
+    };
+
+    const searchCities = async (searchTerm) => {
+        if (!searchTerm.trim()) {
+            setCitySearchResults([]);
+            setShowCityDropdown(false);
+            return;
+        }
+
+        try {
+            // Get popular cities that are displayed in the grid
+            const displayedCities = cities.filter(city => city.isPopular).slice(0, 10);
+            const displayedCityIds = displayedCities.map(city => city.id);
+
+            // Make API call to search cities
+            const response = await apiVendor.searchCities(searchTerm, 10);
+            
+            if (response.success && response.data) {
+                // Filter out already selected cities and displayed popular cities
+                const filteredCities = response.data.cities.filter(city => 
+                    !formData.selectedCities.includes(city.id) &&
+                    !displayedCityIds.includes(city.id)
+                );
+
+                setCitySearchResults(filteredCities.slice(0, 5)); // Limit to 5 results
+                setShowCityDropdown(true);
+            } else {
+                setCitySearchResults([]);
+                setShowCityDropdown(false);
+            }
+        } catch (error) {
+            console.error("❌ Error searching cities:", error);
+            setCitySearchResults([]);
+            setShowCityDropdown(false);
+        }
+    };
+
+    const handleCitySelect = (city) => {
+        if (formData.selectedCities.length >= 5) {
+            toast.error("Maximum 5 cities can be selected");
+            return;
+        }
+
+        setFormData(prev => ({
+            ...prev,
+            selectedCities: [...prev.selectedCities, city.id]
+        }));
+
+        setCitySearchTerm("");
+        setCitySearchResults([]);
+        setShowCityDropdown(false);
+        toast.success(`${city.cityName} added to selected cities`);
+    };
+
+    const handleAddNewCity = async () => {
+        if (formData.selectedCities.length >= 5) {
+            toast.error("Maximum 5 cities can be selected");
+            return;
+        }
+
+        try {
+            // Create new city
+            const newCityData = {
+                cityName: citySearchTerm.trim(),
+                stateId: 1, // Default state - you might want to add state selection
+                isPopular: false
+            };
+
+            const response = await apiVendor.createCity(newCityData);
+            
+            if (response.success) {
+                const newCity = response.data;
+                
+                // Add to selected cities
+                setFormData(prev => ({
+                    ...prev,
+                    selectedCities: [...prev.selectedCities, newCity.id]
+                }));
+
+                // Refresh cities list
+                const cityRes = await apiVendor.getCities({ status: "active" });
+                if (cityRes.success) {
+                    setCities(cityRes.data?.cities || []);
+                }
+
+                setCitySearchTerm("");
+                setCitySearchResults([]);
+                setShowCityDropdown(false);
+                toast.success(`New city "${newCity.cityName}" created and added to selected cities`);
+            } else {
+                toast.error(response.message || "Failed to create city");
+            }
+        } catch (error) {
+            console.error("Error creating city:", error);
+            toast.error("Failed to create city. Please try again.");
+        }
+    };
+
+    const handleAddPickupPoint = (city) => {
+        setSelectedCityForPickup(city);
+        setNewPickupPoint("");
+        setPickupPointSearchTerm("");
+        setPickupPointSearchResults([]);
+        setShowPickupPointDropdown(false);
+        setShowPickupPointModal(true);
+    };
+
+    const searchPickupPoints = async (searchTerm) => {
+        if (!searchTerm.trim() || !selectedCityForPickup) {
+            setPickupPointSearchResults([]);
+            setShowPickupPointDropdown(false);
+            return;
+        }
+
+        try {
+            // Get existing boarding points for this city
+            const response = await apiVendor.getBoardingPointsByCity(selectedCityForPickup.id);
+            
+            if (response.success && response.data) {
+                // Filter boarding points that match the search term
+                const matchingBoardingPoints = response.data.filter(bp =>
+                    bp.name.toLowerCase().includes(searchTerm.toLowerCase())
+                );
+
+                setPickupPointSearchResults(matchingBoardingPoints);
+                setShowPickupPointDropdown(matchingBoardingPoints.length > 0);
+            } else {
+                setPickupPointSearchResults([]);
+                setShowPickupPointDropdown(false);
+            }
+        } catch (error) {
+            console.error("Error searching pickup points:", error);
+            setPickupPointSearchResults([]);
+            setShowPickupPointDropdown(false);
+        }
+    };
+
+    const handlePickupPointSelect = (boardingPoint) => {
+        setNewPickupPoint(boardingPoint.name);
+        setPickupPointSearchTerm("");
+        setPickupPointSearchResults([]);
+        setShowPickupPointDropdown(false);
+        toast.info(`Selected existing pickup point: ${boardingPoint.name}`);
+    };
+
+    const handleCreatePickupPoint = async () => {
+        if (!newPickupPoint.trim()) {
+            toast.error("Please enter a pickup point name");
+            return;
+        }
+
+        // Check if pickup point already exists
+        const existingPickupPoint = pickupPointSearchResults.find(
+            bp => bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
+        );
+
+        if (existingPickupPoint) {
+            toast.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
+            return;
+        }
+
+        try {
+            // Create a boarding point for the city (this serves as the pickup point)
+            const boardingPointData = {
+                cityId: selectedCityForPickup.id,
+                name: newPickupPoint.trim()
+            };
+
+            const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
+            
+            if (boardingPointResponse.success) {
+                // Refresh cities list to get updated boarding points
+                const cityRes = await apiVendor.getCities({ status: "active" });
+                if (cityRes.success) {
+                    setCities(cityRes.data?.cities || []);
+                }
+
+                setShowPickupPointModal(false);
+                setSelectedCityForPickup(null);
+                setNewPickupPoint("");
+                setPickupPointSearchTerm("");
+                setPickupPointSearchResults([]);
+                setShowPickupPointDropdown(false);
+                toast.success(`Pickup point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName} and will appear in boarding points`);
+            } else {
+                toast.error(boardingPointResponse.message || "Failed to create pickup point");
+            }
+        } catch (error) {
+            console.error("Error creating pickup point:", error);
+            toast.error("Failed to create pickup point. Please try again.");
+        }
+    };
+
+    // Search inclusions
+    const searchInclusions = async (searchTerm) => {
+        if (!searchTerm || searchTerm.trim() === "") {
+            setInclusionSearchResults([]);
+            return;
+        }
+
+        try {
+            const response = await apiVendor.searchInclusions(searchTerm);
+            setInclusionSearchResults(response.data || []);
+        } catch (error) {
+            console.error("Error searching inclusions:", error);
+            setInclusionSearchResults([]);
+        }
+    };
+
+    // Search exclusions
+    const searchExclusions = async (searchTerm) => {
+        if (!searchTerm || searchTerm.trim() === "") {
+            setExclusionSearchResults([]);
+            return;
+        }
+
+        try {
+            const response = await apiVendor.searchExclusions(searchTerm);
+            setExclusionSearchResults(response.data || []);
+        } catch (error) {
+            console.error("Error searching exclusions:", error);
+            setExclusionSearchResults([]);
+        }
+    };
+
+    // Handle inclusion selection
+    const handleInclusionSelect = (inclusion) => {
+        if (!formData.selectedInclusions.includes(inclusion.name)) {
+            setFormData(prev => ({
+                ...prev,
+                selectedInclusions: [...prev.selectedInclusions, inclusion.name]
+            }));
+            toast.success(`Added inclusion: ${inclusion.name}`);
+        }
+        setInclusionSearchTerm("");
+        setInclusionSearchResults([]);
+        setShowInclusionDropdown(false);
+    };
+
+    // Handle exclusion selection
+    const handleExclusionSelect = (exclusion) => {
+        if (!formData.customExclusions.includes(exclusion.name)) {
+            setFormData(prev => ({
+                ...prev,
+                customExclusions: [...prev.customExclusions, exclusion.name]
+            }));
+            toast.success(`Added exclusion: ${exclusion.name}`);
+        }
+        setExclusionSearchTerm("");
+        setExclusionSearchResults([]);
+        setShowExclusionDropdown(false);
+    };
+
+    // Handle add new inclusion
+    const handleAddNewInclusion = async () => {
+        if (!newInclusion.trim()) {
+            toast.error("Please enter an inclusion name");
+            return;
+        }
+
+        try {
+            const response = await apiVendor.createInclusion({
+                name: newInclusion.trim()
+            });
+
+            if (response.success) {
+                // Refresh inclusions list
+                const inclusionRes = await apiVendor.getInclusions();
+                setInclusions(inclusionRes.data || []);
+
+                // Add to selected inclusions
+                setFormData(prev => ({
+                    ...prev,
+                    selectedInclusions: [...prev.selectedInclusions, newInclusion.trim()]
+                }));
+
+                setShowInclusionModal(false);
+                setNewInclusion("");
+                toast.success(`Inclusion "${newInclusion.trim()}" created and added to your trek`);
+            } else {
+                toast.error(response.message || "Failed to create inclusion");
+            }
+        } catch (error) {
+            console.error("Error creating inclusion:", error);
+            toast.error("Failed to create inclusion. Please try again.");
+        }
+    };
+
+    // Handle add new exclusion
+    const handleAddNewExclusion = async () => {
+        if (!newExclusion.trim()) {
+            toast.error("Please enter an exclusion name");
+            return;
+        }
+
+        try {
+            const response = await apiVendor.createExclusion({
+                name: newExclusion.trim()
+            });
+
+            if (response.success) {
+                // Refresh exclusions list
+                const exclusionRes = await apiVendor.getExclusions();
+                setExclusions(exclusionRes.data || []);
+
+                // Add to custom exclusions
+                setFormData(prev => ({
+                    ...prev,
+                    customExclusions: [...prev.customExclusions, newExclusion.trim()]
+                }));
+
+                setShowExclusionModal(false);
+                setNewExclusion("");
+                toast.success(`Exclusion "${newExclusion.trim()}" created and added to your trek`);
+            } else {
+                toast.error(response.message || "Failed to create exclusion");
+            }
+        } catch (error) {
+            console.error("Error creating exclusion:", error);
+            toast.error("Failed to create exclusion. Please try again.");
+        }
+    };
+
+    // Search activities
+    const searchActivities = async (searchTerm) => {
+        if (!searchTerm || searchTerm.trim() === "") {
+            setActivitySearchResults([]);
+            return;
+        }
+
+        try {
+            const response = await apiVendor.searchActivities(searchTerm);
+            setActivitySearchResults(response.data || []);
+        } catch (error) {
+            console.error("Error searching activities:", error);
+            setActivitySearchResults([]);
+        }
+    };
+
+    // Handle activity selection
+    const handleActivitySelect = (activity) => {
+        if (!formData.activities.some(a => a.id === activity.id)) {
+            setFormData(prev => ({
+                ...prev,
+                activities: [...prev.activities, {
+                    id: activity.id,
+                    name: activity.name,
+                    category_name: activity.category_name
+                }]
+            }));
+            toast.success(`Added activity: ${activity.name}`);
+        }
+        setActivitySearchTerm("");
+        setActivitySearchResults([]);
+        setShowActivityDropdown(false);
+    };
+
+    // Handle add new activity
+    const handleAddNewActivity = async () => {
+        if (!newActivity.name.trim()) {
+            toast.error("Please enter an activity name");
+            return;
+        }
+
+        if (!newActivity.category_name.trim()) {
+            toast.error("Please select an activity category");
+            return;
+        }
+
+        try {
+            const response = await apiVendor.createActivity({
+                name: newActivity.name.trim(),
+                category_name: newActivity.category_name.trim()
+            });
+
+            if (response.success) {
+                // Refresh activities list
+                const activityRes = await apiVendor.getActivities();
+                setActivities(activityRes.data || []);
+
+                // Add to selected activities
+                setFormData(prev => ({
+                    ...prev,
+                    activities: [...prev.activities, {
+                        id: response.data.id,
+                        name: response.data.name,
+                        category_name: response.data.category_name
+                    }]
+                }));
+
+                // Clear search bar and close modal
+                setActivitySearchTerm("");
+                setActivitySearchResults([]);
+                setShowActivityDropdown(false);
+                setShowActivityModal(false);
+                setNewActivity({ name: "", category_name: "" });
+                setCategorySearchTerm("");
+                setCategorySearchResults([]);
+                setShowCategoryDropdown(false);
+                toast.success(`Activity "${newActivity.name.trim()}" created and added to your trek`);
+            } else {
+                toast.error(response.message || "Failed to create activity");
+            }
+        } catch (error) {
+            console.error("Error creating activity:", error);
+            toast.error("Failed to create activity. Please try again.");
+        }
+    };
+
+    // Search categories
+    const searchCategories = async (searchTerm) => {
+        if (!searchTerm || searchTerm.trim() === "") {
+            setCategorySearchResults([]);
+            return;
+        }
+
+        try {
+            // Filter existing categories that match the search term
+            const matchingCategories = activityCategories.filter(category =>
+                category.toLowerCase().includes(searchTerm.toLowerCase())
+            );
+            setCategorySearchResults(matchingCategories);
+        } catch (error) {
+            console.error("Error searching categories:", error);
+            setCategorySearchResults([]);
         }
     };
 
@@ -397,6 +1036,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 // Map state data
                 if (trekData.state) {
                     trekData.state_id = trekData.state.id;
+                }
+
+                // Map captain data
+                if (trekData.captain) {
+                    trekData.captain_id = trekData.captain.id.toString();
                 }
 
                 // Merge with initial form data to preserve default values
@@ -459,9 +1103,22 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                 // Map inclusions and exclusions data
                 if (trekData.inclusions && Array.isArray(trekData.inclusions)) {
-                    // For now, treat all inclusions as custom inclusions
-                    mergedData.customInclusions = trekData.inclusions;
-                    mergedData.selectedInclusions = [];
+                    // Separate predefined inclusions from custom ones
+                    const predefinedInclusions = inclusions.map(inc => inc.name);
+                    const backendInclusions = trekData.inclusions;
+                    
+                    // Find which inclusions are from the predefined list
+                    const selectedInclusions = backendInclusions.filter(inc => 
+                        predefinedInclusions.includes(inc)
+                    );
+                    
+                    // Find which inclusions are custom (not in predefined list)
+                    const customInclusions = backendInclusions.filter(inc => 
+                        !predefinedInclusions.includes(inc)
+                    );
+                    
+                    mergedData.selectedInclusions = selectedInclusions;
+                    mergedData.customInclusions = customInclusions;
                 }
 
                 if (trekData.exclusions && Array.isArray(trekData.exclusions)) {
@@ -472,7 +1129,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 if (trekData.images && Array.isArray(trekData.images)) {
                     const API_BASE_URL =
                         import.meta.env.VITE_API_BASE_URL ||
-                        "http://localhost:5000";
+                        "http://localhost:5050";
 
                     // Filter out cover images from media array
                     const nonCoverImages = trekData.images.filter(
@@ -1020,7 +1677,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         ).length;
         const minimumStages = boardingStagesCount + 1; // boarding stages + return stage
 
-        if (formData.maxStages < minimumStages || formData.maxStages > 10) {
+        // Only validate maxStages if it's set and less than minimum required
+        // Allow form submission if stages are properly configured even with lower maxStages
+        if (formData.maxStages && (formData.maxStages < minimumStages || formData.maxStages > 10)) {
             errors.maxStages = [
                 `Number of stages must be between ${minimumStages} and 10 (minimum ${minimumStages} based on ${boardingStagesCount} boarding cities + 1 return stage)`,
             ];
@@ -1412,6 +2071,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 state_id: formData.state_id
                     ? parseInt(formData.state_id)
                     : null,
+                captain_id: formData.captain_id && formData.captain_id !== "none"
+                    ? parseInt(formData.captain_id)
+                    : null,
                 city_ids:
                     formData.selectedCities.length > 0
                         ? formData.selectedCities
@@ -1797,6 +2459,43 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
     };
 
+    // Helper function to get next occurrence of each selected operating day
+    const getNextOccurrences = (serviceDays) => {
+        const today = new Date();
+        const dayNames = [
+            "sunday",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+        ];
+        
+        const nextDates = [];
+        
+        serviceDays.forEach(dayName => {
+            const dayIndex = dayNames.indexOf(dayName);
+            if (dayIndex === -1) return;
+            
+            const currentDay = today.getDay();
+            let daysToAdd = dayIndex - currentDay;
+            
+            // If the day is today or has passed this week, get next week's occurrence
+            if (daysToAdd <= 0) {
+                daysToAdd += 7;
+            }
+            
+            const nextDate = new Date(today);
+            nextDate.setDate(today.getDate() + daysToAdd);
+            
+            nextDates.push(nextDate);
+        });
+        
+        // Sort dates chronologically
+        return nextDates.sort((a, b) => a - b);
+    };
+
     // Helper function to generate upcoming slots
     const getUpcomingSlots = (serviceDays, trekDuration) => {
         const slots = [];
@@ -1876,6 +2575,23 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             return newData;
         });
         setShowCalendarView(true);
+    };
+
+    // Toggle auto-select weekends functionality
+    const toggleAutoSelectWeekends = () => {
+        if (autoSelectWeekendsEnabled) {
+            // Turn off auto-select - clear weekend dates
+            setFormData((prev) => ({
+                ...prev,
+                autoGeneratedDates: [],
+                selectedServiceDates: [],
+            }));
+            toast.info("Auto-select weekends disabled - all dates cleared");
+        } else {
+            // Turn on auto-select - select all weekends
+            autoSelectWeekends();
+        }
+        setAutoSelectWeekendsEnabled(!autoSelectWeekendsEnabled);
     };
 
     // Helper function to toggle a specific date
@@ -2572,12 +3288,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 time: existingStage?.time || "",
                 ampm: existingStage?.ampm || "AM",
                 destination:
-                    existingStage?.destination ||
-                    (city &&
-                    city.boardingPoints &&
-                    city.boardingPoints.length > 0
-                        ? city.boardingPoints.map((bp) => bp.name).join(", ")
-                        : "No boarding points set"),
+                    existingStage?.destination || "",
                 transport: existingStage?.transport || "",
                 cityId: city ? city.id : cityId,
                 cityName: city ? city.cityName : "",
@@ -2979,33 +3690,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         )}
                                     </div>
 
-                                    {/* Trek Captain Assignment */}
-                                    <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 relative">
-                                        {/* Coming Soon Overlay */}
-                                        <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
-                                            <div className="text-center p-6">
-                                                <div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                                                    <UserCheck className="h-8 w-8 text-blue-600" />
-                                                </div>
-                                                <h3 className="text-lg font-semibold text-gray-800 mb-2">
-                                                    Coming Soon
-                                                </h3>
-                                                <p className="text-sm text-gray-600 mb-4">
-                                                    Trek Captain assignment
-                                                    feature will be available
-                                                    soon.
-                                                </p>
-                                                <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-medium">
-                                                    <Clock className="h-3 w-3" />
-                                                    In Development
-                                                </div>
-                                            </div>
-                                        </div>
-
+                                    <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
                                         <CardHeader>
                                             <CardTitle className="text-lg flex items-center gap-2">
                                                 <UserCheck className="h-5 w-5 text-blue-600" />
-                                                Assign Trek Captain *
+                                                Assign Trek Captain
                                             </CardTitle>
                                             <p className="text-sm text-gray-600">
                                                 Select an experienced trek
@@ -3014,106 +3703,50 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </p>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
-                                            <div>
+                                    <div>
                                                 <Label className="text-sm font-semibold text-gray-700">
                                                     Select Trek Captain
-                                                </Label>
-                                                <Select
-                                                    value={
-                                                        formData.assignedCaptain
-                                                    }
-                                                    onValueChange={(value) =>
+                                        </Label>
+                                        <Select
+                                            value={formData.captain_id}
+                                            onValueChange={(value) =>
                                                         handleSelectChange(
-                                                            "assignedCaptain",
+                                                            "captain_id",
                                                             value
                                                         )
                                                     }
-                                                    disabled
                                                 >
                                                     <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
                                                         <SelectValue placeholder="Choose a trek captain" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="1">
-                                                            <div className="flex items-center justify-between w-full">
-                                                                <div>
-                                                                    <p className="font-medium">
-                                                                        Rajesh
-                                                                        Kumar
-                                                                    </p>
-                                                                    <p className="text-xs text-gray-500">
-                                                                        8 years
-                                                                        • 156
-                                                                        treks
-                                                                        led
-                                                                    </p>
-                                                                </div>
-                                                                <div className="text-right">
-                                                                    <div className="flex items-center gap-1">
-                                                                        <span className="text-yellow-500">
-                                                                            ★
-                                                                        </span>
-                                                                        <span className="text-sm font-medium">
-                                                                            4.9
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </SelectItem>
-                                                        <SelectItem value="2">
-                                                            <div className="flex items-center justify-between w-full">
-                                                                <div>
-                                                                    <p className="font-medium">
-                                                                        Priya
-                                                                        Sharma
-                                                                    </p>
-                                                                    <p className="text-xs text-gray-500">
-                                                                        5 years
-                                                                        • 89
-                                                                        treks
-                                                                        led
-                                                                    </p>
-                                                                </div>
-                                                                <div className="text-right">
-                                                                    <div className="flex items-center gap-1">
-                                                                        <span className="text-yellow-500">
-                                                                            ★
-                                                                        </span>
-                                                                        <span className="text-sm font-medium">
-                                                                            4.8
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </SelectItem>
-                                                        <SelectItem value="3">
-                                                            <div className="flex items-center justify-between w-full">
-                                                                <div>
-                                                                    <p className="font-medium">
-                                                                        Arjun
-                                                                        Singh
-                                                                    </p>
-                                                                    <p className="text-xs text-gray-500">
-                                                                        6 years
-                                                                        • 124
-                                                                        treks
-                                                                        led
-                                                                    </p>
-                                                                </div>
-                                                                <div className="text-right">
-                                                                    <div className="flex items-center gap-1">
-                                                                        <span className="text-yellow-500">
-                                                                            ★
-                                                                        </span>
-                                                                        <span className="text-sm font-medium">
-                                                                            4.7
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        </SelectItem>
-                                                    </SelectContent>
-                                                </Select>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                        <SelectItem value="none">
+                                                    No Captain Assigned
+                                                </SelectItem>
+                                                {captains.map((captain) => (
+                                                    <SelectItem
+                                                        key={captain.id}
+                                                        value={captain.id.toString()}
+                                                    >
+                                                        <div className="flex items-center gap-2">
+                                                            <User className="h-4 w-4" />
+                                                            <span>{captain.name}</span>
+                                                            <Badge variant="outline" className="text-xs">
+                                                                {captain.email}
+                                                            </Badge>
+                                                        </div>
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {hasFieldErrors("captain_id") && (
+                                            <p className="text-red-500 text-xs mt-1">
+                                                {getFieldErrors("captain_id")[0]}
+                                            </p>
+                                        )}
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            Assign a trek captain to lead this expedition. Only active captains are shown.
+                                        </p>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -3121,6 +3754,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     {/* Location Management */}
                                     <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
                                         <CardHeader>
+                                            <div className="flex justify-between items-start">
+                                                <div>
                                             <CardTitle className="text-lg flex items-center gap-2">
                                                 <MapPin className="h-5 w-5 text-green-600" />
                                                 Trek Location & Coverage
@@ -3131,6 +3766,61 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 auto-update based on selected
                                                 locations.
                                             </p>
+                                                </div>
+                                                <div className="relative city-search-container">
+                                                    <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                                    <Input
+                                                        type="text"
+                                                        placeholder="Search cities..."
+                                                        value={citySearchTerm}
+                                                        onChange={(e) => setCitySearchTerm(e.target.value)}
+                                                        className="pl-10 pr-4 h-8 w-48 text-sm"
+                                                        onFocus={() => setShowCityDropdown(true)}
+                                                    />
+                                                                                                            {showCityDropdown && (
+                                                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                                                {citySearchResults.length > 0 ? (
+                                                                    <>
+                                                                        {citySearchResults.map((city) => (
+                                                                            <div
+                                                                                key={city.id}
+                                                                                className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                                                onClick={() => handleCitySelect(city)}
+                                                                            >
+                                                                                {city.cityName}
+                                                                                {city.isPopular && (
+                                                                                    <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
+                                                                                        Popular
+                                                                                    </Badge>
+                                                                                )}
+                                                                            </div>
+                                                                        ))}
+                                                                        <div className="border-t border-gray-200">
+                                                                            <div
+                                                                                className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
+                                                                                onClick={handleAddNewCity}
+                                                                            >
+                                                                                ➕ Add "{citySearchTerm}" as new city
+                                                                            </div>
+                                                                        </div>
+                                                                    </>
+                                                                ) : citySearchTerm.trim() && (
+                                                                    <div className="px-3 py-2">
+                                                                        <div className="text-sm text-gray-500 mb-2">
+                                                                            No cities found for "{citySearchTerm}"
+                                                                        </div>
+                                                                        <div
+                                                                            className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium border border-blue-200 rounded"
+                                                                            onClick={handleAddNewCity}
+                                                                        >
+                                                                            ➕ Add "{citySearchTerm}" as new city
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                </div>
+                                            </div>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
                                             <div data-field="cities">
@@ -3139,7 +3829,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 </Label>
                                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
                                                     {cities.length > 0 ? (
-                                                        cities.map((city) => (
+                                                        cities.filter(city => city.isPopular).slice(0, 10).map((city) => (
                                                             <div
                                                                 key={city.id}
                                                                 className="flex items-center space-x-2"
@@ -3244,6 +3934,67 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         </div>
                                                     )}
                                                 </div>
+                                                
+                                                {/* Show selected cities that are not in popular list */}
+                                                {formData.selectedCities.length > 0 && (
+                                                    <div className="mt-4">
+                                                        <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                                                            Selected Cities:
+                                                        </h4>
+                                                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                                                            {formData.selectedCities.map((cityId) => {
+                                                                const city = cities.find((c) => c.id === cityId);
+                                                                if (!city) return null;
+                                                                
+                                                                return (
+                                                                    <div
+                                                                        key={city.id}
+                                                                        className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-md p-2"
+                                                                    >
+                                                                        <Checkbox
+                                                                            id={`selected-city-${city.id}`}
+                                                                            checked={true}
+                                                                            disabled={false}
+                                                                            onCheckedChange={(checked) => {
+                                                                                if (!checked) {
+                                                                                    setFormData((prev) => ({
+                                                                                        ...prev,
+                                                                                        selectedCities: prev.selectedCities.filter(
+                                                                                            (c) => c !== city.id
+                                                                                        ),
+                                                                                    }));
+                                                                                }
+                                                                            }}
+                                                                        />
+                                                                        <Label
+                                                                            htmlFor={`selected-city-${city.id}`}
+                                                                            className="text-sm cursor-pointer flex-1"
+                                                                        >
+                                                                            {city.cityName}
+                                                                            {city.isPopular && (
+                                                                                <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                                                    Popular
+                                                                                </Badge>
+                                                                            )}
+                                                                        </Label>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            className="h-6 px-2 text-xs"
+                                                                            onClick={() => handleAddPickupPoint(city)}
+                                                                        >
+                                                                            + Pickup
+                                                                        </Button>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                        <p className="text-xs text-gray-500 mt-2">
+                                                            * Boarding points will be automatically suggested based on these cities
+                                                        </p>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <div
@@ -3274,45 +4025,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     </p>
                                                 </div>
                                             )}
-                                            {formData.selectedCities.length >
-                                                0 && (
-                                                <div className="bg-white p-4 rounded-lg border-2 border-green-200">
-                                                    <h4 className="font-semibold text-gray-800 mb-2">
-                                                        Selected Cities:
-                                                    </h4>
-                                                    <div className="flex flex-wrap gap-2">
-                                                        {formData.selectedCities.map(
-                                                            (cityId) => {
-                                                                const city =
-                                                                    cities.find(
-                                                                        (c) =>
-                                                                            c.id ===
-                                                                            cityId
-                                                                    );
-                                                                return (
-                                                                    <Badge
-                                                                        key={
-                                                                            cityId
-                                                                        }
-                                                                        className="bg-green-100 text-green-800"
-                                                                    >
-                                                                        📍{" "}
-                                                                        {city
-                                                                            ? city.cityName
-                                                                            : `City ${cityId}`}
-                                                                    </Badge>
-                                                                );
-                                                            }
-                                                        )}
-                                                    </div>
-                                                    <p className="text-xs text-gray-500 mt-2">
-                                                        * Boarding points will
-                                                        be automatically
-                                                        suggested based on these
-                                                        cities
-                                                    </p>
-                                                </div>
-                                            )}
+
                                         </CardContent>
                                     </Card>
 
@@ -4055,12 +4768,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             </h5>
                                                         </div>
                                                         <p className="text-sm text-blue-700 mb-4">
-                                                            Automatically select
-                                                            all weekend slots
-                                                            for the year with
-                                                            calendar override
-                                                            control.
+                                                            Toggle to automatically select all weekend slots
+                                                            for the selected year. You can still manually
+                                                            override dates in the calendar view.
                                                         </p>
+                                                        <div className="flex items-center justify-between">
                                                         <div className="flex items-center gap-4">
                                                             <div>
                                                                 <Label className="text-sm font-medium">
@@ -4111,22 +4823,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                     </SelectContent>
                                                                 </Select>
                                                             </div>
-                                                            <div className="flex-1">
-                                                                <Button
-                                                                    type="button"
-                                                                    onClick={
-                                                                        autoSelectWeekends
-                                                                    }
-                                                                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 w-full"
-                                                                >
-                                                                    <Calendar className="h-4 w-4 mr-2" />
-                                                                    Auto-Select
-                                                                    All Weekends
-                                                                    for{" "}
-                                                                    {
-                                                                        selectedYear
-                                                                    }
-                                                                </Button>
+                                                                <div className="flex items-center space-x-3">
+                                                                    <Switch
+                                                                        id="auto-select-weekends"
+                                                                        checked={autoSelectWeekendsEnabled}
+                                                                        onCheckedChange={toggleAutoSelectWeekends}
+                                                                        className="data-[state=checked]:bg-blue-600"
+                                                                    />
+                                                                    <Label htmlFor="auto-select-weekends" className="text-sm font-medium">
+                                                                        Auto-select all weekends for {selectedYear}
+                                                                    </Label>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                         <div className="bg-white p-3 rounded-lg border border-blue-200 mt-4">
@@ -4135,44 +4842,23 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             </p>
                                                             <ul className="text-xs text-blue-600 space-y-1">
                                                                 <li>
-                                                                    •
-                                                                    Automatically
-                                                                    selects all
-                                                                    Thursdays,
-                                                                    Fridays &
-                                                                    Saturdays
-                                                                    for{" "}
-                                                                    {
-                                                                        selectedYear
-                                                                    }
+                                                                    • Toggle ON to automatically select all
+                                                                    Thursdays, Fridays & Saturdays for {selectedYear}
                                                                 </li>
                                                                 <li>
-                                                                    • Opens
-                                                                    calendar
-                                                                    view for
-                                                                    manual date
-                                                                    override
+                                                                    • Toggle OFF to clear all selected dates
                                                                 </li>
                                                                 <li>
-                                                                    • You can
-                                                                    toggle OFF
-                                                                    holidays or
-                                                                    unavailable
-                                                                    dates
+                                                                    • Calendar view opens for manual date override
                                                                 </li>
                                                                 <li>
-                                                                    • You can
-                                                                    toggle ON
-                                                                    additional
-                                                                    custom dates
+                                                                    • You can toggle OFF holidays or unavailable dates
                                                                 </li>
                                                                 <li>
-                                                                    • Final
-                                                                    selection
-                                                                    will be
-                                                                    saved to
-                                                                    your trek
-                                                                    schedule
+                                                                    • You can toggle ON additional custom dates
+                                                                </li>
+                                                                <li>
+                                                                    • Final selection will be saved to your trek schedule
                                                                 </li>
                                                             </ul>
                                                         </div>
@@ -4183,7 +4869,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         .selectedServiceDays
                                                         .length > 0 &&
                                                         formData.duration_days >
-                                                            0 && (
+                                                            0 &&
+                                                        autoSelectWeekendsEnabled && (
                                                             <div className="border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-4">
                                                                 <div className="flex items-center gap-2 mb-3">
                                                                     <Calendar className="h-4 w-4 text-orange-600" />
@@ -4251,6 +4938,63 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                     on your
                                                                     selected
                                                                     service days
+                                                                </p>
+                                                            </div>
+                                                        )}
+
+                                                    {/* Selected Upcoming Slots (when toggle is OFF) */}
+                                                    {formData
+                                                        .selectedServiceDays
+                                                        .length > 0 &&
+                                                        formData.duration_days >
+                                                            0 &&
+                                                        !autoSelectWeekendsEnabled && (
+                                                            <div className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4">
+                                                                <div className="flex items-center gap-2 mb-3">
+                                                                    <Calendar className="h-4 w-4 text-blue-600" />
+                                                                    <h5 className="text-base font-semibold">
+                                                                        Available Service
+                                                                        Slots
+                                                                    </h5>
+                                                                </div>
+                                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                                    {getNextOccurrences(formData.selectedServiceDays)
+                                                                        .map((date, index) => {
+                                                                            const startDate = format(date, "dd MMM yyyy");
+                                                                            const endDate = format(
+                                                                                new Date(date.getTime() + (parseInt(formData.duration_days) - 1) * 24 * 60 * 60 * 1000),
+                                                                                "dd MMM yyyy"
+                                                                            );
+                                                                            const duration = `${parseInt(formData.duration_days)} days`;
+                                                                            const isSelected = isDateSelected(date);
+                                                                            
+                                                                            return (
+                                                                                <div
+                                                                                    key={index}
+                                                                                    className="bg-gradient-to-r from-blue-100 to-indigo-100 p-3 rounded-lg border border-blue-200"
+                                                                                >
+                                                                                    <div className="flex items-center justify-between">
+                                                                                        <div>
+                                                                                            <p className="font-medium text-gray-800">
+                                                                                                {startDate}
+                                                                                            </p>
+                                                                                            <p className="text-sm text-gray-600">
+                                                                                                to {endDate}
+                                                                                            </p>
+                                                                                            <p className="text-xs text-blue-700">
+                                                                                                {duration}
+                                                                                            </p>
+                                                                                        </div>
+                                                                                        <Badge className="bg-green-100 text-green-800 text-xs">
+                                                                                            Available
+                                                                                        </Badge>
+                                                                                    </div>
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                </div>
+                                                                <p className="text-xs text-gray-500 mt-3">
+                                                                    * Shows next occurrence of each selected operating day • Control via "Select Your Operating Days" above
                                                                 </p>
                                                             </div>
                                                         )}
@@ -5024,7 +5768,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                                         </SelectValue>
                                                                                                     </SelectTrigger>
                                                                                                     <SelectContent>
-                                                                                                        {availableBoardingPoints.map(
+                                                                                                        {availableBoardingPoints
+                                                                                                            .filter(bp => bp.name && bp.name.trim() !== "")
+                                                                                                            .map(
                                                                                                             (
                                                                                                                 bp
                                                                                                             ) => (
@@ -5755,123 +6501,114 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </CardHeader>
                                             <CardContent>
                                                 <div className="space-y-4">
-                                                    <div className="space-y-3">
-                                                        {[
-                                                            "Professional Guide",
-                                                            "All Meals",
-                                                            "Permits & Fees",
-                                                            "Medical Kit",
-                                                            "Tent & Sleeping Bag",
-                                                            "Transportation",
-                                                            "Travel Insurance",
-                                                        ].map((item) => (
-                                                            <div
-                                                                key={item}
+                                                    {/* Popular Inclusions */}
+                                                    <div>
+                                                        <Label className="text-sm font-semibold text-green-800 mb-3 block">
+                                                            Popular Inclusions
+                                                        </Label>
+                                                        <div className="grid grid-cols-1 gap-2">
+                                                            {inclusions.slice(0, 5).map((inclusion) => (
+                                                                <div
+                                                                    key={inclusion.id}
                                                                 className="flex items-center space-x-2"
                                                             >
                                                                 <Checkbox
-                                                                    id={`inc-${item
-                                                                        .toLowerCase()
-                                                                        .replace(
-                                                                            /\s+/g,
-                                                                            ""
-                                                                        )}`}
-                                                                    checked={formData.selectedInclusions.includes(
-                                                                        item
-                                                                    )}
-                                                                    onCheckedChange={(
-                                                                        checked
-                                                                    ) =>
-                                                                        toggleInclusion(
-                                                                            item,
-                                                                            checked
-                                                                        )
+                                                                        id={`inc-${inclusion.id}`}
+                                                                        checked={formData.selectedInclusions.includes(inclusion.name)}
+                                                                        onCheckedChange={(checked) =>
+                                                                            toggleInclusion(inclusion.name, checked)
                                                                     }
                                                                 />
                                                                 <Label
-                                                                    htmlFor={`inc-${item
-                                                                        .toLowerCase()
-                                                                        .replace(
-                                                                            /\s+/g,
-                                                                            ""
-                                                                        )}`}
-                                                                    className="text-sm"
-                                                                >
-                                                                    {item}
+                                                                        htmlFor={`inc-${inclusion.id}`}
+                                                                        className="text-sm cursor-pointer"
+                                                                    >
+                                                                        {inclusion.name}
                                                                 </Label>
                                                             </div>
                                                         ))}
+                                                        </div>
                                                     </div>
 
+                                                    {/* Search and Add Inclusions */}
                                                     <div className="pt-4 border-t border-green-200">
-                                                        <Label className="text-sm font-semibold text-green-800">
-                                                            Add Custom Inclusion
+                                                        <Label className="text-sm font-semibold text-green-800 mb-3 block">
+                                                            Search & Add Inclusions
                                                         </Label>
-                                                        <div className="flex gap-2 mt-2">
+                                                        <div className="relative">
+                                                            <div className="relative inclusion-search">
+                                                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                                                             <Input
-                                                                placeholder="Enter custom inclusion"
-                                                                className="border-2 focus:border-green-500"
-                                                                onKeyPress={(
-                                                                    e
-                                                                ) => {
-                                                                    if (
-                                                                        e.key ===
-                                                                        "Enter"
-                                                                    ) {
-                                                                        e.preventDefault();
-                                                                        addCustomInclusion(
-                                                                            e
-                                                                                .target
-                                                                                .value
-                                                                        );
-                                                                        e.target.value =
-                                                                            "";
-                                                                    }
-                                                                }}
-                                                            />
+                                                                    placeholder="Search inclusions..."
+                                                                    className="pl-10 border-2 focus:border-green-500"
+                                                                    value={inclusionSearchTerm}
+                                                                    onChange={(e) => {
+                                                                        setInclusionSearchTerm(e.target.value);
+                                                                        setShowInclusionDropdown(true);
+                                                                    }}
+                                                                    onFocus={() => setShowInclusionDropdown(true)}
+                                                                />
+                                                            </div>
+                                                            
+                                                            {/* Search Results Dropdown */}
+                                                            {showInclusionDropdown && inclusionSearchResults.length > 0 && (
+                                                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto inclusion-dropdown">
+                                                                    {inclusionSearchResults.map((inclusion) => (
+                                                                        <div
+                                                                            key={inclusion.id}
+                                                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                            onClick={() => handleInclusionSelect(inclusion)}
+                                                                        >
+                                                                            <span>{inclusion.name}</span>
+                                                                            <Badge className="bg-green-100 text-green-800 text-xs">
+                                                                                {inclusion.usage_count} uses
+                                                                            </Badge>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {/* Add New Inclusion Button */}
+                                                        {inclusionSearchTerm && inclusionSearchResults.length === 0 && (
+                                                            <div className="mt-2 p-3 border border-dashed border-green-300 rounded-md bg-green-50">
+                                                                <p className="text-sm text-green-700 mb-2">
+                                                                    No inclusion found for "{inclusionSearchTerm}"
+                                                                </p>
                                                             <Button
                                                                 type="button"
+                                                                    size="sm"
                                                                 className="bg-green-600 hover:bg-green-700"
-                                                                onClick={(
-                                                                    e
-                                                                ) => {
-                                                                    const input =
-                                                                        e.target.parentElement.querySelector(
-                                                                            "input"
-                                                                        );
-                                                                    addCustomInclusion(
-                                                                        input.value
-                                                                    );
-                                                                    input.value =
-                                                                        "";
-                                                                }}
-                                                            >
-                                                                Add
+                                                                    onClick={() => setShowInclusionModal(true)}
+                                                                >
+                                                                    Add New Inclusion
                                                             </Button>
                                                         </div>
-                                                        <div className="flex flex-wrap gap-2 mt-3">
-                                                            {formData.customInclusions.map(
-                                                                (
-                                                                    item,
-                                                                    index
-                                                                ) => (
+                                                        )}
+                                                    </div>
+
+                                                    {/* Selected Inclusions */}
+                                                    <div className="pt-4 border-t border-green-200">
+                                                        <Label className="text-sm font-semibold text-green-800 mb-3 block">
+                                                            Selected Inclusions
+                                                        </Label>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {formData.selectedInclusions.map((item, index) => (
                                                                     <Badge
-                                                                        key={
-                                                                            index
-                                                                        }
+                                                                    key={index}
                                                                         className="bg-green-100 text-green-800 flex items-center gap-1"
                                                                     >
                                                                         {item}
                                                                         <X
                                                                             className="h-3 w-3 cursor-pointer"
-                                                                            onClick={() =>
-                                                                                removeCustomInclusion(
-                                                                                    index
-                                                                                )
-                                                                            }
+                                                                        onClick={() => toggleInclusion(item, false)}
                                                                         />
                                                                     </Badge>
-                                                                )
+                                                            ))}
+                                                            {formData.selectedInclusions.length === 0 && (
+                                                                <p className="text-sm text-gray-500 italic">
+                                                                    No inclusions selected
+                                                                </p>
                                                             )}
                                                         </div>
                                                     </div>
@@ -5888,75 +6625,126 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </CardHeader>
                                             <CardContent>
                                                 <div className="space-y-4">
+                                                    {/* Popular Exclusions */}
                                                     <div>
-                                                        <Label className="text-sm font-semibold text-red-800">
-                                                            Add Custom Exclusion
+                                                        <Label className="text-sm font-semibold text-red-800 mb-3 block">
+                                                            Popular Exclusions
                                                         </Label>
-                                                        <div className="flex gap-2 mt-2">
-                                                            <Input
-                                                                placeholder="Enter custom exclusion"
-                                                                className="border-2 focus:border-red-500"
-                                                                onKeyPress={(
-                                                                    e
-                                                                ) => {
-                                                                    if (
-                                                                        e.key ===
-                                                                        "Enter"
-                                                                    ) {
-                                                                        e.preventDefault();
-                                                                        addCustomExclusion(
-                                                                            e
-                                                                                .target
-                                                                                .value
-                                                                        );
-                                                                        e.target.value =
-                                                                            "";
+                                                        <div className="grid grid-cols-1 gap-2">
+                                                            {exclusions.slice(0, 5).map((exclusion) => (
+                                                                <div
+                                                                    key={exclusion.id}
+                                                                    className="flex items-center space-x-2"
+                                                                >
+                                                                    <Checkbox
+                                                                        id={`exc-${exclusion.id}`}
+                                                                        checked={formData.customExclusions.includes(exclusion.name)}
+                                                                        onCheckedChange={(checked) => {
+                                                                            if (checked) {
+                                                                                if (!formData.customExclusions.includes(exclusion.name)) {
+                                                                                    setFormData(prev => ({
+                                                                                        ...prev,
+                                                                                        customExclusions: [...prev.customExclusions, exclusion.name]
+                                                                                    }));
+                                                                                }
+                                                                            } else {
+                                                                                setFormData(prev => ({
+                                                                                    ...prev,
+                                                                                    customExclusions: prev.customExclusions.filter(item => item !== exclusion.name)
+                                                                                }));
                                                                     }
                                                                 }}
                                                             />
+                                                                    <Label
+                                                                        htmlFor={`exc-${exclusion.id}`}
+                                                                        className="text-sm cursor-pointer"
+                                                                    >
+                                                                        {exclusion.name}
+                                                                    </Label>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Search and Add Exclusions */}
+                                                    <div className="pt-4 border-t border-red-200">
+                                                        <Label className="text-sm font-semibold text-red-800 mb-3 block">
+                                                            Search & Add Exclusions
+                                                        </Label>
+                                                        <div className="relative">
+                                                            <div className="relative exclusion-search">
+                                                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                                                <Input
+                                                                    placeholder="Search exclusions..."
+                                                                    className="pl-10 border-2 focus:border-red-500"
+                                                                    value={exclusionSearchTerm}
+                                                                    onChange={(e) => {
+                                                                        setExclusionSearchTerm(e.target.value);
+                                                                        setShowExclusionDropdown(true);
+                                                                    }}
+                                                                    onFocus={() => setShowExclusionDropdown(true)}
+                                                                />
+                                                            </div>
+                                                            
+                                                            {/* Search Results Dropdown */}
+                                                            {showExclusionDropdown && exclusionSearchResults.length > 0 && (
+                                                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto exclusion-dropdown">
+                                                                    {exclusionSearchResults.map((exclusion) => (
+                                                                        <div
+                                                                            key={exclusion.id}
+                                                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                            onClick={() => handleExclusionSelect(exclusion)}
+                                                                        >
+                                                                            <span>{exclusion.name}</span>
+                                                                            <Badge className="bg-red-100 text-red-800 text-xs">
+                                                                                {exclusion.usage_count} uses
+                                                                            </Badge>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            )}
+                                                        </div>
+
+                                                        {/* Add New Exclusion Button */}
+                                                        {exclusionSearchTerm && exclusionSearchResults.length === 0 && (
+                                                            <div className="mt-2 p-3 border border-dashed border-red-300 rounded-md bg-red-50">
+                                                                <p className="text-sm text-red-700 mb-2">
+                                                                    No exclusion found for "{exclusionSearchTerm}"
+                                                                </p>
                                                             <Button
                                                                 type="button"
+                                                                    size="sm"
                                                                 className="bg-red-600 hover:bg-red-700"
-                                                                onClick={(
-                                                                    e
-                                                                ) => {
-                                                                    const input =
-                                                                        e.target.parentElement.querySelector(
-                                                                            "input"
-                                                                        );
-                                                                    addCustomExclusion(
-                                                                        input.value
-                                                                    );
-                                                                    input.value =
-                                                                        "";
-                                                                }}
-                                                            >
-                                                                Add
+                                                                    onClick={() => setShowExclusionModal(true)}
+                                                                >
+                                                                    Add New Exclusion
                                                             </Button>
                                                         </div>
-                                                        <div className="flex flex-wrap gap-2 mt-3">
-                                                            {formData.customExclusions.map(
-                                                                (
-                                                                    item,
-                                                                    index
-                                                                ) => (
+                                                        )}
+                                                    </div>
+
+                                                    {/* Selected Exclusions */}
+                                                    <div className="pt-4 border-t border-red-200">
+                                                        <Label className="text-sm font-semibold text-red-800 mb-3 block">
+                                                            Selected Exclusions
+                                                        </Label>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {formData.customExclusions.map((item, index) => (
                                                                     <Badge
-                                                                        key={
-                                                                            index
-                                                                        }
+                                                                    key={index}
                                                                         className="bg-red-100 text-red-800 flex items-center gap-1"
                                                                     >
                                                                         {item}
                                                                         <X
                                                                             className="h-3 w-3 cursor-pointer"
-                                                                            onClick={() =>
-                                                                                removeCustomExclusion(
-                                                                                    index
-                                                                                )
-                                                                            }
+                                                                        onClick={() => removeCustomExclusion(index)}
                                                                         />
                                                                     </Badge>
-                                                                )
+                                                            ))}
+                                                            {formData.customExclusions.length === 0 && (
+                                                                <p className="text-sm text-gray-500 italic">
+                                                                    No exclusions selected
+                                                                </p>
                                                             )}
                                                         </div>
                                                     </div>
@@ -5996,17 +6784,136 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent className="px-6 pb-6 pt-2">
-                                <ActivitySelector
-                                    selectedActivities={
-                                        formData.activities || []
-                                    }
-                                    onChange={(activities) =>
-                                        handleInputChange(
-                                            "activities",
-                                            activities
-                                        )
-                                    }
-                                />
+                                <div className="space-y-4">
+                                    {/* Popular Activities */}
+                                    <div>
+                                        <Label className="text-sm font-semibold text-emerald-800 mb-3 block">
+                                            Popular Activities
+                                        </Label>
+                                        <div className="grid grid-cols-1 gap-2">
+                                            {activities.slice(0, 5).map((activity) => (
+                                                <div
+                                                    key={activity.id}
+                                                    className="flex items-center space-x-2"
+                                                >
+                                                    <Checkbox
+                                                        id={`act-${activity.id}`}
+                                                        checked={formData.activities.some(a => a.id === activity.id)}
+                                                        onCheckedChange={(checked) => {
+                                                            if (checked) {
+                                                                handleActivitySelect(activity);
+                                                            } else {
+                                                                setFormData(prev => ({
+                                                                    ...prev,
+                                                                    activities: prev.activities.filter(a => a.id !== activity.id)
+                                                                }));
+                                                            }
+                                                        }}
+                                                    />
+                                                    <Label
+                                                        htmlFor={`act-${activity.id}`}
+                                                        className="text-sm cursor-pointer"
+                                                    >
+                                                        {activity.name}
+                                                    </Label>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Search and Add Activities */}
+                                    <div className="pt-4 border-t border-emerald-200">
+                                        <Label className="text-sm font-semibold text-emerald-800 mb-3 block">
+                                            Search & Add Activities
+                                        </Label>
+                                        <div className="relative">
+                                            <div className="relative activity-search">
+                                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                                <Input
+                                                    placeholder="Search activities..."
+                                                    className="pl-10 border-2 focus:border-emerald-500"
+                                                    value={activitySearchTerm}
+                                                    onChange={(e) => {
+                                                        setActivitySearchTerm(e.target.value);
+                                                        setShowActivityDropdown(true);
+                                                    }}
+                                                    onFocus={() => setShowActivityDropdown(true)}
+                                                />
+                                            </div>
+                                            
+                                            {/* Search Results Dropdown */}
+                                            {showActivityDropdown && (
+                                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto activity-dropdown">
+                                                    {activitySearchResults.length > 0 ? (
+                                                        activitySearchResults.map((activity) => (
+                                                            <div
+                                                                key={activity.id}
+                                                                className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                onClick={() => handleActivitySelect(activity)}
+                                                            >
+                                                                <span>{activity.name}</span>
+                                                                <Badge className="bg-emerald-100 text-emerald-800 text-xs">
+                                                                    {activity.category_name}
+                                                                </Badge>
+                                                            </div>
+                                                        ))
+                                                    ) : activitySearchTerm ? (
+                                                        <div className="px-4 py-3 border-b border-gray-100">
+                                                            <div className="flex items-center justify-between">
+                                                                <span className="text-sm text-gray-600">
+                                                                    No activity found for "{activitySearchTerm}"
+                                                                </span>
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    className="bg-emerald-600 hover:bg-emerald-700 text-xs"
+                                                                    onClick={() => {
+                                                                        setNewActivity({ name: activitySearchTerm, category_name: "" });
+                                                                        setShowActivityModal(true);
+                                                                        setShowActivityDropdown(false);
+                                                                    }}
+                                                                >
+                                                                    Add New
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Selected Activities */}
+                                    <div className="pt-4 border-t border-emerald-200">
+                                        <Label className="text-sm font-semibold text-emerald-800 mb-3 block">
+                                            Selected Activities
+                                        </Label>
+                                        <div className="flex flex-wrap gap-2">
+                                            {formData.activities.map((activity, index) => (
+                                                <Badge
+                                                    key={activity.id}
+                                                    className="bg-emerald-100 text-emerald-800 flex items-center gap-1"
+                                                >
+                                                    {activity.name}
+                                                    <X
+                                                        className="h-3 w-3 cursor-pointer"
+                                                        onClick={() => {
+                                                            setFormData(prev => ({
+                                                                ...prev,
+                                                                activities: prev.activities.filter(a => a.id !== activity.id)
+                                                            }));
+                                                        }}
+                                                    />
+                                                </Badge>
+                                            ))}
+                                            {formData.activities.length === 0 && (
+                                                <p className="text-sm text-gray-500 italic">
+                                                    No activities selected
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
                             </AccordionContent>
                         </AccordionItem>
                     </Card>
@@ -6667,6 +7574,351 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     Please wait while we process your request
                                 </p>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Pickup Point Modal */}
+            {showPickupPointModal && selectedCityForPickup && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                                           <div className="flex justify-between items-center mb-4">
+                       <h3 className="text-lg font-semibold">
+                           Add Pickup Point to {selectedCityForPickup.cityName}
+                       </h3>
+                       <Button
+                           type="button"
+                           variant="ghost"
+                           size="sm"
+                           onClick={() => setShowPickupPointModal(false)}
+                       >
+                           <X className="h-4 w-4" />
+                       </Button>
+                   </div>
+
+                   <div className="space-y-4">
+                       <div>
+                           <Label htmlFor="pickup-point" className="text-sm font-medium">
+                               Pickup Point Name *
+                           </Label>
+                           <div className="relative pickup-point-search-container">
+                               <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                               <Input
+                                   id="pickup-point"
+                                   type="text"
+                                   placeholder="e.g., Central Station, Airport Terminal, Main Square"
+                                   value={newPickupPoint}
+                                   onChange={(e) => {
+                                       setNewPickupPoint(e.target.value);
+                                       setPickupPointSearchTerm(e.target.value);
+                                   }}
+                                   className="mt-1 pl-10"
+                                   onFocus={() => setShowPickupPointDropdown(true)}
+                               />
+                               {showPickupPointDropdown && (
+                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                       {pickupPointSearchResults.length > 0 ? (
+                                           pickupPointSearchResults.map((boardingPoint) => (
+                                               <div
+                                                   key={boardingPoint.id}
+                                                   className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                   onClick={() => handlePickupPointSelect(boardingPoint)}
+                                               >
+                                                   📍 {boardingPoint.name}
+                                               </div>
+                                           ))
+                                       ) : pickupPointSearchTerm.trim() && (
+                                           <div className="px-3 py-2 text-sm text-gray-500">
+                                               No matching pickup points found
+                                           </div>
+                                       )}
+                                   </div>
+                               )}
+                           </div>
+                           <p className="text-xs text-gray-500 mt-1">
+                               Type to search existing pickup points or enter a new one. This will be added as a boarding point.
+                           </p>
+                       </div>
+                   </div>
+
+                   <div className="flex justify-end space-x-3 mt-6">
+                       <Button
+                           type="button"
+                           variant="outline"
+                           onClick={() => setShowPickupPointModal(false)}
+                       >
+                           Cancel
+                       </Button>
+                       <Button
+                           type="button"
+                           onClick={handleCreatePickupPoint}
+                           disabled={!newPickupPoint.trim()}
+                       >
+                           Add Pickup Point
+                       </Button>
+                   </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add New Inclusion Modal */}
+            {showInclusionModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold text-green-800">
+                                Add New Inclusion
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setShowInclusionModal(false);
+                                    setNewInclusion("");
+                                }}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <Label htmlFor="new-inclusion" className="text-sm font-medium">
+                                    Inclusion Name *
+                                </Label>
+                                <Input
+                                    id="new-inclusion"
+                                    type="text"
+                                    placeholder="e.g., Professional Photography, Local Guide, Equipment Rental"
+                                    value={newInclusion}
+                                    onChange={(e) => setNewInclusion(e.target.value)}
+                                    className="mt-1"
+                                />
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Enter a descriptive name for the inclusion
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-3 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setShowInclusionModal(false);
+                                    setNewInclusion("");
+                                }}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                className="bg-green-600 hover:bg-green-700"
+                                onClick={handleAddNewInclusion}
+                                disabled={!newInclusion.trim()}
+                            >
+                                Add Inclusion
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add New Exclusion Modal */}
+            {showExclusionModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold text-red-800">
+                                Add New Exclusion
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setShowExclusionModal(false);
+                                    setNewExclusion("");
+                                }}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <Label htmlFor="new-exclusion" className="text-sm font-medium">
+                                    Exclusion Name *
+                                </Label>
+                                <Input
+                                    id="new-exclusion"
+                                    type="text"
+                                    placeholder="e.g., Personal Expenses, Airfare, Extra Meals"
+                                    value={newExclusion}
+                                    onChange={(e) => setNewExclusion(e.target.value)}
+                                    className="mt-1"
+                                />
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Enter a descriptive name for the exclusion
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-3 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setShowExclusionModal(false);
+                                    setNewExclusion("");
+                                }}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                className="bg-red-600 hover:bg-red-700"
+                                onClick={handleAddNewExclusion}
+                                disabled={!newExclusion.trim()}
+                            >
+                                Add Exclusion
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add New Activity Modal */}
+            {showActivityModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold text-emerald-800">
+                                Add New Activity
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setShowActivityModal(false);
+                                    setNewActivity({ name: "", category_name: "" });
+                                    setCategorySearchTerm("");
+                                    setCategorySearchResults([]);
+                                    setShowCategoryDropdown(false);
+                                }}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div>
+                                <Label htmlFor="new-activity-name" className="text-sm font-medium">
+                                    Activity Name *
+                                </Label>
+                                <Input
+                                    id="new-activity-name"
+                                    type="text"
+                                    placeholder="e.g., Rock Climbing, River Rafting, Camping"
+                                    value={newActivity.name}
+                                    onChange={(e) => setNewActivity(prev => ({ ...prev, name: e.target.value }))}
+                                    className="mt-1"
+                                />
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Enter a descriptive name for the activity
+                                </p>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="new-activity-category" className="text-sm font-medium">
+                                    Activity Category *
+                                </Label>
+                                <div className="relative">
+                                    <div className="relative category-search">
+                                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                                        <Input
+                                            placeholder="Search or enter category name..."
+                                            className="pl-10 border-2 focus:border-emerald-500"
+                                            value={categorySearchTerm}
+                                            onChange={(e) => {
+                                                setCategorySearchTerm(e.target.value);
+                                                setNewActivity(prev => ({ ...prev, category_name: e.target.value }));
+                                                setShowCategoryDropdown(true);
+                                            }}
+                                            onFocus={() => setShowCategoryDropdown(true)}
+                                        />
+                                    </div>
+                                    
+                                    {/* Search Results Dropdown */}
+                                    {showCategoryDropdown && (
+                                        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto category-dropdown">
+                                            {categorySearchResults.length > 0 ? (
+                                                categorySearchResults.map((category) => (
+                                                    <div
+                                                        key={category}
+                                                        className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
+                                                        onClick={() => {
+                                                            setNewActivity(prev => ({ ...prev, category_name: category }));
+                                                            setCategorySearchTerm(category);
+                                                            setShowCategoryDropdown(false);
+                                                        }}
+                                                    >
+                                                        <span>{category}</span>
+                                                    </div>
+                                                ))
+                                            ) : categorySearchTerm ? (
+                                                <div 
+                                                    className="px-4 py-3 border-b border-gray-100 hover:bg-gray-100 cursor-pointer"
+                                                    onClick={() => {
+                                                        setNewActivity(prev => ({ ...prev, category_name: categorySearchTerm }));
+                                                        setCategorySearchTerm(categorySearchTerm);
+                                                        setShowCategoryDropdown(false);
+                                                    }}
+                                                >
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="text-sm text-gray-600">
+                                                            Add new "{categorySearchTerm}" Category
+                                                        </span>
+                                                        <span className="text-xs text-emerald-600 font-medium">
+                                                            +
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Search for existing categories or enter a new one
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-3 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setShowActivityModal(false);
+                                    setNewActivity({ name: "", category_name: "" });
+                                    setCategorySearchTerm("");
+                                    setCategorySearchResults([]);
+                                    setShowCategoryDropdown(false);
+                                }}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                className="bg-emerald-600 hover:bg-emerald-700"
+                                onClick={handleAddNewActivity}
+                                disabled={!newActivity.name.trim() || !newActivity.category_name.trim()}
+                            >
+                                Add Activity
+                            </Button>
                         </div>
                     </div>
                 </div>

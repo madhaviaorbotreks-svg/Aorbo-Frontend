@@ -115,6 +115,19 @@ const VendorLayout = () => {
                         <span>Trek Management</span>
                     </Link>
 
+                    {/* Trek Captains */}
+                    <Link
+                        to="/vendor/trek-captains"
+                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
+                            isActive("/vendor/trek-captains")
+                                ? "bg-white bg-opacity-20 text-white"
+                                : "text-white hover:bg-white hover:bg-opacity-10"
+                        }`}
+                    >
+                        <User className="mr-3 h-5 w-5" />
+                        <span>Trek Captains</span>
+                    </Link>
+
                     {/* Slot & Date Management */}
                     <Link
                         to="/vendor/slot-management"

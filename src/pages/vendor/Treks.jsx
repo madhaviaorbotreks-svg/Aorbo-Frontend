@@ -69,6 +69,19 @@ import { apiVendor } from "@/lib/api";
 import { getTrekImageUrl } from "@/lib/trekUtils";
 import { cn } from "@/lib/utils";
 
+// Helper function to format dates in dd-mm-yyyy format
+const formatDateDDMMYYYY = (dateString) => {
+    if (!dateString) return "Not set";
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return "Invalid date";
+    
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear();
+    
+    return `${day}-${month}-${year}`;
+};
+
 // MultiSelect Component
 const MultiSelect = ({
     options,
@@ -196,9 +209,7 @@ const Treks = () => {
     const [selectedSourceCities, setSelectedSourceCities] = useState([]);
     const [selectedDestinations, setSelectedDestinations] = useState([]);
     const [selectedTrekTypes, setSelectedTrekTypes] = useState([]);
-    const [selectedDifficulties, setSelectedDifficulties] = useState([]);
     const [activeTab, setActiveTab] = useState("upcoming"); // upcoming, present, past
-    const [priceRange, setPriceRange] = useState({ min: "", max: "" });
 
     // Load treks from API
     const loadTreks = async () => {
@@ -325,12 +336,6 @@ const Treks = () => {
                 batchListings.map((batch) => batch.trek_type).filter(Boolean)
             ),
         ];
-        const difficulties = [
-            ...new Set(
-                batchListings.map((batch) => batch.difficulty).filter(Boolean)
-            ),
-        ];
-
         return {
             sourceCities: sourceCities.map((city) => ({
                 value: city,
@@ -341,10 +346,6 @@ const Treks = () => {
                 label: dest,
             })),
             trekTypes: trekTypes.map((type) => ({ value: type, label: type })),
-            difficulties: difficulties.map((diff) => ({
-                value: diff,
-                label: diff,
-            })),
         };
     };
 
@@ -416,27 +417,27 @@ const Treks = () => {
             selectedTrekTypes.length === 0 ||
             (batch.trek_type && selectedTrekTypes.includes(batch.trek_type));
 
-        // Difficulties filtering
-        const matchesDifficulties =
-            selectedDifficulties.length === 0 ||
-            (batch.difficulty &&
-                selectedDifficulties.includes(batch.difficulty));
-
-        // Price range filtering
-        const matchesPriceRange =
-            (!priceRange.min ||
-                batch.base_price >= parseFloat(priceRange.min)) &&
-            (!priceRange.max || batch.base_price <= parseFloat(priceRange.max));
+        // Slot status filtering
+        const totalCapacity = batch.capacity || 0;
+        const totalBooked = batch.booked_slots || 0;
+        const availableSlots = totalCapacity - totalBooked;
+        
+        let matchesSlotStatus = true;
+        if (statusFilter === "available") {
+            matchesSlotStatus = availableSlots > 0;
+        } else if (statusFilter === "full") {
+            matchesSlotStatus = availableSlots === 0 && totalCapacity > 0;
+        } else if (statusFilter === "limited") {
+            matchesSlotStatus = availableSlots > 0 && availableSlots <= Math.ceil(totalCapacity * 0.2); // 20% or less available
+        }
 
         return (
             matchesDateFilter &&
             matchesSearch &&
-            matchesStatus &&
+            matchesSlotStatus &&
             matchesSourceCities &&
             matchesDestinations &&
-            matchesTrekTypes &&
-            matchesDifficulties &&
-            matchesPriceRange
+            matchesTrekTypes
         );
     });
 
@@ -458,7 +459,6 @@ const Treks = () => {
             "Status",
             "Capacity",
             "Booked Slots",
-            "Available Slots",
             "Created Date",
         ];
 
@@ -480,8 +480,8 @@ const Treks = () => {
                 batch.trekTitle,
                 batch.id,
                 batch.tbr_id || `TBR${String(batch.id).padStart(7, "0")}`,
-                batch.start_date || "No date set",
-                batch.end_date || "No date set",
+                formatDateDDMMYYYY(batch.start_date),
+                formatDateDDMMYYYY(batch.end_date),
                 batch.destinationData?.name || "",
                 batch.cityDetails?.map((city) => city.cityName).join(", ") ||
                     "",
@@ -492,8 +492,7 @@ const Treks = () => {
                 batch.trekStatus,
                 totalCapacity,
                 totalBooked,
-                availableSlots,
-                new Date(batch.trek.created_at).toLocaleDateString(),
+                formatDateDDMMYYYY(batch.trek.created_at),
             ];
         });
 
@@ -600,7 +599,7 @@ const Treks = () => {
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <h1 className="text-3xl font-bold tracking-tight">
-                    Batch Management
+                    Trek Management
                 </h1>
                 <div className="flex items-center gap-3">
                     <Button
@@ -630,7 +629,7 @@ const Treks = () => {
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {/* First row of filters */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                         <div className="space-y-2">
                             <Label
                                 htmlFor="search"
@@ -696,125 +695,66 @@ const Treks = () => {
                                 placeholder="Select trek types..."
                             />
                         </div>
-                    </div>
-
-                    {/* Second row of filters */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                         <div className="space-y-2">
                             <Label
-                                htmlFor="difficulties"
+                                htmlFor="slot-status"
                                 className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                             >
-                                Difficulties
-                            </Label>
-                            <MultiSelect
-                                id="difficulties"
-                                options={uniqueOptions.difficulties}
-                                selected={selectedDifficulties}
-                                onSelect={setSelectedDifficulties}
-                                placeholder="Select difficulties..."
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="status-filter"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Status
+                                Slot Status
                             </Label>
                             <Select
                                 value={statusFilter}
                                 onValueChange={setStatusFilter}
                             >
                                 <SelectTrigger
-                                    id="status-filter"
+                                    id="slot-status"
                                     className="h-10"
                                 >
-                                    <SelectValue placeholder="Filter by status" />
+                                    <SelectValue placeholder="Filter by slot status" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">
-                                        All Statuses
+                                        All Slots
                                     </SelectItem>
-                                    <SelectItem value="active">
-                                        Active
+                                    <SelectItem value="available">
+                                        Available
                                     </SelectItem>
-                                    <SelectItem value="draft">Draft</SelectItem>
-                                    <SelectItem value="paused">
-                                        Paused
+                                    <SelectItem value="full">Full</SelectItem>
+                                    <SelectItem value="limited">
+                                        Limited
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="price-min"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Min Price
-                            </Label>
-                            <Input
-                                id="price-min"
-                                type="number"
-                                placeholder="Min price"
-                                value={priceRange.min}
-                                onChange={(e) =>
-                                    setPriceRange((prev) => ({
-                                        ...prev,
-                                        min: e.target.value,
-                                    }))
+                    </div>
+
+                    {/* View Mode Toggle */}
+                    <div className="flex justify-end">
+                        <div className="flex items-center border rounded-md h-10">
+                            <Button
+                                variant={
+                                    viewMode === "grid"
+                                        ? "secondary"
+                                        : "ghost"
                                 }
-                                className="h-10"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="price-max"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                size="sm"
+                                className="rounded-r-none h-10 px-3"
+                                onClick={() => setViewMode("grid")}
                             >
-                                Max Price
-                            </Label>
-                            <Input
-                                id="price-max"
-                                type="number"
-                                placeholder="Max price"
-                                value={priceRange.max}
-                                onChange={(e) =>
-                                    setPriceRange((prev) => ({
-                                        ...prev,
-                                        max: e.target.value,
-                                    }))
+                                <Grid className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                variant={
+                                    viewMode === "list"
+                                        ? "secondary"
+                                        : "ghost"
                                 }
-                                className="h-10"
-                            />
-                        </div>
-                        <div className="flex items-end">
-                            <div className="flex items-center border rounded-md h-10">
-                                <Button
-                                    variant={
-                                        viewMode === "grid"
-                                            ? "secondary"
-                                            : "ghost"
-                                    }
-                                    size="sm"
-                                    className="rounded-r-none h-10 px-3"
-                                    onClick={() => setViewMode("grid")}
-                                >
-                                    <Grid className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                    variant={
-                                        viewMode === "list"
-                                            ? "secondary"
-                                            : "ghost"
-                                    }
-                                    size="sm"
-                                    className="rounded-l-none h-10 px-3"
-                                    onClick={() => setViewMode("list")}
-                                >
-                                    <List className="h-4 w-4" />
-                                </Button>
-                            </div>
+                                size="sm"
+                                className="rounded-l-none h-10 px-3"
+                                onClick={() => setViewMode("list")}
+                            >
+                                <List className="h-4 w-4" />
+                            </Button>
                         </div>
                     </div>
                 </CardContent>
@@ -869,9 +809,7 @@ const Treks = () => {
                         {(selectedSourceCities.length > 0 ||
                             selectedDestinations.length > 0 ||
                             selectedTrekTypes.length > 0 ||
-                            selectedDifficulties.length > 0 ||
-                            priceRange.min ||
-                            priceRange.max) && (
+                            statusFilter !== "all") && (
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -879,8 +817,6 @@ const Treks = () => {
                                     setSelectedSourceCities([]);
                                     setSelectedDestinations([]);
                                     setSelectedTrekTypes([]);
-                                    setSelectedDifficulties([]);
-                                    setPriceRange({ min: "", max: "" });
                                     setStatusFilter("all");
                                     setSearchTerm("");
                                 }}
@@ -1192,13 +1128,13 @@ const Treks = () => {
                                                     </div>
                                                     <div className="flex justify-between items-center py-2 border-b border-gray-100">
                                                         <span className="font-medium text-gray-600">
-                                                            Available Slots:
+                                                            Booked Slots:
                                                         </span>
                                                         <span>
                                                             {selectedTrek.batches.reduce(
                                                                 (sum, batch) =>
                                                                     sum +
-                                                                    (batch.available_slots ||
+                                                                    (batch.booked_slots ||
                                                                         0),
                                                                 0
                                                             )}
@@ -1489,7 +1425,7 @@ const TrekCard = ({
                         <div className="flex items-center text-gray-600">
                             <Users className="h-4 w-4 mr-2 flex-shrink-0" />
                             <span>
-                                {availableSlots}/{totalCapacity}
+                                {totalBooked}/{totalCapacity}
                             </span>
                         </div>
                     </div>
@@ -1509,17 +1445,13 @@ const TrekCard = ({
                                         Start:
                                     </span>
                                     <div className="font-medium text-gray-800">
-                                        {new Date(
-                                            batch.start_date
-                                        ).toLocaleDateString()}
+                                        {formatDateDDMMYYYY(batch.start_date)}
                                     </div>
                                 </div>
                                 <div>
                                     <span className="text-gray-600">End:</span>
                                     <div className="font-medium text-gray-800">
-                                        {new Date(
-                                            batch.end_date
-                                        ).toLocaleDateString()}
+                                        {formatDateDDMMYYYY(batch.end_date)}
                                     </div>
                                 </div>
                             </div>
@@ -1682,15 +1614,11 @@ const TrekTable = ({
                                         {batch.start_date ? (
                                             <div className="text-sm">
                                                 <div className="font-medium">
-                                                    {new Date(
-                                                        batch.start_date
-                                                    ).toLocaleDateString()}
+                                                    {formatDateDDMMYYYY(batch.start_date)}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground">
                                                     to{" "}
-                                                    {new Date(
-                                                        batch.end_date
-                                                    ).toLocaleDateString()}
+                                                    {formatDateDDMMYYYY(batch.end_date)}
                                                 </div>
                                             </div>
                                         ) : (
@@ -1725,8 +1653,8 @@ const TrekTable = ({
                                                 ₹{batch.base_price}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
-                                                {availableSlots}/{totalCapacity}{" "}
-                                                available
+                                                {totalBooked}/{totalCapacity}{" "}
+                                                booked
                                             </div>
                                         </div>
                                     </TableCell>
