@@ -46,14 +46,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
+
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,16 +60,16 @@ const formatDateDDMMYYYY = (dateString) => {
     if (!dateString) return "Not set";
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return "Invalid date";
-    
-    const day = date.getDate().toString().padStart(2, '0');
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+
+    const day = date.getDate().toString().padStart(2, "0");
+    const month = (date.getMonth() + 1).toString().padStart(2, "0");
     const year = date.getFullYear();
-    
+
     return `${day}-${month}-${year}`;
 };
 
-// MultiSelect Component (reused from Treks.jsx)
-const MultiSelect = ({
+// Simple Trek Select Component
+const TrekSelect = ({
     options,
     selected,
     onSelect,
@@ -86,9 +79,11 @@ const MultiSelect = ({
     const [open, setOpen] = useState(false);
 
     const handleSelect = (value) => {
+        console.log("🔍 TrekSelect handleSelect called with value:", value);
         const newSelected = selected.includes(value)
             ? selected.filter((item) => item !== value)
             : [...selected, value];
+        console.log("🔍 New selected array:", newSelected);
         onSelect(newSelected);
     };
 
@@ -97,93 +92,92 @@ const MultiSelect = ({
     };
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    className={cn(
-                        "w-full justify-between h-10 min-h-[40px]",
-                        className
-                    )}
-                >
-                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-                        {selected.length === 0 ? (
-                            <span className="text-muted-foreground text-sm">
-                                {placeholder || "Select options..."}
-                            </span>
+        <div className="space-y-2">
+            <div className="flex flex-wrap gap-2 min-h-[40px] p-2 border rounded-md bg-background">
+                {selected.length === 0 ? (
+                    <span className="text-muted-foreground text-sm">
+                        {placeholder || "Select treks..."}
+                    </span>
+                ) : (
+                    selected.map((value) => {
+                        const option = options.find((o) => o.value === value);
+                        return (
+                            <Badge
+                                key={value}
+                                variant="secondary"
+                                className="px-2 py-1 text-xs flex items-center gap-1.5"
+                            >
+                                <span className="truncate">
+                                    {option?.label || value}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => handleRemove(value)}
+                                    className="ml-1 rounded-full hover:bg-muted-foreground/20"
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </Badge>
+                        );
+                    })
+                )}
+            </div>
+
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <Button
+                        variant="outline"
+                        className="w-full justify-between"
+                        onClick={() => {
+                            console.log(
+                                "🔍 TrekSelect trigger clicked, open:",
+                                open
+                            );
+                        }}
+                    >
+                        <span>Add Trek</span>
+                        <ChevronDown className="h-4 w-4" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-full p-0" align="start">
+                    <div className="max-h-[200px] overflow-y-auto">
+                        {options.length === 0 ? (
+                            <div className="p-4 text-center text-sm text-muted-foreground">
+                                No treks available
+                            </div>
                         ) : (
-                            selected.map((value) => {
-                                const option = options.find(
-                                    (o) => o.value === value
-                                );
-                                return (
-                                    <Badge
-                                        key={value}
-                                        variant="secondary"
-                                        className="px-2 py-1 text-xs flex items-center gap-1.5 max-w-full"
+                            <div className="p-1">
+                                {options.map((option) => (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => {
+                                            console.log(
+                                                "🔍 Trek option clicked:",
+                                                option
+                                            );
+                                            handleSelect(option.value);
+                                        }}
+                                        className={`w-full text-left px-3 py-2 text-sm rounded-md hover:bg-accent hover:text-accent-foreground transition-colors ${
+                                            selected.includes(option.value)
+                                                ? "bg-accent"
+                                                : ""
+                                        }`}
                                     >
-                                        <span className="truncate">
-                                            {option?.label || value}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleRemove(value);
-                                            }}
-                                            className="ml-0.5 rounded-full outline-none ring-offset-background focus:ring-2 focus:ring-ring focus:ring-offset-2 flex-shrink-0"
-                                        >
-                                            <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                                        </button>
-                                    </Badge>
-                                );
-                            })
+                                        <div className="flex items-center gap-2">
+                                            {selected.includes(
+                                                option.value
+                                            ) && <Check className="h-4 w-4" />}
+                                            <span>{option.label}</span>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
                         )}
                     </div>
-                    <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-            </PopoverTrigger>
-            <PopoverContent
-                className="w-[--radix-popper-anchor-width] p-0"
-                align="start"
-            >
-                <Command>
-                    <CommandInput
-                        placeholder="Search options..."
-                        className="h-9"
-                    />
-                    <CommandList className="max-h-[200px]">
-                        <CommandEmpty className="py-6 text-center text-sm">
-                            No options found.
-                        </CommandEmpty>
-                        <CommandGroup>
-                            {options.map((option) => (
-                                <CommandItem
-                                    key={option.value}
-                                    value={option.value}
-                                    onSelect={() => handleSelect(option.value)}
-                                    className="cursor-pointer"
-                                >
-                                    <Check
-                                        className={cn(
-                                            "mr-2 h-4 w-4",
-                                            selected.includes(option.value)
-                                                ? "opacity-100"
-                                                : "opacity-0"
-                                        )}
-                                    />
-                                    <span className="truncate">
-                                        {option.label}
-                                    </span>
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </PopoverContent>
-        </Popover>
+                </PopoverContent>
+            </Popover>
+        </div>
     );
 };
 
@@ -237,7 +231,7 @@ const SlotManagement = () => {
     const [selectedTreks, setSelectedTreks] = useState([]);
     const [isSubmittingHoldRequest, setIsSubmittingHoldRequest] =
         useState(false);
-    
+
     // Hold requests state
     const [holdRequests, setHoldRequests] = useState([]);
     const [holdRequestsLoading, setHoldRequestsLoading] = useState(false);
@@ -250,7 +244,13 @@ const SlotManagement = () => {
         try {
             setLoading(true);
             const response = await apiVendor.getTreks();
-            setTreks(response.data);
+            console.log("🔍 Treks API response:", response);
+
+            // Handle different response structures
+            const trekData = response.data || response.treks || response;
+            console.log("🔍 Trek data to set:", trekData);
+
+            setTreks(trekData);
         } catch (error) {
             console.error("Error loading treks:", error);
             toast.error("Failed to load treks. Please try again.");
@@ -400,16 +400,46 @@ const SlotManagement = () => {
     // Get unique trek options for hold request
     const activeTrekOptions = useMemo(() => {
         const uniqueTreks = new Map();
-        activeBatchListings.forEach((batch) => {
-            if (!batch.hasNoBatches) {
-                uniqueTreks.set(batch.trekId, {
-                    value: batch.trekId,
-                    label: batch.trekTitle,
+
+        console.log("🔍 Available treks:", treks);
+
+        // Include all active treks (regardless of batches) for hold requests
+        treks.forEach((trek) => {
+            console.log("🔍 Processing trek:", trek);
+            console.log("🔍 Trek status:", trek.status);
+            // Check for any status that indicates the trek is available
+            if (
+                trek.status === "active" ||
+                trek.status === "published" ||
+                trek.status === "approved" ||
+                !trek.status
+            ) {
+                uniqueTreks.set(trek.id, {
+                    value: trek.id,
+                    label: trek.title || trek.name || `Trek ${trek.id}`,
                 });
             }
         });
-        return Array.from(uniqueTreks.values());
-    }, [activeBatchListings]);
+
+        const options = Array.from(uniqueTreks.values());
+        console.log("🔍 Generated trek options:", options);
+
+        // If no active treks found, show all treks as fallback
+        if (options.length === 0 && treks.length > 0) {
+            console.log(
+                "🔍 No active treks found, showing all treks as fallback"
+            );
+            treks.forEach((trek) => {
+                uniqueTreks.set(trek.id, {
+                    value: trek.id,
+                    label: trek.title || trek.name || `Trek ${trek.id}`,
+                });
+            });
+            return Array.from(uniqueTreks.values());
+        }
+
+        return options;
+    }, [treks]);
 
     // Handle hold request submission
     const handleHoldRequestSubmit = async (e) => {
@@ -440,18 +470,18 @@ const SlotManagement = () => {
             // Get all trek IDs and batch IDs for the selected date range
             const allBatchIds = [];
             const allTrekIds = [];
-            
+
             if (holdType === "all") {
                 // For "all treks", get all trek IDs and batch IDs from activeBatchListings
                 const uniqueTrekIds = new Set();
-                
-                activeBatchListings.forEach(batch => {
+
+                activeBatchListings.forEach((batch) => {
                     if (batch.start_date && batch.end_date) {
                         const batchStart = new Date(batch.start_date);
                         const batchEnd = new Date(batch.end_date);
                         const holdStart = new Date(holdDateRange.from);
                         const holdEnd = new Date(holdDateRange.to);
-                        
+
                         // Check if batch overlaps with hold period
                         if (batchStart <= holdEnd && batchEnd >= holdStart) {
                             allBatchIds.push(batch.id);
@@ -462,30 +492,31 @@ const SlotManagement = () => {
                         }
                     }
                 });
-                
+
                 // Convert Set to Array
                 allTrekIds.push(...uniqueTrekIds);
             } else {
                 // For specific treks, get batch IDs for selected treks
-                selectedTreks.forEach(trekId => {
-                    const trekBatches = activeBatchListings.filter(batch => 
-                        batch.trekId === trekId && 
-                        batch.start_date && 
-                        batch.end_date
+                selectedTreks.forEach((trekId) => {
+                    const trekBatches = activeBatchListings.filter(
+                        (batch) =>
+                            batch.trekId === trekId &&
+                            batch.start_date &&
+                            batch.end_date
                     );
-                    trekBatches.forEach(batch => {
+                    trekBatches.forEach((batch) => {
                         const batchStart = new Date(batch.start_date);
                         const batchEnd = new Date(batch.end_date);
                         const holdStart = new Date(holdDateRange.from);
                         const holdEnd = new Date(holdDateRange.to);
-                        
+
                         // Check if batch overlaps with hold period
                         if (batchStart <= holdEnd && batchEnd >= holdStart) {
                             allBatchIds.push(batch.id);
                         }
                     });
                 });
-                
+
                 // For specific treks, use the selected trek IDs
                 allTrekIds.push(...selectedTreks);
             }
@@ -518,7 +549,8 @@ const SlotManagement = () => {
         } catch (error) {
             console.error("Error submitting hold request:", error);
             toast.error(
-                error.message || "Failed to submit hold request. Please try again."
+                error.message ||
+                    "Failed to submit hold request. Please try again."
             );
         } finally {
             setIsSubmittingHoldRequest(false);
@@ -534,7 +566,8 @@ const SlotManagement = () => {
         } catch (error) {
             console.error("Error cancelling hold request:", error);
             toast.error(
-                error.message || "Failed to cancel hold request. Please try again."
+                error.message ||
+                    "Failed to cancel hold request. Please try again."
             );
         }
     };
@@ -801,7 +834,9 @@ const SlotManagement = () => {
                                                 </TableCell>
                                                 <TableCell>
                                                     {batch.start_date
-                                                        ? formatDateDDMMYYYY(batch.start_date)
+                                                        ? formatDateDDMMYYYY(
+                                                              batch.start_date
+                                                          )
                                                         : "Not set"}
                                                 </TableCell>
                                                 <TableCell>
@@ -1027,7 +1062,7 @@ const SlotManagement = () => {
                                                 <Label htmlFor="specific-treks-select">
                                                     Active Trek Titles
                                                 </Label>
-                                                <MultiSelect
+                                                <TrekSelect
                                                     id="specific-treks-select"
                                                     options={activeTrekOptions}
                                                     selected={selectedTreks}
@@ -1053,11 +1088,10 @@ const SlotManagement = () => {
                             {/* Hold Requests Status */}
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>
-                                        Hold Requests Status
-                                    </CardTitle>
+                                    <CardTitle>Hold Requests Status</CardTitle>
                                     <CardDescription>
-                                        Track the status of your service hold requests.
+                                        Track the status of your service hold
+                                        requests.
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
@@ -1071,7 +1105,8 @@ const SlotManagement = () => {
                                                 No Hold Requests
                                             </h3>
                                             <p className="mt-2 text-sm text-muted-foreground">
-                                                You haven't submitted any hold requests yet.
+                                                You haven't submitted any hold
+                                                requests yet.
                                             </p>
                                         </div>
                                     ) : (
@@ -1084,9 +1119,16 @@ const SlotManagement = () => {
                                                     <div className="flex-1">
                                                         <div className="flex items-center gap-2 mb-2">
                                                             <Badge
-                                                                variant={getStatusBadgeVariant(request.status)}
+                                                                variant={getStatusBadgeVariant(
+                                                                    request.status
+                                                                )}
                                                             >
-                                                                {request.status.charAt(0).toUpperCase() + request.status.slice(1)}
+                                                                {request.status
+                                                                    .charAt(0)
+                                                                    .toUpperCase() +
+                                                                    request.status.slice(
+                                                                        1
+                                                                    )}
                                                             </Badge>
                                                             <span className="text-sm text-muted-foreground">
                                                                 #{request.id}
@@ -1094,32 +1136,91 @@ const SlotManagement = () => {
                                                         </div>
                                                         <div className="space-y-1">
                                                             <p className="text-sm font-medium">
-                                                                {request.trek_ids && request.trek_ids.length > 0 
-                                                                    ? `${request.trek_ids.length} Trek(s)` 
-                                                                    : "All Treks"}
+                                                                {(() => {
+                                                                    let trekIds =
+                                                                        request.trek_ids;
+                                                                    // Handle case where trek_ids might be a JSON string
+                                                                    if (
+                                                                        typeof trekIds ===
+                                                                        "string"
+                                                                    ) {
+                                                                        try {
+                                                                            trekIds =
+                                                                                JSON.parse(
+                                                                                    trekIds
+                                                                                );
+                                                                        } catch (e) {
+                                                                            trekIds =
+                                                                                null;
+                                                                        }
+                                                                    }
+
+                                                                    if (
+                                                                        trekIds &&
+                                                                        Array.isArray(
+                                                                            trekIds
+                                                                        ) &&
+                                                                        trekIds.length >
+                                                                            0
+                                                                    ) {
+                                                                        return `${trekIds.length} Trek(s)`;
+                                                                    } else if (
+                                                                        trekIds &&
+                                                                        !Array.isArray(
+                                                                            trekIds
+                                                                        )
+                                                                    ) {
+                                                                        return "1 Trek";
+                                                                    } else {
+                                                                        return "All Treks";
+                                                                    }
+                                                                })()}
                                                             </p>
                                                             <p className="text-sm text-muted-foreground">
-                                                                Period: {formatDateDDMMYYYY(request.hold_start_date)} - {formatDateDDMMYYYY(request.hold_end_date)}
+                                                                Period:{" "}
+                                                                {formatDateDDMMYYYY(
+                                                                    request.hold_start_date
+                                                                )}{" "}
+                                                                -{" "}
+                                                                {formatDateDDMMYYYY(
+                                                                    request.hold_end_date
+                                                                )}
                                                             </p>
                                                             <p className="text-sm text-muted-foreground">
-                                                                Batches: {request.batch_ids ? request.batch_ids.length : 0} affected
+                                                                Batches:{" "}
+                                                                {request.batch_ids
+                                                                    ? request
+                                                                          .batch_ids
+                                                                          .length
+                                                                    : 0}{" "}
+                                                                affected
                                                             </p>
                                                             <p className="text-sm text-muted-foreground">
-                                                                Expires: {formatDateDDMMYYYY(request.expires_at)}
+                                                                Expires:{" "}
+                                                                {formatDateDDMMYYYY(
+                                                                    request.expires_at
+                                                                )}
                                                             </p>
                                                             {request.reason && (
                                                                 <p className="text-sm text-muted-foreground mt-2">
-                                                                    {request.reason}
+                                                                    {
+                                                                        request.reason
+                                                                    }
                                                                 </p>
                                                             )}
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-2">
-                                                        {request.status === "pending" && (
+                                                        {request.status ===
+                                                            "pending" && (
                                                             <Button
                                                                 variant="outline"
                                                                 size="sm"
-                                                                onClick={() => handleCancelHoldRequest(request.id)}
+                                                                onClick={() =>
+                                                                    handleCancelHoldRequest(
+                                                                        request.id
+                                                                    )
+                                                                }
                                                             >
                                                                 Cancel
                                                             </Button>
@@ -1161,7 +1262,9 @@ const SlotManagement = () => {
                                                         </span>
                                                         <span className="text-muted-foreground">
                                                             {batch.start_date
-                                                                ? formatDateDDMMYYYY(batch.start_date)
+                                                                ? formatDateDDMMYYYY(
+                                                                      batch.start_date
+                                                                  )
                                                                 : "Date not set"}{" "}
                                                             (
                                                             {batch.booked_slots ||

@@ -1,6 +1,6 @@
 // API configuration
 const API_BASE_URL =
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:5050";
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
 // Helper function to make API calls
 export const apiCall = async (endpoint, options = {}) => {
@@ -506,12 +506,13 @@ export const apiVendor = {
         apiCall(`/api/vendor/locations/cities/${id}`, {
             method: "DELETE",
         }),
-    // Boarding Points (used for pickup points)
+    // Boarding Points
     getBoardingPoints: (params = {}) =>
         apiCall("/api/vendor/locations/boarding-points", { params }),
     getBoardingPointsByCity: (cityId) =>
         apiCall(`/api/vendor/locations/cities/${cityId}/boarding-points`),
-    getBoardingPointById: (id) => apiCall(`/api/vendor/locations/boarding-points/${id}`),
+    getBoardingPointById: (id) =>
+        apiCall(`/api/vendor/locations/boarding-points/${id}`),
     createBoardingPoint: (boardingPointData) =>
         apiCall("/api/vendor/locations/boarding-points", {
             method: "POST",
@@ -612,7 +613,7 @@ export const apiVendor = {
             body: JSON.stringify(categoryData),
         }),
 
-    // State endpoints
+    // State endpoints (read-only for vendors)
     getStates: () => apiCall("/api/vendor/states"),
     searchStates: (searchTerm, limit = 10) => {
         console.log("🌐 API searchStates called with:", {
@@ -625,11 +626,6 @@ export const apiVendor = {
         return apiCall(url);
     },
     getStateById: (id) => apiCall(`/api/vendor/states/${id}`),
-    createState: (stateData) =>
-        apiCall("/api/vendor/states", {
-            method: "POST",
-            body: JSON.stringify(stateData),
-        }),
     getPopularStates: () => apiCall("/api/vendor/states/popular"),
     getStatesByRegion: (region) =>
         apiCall(`/api/vendor/states/region/${region}`),
@@ -824,6 +820,29 @@ export const apiVendor = {
             method: "DELETE",
         }),
     getHoldRequestStats: () => apiCall("/api/vendor/hold-requests/stats"),
+
+    // Review endpoints
+    getReviews: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getReviewById: (id) => apiCall(`/api/vendor/reviews/${id}`),
+    getReviewAnalytics: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews/analytics${
+                queryString ? `?${queryString}` : ""
+            }`
+        );
+    },
+    getRatingCategories: () => apiCall("/api/vendor/reviews/categories"),
+    updateReviewStatus: (id, status) =>
+        apiCall(`/api/vendor/reviews/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
+        }),
 };
 
 // Legacy API methods (for backward compatibility)
@@ -1216,6 +1235,29 @@ export const apiV1 = {
         apiCall("/api/v1/bookings/verify-payment", {
             method: "POST",
             body: JSON.stringify(paymentData),
+        }),
+
+    // Review endpoints
+    getReviews: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getReviewById: (id) => apiCall(`/api/vendor/reviews/${id}`),
+    getReviewAnalytics: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews/analytics${
+                queryString ? `?${queryString}` : ""
+            }`
+        );
+    },
+    getRatingCategories: () => apiCall("/api/vendor/reviews/categories"),
+    updateReviewStatus: (id, status) =>
+        apiCall(`/api/vendor/reviews/${id}/status`, {
+            method: "PATCH",
+            body: JSON.stringify({ status }),
         }),
 };
 

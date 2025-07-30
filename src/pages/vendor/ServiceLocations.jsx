@@ -28,6 +28,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
     MapPin,
     Plus,
@@ -41,219 +43,244 @@ import {
     Globe,
     Users,
     Car,
+    Building,
+    Save,
+    Info,
+    ChevronDown,
+    ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiVendor } from "@/lib/api";
-
-// Mock data for service locations
-const mockServiceLocations = [
-    {
-        id: 1,
-        name: "Kathmandu Central Pickup",
-        type: "pickup_point",
-        address: "Thamel, Kathmandu, Nepal",
-        city: "Kathmandu",
-        state: "Bagmati",
-        coordinates: "27.7172, 85.3240",
-        contact_person: "Ram Kumar",
-        phone: "+977 9841234567",
-        email: "kathmandu@aorbo.com",
-        operating_hours: "6:00 AM - 8:00 PM",
-        capacity: 50,
-        is_active: true,
-        description: "Main pickup point for Everest and Annapurna treks",
-    },
-    {
-        id: 2,
-        name: "Pokhara Lakeside Hub",
-        type: "service_center",
-        address: "Lakeside, Pokhara, Nepal",
-        city: "Pokhara",
-        state: "Gandaki",
-        coordinates: "28.2096, 83.9856",
-        contact_person: "Sita Sharma",
-        phone: "+977 9847654321",
-        email: "pokhara@aorbo.com",
-        operating_hours: "7:00 AM - 9:00 PM",
-        capacity: 30,
-        is_active: true,
-        description: "Service center for western region treks",
-    },
-    {
-        id: 3,
-        name: "Leh Airport Pickup",
-        type: "pickup_point",
-        address: "Leh Airport, Ladakh, India",
-        city: "Leh",
-        state: "Ladakh",
-        coordinates: "34.1356, 77.5705",
-        contact_person: "Tenzin Dorje",
-        phone: "+91 9876543210",
-        email: "leh@aorbo.com",
-        operating_hours: "5:00 AM - 7:00 PM",
-        capacity: 25,
-        is_active: true,
-        description: "Pickup point for Ladakh treks",
-    },
-];
+import { DashboardHeader } from "@/components/ui/dashboard-header";
+import { StatCard } from "@/components/ui/stat-card";
 
 const ServiceLocations = () => {
-    const [locations, setLocations] = useState(mockServiceLocations);
-    const [loading, setLoading] = useState(false);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [filterType, setFilterType] = useState("all");
-    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    // States management
+    const [states, setStates] = useState([]);
+    const [cities, setCities] = useState([]);
+    const [boardingPoints, setBoardingPoints] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState("states");
+
+    // Form states
+    const [isAddCityDialogOpen, setIsAddCityDialogOpen] = useState(false);
+    const [isAddBoardingPointDialogOpen, setIsAddBoardingPointDialogOpen] =
+        useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const [selectedLocation, setSelectedLocation] = useState(null);
-    const [formData, setFormData] = useState({
-        name: "",
-        type: "",
-        address: "",
-        city: "",
-        state: "",
-        coordinates: "",
-        contact_person: "",
-        phone: "",
-        email: "",
-        operating_hours: "",
-        capacity: "",
-        description: "",
-        is_active: true,
+    const [selectedItem, setSelectedItem] = useState(null);
+
+    const [expandedStates, setExpandedStates] = useState(new Set());
+
+    // Form data
+    const [cityFormData, setCityFormData] = useState({
+        cityName: "",
+        stateId: "",
+        isPopular: false,
     });
 
-    // Load service locations from API
-    const loadServiceLocations = async () => {
-        try {
-            setLoading(true);
-            // TODO: Replace with actual API call when endpoint is available
-            // const response = await apiVendor.getServiceLocations();
-            // setLocations(response.data);
+    const [boardingPointFormData, setBoardingPointFormData] = useState({
+        name: "",
+        cityId: "",
+    });
 
-            // For now, use mock data
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            setLocations(mockServiceLocations);
+    // Search and filters
+    const [searchTerm, setSearchTerm] = useState("");
+    const [filterPopular, setFilterPopular] = useState("all");
+
+    // Load data from API
+    const loadStates = async () => {
+        try {
+            const response = await apiVendor.getStates();
+            if (response && response.success) {
+                setStates(response.data || []);
+            }
         } catch (error) {
-            console.error("Error loading service locations:", error);
-            toast.error("Failed to load service locations. Please try again.");
-        } finally {
-            setLoading(false);
+            console.error("Error loading states:", error);
+            toast.error("Failed to load states");
+        }
+    };
+
+    const loadCities = async () => {
+        try {
+            const response = await apiVendor.getCities();
+            if (response && response.success) {
+                setCities(response.data?.cities || []);
+            }
+        } catch (error) {
+            console.error("Error loading cities:", error);
+            toast.error("Failed to load cities");
+        }
+    };
+
+    const loadBoardingPoints = async () => {
+        try {
+            const response = await apiVendor.getBoardingPoints();
+            if (response && response.success) {
+                setBoardingPoints(response.data || []);
+            }
+        } catch (error) {
+            console.error("Error loading boarding points:", error);
+            toast.error("Failed to load boarding points");
         }
     };
 
     useEffect(() => {
-        loadServiceLocations();
+        const loadAllData = async () => {
+            setLoading(true);
+            await Promise.all([
+                loadStates(),
+                loadCities(),
+                loadBoardingPoints(),
+            ]);
+            setLoading(false);
+        };
+        loadAllData();
     }, []);
 
-    // Filter locations based on search and filter
-    const filteredLocations = locations.filter((location) => {
-        const matchesSearch =
-            location.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            location.city.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            location.address.toLowerCase().includes(searchTerm.toLowerCase());
-
-        const matchesFilter =
-            filterType === "all" || location.type === filterType;
-
-        return matchesSearch && matchesFilter;
-    });
-
-    const handleAddLocation = () => {
-        setFormData({
-            name: "",
-            type: "",
-            address: "",
-            city: "",
-            state: "",
-            coordinates: "",
-            contact_person: "",
-            phone: "",
-            email: "",
-            operating_hours: "",
-            capacity: "",
-            description: "",
-            is_active: true,
-        });
-        setIsAddDialogOpen(true);
+    // Toggle state expansion
+    const toggleStateExpansion = (stateId) => {
+        const newExpanded = new Set(expandedStates);
+        if (newExpanded.has(stateId)) {
+            newExpanded.delete(stateId);
+        } else {
+            newExpanded.add(stateId);
+        }
+        setExpandedStates(newExpanded);
     };
 
-    const handleEditLocation = (location) => {
-        setSelectedLocation(location);
-        setFormData({
-            name: location.name,
-            type: location.type,
-            address: location.address,
-            city: location.city,
-            state: location.state,
-            coordinates: location.coordinates,
-            contact_person: location.contact_person,
-            phone: location.phone,
-            email: location.email,
-            operating_hours: location.operating_hours,
-            capacity: location.capacity.toString(),
-            description: location.description,
-            is_active: location.is_active,
-        });
-        setIsEditDialogOpen(true);
-    };
+    // Note: States are read-only for vendors, no add/edit/delete functionality
 
-    const handleDeleteLocation = async (locationId) => {
+    // Add new city
+    const handleAddCity = async () => {
         try {
-            // TODO: Replace with actual API call
-            // await apiVendor.deleteServiceLocation(locationId);
-
-            setLocations(locations.filter((loc) => loc.id !== locationId));
-            toast.success("Service location deleted successfully");
+            const response = await apiVendor.createCity(cityFormData);
+            if (response && response.success) {
+                toast.success("City added successfully");
+                setIsAddCityDialogOpen(false);
+                setCityFormData({
+                    cityName: "",
+                    stateId: "",
+                    isPopular: false,
+                });
+                loadCities();
+            }
         } catch (error) {
-            toast.error("Failed to delete service location");
+            console.error("Error adding city:", error);
+            toast.error("Failed to add city");
         }
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
+    // Add new boarding point
+    const handleAddBoardingPoint = async () => {
         try {
-            if (isEditDialogOpen) {
-                // Update existing location
-                const updatedLocation = { ...selectedLocation, ...formData };
-                setLocations(
-                    locations.map((loc) =>
-                        loc.id === selectedLocation.id ? updatedLocation : loc
-                    )
-                );
-                toast.success("Service location updated successfully");
-            } else {
-                // Add new location
-                const newLocation = {
-                    id: Date.now(),
-                    ...formData,
-                    capacity: parseInt(formData.capacity),
-                };
-                setLocations([...locations, newLocation]);
-                toast.success("Service location added successfully");
+            const response = await apiVendor.createBoardingPoint(
+                boardingPointFormData
+            );
+            if (response && response.success) {
+                toast.success("Boarding point added successfully");
+                setIsAddBoardingPointDialogOpen(false);
+                setBoardingPointFormData({
+                    name: "",
+                    cityId: "",
+                });
+                loadBoardingPoints();
+            }
+        } catch (error) {
+            console.error("Error adding boarding point:", error);
+            toast.error("Failed to add boarding point");
+        }
+    };
+
+    // Delete item
+    const handleDelete = async (type, id) => {
+        try {
+            let response;
+            switch (type) {
+                case "city":
+                    response = await apiVendor.deleteCity(id);
+                    break;
+                case "boardingPoint":
+                    response = await apiVendor.deleteBoardingPoint(id);
+                    break;
+                default:
+                    toast.error("Delete operation not supported for this type");
+                    return;
             }
 
-            setIsAddDialogOpen(false);
-            setIsEditDialogOpen(false);
-            setSelectedLocation(null);
+            if (response && response.success) {
+                toast.success(
+                    `${
+                        type.charAt(0).toUpperCase() + type.slice(1)
+                    } deleted successfully`
+                );
+                loadCities();
+                loadBoardingPoints();
+            }
         } catch (error) {
-            toast.error("Failed to save service location");
+            console.error(`Error deleting ${type}:`, error);
+            toast.error(`Failed to delete ${type}`);
         }
     };
 
-    const getLocationTypeBadge = (type) => {
-        const variants = {
-            pickup_point: "default",
-            service_center: "secondary",
-            office: "outline",
-        };
+    // Update popularity (only for cities)
+    const handleTogglePopular = async (type, id, currentValue) => {
+        try {
+            let response;
+            switch (type) {
+                case "city":
+                    response = await apiVendor.updateCity(id, {
+                        isPopular: !currentValue,
+                    });
+                    break;
+                default:
+                    toast.error(
+                        "Popularity toggle not supported for this type"
+                    );
+                    return;
+            }
 
-        const labels = {
-            pickup_point: "Pickup Point",
-            service_center: "Service Center",
-            office: "Office",
-        };
+            if (response && response.success) {
+                toast.success("Popularity updated successfully");
+                loadCities();
+            }
+        } catch (error) {
+            console.error(`Error updating ${type} popularity:`, error);
+            toast.error(`Failed to update ${type} popularity`);
+        }
+    };
 
-        return <Badge variant={variants[type]}>{labels[type]}</Badge>;
+    // Filter data
+    const filteredStates = states.filter((state) => {
+        const matchesSearch = state.name
+            .toLowerCase()
+            .includes(searchTerm.toLowerCase());
+        return matchesSearch;
+    });
+
+    const filteredCities = cities.filter((city) => {
+        const matchesSearch = city.cityName
+            .toLowerCase()
+            .includes(searchTerm.toLowerCase());
+        const matchesPopular =
+            filterPopular === "all" ||
+            (filterPopular === "popular" && city.isPopular) ||
+            (filterPopular === "not_popular" && !city.isPopular);
+        return matchesSearch && matchesPopular;
+    });
+
+    const filteredBoardingPoints = boardingPoints.filter((point) => {
+        const matchesSearch = point.name
+            .toLowerCase()
+            .includes(searchTerm.toLowerCase());
+        return matchesSearch;
+    });
+
+    // Calculate statistics
+    const stats = {
+        totalStates: states.length,
+        totalCities: cities.length,
+        totalBoardingPoints: boardingPoints.length,
+        popularCities: cities.filter((c) => c.isPopular).length,
     };
 
     if (loading) {
@@ -271,289 +298,572 @@ const ServiceLocations = () => {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold tracking-tight">
-                        Service Locations
-                    </h1>
-                    <p className="text-muted-foreground">
-                        Manage your pickup points and service centers.
-                    </p>
-                </div>
-                <Button onClick={handleAddLocation}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Location
-                </Button>
-            </div>
+            <DashboardHeader
+                title="Service Locations"
+                description="Manage states, cities, and boarding points for your service coverage"
+                actions={
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm">
+                            <Globe className="h-4 w-4 mr-2" /> Export
+                        </Button>
+                        <Button variant="outline" size="sm">
+                            <Filter className="h-4 w-4 mr-2" /> Filter
+                        </Button>
+                    </div>
+                }
+            />
 
-            {/* Statistics */}
+            {/* Statistics Cards */}
             <div className="grid gap-4 md:grid-cols-4">
-                <Card className="shadow-md">
-                    <CardContent className="p-6">
-                        <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-blue-100 rounded-lg">
-                                <MapPin className="h-5 w-5 text-blue-600" />
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold">
-                                    {locations.length}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    Total Locations
-                                </p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-md">
-                    <CardContent className="p-6">
-                        <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-green-100 rounded-lg">
-                                <Car className="h-5 w-5 text-green-600" />
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold">
-                                    {
-                                        locations.filter(
-                                            (loc) => loc.type === "pickup_point"
-                                        ).length
-                                    }
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    Pickup Points
-                                </p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-md">
-                    <CardContent className="p-6">
-                        <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-purple-100 rounded-lg">
-                                <Users className="h-5 w-5 text-purple-600" />
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold">
-                                    {
-                                        locations.filter(
-                                            (loc) =>
-                                                loc.type === "service_center"
-                                        ).length
-                                    }
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    Service Centers
-                                </p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-md">
-                    <CardContent className="p-6">
-                        <div className="flex items-center space-x-3">
-                            <div className="p-2 bg-orange-100 rounded-lg">
-                                <Clock className="h-5 w-5 text-orange-600" />
-                            </div>
-                            <div>
-                                <p className="text-2xl font-bold">
-                                    {
-                                        locations.filter((loc) => loc.is_active)
-                                            .length
-                                    }
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    Active Locations
-                                </p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                <StatCard
+                    title="Total States"
+                    value={stats.totalStates}
+                    description="Service coverage"
+                    icon={Building}
+                    trend={{ value: 12, isPositive: true }}
+                />
+                <StatCard
+                    title="Total Cities"
+                    value={stats.totalCities}
+                    description="Active locations"
+                    icon={MapPin}
+                    trend={{ value: 8, isPositive: true }}
+                />
+                <StatCard
+                    title="Boarding Points"
+                    value={stats.totalBoardingPoints}
+                    description="Pickup locations"
+                    icon={Car}
+                    trend={{ value: 15, isPositive: true }}
+                />
+                <StatCard
+                    title="Popular Cities"
+                    value={stats.popularCities}
+                    description="High demand areas"
+                    icon={Users}
+                    trend={{ value: 5, isPositive: true }}
+                />
             </div>
 
-            {/* Filters and Search */}
-            <Card className="shadow-md">
-                <CardContent className="p-6">
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="flex-1">
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search locations..."
-                                    value={searchTerm}
-                                    onChange={(e) =>
-                                        setSearchTerm(e.target.value)
-                                    }
-                                    className="pl-9"
-                                />
+            {/* Main Content */}
+            <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="space-y-6"
+            >
+                <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="states">States</TabsTrigger>
+                    <TabsTrigger value="cities">Cities</TabsTrigger>
+                    <TabsTrigger value="boardingPoints">
+                        Boarding Points
+                    </TabsTrigger>
+                </TabsList>
+
+                {/* States Tab */}
+                <TabsContent value="states" className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <div className="flex items-center justify-between">
+                                <CardTitle>States Management</CardTitle>
+                                <div className="text-sm text-muted-foreground">
+                                    States are managed by administrators
+                                </div>
                             </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                                <div className="flex-1">
+                                    <Input
+                                        placeholder="Search states..."
+                                        value={searchTerm}
+                                        onChange={(e) =>
+                                            setSearchTerm(e.target.value)
+                                        }
+                                    />
+                                </div>
+                            </div>
+
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>State Name</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead>Cities</TableHead>
+                                        <TableHead className="text-right">
+                                            Actions
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredStates.map((state) => (
+                                        <React.Fragment key={state.id}>
+                                            <TableRow>
+                                                <TableCell className="font-medium">
+                                                    <div className="flex items-center gap-2">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                toggleStateExpansion(
+                                                                    state.id
+                                                                )
+                                                            }
+                                                        >
+                                                            {expandedStates.has(
+                                                                state.id
+                                                            ) ? (
+                                                                <ChevronDown className="h-4 w-4" />
+                                                            ) : (
+                                                                <ChevronRight className="h-4 w-4" />
+                                                            )}
+                                                        </Button>
+                                                        {state.name}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge
+                                                        variant={
+                                                            state.status ===
+                                                            "active"
+                                                                ? "default"
+                                                                : "secondary"
+                                                        }
+                                                    >
+                                                        {state.status}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {
+                                                        cities.filter(
+                                                            (city) =>
+                                                                city.stateId ===
+                                                                state.id
+                                                        ).length
+                                                    }
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <div className="text-sm text-muted-foreground">
+                                                        Read-only
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                            {expandedStates.has(state.id) && (
+                                                <TableRow>
+                                                    <TableCell colSpan={6}>
+                                                        <div className="pl-8">
+                                                            <h4 className="font-medium mb-2">
+                                                                Cities in{" "}
+                                                                {state.name}:
+                                                            </h4>
+                                                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                                                {cities
+                                                                    .filter(
+                                                                        (
+                                                                            city
+                                                                        ) =>
+                                                                            city.stateId ===
+                                                                            state.id
+                                                                    )
+                                                                    .map(
+                                                                        (
+                                                                            city
+                                                                        ) => (
+                                                                            <div
+                                                                                key={
+                                                                                    city.id
+                                                                                }
+                                                                                className="flex items-center justify-between p-2 bg-muted rounded"
+                                                                            >
+                                                                                <span className="text-sm">
+                                                                                    {
+                                                                                        city.cityName
+                                                                                    }
+                                                                                </span>
+                                                                                <Badge
+                                                                                    variant={
+                                                                                        city.isPopular
+                                                                                            ? "default"
+                                                                                            : "secondary"
+                                                                                    }
+                                                                                    className="text-xs"
+                                                                                >
+                                                                                    {city.isPopular
+                                                                                        ? "Popular"
+                                                                                        : "Standard"}
+                                                                                </Badge>
+                                                                            </div>
+                                                                        )
+                                                                    )}
+                                                                {cities.filter(
+                                                                    (city) =>
+                                                                        city.stateId ===
+                                                                        state.id
+                                                                ).length ===
+                                                                    0 && (
+                                                                    <p className="text-sm text-muted-foreground">
+                                                                        No
+                                                                        cities
+                                                                        added
+                                                                        yet
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </React.Fragment>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Cities Tab */}
+                <TabsContent value="cities" className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <div className="flex items-center justify-between">
+                                <CardTitle>Cities Management</CardTitle>
+                                <Button
+                                    onClick={() => setIsAddCityDialogOpen(true)}
+                                >
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    Add City
+                                </Button>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                                <div className="flex-1">
+                                    <Input
+                                        placeholder="Search cities..."
+                                        value={searchTerm}
+                                        onChange={(e) =>
+                                            setSearchTerm(e.target.value)
+                                        }
+                                    />
+                                </div>
+                                <Select
+                                    value={filterPopular}
+                                    onValueChange={setFilterPopular}
+                                >
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Filter by popularity" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">
+                                            All Cities
+                                        </SelectItem>
+                                        <SelectItem value="popular">
+                                            Popular
+                                        </SelectItem>
+                                        <SelectItem value="not_popular">
+                                            Not Popular
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>City Name</TableHead>
+                                        <TableHead>State</TableHead>
+                                        <TableHead>Popularity</TableHead>
+                                        <TableHead>Boarding Points</TableHead>
+                                        <TableHead className="text-right">
+                                            Actions
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredCities.map((city) => (
+                                        <TableRow key={city.id}>
+                                            <TableCell className="font-medium">
+                                                {city.cityName}
+                                            </TableCell>
+                                            <TableCell>
+                                                {states.find(
+                                                    (s) => s.id === city.stateId
+                                                )?.name || "Unknown"}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    variant={
+                                                        city.isPopular
+                                                            ? "default"
+                                                            : "secondary"
+                                                    }
+                                                >
+                                                    {city.isPopular
+                                                        ? "Popular"
+                                                        : "Standard"}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {
+                                                    boardingPoints.filter(
+                                                        (point) =>
+                                                            point.cityId ===
+                                                            city.id
+                                                    ).length
+                                                }
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            handleTogglePopular(
+                                                                "city",
+                                                                city.id,
+                                                                city.isPopular
+                                                            )
+                                                        }
+                                                    >
+                                                        {city.isPopular
+                                                            ? "Remove Popular"
+                                                            : "Make Popular"}
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => {
+                                                            setSelectedItem(
+                                                                city
+                                                            );
+                                                            setIsEditDialogOpen(
+                                                                true
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            handleDelete(
+                                                                "city",
+                                                                city.id
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Boarding Points Tab */}
+                <TabsContent value="boardingPoints" className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <div className="flex items-center justify-between">
+                                <CardTitle>
+                                    Boarding Points Management
+                                </CardTitle>
+                                <Button
+                                    onClick={() =>
+                                        setIsAddBoardingPointDialogOpen(true)
+                                    }
+                                >
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    Add Boarding Point
+                                </Button>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-col sm:flex-row gap-4 mb-6">
+                                <div className="flex-1">
+                                    <Input
+                                        placeholder="Search boarding points..."
+                                        value={searchTerm}
+                                        onChange={(e) =>
+                                            setSearchTerm(e.target.value)
+                                        }
+                                    />
+                                </div>
+                            </div>
+
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Name</TableHead>
+                                        <TableHead>City</TableHead>
+                                        <TableHead className="text-right">
+                                            Actions
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredBoardingPoints.map((point) => (
+                                        <TableRow key={point.id}>
+                                            <TableCell className="font-medium">
+                                                {point.name}
+                                            </TableCell>
+                                            <TableCell>
+                                                {cities.find(
+                                                    (c) => c.id === point.cityId
+                                                )?.cityName || "Unknown"}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => {
+                                                            setSelectedItem(
+                                                                point
+                                                            );
+                                                            setIsEditDialogOpen(
+                                                                true
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            handleDelete(
+                                                                "boardingPoint",
+                                                                point.id
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
+
+            {/* Add City Dialog */}
+            <Dialog
+                open={isAddCityDialogOpen}
+                onOpenChange={setIsAddCityDialogOpen}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Add New City</DialogTitle>
+                    </DialogHeader>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            handleAddCity();
+                        }}
+                        className="space-y-4"
+                    >
+                        <div className="space-y-2">
+                            <Label htmlFor="cityName">City Name</Label>
+                            <Input
+                                id="cityName"
+                                value={cityFormData.cityName}
+                                onChange={(e) =>
+                                    setCityFormData({
+                                        ...cityFormData,
+                                        cityName: e.target.value,
+                                    })
+                                }
+                                required
+                            />
                         </div>
-                        <div className="sm:w-48">
+                        <div className="space-y-2">
+                            <Label htmlFor="cityState">State</Label>
                             <Select
-                                value={filterType}
-                                onValueChange={setFilterType}
+                                value={cityFormData.stateId}
+                                onValueChange={(value) =>
+                                    setCityFormData({
+                                        ...cityFormData,
+                                        stateId: value,
+                                    })
+                                }
                             >
                                 <SelectTrigger>
-                                    <SelectValue placeholder="Filter by type" />
+                                    <SelectValue placeholder="Select state" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">
-                                        All Types
-                                    </SelectItem>
-                                    <SelectItem value="pickup_point">
-                                        Pickup Points
-                                    </SelectItem>
-                                    <SelectItem value="service_center">
-                                        Service Centers
-                                    </SelectItem>
-                                    <SelectItem value="office">
-                                        Offices
-                                    </SelectItem>
+                                    {states.map((state) => (
+                                        <SelectItem
+                                            key={state.id}
+                                            value={state.id.toString()}
+                                        >
+                                            {state.name}
+                                        </SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                         </div>
-                    </div>
-                </CardContent>
-            </Card>
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="cityPopular"
+                                checked={cityFormData.isPopular}
+                                onCheckedChange={(checked) =>
+                                    setCityFormData({
+                                        ...cityFormData,
+                                        isPopular: checked,
+                                    })
+                                }
+                            />
+                            <Label htmlFor="cityPopular">Mark as Popular</Label>
+                        </div>
 
-            {/* Locations Table */}
-            <Card className="shadow-md">
-                <CardHeader>
-                    <CardTitle>Service Locations</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Name</TableHead>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Location</TableHead>
-                                <TableHead>Contact</TableHead>
-                                <TableHead>Capacity</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="text-right">
-                                    Actions
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {filteredLocations.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={7}
-                                        className="text-center text-muted-foreground py-8"
-                                    >
-                                        No service locations found.
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                filteredLocations.map((location) => (
-                                    <TableRow key={location.id}>
-                                        <TableCell className="font-medium">
-                                            {location.name}
-                                        </TableCell>
-                                        <TableCell>
-                                            {getLocationTypeBadge(
-                                                location.type
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="space-y-1">
-                                                <p className="text-sm font-medium">
-                                                    {location.city},{" "}
-                                                    {location.state}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {location.address}
-                                                </p>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="space-y-1">
-                                                <p className="text-sm">
-                                                    {location.contact_person}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {location.phone}
-                                                </p>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            {location.capacity}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge
-                                                variant={
-                                                    location.is_active
-                                                        ? "default"
-                                                        : "secondary"
-                                                }
-                                            >
-                                                {location.is_active
-                                                    ? "Active"
-                                                    : "Inactive"}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <div className="flex items-center justify-end space-x-2">
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() =>
-                                                        handleEditLocation(
-                                                            location
-                                                        )
-                                                    }
-                                                >
-                                                    <Edit className="h-4 w-4" />
-                                                </Button>
-                                                <Button
-                                                    size="sm"
-                                                    variant="destructive"
-                                                    onClick={() =>
-                                                        handleDeleteLocation(
-                                                            location.id
-                                                        )
-                                                    }
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setIsAddCityDialogOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit">Add City</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
-            {/* Add/Edit Location Dialog */}
+            {/* Add Boarding Point Dialog */}
             <Dialog
-                open={isAddDialogOpen || isEditDialogOpen}
-                onOpenChange={setIsAddDialogOpen}
+                open={isAddBoardingPointDialogOpen}
+                onOpenChange={setIsAddBoardingPointDialogOpen}
             >
-                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                        <DialogTitle>
-                            {isEditDialogOpen
-                                ? "Edit Service Location"
-                                : "Add New Service Location"}
-                        </DialogTitle>
+                        <DialogTitle>Add New Boarding Point</DialogTitle>
                     </DialogHeader>
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            handleAddBoardingPoint();
+                        }}
+                        className="space-y-4"
+                    >
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="name">Location Name</Label>
+                                <Label htmlFor="pointName">Point Name</Label>
                                 <Input
-                                    id="name"
-                                    value={formData.name}
+                                    id="pointName"
+                                    value={boardingPointFormData.name}
                                     onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
+                                        setBoardingPointFormData({
+                                            ...boardingPointFormData,
                                             name: e.target.value,
                                         })
                                     }
@@ -561,213 +871,44 @@ const ServiceLocations = () => {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="type">Type</Label>
+                                <Label htmlFor="pointCity">City</Label>
                                 <Select
-                                    value={formData.type}
+                                    value={boardingPointFormData.cityId}
                                     onValueChange={(value) =>
-                                        setFormData({
-                                            ...formData,
-                                            type: value,
+                                        setBoardingPointFormData({
+                                            ...boardingPointFormData,
+                                            cityId: value,
                                         })
                                     }
                                 >
                                     <SelectTrigger>
-                                        <SelectValue placeholder="Select type" />
+                                        <SelectValue placeholder="Select city" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="pickup_point">
-                                            Pickup Point
-                                        </SelectItem>
-                                        <SelectItem value="service_center">
-                                            Service Center
-                                        </SelectItem>
-                                        <SelectItem value="office">
-                                            Office
-                                        </SelectItem>
+                                        {cities.map((city) => (
+                                            <SelectItem
+                                                key={city.id}
+                                                value={city.id.toString()}
+                                            >
+                                                {city.cityName}
+                                            </SelectItem>
+                                        ))}
                                     </SelectContent>
                                 </Select>
                             </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="address">Address</Label>
-                            <Textarea
-                                id="address"
-                                value={formData.address}
-                                onChange={(e) =>
-                                    setFormData({
-                                        ...formData,
-                                        address: e.target.value,
-                                    })
-                                }
-                                required
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="city">City</Label>
-                                <Input
-                                    id="city"
-                                    value={formData.city}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            city: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="state">State</Label>
-                                <Input
-                                    id="state"
-                                    value={formData.state}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            state: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="contact_person">
-                                    Contact Person
-                                </Label>
-                                <Input
-                                    id="contact_person"
-                                    value={formData.contact_person}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            contact_person: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="phone">Phone</Label>
-                                <Input
-                                    id="phone"
-                                    value={formData.phone}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            phone: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="email">Email</Label>
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    value={formData.email}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            email: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="operating_hours">
-                                    Operating Hours
-                                </Label>
-                                <Input
-                                    id="operating_hours"
-                                    value={formData.operating_hours}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            operating_hours: e.target.value,
-                                        })
-                                    }
-                                    placeholder="e.g., 9:00 AM - 6:00 PM"
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="capacity">Capacity</Label>
-                                <Input
-                                    id="capacity"
-                                    type="number"
-                                    value={formData.capacity}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            capacity: e.target.value,
-                                        })
-                                    }
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="coordinates">
-                                    Coordinates (Optional)
-                                </Label>
-                                <Input
-                                    id="coordinates"
-                                    value={formData.coordinates}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            coordinates: e.target.value,
-                                        })
-                                    }
-                                    placeholder="e.g., 27.7172, 85.3240"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="space-y-2">
-                            <Label htmlFor="description">Description</Label>
-                            <Textarea
-                                id="description"
-                                value={formData.description}
-                                onChange={(e) =>
-                                    setFormData({
-                                        ...formData,
-                                        description: e.target.value,
-                                    })
-                                }
-                                rows={3}
-                            />
                         </div>
 
                         <DialogFooter>
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => {
-                                    setIsAddDialogOpen(false);
-                                    setIsEditDialogOpen(false);
-                                }}
+                                onClick={() =>
+                                    setIsAddBoardingPointDialogOpen(false)
+                                }
                             >
                                 Cancel
                             </Button>
-                            <Button type="submit">
-                                {isEditDialogOpen
-                                    ? "Update Location"
-                                    : "Add Location"}
-                            </Button>
+                            <Button type="submit">Add Boarding Point</Button>
                         </DialogFooter>
                     </form>
                 </DialogContent>
