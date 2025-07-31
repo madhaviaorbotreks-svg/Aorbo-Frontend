@@ -1,15 +1,6 @@
-import { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import {
-    Users,
-    TrendingUp,
-    Map,
-    BarChart,
-    Clock,
-    X,
-    CheckCheck,
-    Plus,
-} from "lucide-react";
+import { toast } from "sonner";
 import {
     Card,
     CardContent,
@@ -17,7 +8,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import {
     Table,
     TableBody,
@@ -26,147 +17,60 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import {
+    Plus,
+    Map,
+    Users,
+    TrendingUp,
+    BarChart,
+    Calendar,
+    DollarSign,
+    Star,
+    AlertCircle,
+    CheckCircle,
+    Clock,
+    Eye,
+    Loader2,
+    RefreshCw,
+} from "lucide-react";
+import { apiVendor } from "@/lib/api";
 
 const VendorDashboard = () => {
+    // State for dashboard data
+    const [dashboardData, setDashboardData] = useState(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState(null);
     const [activeTab, setActiveTab] = useState("overview");
 
-    // Mock data
-    const upcomingTreks = [
-        {
-            id: 1,
-            name: "Dandeli Adventure Trek",
-            date: "May 25, 2025",
-            slots: {
-                total: 15,
-                booked: 12,
-            },
-            revenue: "₹36,000",
-            status: "Active",
-        },
-        {
-            id: 2,
-            name: "Gokarna Beach Trek",
-            date: "Jun 10, 2025",
-            slots: {
-                total: 20,
-                booked: 8,
-            },
-            revenue: "₹24,000",
-            status: "Active",
-        },
-        {
-            id: 3,
-            name: "Vibhuti Waterfalls Trek",
-            date: "Jun 18, 2025",
-            slots: {
-                total: 12,
-                booked: 3,
-            },
-            revenue: "₹9,000",
-            status: "Active",
-        },
-    ];
+    // Fetch dashboard data
+    const fetchDashboardData = async () => {
+        try {
+            setIsLoading(true);
+            setError(null);
+            
+            const response = await apiVendor.getDashboardAnalytics();
+            
+            if (response.success) {
+                console.log("Dashboard data received:", response.data);
+                setDashboardData(response.data);
+            } else {
+                throw new Error(response.message || "Failed to fetch dashboard data");
+            }
+        } catch (error) {
+            console.error("Dashboard data fetch error:", error);
+            setError(error.message);
+            toast.error("Failed to load dashboard data");
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
-    const recentBookings = [
-        {
-            id: "TBR5678",
-            customerName: "Rahul Sharma",
-            trek: "Dandeli Adventure Trek",
-            date: "May 25, 2025",
-            amount: "₹3,000",
-            participants: 1,
-            status: "Confirmed",
-        },
-        {
-            id: "TBR5679",
-            customerName: "Priya Patel",
-            trek: "Dandeli Adventure Trek",
-            date: "May 25, 2025",
-            amount: "₹6,000",
-            participants: 2,
-            status: "Confirmed",
-        },
-        {
-            id: "TBR5680",
-            customerName: "Ankit Gupta",
-            trek: "Gokarna Beach Trek",
-            date: "Jun 10, 2025",
-            amount: "₹3,000",
-            participants: 1,
-            status: "Pending",
-        },
-        {
-            id: "TBR5681",
-            customerName: "Neha Singh",
-            trek: "Vibhuti Waterfalls Trek",
-            date: "Jun 18, 2025",
-            amount: "₹3,000",
-            participants: 1,
-            status: "Confirmed",
-        },
-        {
-            id: "TBR5682",
-            customerName: "Vivek Kumar",
-            trek: "Dandeli Adventure Trek",
-            date: "May 25, 2025",
-            amount: "₹3,000",
-            participants: 1,
-            status: "Cancelled",
-        },
-    ];
-
-    const recentReviews = [
-        {
-            id: 1,
-            customerName: "Arun Mehta",
-            trek: "Dandeli Adventure Trek",
-            date: "Apr 15, 2025",
-            rating: 5,
-            comment:
-                "Amazing experience! The guide was very knowledgeable and the trek was beautiful. Will definitely recommend.",
-        },
-        {
-            id: 2,
-            customerName: "Suman Joshi",
-            trek: "Gokarna Beach Trek",
-            date: "Apr 10, 2025",
-            rating: 4,
-            comment:
-                "Great trek with beautiful views. The food could have been better, but overall a good experience.",
-        },
-        {
-            id: 3,
-            customerName: "Vikram Singh",
-            trek: "Dandeli Adventure Trek",
-            date: "Apr 05, 2025",
-            rating: 5,
-            comment:
-                "One of the best treks I've ever been on! The arrangements were perfect and the guide was excellent.",
-        },
-    ];
-
-    const alerts = [
-        {
-            id: 1,
-            type: "refund",
-            message: "New refund request for booking #TBR5682",
-            time: "2 hours ago",
-        },
-        {
-            id: 2,
-            type: "review",
-            message: "New 5-star review from Arun Mehta",
-            time: "5 hours ago",
-        },
-        {
-            id: 3,
-            type: "booking",
-            message: "3 new bookings for Dandeli Adventure Trek",
-            time: "1 day ago",
-        },
-    ];
+    // Load data on component mount
+    useEffect(() => {
+        fetchDashboardData();
+    }, []);
 
     // Function to render star rating
     const renderRating = (rating) => {
@@ -189,20 +93,89 @@ const VendorDashboard = () => {
         return (booked / total) * 100;
     };
 
+    // Function to format currency
+    const formatCurrency = (amount) => {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 0,
+        }).format(amount);
+    };
+
+    // Function to format date
+    const formatDate = (dateString) => {
+        if (!dateString) return "TBD";
+        return new Date(dateString).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+        });
+    };
+
+    // Loading state
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <div className="flex flex-col items-center space-y-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-aorbo-teal" />
+                    <p className="text-muted-foreground">Loading dashboard...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Error state
+    if (error) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <div className="flex flex-col items-center space-y-4">
+                    <AlertCircle className="h-8 w-8 text-red-500" />
+                    <p className="text-red-500">{error}</p>
+                    <Button onClick={fetchDashboardData} variant="outline">
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        Retry
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
+    // If no data
+    if (!dashboardData) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <p className="text-muted-foreground">No dashboard data available</p>
+            </div>
+        );
+    }
+
+    const { overview, trends, upcoming_treks, recent_bookings, recent_reviews } = dashboardData;
+
     return (
         <div>
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-8">
                 <h1 className="text-2xl font-bold">
                     Welcome to your Vendor Dashboard
                 </h1>
-                <Link to="/vendor/create-trek">
-                    <Button className="mt-4 md:mt-0 bg-aorbo-teal hover:bg-aorbo-teal/90">
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add New Trek
+                <div className="flex space-x-2 mt-4 md:mt-0">
+                    <Button 
+                        onClick={fetchDashboardData} 
+                        variant="outline"
+                        disabled={isLoading}
+                    >
+                        <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                        Refresh
                     </Button>
-                </Link>
+                    <Link to="/vendor/create-trek">
+                        <Button className="bg-aorbo-teal hover:bg-aorbo-teal/90">
+                            <Plus className="mr-2 h-4 w-4" />
+                            Add New Trek
+                        </Button>
+                    </Link>
+                </div>
             </div>
 
+            {/* Key Metrics Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -212,9 +185,9 @@ const VendorDashboard = () => {
                         <Map className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">3</div>
+                        <div className="text-2xl font-bold">{overview.active_treks}</div>
                         <p className="text-xs text-muted-foreground">
-                            +1 from last month
+                            Currently active
                         </p>
                     </CardContent>
                 </Card>
@@ -227,9 +200,9 @@ const VendorDashboard = () => {
                         <Users className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">23</div>
+                        <div className="text-2xl font-bold">{overview.total_bookings}</div>
                         <p className="text-xs text-muted-foreground">
-                            +8 from last month
+                            This month
                         </p>
                     </CardContent>
                 </Card>
@@ -242,9 +215,11 @@ const VendorDashboard = () => {
                         <TrendingUp className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">₹69,000</div>
+                        <div className="text-2xl font-bold">
+                            {formatCurrency(overview.monthly_revenue)}
+                        </div>
                         <p className="text-xs text-muted-foreground">
-                            +₹24,000 from last month
+                            {trends.revenue_growth >= 0 ? '+' : ''}{trends.revenue_growth}% from last month
                         </p>
                     </CardContent>
                 </Card>
@@ -257,14 +232,15 @@ const VendorDashboard = () => {
                         <BarChart className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">4.7/5</div>
+                        <div className="text-2xl font-bold">{overview.average_rating}/5</div>
                         <p className="text-xs text-muted-foreground">
-                            Based on 18 reviews
+                            Based on {overview.total_reviews} reviews
                         </p>
                     </CardContent>
                 </Card>
             </div>
 
+            {/* Dashboard Tabs */}
             <Tabs
                 defaultValue="overview"
                 className="mb-8"
@@ -282,145 +258,77 @@ const VendorDashboard = () => {
                         <div className="lg:col-span-2 space-y-6">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Upcoming Treks</CardTitle>
+                                    <CardTitle>Upcoming Trek Batches</CardTitle>
                                     <CardDescription>
-                                        Overview of your upcoming scheduled
-                                        treks
+                                        Overview of your upcoming scheduled trek batches
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Trek Name</TableHead>
-                                                <TableHead>Date</TableHead>
-                                                <TableHead className="hidden md:table-cell">
-                                                    Slots
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    Status
-                                                </TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {upcomingTreks.map((trek) => (
-                                                <TableRow key={trek.id}>
-                                                    <TableCell className="font-medium">
-                                                        {trek.name}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        {trek.date}
-                                                    </TableCell>
-                                                    <TableCell className="hidden md:table-cell">
-                                                        <div className="flex items-center space-x-2">
-                                                            <Progress
-                                                                value={calculateProgress(
-                                                                    trek.slots
-                                                                        .booked,
-                                                                    trek.slots
-                                                                        .total
-                                                                )}
-                                                                className="h-2"
-                                                            />
-                                                            <span className="text-xs text-muted-foreground whitespace-nowrap">
-                                                                {
-                                                                    trek.slots
-                                                                        .booked
-                                                                }
-                                                                /
-                                                                {
-                                                                    trek.slots
-                                                                        .total
-                                                                }
-                                                            </span>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
-                                                            {trek.status}
-                                                        </span>
-                                                    </TableCell>
+                                    {upcoming_treks && upcoming_treks.length > 0 ? (
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Trek & Batch</TableHead>
+                                                    <TableHead>Start Date</TableHead>
+                                                    <TableHead className="hidden md:table-cell">
+                                                        Slots
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Progress
+                                                    </TableHead>
                                                 </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                    <div className="mt-4 text-center">
-                                        <Link
-                                            to="/vendor/treks"
-                                            className="text-sm text-aorbo-teal hover:underline"
-                                        >
-                                            View all treks
-                                        </Link>
-                                    </div>
-                                </CardContent>
-                            </Card>
-
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Recent Bookings</CardTitle>
-                                    <CardDescription>
-                                        Recent trek bookings and their status
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>
-                                                    Booking ID
-                                                </TableHead>
-                                                <TableHead>Customer</TableHead>
-                                                <TableHead className="hidden md:table-cell">
-                                                    Trek
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    Status
-                                                </TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {recentBookings
-                                                .slice(0, 3)
-                                                .map((booking) => (
-                                                    <TableRow key={booking.id}>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {upcoming_treks.map((trek) => (
+                                                    <TableRow key={trek.id}>
                                                         <TableCell className="font-medium">
-                                                            {booking.id}
+                                                            {trek.title}
                                                         </TableCell>
                                                         <TableCell>
-                                                            {
-                                                                booking.customerName
-                                                            }
+                                                            {formatDate(trek.start_date)}
                                                         </TableCell>
                                                         <TableCell className="hidden md:table-cell">
-                                                            {booking.trek}
+                                                            {trek.booked_slots}/{trek.total_slots}
                                                         </TableCell>
                                                         <TableCell className="text-right">
-                                                            <span
-                                                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                                    booking.status ===
-                                                                    "Confirmed"
-                                                                        ? "bg-green-100 text-green-800"
-                                                                        : booking.status ===
-                                                                          "Pending"
-                                                                        ? "bg-yellow-100 text-yellow-800"
-                                                                        : "bg-red-100 text-red-800"
-                                                                }`}
-                                                            >
-                                                                {booking.status}
-                                                            </span>
+                                                            <div className="flex items-center justify-end space-x-2">
+                                                                <div className="w-16 bg-gray-200 rounded-full h-2">
+                                                                    <div
+                                                                        className="bg-aorbo-teal h-2 rounded-full"
+                                                                        style={{
+                                                                            width: `${calculateProgress(
+                                                                                trek.booked_slots,
+                                                                                trek.total_slots
+                                                                            )}%`,
+                                                                        }}
+                                                                    ></div>
+                                                                </div>
+                                                                <span className="text-sm text-muted-foreground">
+                                                                    {Math.round(
+                                                                        calculateProgress(
+                                                                            trek.booked_slots,
+                                                                            trek.total_slots
+                                                                        )
+                                                                    )}%
+                                                                </span>
+                                                            </div>
                                                         </TableCell>
                                                     </TableRow>
                                                 ))}
-                                        </TableBody>
-                                    </Table>
-                                    <div className="mt-4 text-center">
-                                        <Link
-                                            to="/vendor/bookings"
-                                            className="text-sm text-aorbo-teal hover:underline"
-                                        >
-                                            View all bookings
-                                        </Link>
-                                    </div>
+                                            </TableBody>
+                                        </Table>
+                                    ) : (
+                                        <div className="text-center py-8 text-muted-foreground">
+                                            <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                                            <p>No upcoming treks scheduled</p>
+                                            <Link to="/vendor/create-trek">
+                                                <Button variant="outline" className="mt-4">
+                                                    <Plus className="mr-2 h-4 w-4" />
+                                                    Create New Trek
+                                                </Button>
+                                            </Link>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
                         </div>
@@ -428,96 +336,36 @@ const VendorDashboard = () => {
                         <div className="space-y-6">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Alerts</CardTitle>
-                                    <CardDescription>
-                                        Recent notifications and alerts
-                                    </CardDescription>
+                                    <CardTitle>Quick Stats</CardTitle>
                                 </CardHeader>
-                                <CardContent>
-                                    <div className="space-y-4">
-                                        {alerts.map((alert) => (
-                                            <div
-                                                key={alert.id}
-                                                className="flex items-start space-x-4 p-3 rounded-md bg-slate-50"
-                                            >
-                                                <div
-                                                    className={`w-8 h-8 rounded-full flex items-center justify-center 
-                          ${
-                              alert.type === "refund"
-                                  ? "bg-amber-100 text-amber-600"
-                                  : alert.type === "review"
-                                  ? "bg-blue-100 text-blue-600"
-                                  : "bg-green-100 text-green-600"
-                          }`}
-                                                >
-                                                    {alert.type === "refund" ? (
-                                                        <Clock className="h-4 w-4" />
-                                                    ) : alert.type ===
-                                                      "review" ? (
-                                                        <BarChart className="h-4 w-4" />
-                                                    ) : (
-                                                        <Users className="h-4 w-4" />
-                                                    )}
-                                                </div>
-                                                <div className="flex-1">
-                                                    <p className="text-sm font-medium">
-                                                        {alert.message}
-                                                    </p>
-                                                    <p className="text-xs text-gray-500 mt-1">
-                                                        {alert.time}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        ))}
+                                <CardContent className="space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm text-muted-foreground">
+                                            Revenue Growth
+                                        </span>
+                                        <span className={`text-sm font-medium ${
+                                            trends.revenue_growth >= 0 ? 'text-green-600' : 'text-red-600'
+                                        }`}>
+                                            {trends.revenue_growth >= 0 ? '+' : ''}{trends.revenue_growth}%
+                                        </span>
                                     </div>
-                                </CardContent>
-                            </Card>
-
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Recent Reviews</CardTitle>
-                                    <CardDescription>
-                                        Latest customer feedback
-                                    </CardDescription>
-                                </CardHeader>
-                                <CardContent>
-                                    <div className="space-y-4">
-                                        {recentReviews
-                                            .slice(0, 2)
-                                            .map((review) => (
-                                                <div
-                                                    key={review.id}
-                                                    className="p-3 rounded-md bg-slate-50"
-                                                >
-                                                    <div className="flex justify-between items-start">
-                                                        <h4 className="font-medium text-sm">
-                                                            {
-                                                                review.customerName
-                                                            }
-                                                        </h4>
-                                                        <div className="text-sm">
-                                                            {renderRating(
-                                                                review.rating
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                    <p className="text-xs text-gray-500 mt-1">
-                                                        {review.trek} •{" "}
-                                                        {review.date}
-                                                    </p>
-                                                    <p className="text-sm mt-2">
-                                                        {review.comment}
-                                                    </p>
-                                                </div>
-                                            ))}
-                                        <div className="text-center">
-                                            <Link
-                                                to="/vendor/reviews"
-                                                className="text-sm text-aorbo-teal hover:underline"
-                                            >
-                                                View all reviews
-                                            </Link>
-                                        </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm text-muted-foreground">
+                                            Booking Growth
+                                        </span>
+                                        <span className={`text-sm font-medium ${
+                                            trends.booking_growth >= 0 ? 'text-green-600' : 'text-red-600'
+                                        }`}>
+                                            {trends.booking_growth >= 0 ? '+' : ''}{trends.booking_growth}%
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-sm text-muted-foreground">
+                                            Rating Trend
+                                        </span>
+                                        <span className="text-sm font-medium">
+                                            {trends.rating_trend}/5
+                                        </span>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -530,64 +378,59 @@ const VendorDashboard = () => {
                         <CardHeader>
                             <CardTitle>Recent Bookings</CardTitle>
                             <CardDescription>
-                                Complete list of recent trek bookings
+                                Latest bookings and their status
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Booking ID</TableHead>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Trek</TableHead>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Amount</TableHead>
-                                        <TableHead>Participants</TableHead>
-                                        <TableHead className="text-right">
-                                            Status
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {recentBookings.map((booking) => (
-                                        <TableRow key={booking.id}>
-                                            <TableCell className="font-medium">
-                                                {booking.id}
-                                            </TableCell>
-                                            <TableCell>
-                                                {booking.customerName}
-                                            </TableCell>
-                                            <TableCell>
-                                                {booking.trek}
-                                            </TableCell>
-                                            <TableCell>
-                                                {booking.date}
-                                            </TableCell>
-                                            <TableCell>
-                                                {booking.amount}
-                                            </TableCell>
-                                            <TableCell>
-                                                {booking.participants}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                                                        booking.status ===
-                                                        "Confirmed"
-                                                            ? "bg-green-100 text-green-800"
-                                                            : booking.status ===
-                                                              "Pending"
-                                                            ? "bg-yellow-100 text-yellow-800"
-                                                            : "bg-red-100 text-red-800"
-                                                    }`}
-                                                >
-                                                    {booking.status}
-                                                </span>
-                                            </TableCell>
+                            {recent_bookings && recent_bookings.length > 0 ? (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Booking ID</TableHead>
+                                            <TableHead>Customer</TableHead>
+                                            <TableHead>Trek</TableHead>
+                                            <TableHead>Amount</TableHead>
+                                            <TableHead>Status</TableHead>
+                                            <TableHead>Date</TableHead>
                                         </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {recent_bookings.map((booking) => (
+                                            <TableRow key={booking.id}>
+                                                <TableCell className="font-medium">
+                                                    {booking.booking_id}
+                                                </TableCell>
+                                                <TableCell>{booking.customer_name}</TableCell>
+                                                <TableCell>{booking.trek_title}</TableCell>
+                                                <TableCell>
+                                                    {formatCurrency(booking.amount)}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge
+                                                        variant={
+                                                            booking.status === "confirmed"
+                                                                ? "default"
+                                                                : booking.status === "pending"
+                                                                ? "secondary"
+                                                                : "destructive"
+                                                        }
+                                                    >
+                                                        {booking.status}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {formatDate(booking.created_at)}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            ) : (
+                                <div className="text-center py-8 text-muted-foreground">
+                                    <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                                    <p>No recent bookings</p>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </TabsContent>
@@ -595,47 +438,53 @@ const VendorDashboard = () => {
                 <TabsContent value="reviews">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Customer Reviews</CardTitle>
+                            <CardTitle>Recent Reviews</CardTitle>
                             <CardDescription>
-                                All reviews from your customers
+                                Latest customer feedback and ratings
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                {recentReviews.map((review) => (
-                                    <Card key={review.id} className="border">
-                                        <CardContent className="p-6">
-                                            <div className="flex justify-between items-start mb-4">
-                                                <div>
-                                                    <h4 className="font-medium">
-                                                        {review.customerName}
-                                                    </h4>
-                                                    <p className="text-sm text-gray-500">
-                                                        {review.trek} •{" "}
-                                                        {review.date}
-                                                    </p>
-                                                </div>
-                                                <div className="text-lg">
-                                                    {renderRating(
-                                                        review.rating
+                            {recent_reviews && recent_reviews.length > 0 ? (
+                                <div className="space-y-4">
+                                    {recent_reviews.map((review) => (
+                                        <div
+                                            key={review.id}
+                                            className="border rounded-lg p-4"
+                                        >
+                                            <div className="flex items-start justify-between">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center space-x-2 mb-2">
+                                                        <span className="font-medium">
+                                                            {review.customer_name}
+                                                        </span>
+                                                        <span className="text-sm text-muted-foreground">
+                                                            on {review.trek_title}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center space-x-2 mb-2">
+                                                        <div className="flex">
+                                                            {renderRating(review.rating)}
+                                                        </div>
+                                                        <span className="text-sm text-muted-foreground">
+                                                            {formatDate(review.created_at)}
+                                                        </span>
+                                                    </div>
+                                                    {review.comment && (
+                                                        <p className="text-sm text-muted-foreground">
+                                                            "{review.comment}"
+                                                        </p>
                                                     )}
                                                 </div>
                                             </div>
-                                            <p className="text-sm">
-                                                {review.comment}
-                                            </p>
-                                            <div className="mt-4 flex justify-end space-x-2">
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                >
-                                                    Reply
-                                                </Button>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="text-center py-8 text-muted-foreground">
+                                    <Star className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                                    <p>No recent reviews</p>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </TabsContent>
@@ -643,93 +492,82 @@ const VendorDashboard = () => {
                 <TabsContent value="alerts">
                     <Card>
                         <CardHeader>
-                            <CardTitle>Alerts & Notifications</CardTitle>
+                            <CardTitle>System Alerts</CardTitle>
                             <CardDescription>
-                                Recent alerts and notifications that require
-                                your attention
+                                Important notifications and alerts
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {alerts.map((alert) => (
-                                    <div
-                                        key={alert.id}
-                                        className="flex items-start space-x-4 p-4 rounded-md border"
-                                    >
-                                        <div
-                                            className={`w-10 h-10 rounded-full flex items-center justify-center 
-                      ${
-                          alert.type === "refund"
-                              ? "bg-amber-100 text-amber-600"
-                              : alert.type === "review"
-                              ? "bg-blue-100 text-blue-600"
-                              : "bg-green-100 text-green-600"
-                      }`}
-                                        >
-                                            {alert.type === "refund" ? (
-                                                <Clock className="h-5 w-5" />
-                                            ) : alert.type === "review" ? (
-                                                <BarChart className="h-5 w-5" />
-                                            ) : (
-                                                <Users className="h-5 w-5" />
-                                            )}
-                                        </div>
-                                        <div className="flex-1">
-                                            <div className="flex justify-between">
-                                                <p className="font-medium">
-                                                    {alert.message}
-                                                </p>
-                                                <span className="text-sm text-gray-500">
-                                                    {alert.time}
-                                                </span>
-                                            </div>
-                                            <div className="mt-4 flex items-center space-x-2">
-                                                {alert.type === "refund" && (
-                                                    <>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            className="border-green-500 text-green-600 hover:bg-green-50"
-                                                        >
-                                                            <CheckCheck className="mr-1 h-4 w-4" />
-                                                            Approve
-                                                        </Button>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            className="border-red-500 text-red-600 hover:bg-red-50"
-                                                        >
-                                                            <X className="mr-1 h-4 w-4" />
-                                                            Reject
-                                                        </Button>
-                                                    </>
-                                                )}
-                                                {alert.type === "review" && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                    >
-                                                        View Review
-                                                    </Button>
-                                                )}
-                                                {alert.type === "booking" && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                    >
-                                                        View Bookings
-                                                    </Button>
-                                                )}
-                                                <Button
-                                                    size="sm"
-                                                    variant="ghost"
-                                                >
-                                                    Dismiss
-                                                </Button>
-                                            </div>
+                                {overview.total_bookings === 0 && (
+                                    <div className="flex items-center space-x-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                                        <AlertCircle className="h-5 w-5 text-yellow-600" />
+                                        <div>
+                                            <p className="text-sm font-medium text-yellow-800">
+                                                No bookings this month
+                                            </p>
+                                            <p className="text-xs text-yellow-600">
+                                                Consider promoting your treks or adjusting pricing
+                                            </p>
                                         </div>
                                     </div>
-                                ))}
+                                )}
+
+                                {overview.active_treks === 0 && (
+                                    <div className="flex items-center space-x-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                        <Map className="h-5 w-5 text-blue-600" />
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-800">
+                                                No active treks
+                                            </p>
+                                            <p className="text-xs text-blue-600">
+                                                Create new treks to start earning
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {overview.average_rating < 4.0 && overview.total_reviews > 0 && (
+                                    <div className="flex items-center space-x-3 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                                        <Star className="h-5 w-5 text-orange-600" />
+                                        <div>
+                                            <p className="text-sm font-medium text-orange-800">
+                                                Low average rating
+                                            </p>
+                                            <p className="text-xs text-orange-600">
+                                                Consider improving your trek experiences
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {overview.total_reviews === 0 && (
+                                    <div className="flex items-center space-x-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                                        <Clock className="h-5 w-5 text-gray-600" />
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-800">
+                                                No reviews yet
+                                            </p>
+                                            <p className="text-xs text-gray-600">
+                                                Encourage customers to leave reviews
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {overview.total_reviews > 0 && overview.average_rating >= 4.5 && (
+                                    <div className="flex items-center space-x-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                                        <CheckCircle className="h-5 w-5 text-green-600" />
+                                        <div>
+                                            <p className="text-sm font-medium text-green-800">
+                                                Excellent ratings!
+                                            </p>
+                                            <p className="text-xs text-green-600">
+                                                Keep up the great work
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </CardContent>
                     </Card>

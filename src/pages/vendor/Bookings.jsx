@@ -86,8 +86,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatCard } from "@/components/ui/stat-card";
 import { DashboardHeader } from "@/components/ui/dashboard-header";
 
-// Note: Using real database data from backend API
-
 // Utility functions for status badges
 const getStatusBadgeVariant = (status) => {
     switch (status?.toLowerCase()) {
@@ -106,7 +104,7 @@ const getStatusBadgeVariant = (status) => {
 
 const getPaymentBadgeVariant = (status) => {
     switch (status?.toLowerCase()) {
-        case "paid":
+        case "completed":
             return "default";
         case "pending":
             return "secondary";
@@ -135,7 +133,7 @@ const getStatusIcon = (status) => {
 };
 
 const Bookings = () => {
-    // State for bookings and analytics - start with empty arrays for real data
+    // State for bookings and analytics
     const [bookings, setBookings] = useState([]);
     const [analytics, setAnalytics] = useState(null);
     const [treks, setTreks] = useState([]);
@@ -148,185 +146,197 @@ const Bookings = () => {
     const [customersLoading, setCustomersLoading] = useState(false);
     const [existingTravelers, setExistingTravelers] = useState([]);
 
-    // UI states
-    const [selectedBooking, setSelectedBooking] = useState(null);
-    const [showBookingDetails, setShowBookingDetails] = useState(false);
-    const [showStatusDialog, setShowStatusDialog] = useState(false);
-    const [showCreateDialog, setShowCreateDialog] = useState(false);
-    const [showFilters, setShowFilters] = useState(false);
-
     // Filter states
-    const [filters, setFilters] = useState({
-        status: "all",
-        search: "",
-        dateRange: { from: null, to: null },
-        paymentStatus: "all",
-    });
-
-    // Pagination
-    const [pagination, setPagination] = useState({
-        currentPage: 1,
-        totalPages: 1,
-        totalRecords: 0,
-        limit: 10,
-    });
-    const [existingTravelersLoading, setExistingTravelersLoading] =
-        useState(false);
-    const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
-    const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
-    const [isNewBookingDialogOpen, setIsNewBookingDialogOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
+    const [dateRange, setDateRange] = useState({ start: "", end: "" });
+    const [trekFilter, setTrekFilter] = useState("all");
+    const [customerFilter, setCustomerFilter] = useState("all");
 
-    // New booking form state
-    const [newBooking, setNewBooking] = useState({
-        trekId: 0,
-        customerId: 0,
-        travelers: [
-            {
-                name: "",
-                age: "",
-                gender: "male",
-                phone: "",
-                email: "",
-                emergency_contact_name: "",
-                emergency_contact_phone: "",
-                emergency_contact_relation: "Self",
-                medical_conditions: "",
-                dietary_restrictions: "",
-            },
-        ],
-        status: "confirmed",
-        paymentStatus: "completed",
-        specialRequests: "",
-    });
+    // Pagination
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalBookings, setTotalBookings] = useState(0);
+    const [pageSize, setPageSize] = useState(10);
 
-    // Filter bookings based on search and filters
-    const filteredBookings = bookings.filter((booking) => {
-        const matchesSearch =
-            filters.search === "" ||
-            (booking.user?.name || booking.customer?.name || "")
-                .toLowerCase()
-                .includes(filters.search.toLowerCase()) ||
-            (booking.trek?.title || booking.trek?.name || "")
-                .toLowerCase()
-                .includes(filters.search.toLowerCase()) ||
-            booking.id.toString().includes(filters.search.toLowerCase());
+    // Dialog states
+    const [selectedBooking, setSelectedBooking] = useState(null);
+    const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
+    const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
+    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
 
-        const matchesStatus =
-            filters.status === "all" ||
-            booking.status.toLowerCase() === filters.status.toLowerCase();
+    // Form states
+    const [statusUpdate, setStatusUpdate] = useState({ status: "", notes: "" });
+    const [paymentUpdate, setPaymentUpdate] = useState({ method: "", amount: "", notes: "" });
+    const [cancellationReason, setCancellationReason] = useState("");
 
-        const matchesPaymentStatus =
-            filters.paymentStatus === "all" ||
-            (booking.payment_status || "")
-                .toLowerCase()
-                .includes(filters.paymentStatus.toLowerCase());
-
-        return matchesSearch && matchesStatus && matchesPaymentStatus;
-    });
-
-    // Fetch bookings from API
-    const fetchBookings = async (page = 1, search = "", status = "all") => {
+    // Fetch bookings data
+    const fetchBookings = async () => {
         try {
             setIsLoading(true);
+            
             const params = {
-                page,
-                limit: pagination.limit,
-                search: search || undefined,
-                status: status !== "all" ? status : undefined,
+                page: currentPage,
+                limit: pageSize,
+                search: searchTerm,
+                status: statusFilter !== "all" ? statusFilter : "",
+                trek_id: trekFilter !== "all" ? trekFilter : "",
+                customer_id: customerFilter !== "all" ? customerFilter : "",
+                start_date: dateRange.start,
+                end_date: dateRange.end,
             };
 
             const response = await apiVendor.getBookings(params);
 
-            // The backend returns data directly without a success field
-            if (response && response.bookings) {
-                setBookings(response.bookings || []);
-                setPagination({
-                    currentPage: response.currentPage || 1,
-                    totalPages: response.totalPages || 1,
-                    totalRecords: response.totalCount || 0,
-                    limit: pagination.limit,
-                });
+            if (response.success) {
+                setBookings(response.data.bookings);
+                setTotalPages(response.data.pagination.total_pages);
+                setTotalBookings(response.data.pagination.total);
             } else {
-                toast.error("Failed to fetch bookings");
+                throw new Error(response.message || "Failed to fetch bookings");
             }
         } catch (error) {
-            console.error("Error fetching bookings:", error);
-            toast.error("Failed to fetch bookings");
+            console.error("Bookings fetch error:", error);
+            toast.error("Failed to load bookings");
         } finally {
             setIsLoading(false);
         }
     };
 
-    // Fetch analytics
+    // Fetch analytics data
     const fetchAnalytics = async () => {
         try {
             setAnalyticsLoading(true);
+            
             const response = await apiVendor.getBookingAnalytics();
-            // The backend returns data in nested structure: { success: true, data: { ... } }
-            if (response && response.success && response.data) {
+            
+            if (response.success) {
                 setAnalytics(response.data);
+            } else {
+                throw new Error(response.message || "Failed to fetch analytics");
             }
         } catch (error) {
-            console.error("Error fetching analytics:", error);
+            console.error("Analytics fetch error:", error);
+            toast.error("Failed to load analytics");
         } finally {
             setAnalyticsLoading(false);
         }
     };
 
-    // Fetch vendor treks
+    // Fetch treks for filter
     const fetchTreks = async () => {
         try {
             setTreksLoading(true);
+            
             const response = await apiVendor.getTreks();
+            
             if (response.success) {
-                setTreks(response.data || []);
+                setTreks(response.data.treks || []);
+            } else {
+                throw new Error(response.message || "Failed to fetch treks");
             }
         } catch (error) {
-            console.error("Error fetching treks:", error);
-            toast.error("Failed to fetch treks");
+            console.error("Treks fetch error:", error);
         } finally {
             setTreksLoading(false);
         }
     };
 
-    // Fetch vendor customers
+    // Fetch customers for filter
     const fetchCustomers = async () => {
         try {
             setCustomersLoading(true);
+            
             const response = await apiVendor.getCustomers();
+            
             if (response.success) {
-                setCustomers(response.data || []);
+                setCustomers(response.data.customers || []);
+            } else {
+                throw new Error(response.message || "Failed to fetch customers");
             }
         } catch (error) {
-            console.error("Error fetching customers:", error);
-            toast.error("Failed to fetch customers");
+            console.error("Customers fetch error:", error);
         } finally {
             setCustomersLoading(false);
         }
     };
 
-    // Fetch existing travelers for a customer
-    const fetchExistingTravelers = async (customerId) => {
-        if (!customerId || customerId === 0) {
-            setExistingTravelers([]);
+    // Update booking status
+    const updateBookingStatus = async () => {
+        try {
+            if (!selectedBooking || !statusUpdate.status) {
+                toast.error("Please select a status");
             return;
         }
 
-        try {
-            setExistingTravelersLoading(true);
-            const response = await apiVendor.getCustomerTravelers(customerId);
+            const response = await apiVendor.updateBookingStatus(selectedBooking.id, statusUpdate.status);
+            
             if (response.success) {
-                setExistingTravelers(response.data || []);
+                toast.success("Booking status updated successfully");
+                setIsStatusDialogOpen(false);
+                setStatusUpdate({ status: "", notes: "" });
+                fetchBookings(); // Refresh data
             } else {
-                setExistingTravelers([]);
+                throw new Error(response.message || "Failed to update booking status");
             }
         } catch (error) {
-            console.error("Error fetching existing travelers:", error);
-            setExistingTravelers([]);
-        } finally {
-            setExistingTravelersLoading(false);
+            console.error("Status update error:", error);
+            toast.error("Failed to update booking status");
+        }
+    };
+
+    // Process payment
+    const processPayment = async () => {
+        try {
+            if (!selectedBooking || !paymentUpdate.method || !paymentUpdate.amount) {
+            toast.error("Please fill all required fields");
+            return;
+        }
+
+            const response = await apiVendor.post(`/bookings/${selectedBooking.id}/payment`, {
+                method: paymentUpdate.method,
+                amount: parseFloat(paymentUpdate.amount),
+                notes: paymentUpdate.notes,
+            });
+            
+            if (response.success) {
+                toast.success("Payment processed successfully");
+                setIsPaymentDialogOpen(false);
+                setPaymentUpdate({ method: "", amount: "", notes: "" });
+                fetchBookings(); // Refresh data
+            } else {
+                throw new Error(response.message || "Failed to process payment");
+            }
+        } catch (error) {
+            console.error("Payment processing error:", error);
+            toast.error("Failed to process payment");
+        }
+    };
+
+    // Cancel booking
+    const cancelBooking = async () => {
+        try {
+            if (!selectedBooking || !cancellationReason) {
+                toast.error("Please provide a cancellation reason");
+                return;
+            }
+
+            const response = await apiVendor.post(`/bookings/${selectedBooking.id}/cancel`, {
+                reason: cancellationReason,
+            });
+            
+            if (response.success) {
+                toast.success("Booking cancelled successfully");
+                setIsCancellationDialogOpen(false);
+                setCancellationReason("");
+                fetchBookings(); // Refresh data
+                        } else {
+                throw new Error(response.message || "Failed to cancel booking");
+                        }
+                    } catch (error) {
+            console.error("Booking cancellation error:", error);
+            toast.error("Failed to cancel booking");
         }
     };
 
@@ -338,698 +348,291 @@ const Bookings = () => {
         fetchCustomers();
     }, []);
 
-    // Handle search and filter changes
+    // Refetch bookings when filters change
     useEffect(() => {
-        const debounceTimer = setTimeout(() => {
-            fetchBookings(1, searchTerm, statusFilter);
-        }, 500);
+        if (currentPage === 1) {
+            fetchBookings();
+        } else {
+            setCurrentPage(1);
+        }
+    }, [searchTerm, statusFilter, trekFilter, customerFilter, dateRange]);
 
-        return () => clearTimeout(debounceTimer);
-    }, [searchTerm, statusFilter]);
-
-    const handleRefresh = () => {
+    // Refetch bookings when page changes
+    useEffect(() => {
         fetchBookings();
-        fetchAnalytics();
-        toast.success("Data refreshed successfully");
+    }, [currentPage, pageSize]);
+
+    // Format currency
+    const formatCurrency = (amount) => {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            minimumFractionDigits: 0,
+        }).format(amount);
     };
 
-    const handlePageChange = (newPage) => {
-        fetchBookings(newPage, searchTerm, statusFilter);
+    // Format date
+    const formatDate = (dateString) => {
+        if (!dateString) return "N/A";
+        return format(new Date(dateString), "dd MMM yyyy");
     };
 
-    const handleExportBookings = () => {
-        // Create CSV content
-        const headers = [
-            "Booking ID",
-            "Trek",
-            "Customer",
-            "Travelers",
-            "Booking Date",
-            "Trek Date",
-            "Total Amount",
-            "Status",
-            "Payment Status",
-        ];
-
-        const csvContent = [
-            headers.join(","),
-            ...bookings.map((booking) =>
-                [
-                    booking.id,
-                    `"${booking.trek?.title || "N/A"}"`,
-                    `"${
-                        booking.user?.name || booking.customer?.name || "N/A"
-                    }"`,
-                    booking.total_travelers || booking.travelers?.length || 0,
-                    `"${format(
-                        new Date(booking.booking_date || booking.created_at),
-                        "yyyy-MM-dd"
-                    )}"`,
-                    `"${
-                        booking.trek?.start_date
-                            ? format(
-                                  new Date(booking.trek.start_date),
-                                  "yyyy-MM-dd"
-                              )
-                            : "N/A"
-                    }"`,
-                    booking.final_amount || booking.total_amount || 0,
-                    `"${booking.status}"`,
-                    `"${booking.payment_status}"`,
-                ].join(",")
-            ),
-        ].join("\n");
-
-        // Create and download file
-        const blob = new Blob([csvContent], { type: "text/csv" });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `bookings-${new Date().toISOString().split("T")[0]}.csv`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        toast.success("Bookings exported successfully");
+    // Format date time
+    const formatDateTime = (dateString) => {
+        if (!dateString) return "N/A";
+        return format(new Date(dateString), "dd MMM yyyy HH:mm");
     };
 
-    const viewBooking = (booking) => {
-        setSelectedBooking(booking);
-        setIsViewDialogOpen(true);
-    };
-
-    const updateBookingStatus = async (bookingId, newStatus) => {
-        try {
-            const response = await apiVendor.updateBookingStatus(
-                bookingId,
-                newStatus
-            );
-            // The backend returns data directly without a success field
-            if (response && response.message) {
-                toast.success("Booking status updated successfully");
-                fetchBookings(pagination.currentPage, searchTerm, statusFilter);
-                setIsStatusDialogOpen(false);
-                setSelectedBooking(null);
-            } else {
-                toast.error("Failed to update booking status");
-            }
-        } catch (error) {
-            console.error("Error updating booking status:", error);
-            toast.error("Failed to update booking status");
-        }
-    };
-
-    const openStatusDialog = (booking) => {
-        setSelectedBooking(booking);
-        setIsStatusDialogOpen(true);
-    };
-
-    // Handle form input changes for new booking
-    const handleInputChange = (e) => {
-        const { name, value } = e.target;
-        setNewBooking({
-            ...newBooking,
-            [name]: name === "travelers" ? parseInt(value) : value,
-        });
-
-        // If customer is selected, fetch existing travelers
-        if (name === "customerId" && value && value !== "0") {
-            fetchExistingTravelers(parseInt(value));
-        }
-    };
-
-    // Create new booking with Razorpay payment
-    const handleCreateBooking = async () => {
-        // Validate required fields
-        if (
-            !newBooking.trekId ||
-            !newBooking.customerId ||
-            newBooking.travelers.length === 0
-        ) {
-            toast.error("Please fill all required fields");
-            return;
-        }
-
-        // Validate travelers
-        for (let i = 0; i < newBooking.travelers.length; i++) {
-            const traveler = newBooking.travelers[i];
-            if (!traveler.name || !traveler.age || !traveler.phone) {
-                toast.error(
-                    `Please fill all required fields for traveler ${i + 1}`
-                );
-                return;
-            }
-        }
-
-        try {
-            // Get trek details to calculate amount
-            const selectedTrek = treks.find(
-                (trek) => trek.id === newBooking.trekId
-            );
-            if (!selectedTrek) {
-                toast.error("Selected trek not found");
-                return;
-            }
-
-            const baseAmount =
-                selectedTrek.price || selectedTrek.base_price || 0;
-            const finalAmount = baseAmount * newBooking.travelers.length;
-
-            // Create Razorpay order
-            const orderData = {
-                trekId: newBooking.trekId,
-                customerId: newBooking.customerId,
-                travelers: newBooking.travelers,
-                finalAmount: finalAmount,
-            };
-
-            const orderResponse = await apiVendor.createTrekOrder(orderData);
-
-            if (!orderResponse.success) {
-                toast.error(
-                    orderResponse.message || "Failed to create payment order"
-                );
-                return;
-            }
-
-            // Close the modal before opening Razorpay popup
-            setIsNewBookingDialogOpen(false);
-
-            // Initialize Razorpay checkout
-            const options = {
-                key:
-                    import.meta.env.VITE_RAZORPAY_KEY_ID ||
-                    "rzp_test_YOUR_KEY_ID", // Replace with your Razorpay key
-                amount: orderResponse.order.amount,
-                currency: orderResponse.order.currency,
-                name: "Arobo Trekking",
-                description: `Booking for ${
-                    selectedTrek.name || selectedTrek.title
-                }`,
-                order_id: orderResponse.order.id,
-                handler: async function (response) {
-                    try {
-                        // Verify payment and create booking
-                        const paymentData = {
-                            orderId: response.razorpay_order_id,
-                            paymentId: response.razorpay_payment_id,
-                            signature: response.razorpay_signature,
-                            trekId: newBooking.trekId,
-                            customerId: newBooking.customerId,
-                            travelers: newBooking.travelers,
-                            finalAmount: finalAmount,
-                            pickupPointId: null, // Add if needed
-                            couponCode: null, // Add if needed
-                        };
-
-                        const bookingResponse = await apiVendor.verifyPayment(
-                            paymentData
-                        );
-
-                        if (bookingResponse.success) {
-                            toast.success(
-                                "Booking created successfully with payment"
-                            );
-
-                            // Reset form
-                            setNewBooking({
-                                trekId: 0,
-                                customerId: 0,
-                                travelers: [
-                                    {
-                                        name: "",
-                                        age: "",
-                                        gender: "male",
-                                        phone: "",
-                                        email: "",
-                                        emergency_contact_name: "",
-                                        emergency_contact_phone: "",
-                                        emergency_contact_relation: "Self",
-                                        medical_conditions: "",
-                                        dietary_restrictions: "",
-                                    },
-                                ],
-                                status: "confirmed",
-                                paymentStatus: "completed",
-                                specialRequests: "",
-                            });
-
-                            // Refresh bookings
-                            fetchBookings();
-                        } else {
-                            toast.error(
-                                bookingResponse.message ||
-                                    "Failed to create booking"
-                            );
-                        }
-                    } catch (error) {
-                        console.error("Error verifying payment:", error);
-                        toast.error("Failed to verify payment");
-                    }
-                },
-                prefill: {
-                    name: "Customer Name", // You can get this from customer data
-                    email: "customer@example.com", // You can get this from customer data
-                    contact: "9999999999", // You can get this from customer data
-                },
-                theme: {
-                    color: "#10b981",
-                },
-                modal: {
-                    ondismiss: function () {
-                        // User closed the Razorpay modal without completing payment
-                        toast.info("Payment cancelled");
-                    },
-                },
-            };
-
-            const rzp = new window.Razorpay(options);
-            rzp.open();
-        } catch (error) {
-            console.error("Error creating booking:", error);
-            toast.error("Failed to create booking");
-            // Reopen the modal if there was an error
-            setIsNewBookingDialogOpen(true);
-        }
-    };
-
-    // Add traveler
-    const addTraveler = () => {
-        setNewBooking((prev) => ({
-            ...prev,
-            travelers: [
-                ...prev.travelers,
-                {
-                    name: "",
-                    age: "",
-                    gender: "male",
-                    phone: "",
-                    email: "",
-                    emergency_contact_name: "",
-                    emergency_contact_phone: "",
-                    emergency_contact_relation: "Self",
-                    medical_conditions: "",
-                    dietary_restrictions: "",
-                },
-            ],
-        }));
-    };
-
-    // Remove traveler
-    const removeTraveler = (index) => {
-        if (newBooking.travelers.length > 1) {
-            setNewBooking((prev) => ({
-                ...prev,
-                travelers: prev.travelers.filter((_, i) => i !== index),
-            }));
-        }
-    };
-
-    // Update traveler
-    const updateTraveler = (index, field, value) => {
-        setNewBooking((prev) => ({
-            ...prev,
-            travelers: prev.travelers.map((traveler, i) =>
-                i === index ? { ...traveler, [field]: value } : traveler
-            ),
-        }));
-    };
-
-    // Select existing traveler
-    const selectExistingTraveler = (travelerIndex, existingTraveler) => {
-        setNewBooking((prev) => ({
-            ...prev,
-            travelers: prev.travelers.map((traveler, i) =>
-                i === travelerIndex
-                    ? {
-                          name: existingTraveler.name,
-                          age: existingTraveler.age.toString(),
-                          gender: existingTraveler.gender,
-                          phone: existingTraveler.phone,
-                          email: existingTraveler.email || "",
-                          emergency_contact_name:
-                              existingTraveler.emergency_contact_name,
-                          emergency_contact_phone:
-                              existingTraveler.emergency_contact_phone,
-                          emergency_contact_relation:
-                              existingTraveler.emergency_contact_relation ||
-                              "Self",
-                          medical_conditions:
-                              existingTraveler.medical_conditions || "",
-                          dietary_restrictions:
-                              existingTraveler.dietary_restrictions || "",
-                      }
-                    : traveler
-            ),
-        }));
-    };
-
-    if (isLoading) {
         return (
-            <div className="flex items-center justify-center h-64">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="ml-2">Loading bookings...</span>
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-6 animate-slide-in">
-            {/* Dashboard Header */}
+        <div className="space-y-6">
             <DashboardHeader
-                title="Bookings & Customers"
-                description="Manage your trek bookings and customer information."
+                title="Bookings"
+                description="Manage and track all your trek bookings"
                 actions={
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm">
-                            <Calendar className="h-4 w-4 mr-2" /> Calendar View
+                    <div className="flex space-x-2">
+                        <Button variant="outline" onClick={fetchBookings} disabled={isLoading}>
+                            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                            Refresh
                         </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleExportBookings}
-                        >
-                            <Download className="h-4 w-4 mr-2" /> Export
-                        </Button>
-                        <Button
-                            size="sm"
-                            onClick={() => setIsNewBookingDialogOpen(true)}
-                        >
-                            <Plus className="h-4 w-4 mr-2" /> Add Booking
+                        <Button>
+                            <Download className="mr-2 h-4 w-4" />
+                            Export
                         </Button>
                     </div>
                 }
             />
 
-            {/* Statistics Cards */}
-            {analyticsLoading ? (
-                <div className="grid gap-4 md:grid-cols-4">
-                    {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="animate-pulse">
-                            <CardContent className="p-6">
-                                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                                <div className="h-8 bg-gray-200 rounded w-1/2"></div>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-            ) : (
-                <div className="grid gap-4 md:grid-cols-4">
+            {/* Analytics Cards */}
+            {analytics && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <StatCard
                         title="Total Bookings"
-                        value={
-                            analytics?.totalBookings?.toLocaleString() ||
-                            analytics?.statusBreakdown?.reduce(
-                                (sum, s) => sum + parseInt(s.count),
-                                0
-                            ) ||
-                            bookings.length.toString()
-                        }
-                        description="All time"
+                        value={analytics.summary?.total_bookings || 0}
                         icon={BookOpen}
-                        trend={{ value: 12, isPositive: true }}
+                        trend={analytics.summary?.booking_growth || 0}
+                        trendLabel="vs last month"
                     />
                     <StatCard
-                        title="This Month"
-                        value={
-                            analytics?.statusBreakdown?.find(
-                                (s) => s.status === "confirmed"
-                            )?.count ||
-                            analytics?.totalBookings ||
-                            bookings.filter((b) => b.status === "confirmed")
-                                .length
-                        }
-                        description="July 2025"
-                        icon={Calendar}
-                        trend={{ value: 8, isPositive: true }}
+                        title="Confirmed Bookings"
+                        value={analytics.summary?.confirmed_bookings || 0}
+                        icon={CheckCircle}
+                        trend={analytics.summary?.confirmation_rate || 0}
+                        trendLabel="confirmation rate"
                     />
                     <StatCard
-                        title="Pending"
-                        value={
-                            analytics?.statusBreakdown?.find(
-                                (s) => s.status === "pending"
-                            )?.count ||
-                            bookings.filter((b) => b.status === "pending")
-                                .length
-                        }
-                        description="Awaiting confirmation"
-                        icon={Clock}
-                    />
-                    <StatCard
-                        title="Revenue"
-                        value={`₹${(
-                            analytics?.revenue?.totalRevenue ||
-                            bookings.reduce(
-                                (sum, b) => sum + (b.final_amount || 0),
-                                0
-                            )
-                        ).toLocaleString()}`}
-                        description="Total earnings"
+                        title="Total Revenue"
+                        value={formatCurrency(analytics.summary?.total_revenue || 0)}
                         icon={DollarSign}
-                        trend={{ value: 15, isPositive: true }}
+                        trend={analytics.summary?.revenue_growth || 0}
+                        trendLabel="vs last month"
+                    />
+                    <StatCard
+                        title="Average Booking Value"
+                        value={formatCurrency(analytics.summary?.average_booking_value || 0)}
+                        icon={BarChart3}
+                        trend={analytics.summary?.value_growth || 0}
+                        trendLabel="vs last month"
                     />
                 </div>
             )}
 
+            {/* Filters */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center space-x-2">
+                        <Filter className="h-5 w-5" />
+                        <span>Filters</span>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="search">Search</Label>
+                            <Input
+                                id="search"
+                                placeholder="Search bookings..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="status">Status</Label>
+                            <Select value={statusFilter} onValueChange={setStatusFilter}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="All statuses" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Statuses</SelectItem>
+                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="confirmed">Confirmed</SelectItem>
+                                    <SelectItem value="completed">Completed</SelectItem>
+                                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                                </SelectContent>
+                            </Select>
+                    </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="trek">Trek</Label>
+                            <Select value={trekFilter} onValueChange={setTrekFilter}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="All treks" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Treks</SelectItem>
+                                    {treks.map((trek) => (
+                                        <SelectItem key={trek.id} value={trek.id.toString()}>
+                                            {trek.title}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="customer">Customer</Label>
+                            <Select value={customerFilter} onValueChange={setCustomerFilter}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="All customers" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Customers</SelectItem>
+                                    {customers.map((customer) => (
+                                        <SelectItem key={customer.id} value={customer.id.toString()}>
+                                            {customer.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Bookings Table */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Booking List</CardTitle>
+                    <CardTitle>Bookings ({totalBookings})</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center gap-2 mb-4">
-                        <div className="relative flex-1">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                            <Input
-                                type="search"
-                                placeholder="Search bookings..."
-                                className="w-full rounded-lg bg-background pl-8"
-                                value={filters.search}
-                                onChange={(e) =>
-                                    setFilters({
-                                        ...filters,
-                                        search: e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-                        <Tabs defaultValue="all" className="w-auto">
-                            <TabsList>
-                                <TabsTrigger
-                                    value="all"
-                                    onClick={() =>
-                                        setFilters({
-                                            ...filters,
-                                            status: "all",
-                                        })
-                                    }
-                                >
-                                    All
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="confirmed"
-                                    onClick={() =>
-                                        setFilters({
-                                            ...filters,
-                                            status: "confirmed",
-                                        })
-                                    }
-                                >
-                                    Confirmed
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="pending"
-                                    onClick={() =>
-                                        setFilters({
-                                            ...filters,
-                                            status: "pending",
-                                        })
-                                    }
-                                >
-                                    Pending
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="cancelled"
-                                    onClick={() =>
-                                        setFilters({
-                                            ...filters,
-                                            status: "cancelled",
-                                        })
-                                    }
-                                >
-                                    Cancelled
-                                </TabsTrigger>
-                            </TabsList>
-                        </Tabs>
-                    </div>
-
                     {isLoading ? (
                         <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                            <span className="ml-2 text-gray-600">
-                                Loading bookings...
-                            </span>
+                            <Loader2 className="h-8 w-8 animate-spin text-aorbo-teal" />
                         </div>
-                    ) : filteredBookings.length > 0 ? (
+                    ) : bookings.length > 0 ? (
                         <>
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Booking ID</TableHead>
                                         <TableHead>Customer</TableHead>
-                                        <TableHead>Trek Name</TableHead>
+                                        <TableHead>Trek</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Amount</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Payment</TableHead>
-                                        <TableHead className="w-[50px] text-right">
-                                            Actions
-                                        </TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {filteredBookings.map((booking) => (
-                                        <TableRow
-                                            key={booking.id}
-                                            className="hover:bg-muted/50"
-                                        >
+                                    {bookings.map((booking) => (
+                                        <TableRow key={booking.id}>
+                                            <TableCell className="font-medium">
+                                                {booking.booking_id}
+                                            </TableCell>
                                             <TableCell>
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex items-center space-x-2">
                                                     <Avatar className="h-8 w-8">
-                                                        <AvatarImage
-                                                            src="/placeholder.svg"
-                                                            alt={
-                                                                booking.user
-                                                                    ?.name ||
-                                                                booking.customer
-                                                                    ?.name ||
-                                                                "Customer"
-                                                            }
-                                                        />
+                                                        <AvatarImage src={booking.customer?.avatar} />
                                                         <AvatarFallback>
-                                                            {(
-                                                                booking.user
-                                                                    ?.name ||
-                                                                booking.customer
-                                                                    ?.name ||
-                                                                "C"
-                                                            )
-                                                                .split(" ")
-                                                                .map(
-                                                                    (n) => n[0]
-                                                                )
-                                                                .join("")}
+                                                            {booking.customer?.name?.charAt(0)}
                                                         </AvatarFallback>
                                                     </Avatar>
-                                                    <div className="flex flex-col">
-                                                        <span className="font-medium">
-                                                            {booking.user
-                                                                ?.name ||
-                                                                booking.customer
-                                                                    ?.name ||
-                                                                "N/A"}
-                                                        </span>
-                                                        <span className="text-xs text-muted-foreground">
-                                                            {booking.user
-                                                                ?.phone ||
-                                                                booking.customer
-                                                                    ?.phone ||
-                                                                "N/A"}
-                                                        </span>
+                                                    <div>
+                                                        <div className="font-medium">
+                                                            {booking.customer?.name}
+                                                        </div>
+                                                        <div className="text-sm text-muted-foreground">
+                                                            {booking.customer?.email}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="font-medium">
-                                                {booking.trek?.title ||
-                                                    booking.trek?.name ||
-                                                    "N/A"}
+                                            <TableCell>
+                                                <div>
+                                                    <div className="font-medium">
+                                                        {booking.trek?.title}
+                                                    </div>
+                                                    <div className="text-sm text-muted-foreground">
+                                                        {formatDate(booking.batch?.start_date)}
+                                                    </div>
+                                                </div>
                                             </TableCell>
                                             <TableCell>
-                                                {booking.booking_date ||
-                                                booking.created_at
-                                                    ? format(
-                                                          new Date(
-                                                              booking.booking_date ||
-                                                                  booking.created_at
-                                                          ),
-                                                          "MMM dd, yyyy"
-                                                      )
-                                                    : "N/A"}
+                                                {formatDateTime(booking.booking_date)}
                                             </TableCell>
                                             <TableCell>
-                                                ₹
-                                                {(
-                                                    booking.final_amount ||
-                                                    booking.total_amount ||
-                                                    0
-                                                ).toLocaleString()}
+                                                <div>
+                                                    <div className="font-medium">
+                                                        {formatCurrency(booking.final_amount)}
+                                                    </div>
+                                                    <div className="text-sm text-muted-foreground">
+                                                        {booking.total_travelers} travelers
+                                                    </div>
+                                                </div>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge
-                                                    variant={getStatusBadgeVariant(
-                                                        booking.status
-                                                    )}
-                                                >
-                                                    {booking.status}
+                                                <Badge variant={getStatusBadgeVariant(booking.status)}>
+                                                    {getStatusIcon(booking.status)}
+                                                    <span className="ml-1">{booking.status}</span>
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant="outline">
-                                                    {booking.payment_status ||
-                                                        "N/A"}
+                                                <Badge variant={getPaymentBadgeVariant(booking.payment_status)}>
+                                                    {booking.payment_status}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        asChild
-                                                    >
-                                                        <Button
-                                                            aria-haspopup="true"
-                                                            size="icon"
-                                                            variant="ghost"
-                                                        >
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" className="h-8 w-8 p-0">
                                                             <MoreHorizontal className="h-4 w-4" />
-                                                            <span className="sr-only">
-                                                                Toggle menu
-                                                            </span>
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem
-                                                            onClick={() =>
-                                                                viewBooking(
-                                                                    booking
-                                                                )
-                                                            }
+                                                            onClick={() => {
+                                                                setSelectedBooking(booking);
+                                                                setIsBookingDialogOpen(true);
+                                                            }}
                                                         >
+                                                            <Eye className="mr-2 h-4 w-4" />
                                                             View Details
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
-                                                            onClick={() =>
-                                                                openStatusDialog(
-                                                                    booking
-                                                                )
-                                                            }
+                                                            onClick={() => {
+                                                                setSelectedBooking(booking);
+                                                                setIsStatusDialogOpen(true);
+                                                            }}
                                                         >
+                                                            <Edit className="mr-2 h-4 w-4" />
                                                             Update Status
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem>
-                                                            <a
-                                                                href={`https://wa.me/${
-                                                                    booking.user
-                                                                        ?.phone ||
-                                                                    booking
-                                                                        .customer
-                                                                        ?.phone ||
-                                                                    ""
-                                                                }`}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                className="flex items-center"
-                                                            >
-                                                                <MessageCircle className="h-4 w-4 mr-2" />{" "}
-                                                                WhatsApp
-                                                            </a>
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setSelectedBooking(booking);
+                                                                setIsPaymentDialogOpen(true);
+                                                            }}
+                                                        >
+                                                            <CreditCard className="mr-2 h-4 w-4" />
+                                                            Process Payment
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem>
+                                                        <DropdownMenuSeparator />
+                                                        <DropdownMenuItem
+                                                            onClick={() => {
+                                                                setSelectedBooking(booking);
+                                                                setIsCancellationDialogOpen(true);
+                                                            }}
+                                                            className="text-red-600"
+                                                        >
+                                                            <Trash2 className="mr-2 h-4 w-4" />
                                                             Cancel Booking
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
@@ -1041,1001 +644,221 @@ const Bookings = () => {
                             </Table>
 
                             {/* Pagination */}
-                            {pagination.totalPages > 1 && (
-                                <div className="flex items-center justify-between mt-6">
-                                    <div className="text-sm text-gray-500">
-                                        Showing{" "}
-                                        {(pagination.currentPage - 1) *
-                                            pagination.limit +
-                                            1}{" "}
-                                        to{" "}
-                                        {Math.min(
-                                            pagination.currentPage *
-                                                pagination.limit,
-                                            pagination.totalRecords
-                                        )}{" "}
-                                        of {pagination.totalRecords} bookings
+                            <div className="flex items-center justify-between mt-4">
+                                <div className="text-sm text-muted-foreground">
+                                    Showing {((currentPage - 1) * pageSize) + 1} to{" "}
+                                    {Math.min(currentPage * pageSize, totalBookings)} of{" "}
+                                    {totalBookings} bookings
                                     </div>
-                                    <div className="flex space-x-2">
+                                <div className="flex items-center space-x-2">
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() =>
-                                                handlePageChange(
-                                                    pagination.currentPage - 1
-                                                )
-                                            }
-                                            disabled={
-                                                pagination.currentPage === 1
-                                            }
+                                        onClick={() => setCurrentPage(currentPage - 1)}
+                                        disabled={currentPage === 1}
                                         >
                                             Previous
                                         </Button>
+                                    <span className="text-sm">
+                                        Page {currentPage} of {totalPages}
+                                    </span>
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() =>
-                                                handlePageChange(
-                                                    pagination.currentPage + 1
-                                                )
-                                            }
-                                            disabled={
-                                                pagination.currentPage ===
-                                                pagination.totalPages
-                                            }
+                                        onClick={() => setCurrentPage(currentPage + 1)}
+                                        disabled={currentPage === totalPages}
                                         >
                                             Next
                                         </Button>
                                     </div>
                                 </div>
-                            )}
                         </>
                     ) : (
-                        <div className="flex flex-col items-center justify-center bg-gray-50 rounded-lg p-8">
-                            <div className="text-center">
-                                <Calendar className="mx-auto h-12 w-12 text-gray-400" />
-                                <h3 className="mt-2 text-lg font-medium">
-                                    No bookings found
-                                </h3>
-                                <p className="mt-1 text-sm text-gray-500">
-                                    {bookings.length === 0
-                                        ? "No bookings have been made yet."
-                                        : "Try adjusting your search or filter to find what you're looking for."}
-                                </p>
-                            </div>
+                        <div className="text-center py-8 text-muted-foreground">
+                            <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                            <p>No bookings found</p>
+                            <p className="text-sm">Try adjusting your filters</p>
                         </div>
                     )}
                 </CardContent>
             </Card>
 
             {/* Booking Details Dialog */}
-            {selectedBooking && (
-                <BookingDetailsDialog
-                    booking={selectedBooking}
-                    isOpen={isViewDialogOpen}
-                    onOpenChange={setIsViewDialogOpen}
-                />
-            )}
-
-            {/* Create Booking Dialog */}
-            <CreateBookingDialog
-                isOpen={isNewBookingDialogOpen}
-                onOpenChange={setIsNewBookingDialogOpen}
-                onSubmit={handleCreateBooking}
-                formData={newBooking}
-                onInputChange={handleInputChange}
-                treks={treks}
-                customers={customers}
-                treksLoading={treksLoading}
-                customersLoading={customersLoading}
-                existingTravelers={existingTravelers}
-                existingTravelersLoading={existingTravelersLoading}
-                addTraveler={addTraveler}
-                removeTraveler={removeTraveler}
-                updateTraveler={updateTraveler}
-                selectExistingTraveler={selectExistingTraveler}
-            />
-
-            {/* Update Status Dialog */}
-            {selectedBooking && (
-                <UpdateStatusDialog
-                    booking={selectedBooking}
-                    isOpen={isStatusDialogOpen}
-                    onOpenChange={setIsStatusDialogOpen}
-                    onUpdate={updateBookingStatus}
-                />
-            )}
-        </div>
-    );
-};
-
-// Booking Details Dialog Component
-const BookingDetailsDialog = ({ booking, isOpen, onOpenChange }) => {
-    return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-4xl">
+            <Dialog open={isBookingDialogOpen} onOpenChange={setIsBookingDialogOpen}>
+                <DialogContent className="max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Booking Details</DialogTitle>
-                    <DialogDescription>
-                        Complete booking information and participant details
-                    </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-6 py-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {selectedBooking && (
                         <div className="space-y-4">
-                            <h3 className="text-lg font-semibold border-b pb-2">
-                                Booking Information
-                            </h3>
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Booking ID:
-                                    </span>
-                                    <span>#{booking.id}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Status:</span>
-                                    <Badge
-                                        className={getStatusBadgeColor(
-                                            booking.status
-                                        )}
-                                    >
-                                        {booking.status}
-                                    </Badge>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Payment Status:
-                                    </span>
-                                    <Badge
-                                        className={getPaymentBadgeColor(
-                                            booking.paymentStatus ||
-                                                booking.payment_status
-                                        )}
-                                    >
-                                        {booking.paymentStatus ||
-                                            booking.payment_status}
-                                    </Badge>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Booking Date:
-                                    </span>
-                                    <span>
-                                        {booking.bookingDetails?.bookingTime
-                                            ? format(
-                                                  new Date(
-                                                      booking.bookingDetails.bookingTime
-                                                  ),
-                                                  "MMM dd, yyyy"
-                                              )
-                                            : booking.booking_date ||
-                                              booking.created_at
-                                            ? format(
-                                                  new Date(
-                                                      booking.booking_date ||
-                                                          booking.created_at
-                                                  ),
-                                                  "MMM dd, yyyy"
-                                              )
-                                            : "N/A"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Total Amount:
-                                    </span>
-                                    <span className="font-semibold">
-                                        {booking.amount ||
-                                            `₹${(
-                                                booking.final_amount ||
-                                                booking.total_amount ||
-                                                0
-                                            ).toLocaleString()}`}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold border-b pb-2">
-                                Trek Information
-                            </h3>
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Trek:</span>
-                                    <span>
-                                        {booking.trekName ||
-                                            booking.trek?.title ||
-                                            "N/A"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Destination:
-                                    </span>
-                                    <span>
-                                        {booking.trekDetails?.destination ||
-                                            booking.trek?.destination ||
-                                            "N/A"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Start Date:
-                                    </span>
-                                    <span>
-                                        {booking.date
-                                            ? format(
-                                                  new Date(booking.date),
-                                                  "MMM dd, yyyy"
-                                              )
-                                            : booking.trek?.start_date
-                                            ? format(
-                                                  new Date(
-                                                      booking.trek.start_date
-                                                  ),
-                                                  "MMM dd, yyyy"
-                                              )
-                                            : "TBD"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Duration:
-                                    </span>
-                                    <span>
-                                        {booking.trekDetails?.duration ||
-                                            booking.trek?.duration ||
-                                            "N/A"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Base Price:
-                                    </span>
-                                    <span>
-                                        ₹
-                                        {(
-                                            booking.trek?.base_price || 0
-                                        ).toLocaleString()}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Customer Information */}
-                    <div className="space-y-4">
-                        <h3 className="text-lg font-semibold border-b pb-2">
-                            Customer Information
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="flex items-center gap-3">
-                                <User className="h-4 w-4 text-gray-500" />
+                            <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <div className="font-medium">
-                                        {booking.userName ||
-                                            booking.user?.name ||
-                                            "N/A"}
+                                    <Label>Booking ID</Label>
+                                    <p className="text-sm font-medium">{selectedBooking.booking_id}</p>
                                     </div>
-                                    <div className="text-sm text-gray-500">
-                                        Customer
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-3">
-                                <Mail className="h-4 w-4 text-gray-500" />
                                 <div>
-                                    <div className="font-medium">
-                                        {booking.customerDetails?.email ||
-                                            booking.user?.email ||
-                                            "N/A"}
-                                    </div>
-                                    <div className="text-sm text-gray-500">
-                                        Email
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-3">
-                                <Phone className="h-4 w-4 text-gray-500" />
-                                <div>
-                                    <div className="font-medium">
-                                        {booking.contact ||
-                                            booking.user?.phone ||
-                                            "N/A"}
-                                    </div>
-                                    <div className="text-sm text-gray-500">
-                                        Phone
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Travelers */}
-                    {booking.travelers && booking.travelers.length > 0 && (
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold border-b pb-2">
-                                Travelers ({booking.travelers.length})
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {booking.travelers.map((traveler, index) => (
-                                    <div
-                                        key={index}
-                                        className="border rounded-lg p-4"
-                                    >
-                                        <div className="flex justify-between items-start mb-2">
-                                            <div className="font-medium">
-                                                {traveler.name}
-                                                {traveler.is_primary && (
-                                                    <Badge
-                                                        variant="default"
-                                                        className="ml-2"
-                                                    >
-                                                        Primary
+                                    <Label>Status</Label>
+                                    <Badge variant={getStatusBadgeVariant(selectedBooking.status)}>
+                                        {selectedBooking.status}
                                                     </Badge>
-                                                )}
                                             </div>
-                                            <Badge variant="outline">
-                                                {traveler.age} years
-                                            </Badge>
+                                                <div>
+                                    <Label>Customer</Label>
+                                    <p className="text-sm font-medium">{selectedBooking.customer?.name}</p>
+                                    <p className="text-sm text-muted-foreground">{selectedBooking.customer?.email}</p>
+                                                </div>
+                                                <div>
+                                    <Label>Trek</Label>
+                                    <p className="text-sm font-medium">{selectedBooking.trek?.title}</p>
+                                                </div>
+                                                <div>
+                                    <Label>Amount</Label>
+                                    <p className="text-sm font-medium">{formatCurrency(selectedBooking.final_amount)}</p>
+                                                </div>
+                                                <div>
+                                    <Label>Payment Status</Label>
+                                    <Badge variant={getPaymentBadgeVariant(selectedBooking.payment_status)}>
+                                        {selectedBooking.payment_status}
+                                    </Badge>
+                                                </div>
                                         </div>
-                                        <div className="text-sm text-gray-500 space-y-1">
-                                            <div>Gender: {traveler.gender}</div>
-                                            <div>Phone: {traveler.phone}</div>
-                                            {traveler.email && (
-                                                <div>
-                                                    Email: {traveler.email}
-                                                </div>
-                                            )}
-                                            {traveler.emergency_contact_phone && (
-                                                <div>
-                                                    Emergency:{" "}
-                                                    {
-                                                        traveler.emergency_contact_name
-                                                    }{" "}
-                                                    (
-                                                    {
-                                                        traveler.emergency_contact_phone
-                                                    }
-                                                    )
-                                                </div>
-                                            )}
-                                            {traveler.medical_conditions && (
-                                                <div>
-                                                    Medical:{" "}
-                                                    {
-                                                        traveler.medical_conditions
-                                                    }
-                                                </div>
-                                            )}
-                                            {traveler.dietary_restrictions && (
-                                                <div>
-                                                    Dietary:{" "}
-                                                    {
-                                                        traveler.dietary_restrictions
-                                                    }
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
+                            <Separator />
+                            <div>
+                                <Label>Special Requests</Label>
+                                <p className="text-sm text-muted-foreground">
+                                    {selectedBooking.special_requests || "No special requests"}
+                                </p>
                             </div>
                         </div>
                     )}
-                </div>
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                    >
-                        Close
-                    </Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
-    );
-};
 
-// Update Status Dialog Component
-const UpdateStatusDialog = ({ booking, isOpen, onOpenChange, onUpdate }) => {
-    const [status, setStatus] = useState(booking.status);
-    const [loading, setLoading] = useState(false);
-
-    const handleUpdate = async () => {
-        try {
-            setLoading(true);
-            await onUpdate(booking.id, status);
-        } catch (error) {
-            console.error("Error updating status:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+            {/* Status Update Dialog */}
+            <Dialog open={isStatusDialogOpen} onOpenChange={setIsStatusDialogOpen}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Update Booking Status</DialogTitle>
-                    <DialogDescription>
-                        Update the status for booking #{booking.id}
-                    </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 py-4">
-                    <div className="space-y-2">
+                    <div className="space-y-4">
+                        <div>
                         <Label htmlFor="status">Status</Label>
-                        <Select value={status} onValueChange={setStatus}>
+                            <Select value={statusUpdate.status} onValueChange={(value) => setStatusUpdate({...statusUpdate, status: value})}>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select status" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="confirmed">
-                                    Confirmed
-                                </SelectItem>
-                                <SelectItem value="completed">
-                                    Completed
-                                </SelectItem>
-                                <SelectItem value="cancelled">
-                                    Cancelled
-                                </SelectItem>
+                                    <SelectItem value="confirmed">Confirmed</SelectItem>
+                                    <SelectItem value="completed">Completed</SelectItem>
+                                    <SelectItem value="cancelled">Cancelled</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
-
-                    {/* Booking Details */}
-                    <div className="border-t pt-4">
-                        <h3 className="text-lg font-semibold mb-3">
-                            Booking Details
-                        </h3>
-                        <div className="space-y-2">
-                            <div className="flex justify-between">
-                                <span>Trek:</span>
-                                <span>
-                                    {booking.trek?.title ||
-                                        booking.trek?.name ||
-                                        "N/A"}
-                                </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>Customer:</span>
-                                <span>
-                                    {booking.user?.name ||
-                                        booking.customer?.name ||
-                                        "N/A"}
-                                </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>Total Amount:</span>
-                                <span>
-                                    ₹
-                                    {(
-                                        booking.final_amount ||
-                                        booking.total_amount ||
-                                        0
-                                    ).toLocaleString()}
-                                </span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span>Current Status:</span>
-                                <span className="font-medium">
-                                    {booking.status}
-                                </span>
-                            </div>
-                        </div>
+                        <div>
+                            <Label htmlFor="notes">Notes</Label>
+                            <Textarea
+                                id="notes"
+                                placeholder="Add notes about the status change..."
+                                value={statusUpdate.notes}
+                                onChange={(e) => setStatusUpdate({...statusUpdate, notes: e.target.value})}
+                            />
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                        disabled={loading}
-                    >
+                        <Button variant="outline" onClick={() => setIsStatusDialogOpen(false)}>
                         Cancel
                     </Button>
-                    <Button onClick={handleUpdate} disabled={loading}>
-                        {loading ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Updating...
-                            </>
-                        ) : (
-                            "Update Status"
-                        )}
+                        <Button onClick={updateBookingStatus}>
+                            Update Status
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-    );
-};
 
-// Create Booking Dialog Component
-const CreateBookingDialog = ({
-    isOpen,
-    onOpenChange,
-    onSubmit,
-    formData,
-    onInputChange,
-    treks,
-    customers,
-    treksLoading,
-    customersLoading,
-    existingTravelers,
-    existingTravelersLoading,
-    addTraveler,
-    removeTraveler,
-    updateTraveler,
-    selectExistingTraveler,
-}) => {
-    return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            {/* Payment Dialog */}
+            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+                <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Create New Booking</DialogTitle>
-                    <DialogDescription>
-                        Add a new booking for a customer
-                    </DialogDescription>
+                        <DialogTitle>Process Payment</DialogTitle>
                 </DialogHeader>
-                <div className="space-y-6 py-4">
-                    {/* Basic Booking Information */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="trekId">Trek *</Label>
-                            <Select
-                                value={formData.trekId.toString()}
-                                onValueChange={(value) =>
-                                    onInputChange({
-                                        target: {
-                                            name: "trekId",
-                                            value: parseInt(value),
-                                        },
-                                    })
-                                }
-                                disabled={treksLoading}
-                            >
+                    <div className="space-y-4">
+                        <div>
+                            <Label htmlFor="payment-method">Payment Method</Label>
+                            <Select value={paymentUpdate.method} onValueChange={(value) => setPaymentUpdate({...paymentUpdate, method: value})}>
                                 <SelectTrigger>
-                                    <SelectValue
-                                        placeholder={
-                                            treksLoading
-                                                ? "Loading treks..."
-                                                : "Select trek"
-                                        }
-                                    />
+                                    <SelectValue placeholder="Select payment method" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {treks
-                                        .filter(
-                                            (trek) => trek.status === "active"
-                                        )
-                                        .map((trek) => (
-                                            <SelectItem
-                                                key={trek.id}
-                                                value={trek.id.toString()}
-                                            >
-                                                {trek.name || trek.title} - ₹
-                                                {trek.price || trek.base_price}
-                                            </SelectItem>
-                                        ))}
+                                    <SelectItem value="cash">Cash</SelectItem>
+                                    <SelectItem value="card">Card</SelectItem>
+                                    <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                                    <SelectItem value="upi">UPI</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="customerId">Customer *</Label>
-                            <Select
-                                value={formData.customerId.toString()}
-                                onValueChange={(value) =>
-                                    onInputChange({
-                                        target: {
-                                            name: "customerId",
-                                            value: parseInt(value),
-                                        },
-                                    })
-                                }
-                                disabled={customersLoading}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue
-                                        placeholder={
-                                            customersLoading
-                                                ? "Loading customers..."
-                                                : "Select customer"
-                                        }
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {customers.map((customer) => (
-                                        <SelectItem
-                                            key={customer.id}
-                                            value={customer.id.toString()}
-                                        >
-                                            {customer.name} - {customer.email}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="status">Status</Label>
-                            <Select
-                                value={formData.status}
-                                onValueChange={(value) =>
-                                    onInputChange({
-                                        target: { name: "status", value },
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">
-                                        Pending
-                                    </SelectItem>
-                                    <SelectItem value="confirmed">
-                                        Confirmed
-                                    </SelectItem>
-                                    <SelectItem value="completed">
-                                        Completed
-                                    </SelectItem>
-                                    <SelectItem value="cancelled">
-                                        Cancelled
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="paymentStatus">
-                                Payment Status
-                            </Label>
-                            <Select
-                                value={formData.paymentStatus}
-                                onValueChange={(value) =>
-                                    onInputChange({
-                                        target: {
-                                            name: "paymentStatus",
-                                            value,
-                                        },
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select payment status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">
-                                        Pending
-                                    </SelectItem>
-                                    <SelectItem value="completed">
-                                        Completed
-                                    </SelectItem>
-                                    <SelectItem value="refunded">
-                                        Refunded
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="specialRequests">
-                                Special Requests
-                            </Label>
+                        <div>
+                            <Label htmlFor="amount">Amount</Label>
                             <Input
-                                name="specialRequests"
-                                value={formData.specialRequests}
-                                onChange={onInputChange}
-                                placeholder="Any special requests or notes..."
+                                id="amount"
+                                type="number"
+                                placeholder="Enter amount"
+                                value={paymentUpdate.amount}
+                                onChange={(e) => setPaymentUpdate({...paymentUpdate, amount: e.target.value})}
+                            />
+                        </div>
+                        <div>
+                            <Label htmlFor="payment-notes">Notes</Label>
+                            <Textarea
+                                id="payment-notes"
+                                placeholder="Add payment notes..."
+                                value={paymentUpdate.notes}
+                                onChange={(e) => setPaymentUpdate({...paymentUpdate, notes: e.target.value})}
                             />
                         </div>
                     </div>
-
-                    {/* Travelers Section */}
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <h3 className="text-lg font-semibold">
-                                Travelers ({formData.travelers.length})
-                            </h3>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={addTraveler}
-                            >
-                                <Plus className="h-4 w-4 mr-2" />
-                                Add Traveler
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
+                            Cancel
                             </Button>
-                        </div>
-
-                        {existingTravelers.length > 0 && (
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                                <p className="text-sm text-blue-700">
-                                    💡{" "}
-                                    <strong>{existingTravelers.length}</strong>{" "}
-                                    existing traveler
-                                    {existingTravelers.length > 1
-                                        ? "s"
-                                        : ""}{" "}
-                                    found for this customer. You can select from
-                                    the dropdown above each traveler form to
-                                    auto-fill their details.
-                                </p>
-                            </div>
-                        )}
-
-                        <div className="space-y-4">
-                            {formData.travelers.map((traveler, index) => (
-                                <div
-                                    key={index}
-                                    className="border rounded-lg p-4 space-y-4"
-                                >
-                                    <div className="flex justify-between items-center">
-                                        <h4 className="font-medium">
-                                            Traveler {index + 1}
-                                        </h4>
-                                        <div className="flex gap-2">
-                                            {existingTravelers.length > 0 && (
-                                                <Select
-                                                    onValueChange={(
-                                                        travelerId
-                                                    ) => {
-                                                        const selectedTraveler =
-                                                            existingTravelers.find(
-                                                                (t) =>
-                                                                    t.id.toString() ===
-                                                                    travelerId
-                                                            );
-                                                        if (selectedTraveler) {
-                                                            selectExistingTraveler(
-                                                                index,
-                                                                selectedTraveler
-                                                            );
-                                                        }
-                                                    }}
-                                                    disabled={
-                                                        existingTravelersLoading
-                                                    }
-                                                >
-                                                    <SelectTrigger className="w-48">
-                                                        <SelectValue placeholder="Select existing traveler" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {existingTravelers.map(
-                                                            (traveler) => (
-                                                                <SelectItem
-                                                                    key={
-                                                                        traveler.id
-                                                                    }
-                                                                    value={traveler.id.toString()}
-                                                                >
-                                                                    {
-                                                                        traveler.name
-                                                                    }{" "}
-                                                                    (
-                                                                    {
-                                                                        traveler.age
-                                                                    }{" "}
-                                                                    years)
-                                                                </SelectItem>
-                                                            )
-                                                        )}
-                                                    </SelectContent>
-                                                </Select>
-                                            )}
-                                            {formData.travelers.length > 1 && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        removeTraveler(index)
-                                                    }
-                                                >
-                                                    Remove
+                        <Button onClick={processPayment}>
+                            Process Payment
                                                 </Button>
-                                            )}
-                                        </div>
-                                    </div>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label>Name *</Label>
-                                            <Input
-                                                value={traveler.name}
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "name",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Full name"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Age *</Label>
-                                            <Input
-                                                type="number"
-                                                value={traveler.age}
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "age",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Age"
-                                                min="1"
-                                                max="120"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Gender</Label>
-                                            <Select
-                                                value={traveler.gender}
-                                                onValueChange={(value) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "gender",
-                                                        value
-                                                    )
-                                                }
-                                            >
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="male">
-                                                        Male
-                                                    </SelectItem>
-                                                    <SelectItem value="female">
-                                                        Female
-                                                    </SelectItem>
-                                                    <SelectItem value="other">
-                                                        Other
-                                                    </SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Phone *</Label>
-                                            <Input
-                                                value={traveler.phone}
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "phone",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Phone number"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>Email</Label>
-                                            <Input
-                                                value={traveler.email}
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "email",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Email address"
-                                                type="email"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>
-                                                Emergency Contact Name
-                                            </Label>
-                                            <Input
-                                                value={
-                                                    traveler.emergency_contact_name
-                                                }
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "emergency_contact_name",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Emergency contact name"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>
-                                                Emergency Contact Phone
-                                            </Label>
-                                            <Input
-                                                value={
-                                                    traveler.emergency_contact_phone
-                                                }
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "emergency_contact_phone",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Emergency contact number"
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>
-                                                Emergency Contact Relation
-                                            </Label>
-                                            <Input
-                                                value={
-                                                    traveler.emergency_contact_relation
-                                                }
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "emergency_contact_relation",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="e.g., Spouse, Parent, Friend"
-                                            />
-                                        </div>
-                                        <div className="space-y-2 md:col-span-2">
-                                            <Label>Medical Conditions</Label>
-                                            <Input
-                                                value={
-                                                    traveler.medical_conditions
-                                                }
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "medical_conditions",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="Any medical conditions or allergies..."
-                                            />
-                                        </div>
-                                        <div className="space-y-2 md:col-span-2">
-                                            <Label>Dietary Restrictions</Label>
-                                            <Input
-                                                value={
-                                                    traveler.dietary_restrictions
-                                                }
-                                                onChange={(e) =>
-                                                    updateTraveler(
-                                                        index,
-                                                        "dietary_restrictions",
-                                                        e.target.value
-                                                    )
-                                                }
-                                                placeholder="e.g., Vegetarian, Vegan, Gluten-free..."
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+            {/* Cancellation Dialog */}
+            <Dialog open={isCancellationDialogOpen} onOpenChange={setIsCancellationDialogOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Cancel Booking</DialogTitle>
+                        <DialogDescription>
+                            Are you sure you want to cancel this booking? This action cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div>
+                            <Label htmlFor="cancellation-reason">Cancellation Reason</Label>
+                            <Textarea
+                                id="cancellation-reason"
+                                placeholder="Please provide a reason for cancellation..."
+                                value={cancellationReason}
+                                onChange={(e) => setCancellationReason(e.target.value)}
+                            />
                     </div>
                 </div>
                 <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                    >
+                        <Button variant="outline" onClick={() => setIsCancellationDialogOpen(false)}>
                         Cancel
                     </Button>
-                    <Button
-                        onClick={onSubmit}
-                        className="flex items-center gap-2"
-                    >
-                        <CreditCard className="h-4 w-4" />
-                        Pay & Create Booking
+                        <Button variant="destructive" onClick={cancelBooking}>
+                            Cancel Booking
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        </div>
     );
 };
 
