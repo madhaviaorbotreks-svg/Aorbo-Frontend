@@ -222,7 +222,7 @@ const Payments = () => {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
-                <div>
+        <div>
                     <h1 className="text-2xl font-bold">Payment Management</h1>
                     <p className="text-gray-500">Track your earnings and payment history</p>
                 </div>
@@ -346,8 +346,8 @@ const Payments = () => {
                             <h3 className="text-lg font-semibold mb-2">No Payments Found</h3>
                             <p className="text-gray-500 mb-4">
                                 {searchTerm ? "No payments match your search." : "You don't have any payment records yet."}
-                            </p>
-                        </div>
+                        </p>
+                    </div>
                     ) : (
                         <Table>
                             <TableHeader>

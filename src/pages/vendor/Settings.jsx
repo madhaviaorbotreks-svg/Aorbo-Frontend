@@ -516,7 +516,7 @@ const Settings = () => {
                                 placeholder="Enter new password"
                             />
                         </div>
-                        <div>
+        <div>
                             <Label htmlFor="confirm_password">Confirm New Password</Label>
                             <Input
                                 id="confirm_password"

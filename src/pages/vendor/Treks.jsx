@@ -22,6 +22,7 @@ import {
     ChevronDown,
     X,
     Check,
+    Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -248,92 +249,59 @@ const Treks = () => {
         loadTreks();
     }, []);
 
-    // Transform treks into batch-wise listing
-    const getBatchListings = () => {
-        const batchListings = [];
+    // Transform treks into trek-wise listing with batch summary
+    const getTrekListings = () => {
+        return treks.map((trek) => {
+            const batchCount = trek.batches?.length || 0;
+            const totalCapacity = trek.batches?.reduce((sum, batch) => sum + (batch.capacity || 0), 0) || 0;
+            const totalBooked = trek.batches?.reduce((sum, batch) => sum + (batch.booked_slots || 0), 0) || 0;
+            const availableSlots = totalCapacity - totalBooked;
+            
+            // Get upcoming batches (future dates)
+            const upcomingBatches = trek.batches?.filter(batch => {
+                if (!batch.start_date) return false;
+                const batchStartDate = new Date(batch.start_date);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                return batchStartDate > today;
+            }) || [];
 
-        treks.forEach((trek) => {
-            if (trek.batches && trek.batches.length > 0) {
-                trek.batches.forEach((batch) => {
-                    batchListings.push({
-                        ...batch,
-                        trek: trek,
-                        trekId: trek.id,
-                        trekTitle: trek.title,
-                        trekDescription: trek.description,
-                        trekStatus: trek.status,
-                        trekImages: trek.images,
-                        destinationData: trek.destinationData,
-                        cityDetails: trek.cityDetails,
-                        duration: trek.duration,
-                        difficulty: trek.difficulty,
-                        trek_type: trek.trek_type,
-                        base_price: trek.base_price,
-                        activityDetails: trek.activityDetails,
-                        inclusions: trek.inclusions,
-                        exclusions: trek.exclusions,
-                    });
-                });
-            } else {
-                // If trek has no batches, create a placeholder batch
-                batchListings.push({
-                    id: `trek-${trek.id}`,
-                    tbr_id: null,
-                    trek_id: trek.id,
-                    start_date: null,
-                    end_date: null,
-                    capacity: 0,
-                    booked_slots: 0,
-                    available_slots: 0,
-                    is_boarding_point: false,
-                    city_id: null,
-                    trek: trek,
-                    trekId: trek.id,
-                    trekTitle: trek.title,
-                    trekDescription: trek.description,
-                    trekStatus: trek.status,
-                    trekImages: trek.images,
-                    destinationData: trek.destinationData,
-                    cityDetails: trek.cityDetails,
-                    duration: trek.duration,
-                    difficulty: trek.difficulty,
-                    trek_type: trek.trek_type,
-                    base_price: trek.base_price,
-                    activityDetails: trek.activityDetails,
-                    inclusions: trek.inclusions,
-                    exclusions: trek.exclusions,
-                    hasNoBatches: true,
-                });
-            }
+            return {
+                ...trek,
+                batchCount,
+                totalCapacity,
+                totalBooked,
+                availableSlots,
+                upcomingBatches,
+                hasBatches: batchCount > 0,
+            };
         });
-
-        return batchListings;
     };
 
-    // Get unique filter options from batch listings
+    // Get unique filter options from trek listings
     const getUniqueOptions = () => {
-        const batchListings = getBatchListings();
+        const trekListings = getTrekListings();
 
         const sourceCities = [
             ...new Set(
-                batchListings.flatMap(
-                    (batch) =>
-                        batch.cityDetails?.map((city) => city.cityName) || []
+                trekListings.flatMap(
+                    (trek) =>
+                        trek.cityDetails?.map((city) => city.cityName) || []
                 )
             ),
         ].filter(Boolean);
 
         const destinations = [
             ...new Set(
-                batchListings
-                    .map((batch) => batch.destinationData?.name)
+                trekListings
+                    .map((trek) => trek.destinationData?.name)
                     .filter(Boolean)
             ),
         ];
 
         const trekTypes = [
             ...new Set(
-                batchListings.map((batch) => batch.trek_type).filter(Boolean)
+                trekListings.map((trek) => trek.trek_type).filter(Boolean)
             ),
         ];
         return {
@@ -349,22 +317,29 @@ const Treks = () => {
         };
     };
 
-    // Enhanced filtering logic for batch listings
-    const filteredBatchListings = getBatchListings().filter((batch) => {
+    // Enhanced filtering logic for trek listings
+    const filteredTrekListings = getTrekListings().filter((trek) => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        // Date-based filtering
+        // Date-based filtering based on upcoming batches
         let matchesDateFilter = true;
-        if (batch.start_date) {
-            const batchStartDate = new Date(batch.start_date);
-            if (activeTab === "past") {
-                matchesDateFilter = batchStartDate < today;
+        if (trek.upcomingBatches && trek.upcomingBatches.length > 0) {
+            if (activeTab === "upcoming") {
+                matchesDateFilter = true; // Has upcoming batches
             } else if (activeTab === "present") {
-                matchesDateFilter =
-                    batchStartDate.toDateString() === today.toDateString();
-            } else if (activeTab === "upcoming") {
-                matchesDateFilter = batchStartDate > today;
+                // Check if any batch is today
+                matchesDateFilter = trek.upcomingBatches.some(batch => {
+                    const batchStartDate = new Date(batch.start_date);
+                    return batchStartDate.toDateString() === today.toDateString();
+                });
+            } else if (activeTab === "past") {
+                // Check if any batch is in the past
+                matchesDateFilter = trek.batches?.some(batch => {
+                    if (!batch.start_date) return false;
+                    const batchStartDate = new Date(batch.start_date);
+                    return batchStartDate < today;
+                }) || false;
             }
         } else {
             // For treks without batches, show in upcoming
@@ -374,61 +349,53 @@ const Treks = () => {
         // Search filtering
         const matchesSearch =
             searchTerm === "" ||
-            (batch.trekTitle?.toLowerCase() || "").includes(
+            (trek.title?.toLowerCase() || "").includes(
                 searchTerm.toLowerCase()
             ) ||
-            (batch.destinationData?.name?.toLowerCase() || "").includes(
+            (trek.destinationData?.name?.toLowerCase() || "").includes(
                 searchTerm.toLowerCase()
             ) ||
-            (batch.trekDescription?.toLowerCase() || "").includes(
+            (trek.description?.toLowerCase() || "").includes(
                 searchTerm.toLowerCase()
             ) ||
             (
-                batch.cityDetails
+                trek.cityDetails
                     ?.map((city) => city.cityName)
                     .join(" ")
                     .toLowerCase() || ""
             ).includes(searchTerm.toLowerCase()) ||
-            (batch.trekId?.toString() || "").includes(searchTerm) ||
-            // Search in TBR ID
-            (batch.tbr_id || `TBR${String(batch.id).padStart(7, "0")}`)
-                .toLowerCase()
-                .includes(searchTerm.toLowerCase());
+            (trek.id?.toString() || "").includes(searchTerm);
 
         // Status filtering
         const matchesStatus =
-            statusFilter === "all" || batch.trekStatus === statusFilter;
+            statusFilter === "all" || trek.status === statusFilter;
 
         // Source cities filtering
         const matchesSourceCities =
             selectedSourceCities.length === 0 ||
-            batch.cityDetails?.some((city) =>
+            trek.cityDetails?.some((city) =>
                 selectedSourceCities.includes(city.cityName)
             );
 
         // Destinations filtering
         const matchesDestinations =
             selectedDestinations.length === 0 ||
-            (batch.destinationData?.name &&
-                selectedDestinations.includes(batch.destinationData.name));
+            (trek.destinationData?.name &&
+                selectedDestinations.includes(trek.destinationData.name));
 
         // Trek types filtering
         const matchesTrekTypes =
             selectedTrekTypes.length === 0 ||
-            (batch.trek_type && selectedTrekTypes.includes(batch.trek_type));
+            (trek.trek_type && selectedTrekTypes.includes(trek.trek_type));
 
         // Slot status filtering
-        const totalCapacity = batch.capacity || 0;
-        const totalBooked = batch.booked_slots || 0;
-        const availableSlots = totalCapacity - totalBooked;
-        
         let matchesSlotStatus = true;
         if (statusFilter === "available") {
-            matchesSlotStatus = availableSlots > 0;
+            matchesSlotStatus = trek.availableSlots > 0;
         } else if (statusFilter === "full") {
-            matchesSlotStatus = availableSlots === 0 && totalCapacity > 0;
+            matchesSlotStatus = trek.availableSlots === 0 && trek.totalCapacity > 0;
         } else if (statusFilter === "limited") {
-            matchesSlotStatus = availableSlots > 0 && availableSlots <= Math.ceil(totalCapacity * 0.2); // 20% or less available
+            matchesSlotStatus = trek.availableSlots > 0 && trek.availableSlots <= Math.ceil(trek.totalCapacity * 0.2); // 20% or less available
         }
 
         return (
@@ -446,10 +413,6 @@ const Treks = () => {
         const headers = [
             "Trek ID",
             "Trek Title",
-            "Batch ID",
-            "TBR ID",
-            "Start Date",
-            "End Date",
             "Destination",
             "Cities",
             "Duration",
@@ -457,8 +420,11 @@ const Treks = () => {
             "Trek Type",
             "Base Price",
             "Status",
-            "Capacity",
-            "Booked Slots",
+            "Total Capacity",
+            "Total Booked",
+            "Available Slots",
+            "Batch Count",
+            "Upcoming Batches",
             "Created Date",
         ];
 
@@ -470,29 +436,24 @@ const Treks = () => {
             return str;
         };
 
-        const rows = filteredBatchListings.map((batch) => {
-            const totalCapacity = batch.capacity || 0;
-            const totalBooked = batch.booked_slots || 0;
-            const availableSlots = totalCapacity - totalBooked;
-
+        const rows = filteredTrekListings.map((trek) => {
             return [
-                batch.trekId,
-                batch.trekTitle,
-                batch.id,
-                batch.tbr_id || `TBR${String(batch.id).padStart(7, "0")}`,
-                formatDateDDMMYYYY(batch.start_date),
-                formatDateDDMMYYYY(batch.end_date),
-                batch.destinationData?.name || "",
-                batch.cityDetails?.map((city) => city.cityName).join(", ") ||
+                trek.id,
+                trek.title,
+                trek.destinationData?.name || "",
+                trek.cityDetails?.map((city) => city.cityName).join(", ") ||
                     "",
-                batch.duration,
-                batch.difficulty,
-                batch.trek_type,
-                batch.base_price,
-                batch.trekStatus,
-                totalCapacity,
-                totalBooked,
-                formatDateDDMMYYYY(batch.trek.created_at),
+                trek.duration,
+                trek.difficulty,
+                trek.trek_type,
+                trek.base_price,
+                trek.status,
+                trek.totalCapacity,
+                trek.totalBooked,
+                trek.availableSlots,
+                trek.batchCount,
+                trek.upcomingBatches?.length || 0,
+                formatDateDDMMYYYY(trek.created_at),
             ];
         });
 
@@ -504,12 +465,12 @@ const Treks = () => {
         const encodedUri = encodeURIComponent(csvContent);
         const link = document.createElement("a");
         link.setAttribute("href", `data:text/csv;charset=utf-8,${encodedUri}`);
-        link.setAttribute("download", "batch_listings_export.csv");
+        link.setAttribute("download", "trek_listings_export.csv");
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
 
-        toast.success("Batch listings exported successfully!");
+        toast.success("Trek listings exported successfully!");
     };
 
     // Handle trek deletion
@@ -641,7 +602,7 @@ const Treks = () => {
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     id="search"
-                                    placeholder="Search treks, destinations, trek ID, or TBR ID..."
+                                    placeholder="Search treks, destinations, or trek ID..."
                                     value={searchTerm}
                                     onChange={(e) =>
                                         setSearchTerm(e.target.value)
@@ -797,13 +758,13 @@ const Treks = () => {
                     <div className="text-sm text-muted-foreground">
                         Showing{" "}
                         <span className="font-medium text-foreground">
-                            {filteredBatchListings.length}
+                            {filteredTrekListings.length}
                         </span>{" "}
                         of{" "}
                         <span className="font-medium text-foreground">
-                            {getBatchListings().length}
+                            {getTrekListings().length}
                         </span>{" "}
-                        batches
+                        treks
                     </div>
                     <div className="flex items-center gap-2">
                         {(selectedSourceCities.length > 0 ||
@@ -841,24 +802,24 @@ const Treks = () => {
                         </div>
                     </CardContent>
                 </Card>
-            ) : filteredBatchListings.length === 0 ? (
+            ) : filteredTrekListings.length === 0 ? (
                 <Card>
                     <CardContent className="text-center py-16">
                         <div className="space-y-4">
                             <div className="text-6xl">🏔️</div>
                             <div className="space-y-2">
                                 <h3 className="text-lg font-semibold">
-                                    {getBatchListings().length === 0
-                                        ? "No batches found"
-                                        : "No matching batches"}
+                                    {getTrekListings().length === 0
+                                        ? "No treks found"
+                                        : "No matching treks"}
                                 </h3>
                                 <p className="text-muted-foreground">
-                                    {getBatchListings().length === 0
-                                        ? "Create your first trek and add batches to get started!"
+                                    {getTrekListings().length === 0
+                                        ? "Create your first trek to get started!"
                                         : "Try adjusting your search criteria."}
                                 </p>
                             </div>
-                            {getBatchListings().length === 0 && (
+                            {getTrekListings().length === 0 && (
                                 <Link to="/vendor/create-trek">
                                     <Button className="mt-4">
                                         <Plus className="h-4 w-4 mr-2" />
@@ -873,19 +834,19 @@ const Treks = () => {
                 <div className="space-y-6">
                     {viewMode === "grid" ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {filteredBatchListings.map((batch) => (
+                            {filteredTrekListings.map((trek) => (
                                 <TrekCard
-                                    key={batch.id}
-                                    batch={batch}
+                                    key={trek.id}
+                                    trek={trek}
                                     getTrekImage={getTrekImage}
-                                    onEdit={(batch) =>
+                                    onEdit={(trek) =>
                                         navigate(
-                                            `/vendor/edit-trek/${batch.trekId}`
+                                            `/vendor/edit-trek/${trek.id}`
                                         )
                                     }
                                     onView={viewTrekDetails}
-                                    onDelete={(batch) => {
-                                        setSelectedTrek(batch);
+                                    onDelete={(trek) => {
+                                        setSelectedTrek(trek);
                                         setIsDeleteDialogOpen(true);
                                     }}
                                     onToggleStatus={handleStatusToggle}
@@ -894,14 +855,14 @@ const Treks = () => {
                         </div>
                     ) : (
                         <TrekTable
-                            batchListings={filteredBatchListings}
+                            trekListings={filteredTrekListings}
                             loading={loading}
-                            onEdit={(batch) =>
-                                navigate(`/vendor/edit-trek/${batch.trekId}`)
+                            onEdit={(trek) =>
+                                navigate(`/vendor/edit-trek/${trek.id}`)
                             }
                             onView={viewTrekDetails}
-                            onDelete={(batch) => {
-                                setSelectedTrek(batch);
+                            onDelete={(trek) => {
+                                setSelectedTrek(trek);
                                 setIsDeleteDialogOpen(true);
                             }}
                             onToggleStatus={handleStatusToggle}
@@ -922,7 +883,7 @@ const Treks = () => {
                     <div className="py-4">
                         <p>
                             Are you sure you want to delete "
-                            {selectedTrek?.trekTitle}"? This action cannot be
+                            {selectedTrek?.title}"? This action cannot be
                             undone.
                         </p>
                     </div>
@@ -948,28 +909,26 @@ const Treks = () => {
                 <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-3">
-                            <span>{selectedTrek?.trekTitle}</span>
-                            {selectedTrek?.tbr_id && (
-                                <Badge variant="outline" className="font-mono">
-                                    {selectedTrek.tbr_id}
-                                </Badge>
-                            )}
+                            <span>{selectedTrek?.title}</span>
+                            <Badge variant="outline" className="font-mono">
+                                #{selectedTrek?.id}
+                            </Badge>
                         </DialogTitle>
                     </DialogHeader>
                     {selectedTrek && (
                         <div className="space-y-6">
                             {/* Trek Images */}
-                            {selectedTrek.trekImages &&
-                            selectedTrek.trekImages.length > 0 ? (
+                            {selectedTrek.images &&
+                            selectedTrek.images.length > 0 ? (
                                 <div>
                                     <h3 className="font-semibold mb-3 flex items-center">
                                         <span>
                                             Images (
-                                            {selectedTrek.trekImages.length})
+                                            {selectedTrek.images.length})
                                         </span>
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        {selectedTrek.trekImages.map(
+                                        {selectedTrek.images.map(
                                             (image, index) => (
                                                 <div
                                                     key={index}
@@ -1089,146 +1048,218 @@ const Treks = () => {
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* Batch Information */}
-                                    {selectedTrek.batches &&
-                                        selectedTrek.batches.length > 0 && (
-                                            <div>
-                                                <h3 className="font-semibold mb-3 text-lg">
-                                                    Batch Information
-                                                </h3>
-                                                <div className="space-y-3">
-                                                    <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                        <span className="font-medium text-gray-600">
-                                                            Total Capacity:
-                                                        </span>
-                                                        <span>
-                                                            {selectedTrek.batches.reduce(
-                                                                (sum, batch) =>
-                                                                    sum +
-                                                                    (batch.capacity ||
-                                                                        0),
-                                                                0
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                        <span className="font-medium text-gray-600">
-                                                            Total Booked:
-                                                        </span>
-                                                        <span>
-                                                            {selectedTrek.batches.reduce(
-                                                                (sum, batch) =>
-                                                                    sum +
-                                                                    (batch.booked_slots ||
-                                                                        0),
-                                                                0
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                        <span className="font-medium text-gray-600">
-                                                            Booked Slots:
-                                                        </span>
-                                                        <span>
-                                                            {selectedTrek.batches.reduce(
-                                                                (sum, batch) =>
-                                                                    sum +
-                                                                    (batch.booked_slots ||
-                                                                        0),
-                                                                0
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                        <span className="font-medium text-gray-600">
-                                                            Number of Batches:
-                                                        </span>
-                                                        <span>
-                                                            {
-                                                                selectedTrek
-                                                                    .batches
-                                                                    .length
-                                                            }
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
                                 </div>
+                            </div>
 
-                                <div className="space-y-4">
-                                    {/* Activities */}
-                                    {selectedTrek.activityDetails &&
-                                        selectedTrek.activityDetails.length >
-                                            0 && (
+                            {/* Batch Information - Full Width */}
+                            {selectedTrek.batches &&
+                                selectedTrek.batches.length > 0 && (
+                                <div className="mt-6">
+                                    <h3 className="font-semibold mb-4 text-lg flex items-center gap-2">
+                                        <Layers className="h-5 w-5" />
+                                        Batch Information
+                                    </h3>
+                                    
+                                    {/* Summary Stats */}
+                                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                                        <div className="grid grid-cols-4 gap-4 text-sm">
                                             <div>
-                                                <h3 className="font-semibold mb-3 text-lg">
-                                                    Activities
-                                                </h3>
-                                                <div className="grid grid-cols-1 gap-2">
-                                                    {selectedTrek.activityDetails.map(
-                                                        (activity, index) => (
-                                                            <Badge
-                                                                key={index}
-                                                                variant="outline"
-                                                                className="text-sm justify-start"
-                                                            >
-                                                                {activity.name}
-                                                            </Badge>
-                                                        )
+                                                <span className="text-gray-600 text-xs">Total Capacity:</span>
+                                                <div className="font-medium text-lg">
+                                                    {selectedTrek.batches.reduce(
+                                                        (sum, batch) => sum + (batch.capacity || 0),
+                                                        0
                                                     )}
                                                 </div>
                                             </div>
-                                        )}
-
-                                    {/* Inclusions & Exclusions */}
-                                    <div className="space-y-4">
-                                        {selectedTrek.inclusions &&
-                                            selectedTrek.inclusions.length >
-                                                0 && (
-                                                <div>
-                                                    <h3 className="font-semibold mb-2 text-green-600">
-                                                        Inclusions
-                                                    </h3>
-                                                    <ul className="space-y-1 text-sm">
-                                                        {selectedTrek.inclusions.map(
-                                                            (item, index) => (
-                                                                <li
-                                                                    key={index}
-                                                                    className="flex items-center"
-                                                                >
-                                                                    <CheckCircle2 className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
-                                                                    {item}
-                                                                </li>
-                                                            )
-                                                        )}
-                                                    </ul>
+                                            <div>
+                                                <span className="text-gray-600 text-xs">Total Booked:</span>
+                                                <div className="font-medium text-lg">
+                                                    {selectedTrek.batches.reduce(
+                                                        (sum, batch) => sum + (batch.booked_slots || 0),
+                                                        0
+                                                    )}
                                                 </div>
-                                            )}
-                                        {selectedTrek.exclusions &&
-                                            selectedTrek.exclusions.length >
-                                                0 && (
-                                                <div>
-                                                    <h3 className="font-semibold mb-2 text-red-600">
-                                                        Exclusions
-                                                    </h3>
-                                                    <ul className="space-y-1 text-sm">
-                                                        {selectedTrek.exclusions.map(
-                                                            (item, index) => (
-                                                                <li
-                                                                    key={index}
-                                                                    className="flex items-center"
-                                                                >
-                                                                    <XCircle className="h-4 w-4 text-red-500 mr-2 flex-shrink-0" />
-                                                                    {item}
-                                                                </li>
-                                                            )
-                                                        )}
-                                                    </ul>
+                                            </div>
+                                            <div>
+                                                <span className="text-gray-600 text-xs">Total Available:</span>
+                                                <div className="font-medium text-lg text-green-600">
+                                                    {selectedTrek.batches.reduce(
+                                                        (sum, batch) => sum + (batch.capacity || 0),
+                                                        0
+                                                    ) - selectedTrek.batches.reduce(
+                                                        (sum, batch) => sum + (batch.booked_slots || 0),
+                                                        0
+                                                    )}
                                                 </div>
-                                            )}
+                                            </div>
+                                            <div>
+                                                <span className="text-gray-600 text-xs">Total Batches:</span>
+                                                <div className="font-medium text-lg">
+                                                    {selectedTrek.batches.length}
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
+
+                                    {/* Individual Batch Details - 12 Column Grid */}
+                                    <div className="space-y-4">
+                                        <h4 className="font-medium text-gray-700 mb-3 text-base">Individual Batches:</h4>
+                                        <div className="grid grid-cols-12 gap-3">
+                                            {selectedTrek.batches.map((batch, index) => (
+                                                <div key={batch.id || index} className={`col-span-12 md:col-span-6 lg:col-span-4 xl:col-span-3 border rounded-lg p-3 ${
+                                                    batch.start_date && new Date(batch.start_date) > new Date() 
+                                                        ? 'border-blue-200 bg-blue-50' 
+                                                        : 'border-gray-200 bg-gray-50'
+                                                }`}>
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <span className="font-semibold text-sm text-gray-800">
+                                                            Batch #{batch.id || index + 1}
+                                                        </span>
+                                                        <div className="flex items-center gap-1">
+                                                            {batch.start_date && new Date(batch.start_date) > new Date() && (
+                                                                <Badge variant="default" className="text-xs px-1.5 py-0.5 bg-blue-600">
+                                                                    Upcoming
+                                                                </Badge>
+                                                            )}
+                                                            {batch.is_boarding_point && (
+                                                                <Badge variant="secondary" className="text-xs px-1.5 py-0.5">
+                                                                    Boarding
+                                                                </Badge>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    {/* Date Range */}
+                                                    <div className="mb-2">
+                                                        <div className="text-xs text-gray-500 mb-1">Date Range</div>
+                                                        <div className="text-xs font-medium text-gray-800">
+                                                            {batch.start_date ? formatDateDDMMYYYY(batch.start_date) : "Not set"} - {batch.end_date ? formatDateDDMMYYYY(batch.end_date) : "Not set"}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* City */}
+                                                    <div className="mb-2">
+                                                        <div className="text-xs text-gray-500 mb-1">City</div>
+                                                        <div className="text-xs font-medium text-gray-800 truncate">
+                                                            {batch.city?.cityName || 
+                                                             batch.cityDetails?.map(city => city.cityName).join(", ") || 
+                                                             batch.city?.name ||
+                                                             selectedTrek.cityDetails?.map(city => city.cityName).join(", ") ||
+                                                             batch.city_id || 
+                                                             "Not specified"}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Capacity & Availability */}
+                                                    <div className="grid grid-cols-3 gap-2">
+                                                        <div>
+                                                            <div className="text-xs text-gray-500 mb-1">Capacity</div>
+                                                            <div className="text-xs font-medium text-gray-800">
+                                                                {batch.capacity || 0}
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-xs text-gray-500 mb-1">Booked</div>
+                                                            <div className="text-xs font-medium text-gray-800">
+                                                                {batch.booked_slots || 0}
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <div className="text-xs text-gray-500 mb-1">Available</div>
+                                                            <div className="text-xs font-medium text-green-600">
+                                                                {(batch.capacity || 0) - (batch.booked_slots || 0)}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* TBR ID if available */}
+                                                    {batch.tbr_id && (
+                                                        <div className="mt-2 pt-2 border-t border-gray-200">
+                                                            <div className="text-xs text-gray-500">TBR ID</div>
+                                                            <div className="text-xs font-mono text-gray-700">
+                                                                {batch.tbr_id}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="space-y-4">
+                                {/* Activities */}
+                                {selectedTrek.activityDetails &&
+                                    selectedTrek.activityDetails.length >
+                                        0 && (
+                                    <div>
+                                        <h3 className="font-semibold mb-3 text-lg">
+                                            Activities
+                                        </h3>
+                                        <div className="grid grid-cols-1 gap-2">
+                                            {selectedTrek.activityDetails.map(
+                                                (activity, index) => (
+                                                    <Badge
+                                                        key={index}
+                                                        variant="outline"
+                                                        className="text-sm justify-start"
+                                                    >
+                                                        {activity.name}
+                                                    </Badge>
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Inclusions & Exclusions */}
+                                <div className="space-y-4">
+                                    {selectedTrek.inclusions &&
+                                        selectedTrek.inclusions.length >
+                                            0 && (
+                                        <div>
+                                            <h3 className="font-semibold mb-2 text-green-600">
+                                                Inclusions
+                                            </h3>
+                                            <ul className="space-y-1 text-sm">
+                                                {selectedTrek.inclusions.map(
+                                                    (item, index) => (
+                                                        <li
+                                                            key={index}
+                                                            className="flex items-center"
+                                                        >
+                                                            <CheckCircle2 className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
+                                                            {item}
+                                                        </li>
+                                                    )
+                                                )}
+                                            </ul>
+                                        </div>
+                                    )}
+                                    {selectedTrek.exclusions &&
+                                        selectedTrek.exclusions.length >
+                                            0 && (
+                                        <div>
+                                            <h3 className="font-semibold mb-2 text-red-600">
+                                                Exclusions
+                                            </h3>
+                                            <ul className="space-y-1 text-sm">
+                                                {selectedTrek.exclusions.map(
+                                                    (item, index) => (
+                                                        <li
+                                                            key={index}
+                                                            className="flex items-center"
+                                                        >
+                                                            <XCircle className="h-4 w-4 text-red-500 mr-2 flex-shrink-0" />
+                                                            {item}
+                                                        </li>
+                                                    )
+                                                )}
+                                            </ul>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -1305,18 +1336,13 @@ const Treks = () => {
 
 // Trek Card Component
 const TrekCard = ({
-    batch,
+    trek,
     getTrekImage,
     onEdit,
     onView,
     onDelete,
     onToggleStatus,
 }) => {
-    // Calculate total capacity and booked slots from batches
-    const totalCapacity = batch.capacity || 0;
-    const totalBooked = batch.booked_slots || 0;
-    const availableSlots = totalCapacity - totalBooked;
-
     // Get the best image for display (prioritize cover image)
     const getBestTrekImage = (images) => {
         if (!images || images.length === 0) return null;
@@ -1333,18 +1359,18 @@ const TrekCard = ({
 
     // Debug the final image URL
     const finalImageUrl =
-        batch.trekImages && batch.trekImages.length > 0
-            ? getTrekImageUrl(getBestTrekImage(batch.trekImages))
+        trek.images && trek.images.length > 0
+            ? getTrekImageUrl(getBestTrekImage(trek.images))
             : null;
 
     return (
         <Card className="hover:shadow-lg transition-all duration-200 group overflow-hidden">
             <CardContent className="p-0">
                 <div className="relative">
-                    {batch.trekImages && batch.trekImages.length > 0 ? (
+                    {trek.images && trek.images.length > 0 ? (
                         <img
                             src={finalImageUrl}
-                            alt={batch.trekTitle}
+                            alt={trek.title}
                             className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-200"
                             onError={(e) => {
                                 e.target.src =
@@ -1363,32 +1389,30 @@ const TrekCard = ({
                     {/* Status Badge */}
                     <Badge
                         variant={
-                            batch.trekStatus === "active"
+                            trek.status === "active"
                                 ? "default"
                                 : "secondary"
                         }
                         className="absolute top-3 right-3"
                     >
-                        {batch.trekStatus}
+                        {trek.status}
                     </Badge>
 
-                    {/* TBR ID Badge */}
-                    {batch.tbr_id && (
-                        <Badge
-                            variant="outline"
-                            className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm font-mono text-xs"
-                        >
-                            {batch.tbr_id}
-                        </Badge>
-                    )}
+                    {/* Trek ID Badge */}
+                    <Badge
+                        variant="outline"
+                        className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm font-mono text-xs"
+                    >
+                        #{trek.id}
+                    </Badge>
 
                     {/* Image Count Badge */}
-                    {batch.trekImages && batch.trekImages.length > 1 && (
+                    {trek.images && trek.images.length > 1 && (
                         <Badge
                             variant="secondary"
                             className="absolute bottom-3 left-3 bg-black/70 text-white text-xs"
                         >
-                            +{batch.trekImages.length - 1} more
+                            +{trek.images.length - 1} more
                         </Badge>
                     )}
                 </div>
@@ -1397,10 +1421,10 @@ const TrekCard = ({
                     {/* Title and Description */}
                     <div className="space-y-2">
                         <h3 className="font-semibold text-lg leading-tight line-clamp-2 group-hover:text-primary transition-colors">
-                            {batch.trekTitle}
+                            {trek.title}
                         </h3>
                         <p className="text-gray-600 text-sm line-clamp-2 leading-relaxed">
-                            {batch.trekDescription}
+                            {trek.description}
                         </p>
                     </div>
 
@@ -1409,73 +1433,67 @@ const TrekCard = ({
                         <div className="flex items-center text-gray-600">
                             <MapPin className="h-4 w-4 mr-2 flex-shrink-0" />
                             <span className="truncate">
-                                {batch.destinationData?.name || "Not specified"}
+                                {trek.destinationData?.name || "Not specified"}
                             </span>
                         </div>
                         <div className="flex items-center text-gray-600">
                             <Calendar className="h-4 w-4 mr-2 flex-shrink-0" />
-                            <span>{batch.duration}</span>
+                            <span>{trek.duration}</span>
                         </div>
                         <div className="flex items-center text-gray-600">
                             <DollarSign className="h-4 w-4 mr-2 flex-shrink-0" />
                             <span className="font-medium">
-                                ₹{batch.base_price}
+                                ₹{trek.base_price}
                             </span>
                         </div>
                         <div className="flex items-center text-gray-600">
                             <Users className="h-4 w-4 mr-2 flex-shrink-0" />
                             <span>
-                                {totalBooked}/{totalCapacity}
+                                {trek.totalBooked}/{trek.totalCapacity}
                             </span>
                         </div>
                     </div>
 
-                    {/* Batch Details (if available) */}
-                    {!batch.hasNoBatches && batch.start_date && (
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                            <div className="flex items-center justify-between text-xs text-blue-700 font-medium mb-2">
-                                <span>BATCH SCHEDULE</span>
-                                <span className="text-blue-600">
-                                    {batch.tbr_id}
-                                </span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-2 text-xs">
-                                <div>
-                                    <span className="text-gray-600">
-                                        Start:
-                                    </span>
-                                    <div className="font-medium text-gray-800">
-                                        {formatDateDDMMYYYY(batch.start_date)}
-                                    </div>
+                    {/* Batch Summary */}
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                        <div className="flex items-center justify-between text-xs text-blue-700 font-medium mb-2">
+                            <span className="flex items-center gap-1">
+                                <Layers className="h-3 w-3" />
+                                BATCH SUMMARY
+                            </span>
+                            <span className="text-blue-600">
+                                {trek.batchCount} batches
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <span className="text-gray-600">Total:</span>
+                                <div className="font-medium text-gray-800">
+                                    {trek.totalBooked}/{trek.totalCapacity}
                                 </div>
-                                <div>
-                                    <span className="text-gray-600">End:</span>
-                                    <div className="font-medium text-gray-800">
-                                        {formatDateDDMMYYYY(batch.end_date)}
-                                    </div>
+                            </div>
+                            <div>
+                                <span className="text-gray-600">Available:</span>
+                                <div className="font-medium text-gray-800">
+                                    {trek.availableSlots}
                                 </div>
                             </div>
                         </div>
-                    )}
-
-                    {/* No Batches Warning */}
-                    {batch.hasNoBatches && (
-                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                            <div className="flex items-center text-xs text-amber-700 font-medium">
-                                <span>⚠️ NO BATCHES CREATED</span>
+                        {trek.upcomingBatches && trek.upcomingBatches.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-blue-200">
+                                <div className="text-xs text-blue-600 font-medium">
+                                    {trek.upcomingBatches.length} upcoming batches
+                                </div>
                             </div>
-                            <div className="text-xs text-amber-600 mt-1">
-                                Create batches to start accepting bookings
-                            </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
 
                     {/* Action Buttons */}
                     <div className="flex flex-wrap gap-2 pt-2">
                         <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => onView(batch)}
+                            onClick={() => onView(trek)}
                             className="flex-1 h-8"
                         >
                             <Eye className="h-4 w-4 mr-1" />
@@ -1484,7 +1502,7 @@ const TrekCard = ({
                         <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => onEdit(batch)}
+                            onClick={() => onEdit(trek)}
                             className="flex-1 h-8"
                         >
                             <Edit className="h-4 w-4 mr-1" />
@@ -1493,21 +1511,21 @@ const TrekCard = ({
                         <Button
                             size="sm"
                             variant={
-                                batch.trekStatus === "active"
+                                trek.status === "active"
                                     ? "secondary"
                                     : "default"
                             }
-                            onClick={() => onToggleStatus(batch)}
+                            onClick={() => onToggleStatus(trek)}
                             className="flex-1 h-8"
                         >
-                            {batch.trekStatus === "active"
+                            {trek.status === "active"
                                 ? "Deactivate"
                                 : "Activate"}
                         </Button>
                         <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() => onDelete(batch)}
+                            onClick={() => onDelete(trek)}
                             className="flex-1 h-8"
                         >
                             <Trash2 className="h-4 w-4 mr-1" />
@@ -1522,7 +1540,7 @@ const TrekCard = ({
 
 // Trek Table Component
 const TrekTable = ({
-    batchListings,
+    trekListings,
     loading,
     onEdit,
     onView,
@@ -1536,7 +1554,7 @@ const TrekTable = ({
                     <div className="text-center space-y-2">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
                         <div className="text-lg text-muted-foreground">
-                            Loading batches...
+                            Loading treks...
                         </div>
                     </div>
                 </CardContent>
@@ -1551,10 +1569,10 @@ const TrekTable = ({
                     <TableHeader>
                         <TableRow>
                             <TableHead className="font-semibold">
-                                Trek & Batch Info
+                                Trek Info
                             </TableHead>
                             <TableHead className="font-semibold">
-                                Schedule
+                                Batch Summary
                             </TableHead>
                             <TableHead className="font-semibold">
                                 Location
@@ -1571,73 +1589,65 @@ const TrekTable = ({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {batchListings.map((batch) => {
-                            const totalCapacity = batch.capacity || 0;
-                            const totalBooked = batch.booked_slots || 0;
-                            const availableSlots = totalCapacity - totalBooked;
-
+                        {trekListings.map((trek) => {
                             return (
                                 <TableRow
-                                    key={batch.id}
+                                    key={trek.id}
                                     className="hover:bg-muted/50 transition-colors"
                                 >
                                     <TableCell className="max-w-[300px]">
                                         <div className="space-y-2">
                                             <div>
                                                 <div className="font-medium text-sm leading-tight">
-                                                    {batch.trekTitle}
+                                                    {trek.title}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground mt-1">
-                                                    {batch.duration} •{" "}
-                                                    {batch.difficulty}
+                                                    {trek.duration} •{" "}
+                                                    {trek.difficulty}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <span className="text-xs text-muted-foreground">
-                                                    Batch ID:{" "}
-                                                    {batch.hasNoBatches
-                                                        ? "N/A"
-                                                        : batch.id}
+                                                    Trek ID: {trek.id}
                                                 </span>
-                                                {batch.tbr_id && (
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="text-xs px-1.5 py-0.5 font-mono"
-                                                    >
-                                                        {batch.tbr_id}
-                                                    </Badge>
-                                                )}
+                                                <Badge
+                                                    variant="outline"
+                                                    className="text-xs px-1.5 py-0.5 font-mono"
+                                                >
+                                                    #{trek.id}
+                                                </Badge>
                                             </div>
                                         </div>
                                     </TableCell>
                                     <TableCell className="whitespace-nowrap">
-                                        {batch.start_date ? (
-                                            <div className="text-sm">
-                                                <div className="font-medium">
-                                                    {formatDateDDMMYYYY(batch.start_date)}
-                                                </div>
-                                                <div className="text-xs text-muted-foreground">
-                                                    to{" "}
-                                                    {formatDateDDMMYYYY(batch.end_date)}
-                                                </div>
+                                        <div className="text-sm">
+                                            <div className="flex items-center gap-1 mb-1">
+                                                <Layers className="h-3 w-3 text-blue-600" />
+                                                <span className="font-medium">
+                                                    {trek.batchCount} batches
+                                                </span>
                                             </div>
-                                        ) : (
-                                            <span className="text-muted-foreground text-sm">
-                                                Not scheduled
-                                            </span>
-                                        )}
+                                            <div className="text-xs text-muted-foreground">
+                                                {trek.totalBooked}/{trek.totalCapacity} booked
+                                            </div>
+                                            {trek.upcomingBatches && trek.upcomingBatches.length > 0 && (
+                                                <div className="text-xs text-blue-600 font-medium">
+                                                    {trek.upcomingBatches.length} upcoming
+                                                </div>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell className="max-w-[200px]">
                                         <div className="space-y-1">
                                             <div className="text-sm font-medium">
-                                                {batch.destinationData?.name ||
+                                                {trek.destinationData?.name ||
                                                     "Not specified"}
                                             </div>
-                                            {batch.cityDetails &&
-                                                batch.cityDetails.length >
+                                            {trek.cityDetails &&
+                                                trek.cityDetails.length >
                                                     0 && (
                                                     <div className="text-xs text-muted-foreground">
-                                                        {batch.cityDetails
+                                                        {trek.cityDetails
                                                             .map(
                                                                 (city) =>
                                                                     city.cityName
@@ -1650,27 +1660,26 @@ const TrekTable = ({
                                     <TableCell className="whitespace-nowrap">
                                         <div className="space-y-1">
                                             <div className="text-sm font-medium">
-                                                ₹{batch.base_price}
+                                                ₹{trek.base_price}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
-                                                {totalBooked}/{totalCapacity}{" "}
-                                                booked
+                                                {trek.availableSlots} available
                                             </div>
                                         </div>
                                     </TableCell>
                                     <TableCell>
                                         <Badge
                                             variant={
-                                                batch.trekStatus === "active"
+                                                trek.status === "active"
                                                     ? "default"
-                                                    : batch.trekStatus ===
+                                                    : trek.status ===
                                                       "draft"
                                                     ? "secondary"
                                                     : "outline"
                                             }
                                             className="whitespace-nowrap"
                                         >
-                                            {batch.trekStatus}
+                                            {trek.status}
                                         </Badge>
                                     </TableCell>
                                     <TableCell className="text-right">
@@ -1678,7 +1687,7 @@ const TrekTable = ({
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                onClick={() => onView(batch)}
+                                                onClick={() => onView(trek)}
                                                 className="h-8 w-8 p-0"
                                                 title="View Details"
                                             >
@@ -1687,7 +1696,7 @@ const TrekTable = ({
                                             <Button
                                                 size="sm"
                                                 variant="outline"
-                                                onClick={() => onEdit(batch)}
+                                                onClick={() => onEdit(trek)}
                                                 className="h-8 w-8 p-0"
                                                 title="Edit Trek"
                                             >
@@ -1696,30 +1705,30 @@ const TrekTable = ({
                                             <Button
                                                 size="sm"
                                                 variant={
-                                                    batch.trekStatus ===
+                                                    trek.status ===
                                                     "active"
                                                         ? "secondary"
                                                         : "default"
                                                 }
                                                 onClick={() =>
-                                                    onToggleStatus(batch)
+                                                    onToggleStatus(trek)
                                                 }
                                                 className="h-8 px-2 text-xs"
                                                 title={
-                                                    batch.trekStatus ===
+                                                    trek.status ===
                                                     "active"
                                                         ? "Deactivate"
                                                         : "Activate"
                                                 }
                                             >
-                                                {batch.trekStatus === "active"
+                                                {trek.status === "active"
                                                     ? "Deactivate"
                                                     : "Activate"}
                                             </Button>
                                             <Button
                                                 size="sm"
                                                 variant="destructive"
-                                                onClick={() => onDelete(batch)}
+                                                onClick={() => onDelete(trek)}
                                                 className="h-8 w-8 p-0"
                                                 title="Delete Trek"
                                             >

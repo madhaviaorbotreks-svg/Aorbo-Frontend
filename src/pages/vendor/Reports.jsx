@@ -389,7 +389,7 @@ const Reports = () => {
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
-                <div>
+        <div>
                     <h1 className="text-2xl font-bold">Reports & Analytics</h1>
                     <p className="text-gray-500">Generate insights and analyze your performance</p>
                 </div>
