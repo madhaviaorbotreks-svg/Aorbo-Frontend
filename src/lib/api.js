@@ -412,6 +412,7 @@ export const apiVendor = {
 
     // Trek endpoints
     getTreks: () => apiCall("/api/vendor/treks"),
+    getTbrStatistics: () => apiCall("/api/vendor/treks/tbr-statistics"),
     getTrekById: (id) => apiCall(`/api/vendor/treks/${id}`),
     createTrek: (trekData) =>
         apiCall("/api/vendor/treks", {

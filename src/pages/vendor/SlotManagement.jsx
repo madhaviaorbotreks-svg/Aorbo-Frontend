@@ -827,7 +827,13 @@ const SlotManagement = () => {
                                                 className="table-row-hover"
                                             >
                                                 <TableCell className="font-medium">
-                                                    {batch.tbr_id || "N/A"}
+                                                    {batch.tbr_id ? (
+                                                        <Badge variant="outline" className="font-mono bg-purple-100 text-purple-700">
+                                                            {batch.tbr_id}
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-gray-400">N/A</span>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {batch.trekTitle}

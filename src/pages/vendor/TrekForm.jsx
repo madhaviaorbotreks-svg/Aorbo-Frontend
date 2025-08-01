@@ -613,7 +613,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const handleCitySelect = (city) => {
         if (formData.selectedCities.length >= 5) {
-            toast.error("Maximum 5 cities can be selected");
+            toast.error("Maximum 5 cities can be selected (3 mandatory + 2 optional)");
             return;
         }
 
@@ -630,7 +630,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const handleAddNewCity = async () => {
         if (formData.selectedCities.length >= 5) {
-            toast.error("Maximum 5 cities can be selected");
+            toast.error("Maximum 5 cities can be selected (3 mandatory + 2 optional)");
             return;
         }
 
@@ -1603,9 +1603,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         if (!formData.selectedCities || formData.selectedCities.length === 0) {
-            errors.selectedCities = ["At least one city must be selected"];
+            errors.selectedCities = ["At least 3 cities must be selected (mandatory)"];
+        } else if (formData.selectedCities.length < 3) {
+            errors.selectedCities = [`At least 3 cities must be selected (mandatory). Currently selected: ${formData.selectedCities.length}/3`];
         } else if (formData.selectedCities.length > 5) {
-            errors.selectedCities = ["Maximum 5 cities can be selected"];
+            errors.selectedCities = ["Maximum 5 cities can be selected (3 mandatory + 2 optional)"];
         }
         if (!formData.media || formData.media.length === 0) {
             errors.media = ["At least one trek image is required"];
@@ -2674,6 +2676,76 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }));
     };
 
+    const syncBoardingStages = () => {
+        // Create boarding stages for selected cities
+        const selectedCityIds = formData.selectedCities || [];
+        const currentBoardingStages = formData.trekStages.filter(
+            (stage) => stage.type === "boarding"
+        );
+
+        // Create new boarding stages for cities that don't have them
+        const newBoardingStages = selectedCityIds.map((cityId) => {
+            const existingStage = currentBoardingStages.find(
+                (stage) => stage.city_id === cityId
+            );
+            
+            if (existingStage) {
+                return existingStage; // Preserve existing data
+            } else {
+                // Create new boarding stage
+                const city = cities.find((c) => c.id === cityId);
+                return {
+                    type: "boarding",
+                    time: "",
+                    ampm: "AM",
+                    destination: city?.cityName || `City ${cityId}`,
+                    transport: "",
+                    is_boarding_point: true,
+                    city_id: cityId,
+                    cityName: city?.cityName,
+                };
+            }
+        });
+
+        // Get existing meeting and return stages
+        const currentMeetingStages = formData.trekStages.filter(
+            (stage) => stage.type === "meeting"
+        );
+        const currentReturnStage = formData.trekStages.find(
+            (stage) => stage.type === "return"
+        );
+
+        // Calculate new total stages
+        const newTotalStages = newBoardingStages.length + currentMeetingStages.length + 1; // +1 for return
+
+        // Update stages
+        const newStages = [
+            ...newBoardingStages,
+            ...currentMeetingStages,
+            currentReturnStage || {
+                type: "return",
+                time: "",
+                ampm: "PM",
+                destination: "Home Location",
+                transport: "",
+                is_boarding_point: false,
+                city_id: null,
+            }
+        ];
+
+        setFormData((prev) => ({
+            ...prev,
+            trekStages: newStages,
+            maxStages: Math.max(prev.maxStages, newTotalStages),
+        }));
+
+        console.log("🔄 Synced boarding stages:", {
+            selectedCities: selectedCityIds.length,
+            boardingStages: newBoardingStages.length,
+            totalStages: newStages.length,
+        });
+    };
+
     const updateStagesCount = (count) => {
         // Get current boarding stages (preserve them with their data)
         const currentBoardingStages = formData.trekStages.filter(
@@ -2756,6 +2828,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             trekStages: newStages,
             maxStages: count,
         }));
+
+        // Force re-render of stage breakdown
+        setTimeout(() => {
+            const breakdown = getStageBreakdown();
+            console.log("🔄 Updated stage breakdown:", breakdown);
+        }, 100);
     };
 
     const clearStageField = (stageIndex, field) => {
@@ -2802,6 +2880,24 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         return formData.trekStages.filter(
             (stage) => stage.time && stage.destination && stage.transport
         );
+    };
+
+    // Debug function to log stage data
+    const debugStages = () => {
+        console.log("🔍 Current stages data:", {
+            totalStages: formData.trekStages.length,
+            boarding: formData.trekStages.filter(s => s.type === "boarding").length,
+            meeting: formData.trekStages.filter(s => s.type === "meeting").length,
+            return: formData.trekStages.filter(s => s.type === "return").length,
+            stages: formData.trekStages.map((stage, index) => ({
+                index,
+                type: stage.type,
+                destination: stage.destination,
+                time: stage.time,
+                transport: stage.transport,
+                city_id: stage.city_id,
+            }))
+        });
     };
 
     // Itinerary Days helper functions
@@ -2953,7 +3049,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         // Basic Info
         if (formData.title?.trim()) completedFields++;
         if (formData.destination_id) completedFields++;
-        if (formData.selectedCities?.length > 0) completedFields++;
+        if (formData.selectedCities?.length >= 3) completedFields++; // Changed from > 0 to >= 3
         if (formData.media?.length > 0) completedFields++;
 
         // Trek Classification
@@ -3038,7 +3134,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         const fields = [
             formData.title?.trim(),
             formData.destination_id,
-            formData.selectedCities?.length > 0,
+            formData.selectedCities?.length >= 3, // Changed from > 0 to >= 3
             formData.media?.length > 0,
         ];
         const completed = fields.filter(Boolean).length;
@@ -3059,7 +3155,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         const fields = [
             formData.trek_type,
             formData.difficulty,
-            formData.max_participants > 0,
+            formData.max_participants && formData.max_participants > 0 && !isNaN(formData.max_participants),
         ];
         const completed = fields.filter(Boolean).length;
         return {
@@ -3260,98 +3356,22 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     // Add this useEffect after formData and cities are loaded
     useEffect(() => {
-        // Only run if cities are loaded
-        if (!cities || cities.length === 0) return;
-        // Only run if selectedCities is an array
-        if (!Array.isArray(formData.selectedCities)) return;
+        // Only run if cities are loaded and selectedCities is an array
+        if (!cities || cities.length === 0 || !Array.isArray(formData.selectedCities)) return;
 
-        // Get existing boarding stages to preserve their data
-        const existingBoardingStages = formData.trekStages.filter(
-            (s) => s.type === "boarding"
-        );
-
-        // Generate boarding stages for each selected city, preserving existing data
-        const boardingStages = formData.selectedCities.map((cityId) => {
-            const city = cities.find(
-                (c) => c.id === parseInt(cityId) || c.id === cityId
-            );
-
-            // Try to find existing boarding stage for this city to preserve data
-            const existingStage = existingBoardingStages.find(
-                (stage) =>
-                    stage.city_id === (city ? city.id : cityId) ||
-                    stage.cityId === (city ? city.id : cityId)
-            );
-
-            return {
-                type: "boarding",
-                time: existingStage?.time || "",
-                ampm: existingStage?.ampm || "AM",
-                destination:
-                    existingStage?.destination || "",
-                transport: existingStage?.transport || "",
-                cityId: city ? city.id : cityId,
-                cityName: city ? city.cityName : "",
-                is_boarding_point: true,
-                city_id: city ? city.id : cityId,
-            };
-        });
-
-        // Preserve existing meeting and return stages
-        const existingMeetingStages = formData.trekStages
-            .filter((s) => s.type === "meeting")
-            .map((stage) => ({
-                ...stage,
-                is_boarding_point: false,
-                city_id: null,
-            }));
-        const existingReturnStage = formData.trekStages.find(
-            (s) => s.type === "return"
-        ) || {
-            type: "return",
-            time: "",
-            ampm: "PM",
-            destination: "Home Location",
-            transport: "",
-            is_boarding_point: false,
-            city_id: null,
-        };
-
-        // Calculate the new minimum stages count based on selected cities
-        const newMinStages = Math.max(3, boardingStages.length + 1);
-
-        setFormData((prev) => {
-            const newMaxStages = Math.max(prev.maxStages, newMinStages);
-            const wasUpdated = newMaxStages > prev.maxStages;
-
-            // Show notification if stages count was automatically increased and cities were just selected
-            if (
-                wasUpdated &&
-                boardingStages.length > 0 &&
-                formData.selectedCities.length > 0
-            ) {
-                // Only show notification if this is not the initial load (when trekStages already has boarding stages)
-                const existingBoardingCount = prev.trekStages.filter(
-                    (stage) => stage.type === "boarding"
-                ).length;
-                if (boardingStages.length > existingBoardingCount) {
-                    toast.success(
-                        `Stages count automatically updated to ${newMaxStages} to accommodate ${boardingStages.length} boarding point(s)`
-                    );
-                }
+        // Use the improved syncBoardingStages function
+        syncBoardingStages();
+        
+        // Show notification if stages were automatically updated
+        const boardingStages = formData.trekStages.filter(s => s.type === "boarding");
+        if (boardingStages.length > 0 && formData.selectedCities.length > 0) {
+            const newMinStages = Math.max(3, boardingStages.length + 1);
+            if (formData.maxStages < newMinStages) {
+                toast.success(
+                    `Stages count automatically updated to ${newMinStages} to accommodate ${boardingStages.length} boarding point(s)`
+                );
             }
-
-            return {
-                ...prev,
-                trekStages: [
-                    ...boardingStages,
-                    ...existingMeetingStages,
-                    existingReturnStage,
-                ],
-                // Automatically update maxStages if it's less than the new minimum
-                maxStages: newMaxStages,
-            };
-        });
+        }
         // eslint-disable-next-line
     }, [formData.selectedCities, cities]);
 
@@ -3825,8 +3845,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         <CardContent className="space-y-4">
                                             <div data-field="cities">
                                                 <Label className="text-sm font-semibold text-gray-700">
-                                                    Available Cities * (Max 5)
+                                                    Available Cities * (3 mandatory + 2 optional)
                                                 </Label>
+                                                <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
+                                                    <p className="text-xs text-blue-700 font-medium">
+                                                        📋 City Selection Rules:
+                                                    </p>
+                                                    <ul className="text-xs text-blue-600 mt-1 space-y-1">
+                                                        <li>• <strong>3 cities are mandatory</strong> (minimum requirement)</li>
+                                                        <li>• <strong>Up to 2 additional cities</strong> can be selected optionally</li>
+                                                        <li>• <strong>Maximum 5 cities total</strong> (3 mandatory + 2 optional)</li>
+                                                    </ul>
+                                                </div>
                                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
                                                     {cities.length > 0 ? (
                                                         cities.filter(city => city.isPopular).slice(0, 10).map((city) => (
@@ -3862,7 +3892,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                 5
                                                                             ) {
                                                                                 toast.error(
-                                                                                    "Maximum 5 cities can be selected"
+                                                                                    "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
                                                                                 );
                                                                                 return;
                                                                             }
@@ -3879,6 +3909,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                 })
                                                                             );
                                                                         } else {
+                                                                            // Check if we can remove cities (minimum 3 required)
+                                                                            if (formData.selectedCities.length <= 3) {
+                                                                                toast.error("Cannot remove city. Minimum 3 cities required.");
+                                                                                return;
+                                                                            }
                                                                             setFormData(
                                                                                 (
                                                                                     prev
@@ -3954,9 +3989,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                         <Checkbox
                                                                             id={`selected-city-${city.id}`}
                                                                             checked={true}
-                                                                            disabled={false}
+                                                                            disabled={formData.selectedCities.length <= 3}
                                                                             onCheckedChange={(checked) => {
                                                                                 if (!checked) {
+                                                                                    if (formData.selectedCities.length <= 3) {
+                                                                                        toast.error("Cannot remove city. Minimum 3 cities required.");
+                                                                                        return;
+                                                                                    }
                                                                                     setFormData((prev) => ({
                                                                                         ...prev,
                                                                                         selectedCities: prev.selectedCities.filter(
@@ -3999,8 +4038,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                                             <div
                                                 className={`mt-3 text-sm ${
-                                                    formData.selectedCities
-                                                        .length >= 5
+                                                    formData.selectedCities.length < 3
+                                                        ? "text-red-600 font-medium"
+                                                        : formData.selectedCities.length >= 5
                                                         ? "text-orange-600 font-medium"
                                                         : "text-gray-600"
                                                 }`}
@@ -4008,8 +4048,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 Selected:{" "}
                                                 {formData.selectedCities.length}
                                                 /5 cities
-                                                {formData.selectedCities
-                                                    .length >= 5 && (
+                                                {formData.selectedCities.length < 3 && (
+                                                    <span className="ml-2 text-xs">
+                                                        (Minimum 3 required)
+                                                    </span>
+                                                )}
+                                                {formData.selectedCities.length >= 3 && formData.selectedCities.length < 5 && (
+                                                    <span className="ml-2 text-xs">
+                                                        (3 mandatory + {formData.selectedCities.length - 3} optional)
+                                                    </span>
+                                                )}
+                                                {formData.selectedCities.length >= 5 && (
                                                     <span className="ml-2 text-xs">
                                                         (Maximum reached)
                                                     </span>
@@ -5367,11 +5416,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         <Input
                                             id="maxParticipants"
                                             type="number"
-                                            value={formData.max_participants}
+                                            value={formData.max_participants || ""}
                                             onChange={(e) =>
                                                 handleInputChange(
                                                     "max_participants",
-                                                    parseInt(e.target.value)
+                                                    e.target.value === "" ? null : parseInt(e.target.value)
                                                 )
                                             }
                                             placeholder="Enter maximum number of participants"
@@ -5536,14 +5585,23 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             >
                                                 Update Stages
                                             </Button>
+                                            <Button
+                                                type="button"
+                                                onClick={debugStages}
+                                                className="bg-gray-600 hover:bg-gray-700 text-xs"
+                                                size="sm"
+                                            >
+                                                Debug Stages
+                                            </Button>
                                         </div>
                                         {/* Stage Breakdown */}
                                         <div className="mt-3 text-xs text-gray-600">
                                             {(() => {
-                                                const breakdown =
-                                                    getStageBreakdown();
+                                                const breakdown = getStageBreakdown();
+                                                // Force re-render by using a key that changes when stages update
+                                                const breakdownKey = formData.trekStages.length + breakdown.total;
                                                 return (
-                                                    <div className="flex gap-4">
+                                                    <div key={breakdownKey} className="flex gap-4">
                                                         <span>
                                                             Boarding:{" "}
                                                             {breakdown.boarding}
@@ -5638,8 +5696,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                             (
                                                                                 s
                                                                             ) =>
-                                                                                s ===
-                                                                                stage
+                                                                                s.type === stage.type &&
+                                                                                s.city_id === stage.city_id &&
+                                                                                s.destination === stage.destination
                                                                         );
                                                                     return (
                                                                         <Card

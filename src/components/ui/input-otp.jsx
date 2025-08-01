@@ -24,7 +24,7 @@ const InputOTPSlot = React.forwardRef(
         <div
             className={cn(
                 "relative h-10 w-10 text-center text-base font-medium rounded-md border border-input bg-background text-foreground shadow-sm transition-all",
-                isActive && "z-10 ring-2 ring-ring ring-offset-background",
+                isActive && "z-10 border-ring border-2",
                 className
             )}
             {...props}
