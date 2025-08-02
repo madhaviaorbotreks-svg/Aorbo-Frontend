@@ -92,8 +92,7 @@ const initialFormData = {
     duration_nights: "",
     base_price: "",
     max_participants: "",
-    difficulty: "",
-    trek_type: "mountain",
+    
     category: "",
     short_description: "", // Added
     trekking_rules: "", // Added
@@ -1614,12 +1613,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         // Trek Classification validation
-        if (!formData.trek_type) {
-            errors.trek_type = ["Trek type is required"];
-        }
-        if (!formData.difficulty) {
-            errors.difficulty = ["Difficulty level is required"];
-        }
+
         if (!formData.max_participants || formData.max_participants <= 0) {
             errors.max_participants = [
                 "Maximum participants must be greater than 0",
@@ -2089,8 +2083,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 max_participants: parseInt(formData.max_participants),
 
                 // Trek details
-                difficulty: formData.difficulty,
-                trek_type: formData.trek_type,
+                
                 category: formData.category || "",
 
                 // New text fields
@@ -3053,8 +3046,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         if (formData.media?.length > 0) completedFields++;
 
         // Trek Classification
-        if (formData.trek_type) completedFields++;
-        if (formData.difficulty) completedFields++;
+
         if (formData.max_participants > 0) completedFields++;
 
         // Dates & Pricing
@@ -3153,20 +3145,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const getClassificationStatus = () => {
         const fields = [
-            formData.trek_type,
-            formData.difficulty,
             formData.max_participants && formData.max_participants > 0 && !isNaN(formData.max_participants),
         ];
         const completed = fields.filter(Boolean).length;
         return {
             completed,
-            total: 3,
-            percentage: Math.round((completed / 3) * 100),
+            total: 1,
+            percentage: Math.round((completed / 1) * 100),
             status:
-                completed === 3
+                completed === 1
                     ? "Completed"
-                    : completed > 1
-                    ? "In Progress"
                     : "Incomplete",
         };
     };
@@ -3175,18 +3163,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         const fields = [
             formData.duration_days > 0,
             formData.base_price > 0,
+            formData.max_participants && formData.max_participants > 0 && !isNaN(formData.max_participants),
             formData.selectedServiceDays?.length > 0,
             formData.cancellation_policy_id,
         ];
         const completed = fields.filter(Boolean).length;
         return {
             completed,
-            total: 4,
-            percentage: Math.round((completed / 4) * 100),
+            total: 5,
+            percentage: Math.round((completed / 5) * 100),
             status:
-                completed === 4
+                completed === 5
                     ? "Completed"
-                    : completed > 2
+                    : completed > 3
                     ? "In Progress"
                     : "Incomplete",
         };
@@ -4381,6 +4370,43 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     </p>
                                                 )}
                                             </div>
+                                            <div>
+                                                <Label htmlFor="maxParticipants">
+                                                    Total Group Size *
+                                                </Label>
+                                                <Input
+                                                    id="maxParticipants"
+                                                    type="number"
+                                                    value={formData.max_participants || ""}
+                                                    onChange={(e) =>
+                                                        handleInputChange(
+                                                            "max_participants",
+                                                            e.target.value === "" ? null : parseInt(e.target.value)
+                                                        )
+                                                    }
+                                                    placeholder="Enter maximum number of participants"
+                                                    min="1"
+                                                    data-field="max_participants"
+                                                    className={
+                                                        hasFieldErrors(
+                                                            "max_participants"
+                                                        )
+                                                            ? "border-red-500"
+                                                            : ""
+                                                    }
+                                                />
+                                                {hasFieldErrors(
+                                                    "max_participants"
+                                                ) && (
+                                                    <p className="text-red-500 text-xs mt-1">
+                                                        {
+                                                            getFieldErrors(
+                                                                "max_participants"
+                                                            )[0]
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
 
@@ -5274,174 +5300,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                         </AccordionItem>
                     </Card>
 
-                    {/* 3. Trek Classification */}
-                    <Card>
-                        <AccordionItem
-                            value="classification"
-                            className="border-0"
-                        >
-                            <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
-                                <div className="flex items-center justify-between w-full">
-                                    <div className="flex items-center space-x-3 text-left">
-                                        <Mountain className="w-5 h-5 text-green-600" />
-                                        <div>
-                                            <div className="font-semibold">
-                                                Trek Classification
-                                            </div>
-                                            <div className="text-sm font-normal text-gray-500">
-                                                Type, difficulty, duration and
-                                                group details
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <span
-                                        className={getStatusBadge(
-                                            getClassificationStatus().status
-                                        )}
-                                    >
-                                        {getClassificationStatus().status}
-                                    </span>
-                                </div>
-                            </AccordionTrigger>
-                            <AccordionContent className="px-6 pb-6 pt-2">
-                                <div className="space-y-6">
-                                    {/* Trek Type */}
-                                    <div>
-                                        <Label
-                                            htmlFor="trekType"
-                                            className="text-sm font-semibold text-gray-700"
-                                        >
-                                            Trek Type *
-                                        </Label>
-                                        <Select
-                                            value={formData.trek_type}
-                                            onValueChange={(value) =>
-                                                handleSelectChange(
-                                                    "trek_type",
-                                                    value
-                                                )
-                                            }
-                                        >
-                                            <SelectTrigger
-                                                className="mt-2 h-12 border-2 focus:border-green-500"
-                                                data-field="trek_type"
-                                            >
-                                                <SelectValue placeholder="Select trek type" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="mountain">
-                                                    🏔️ Mountain
-                                                </SelectItem>
-                                                <SelectItem value="forest">
-                                                    🌲 Forest
-                                                </SelectItem>
-                                                <SelectItem value="desert">
-                                                    🏜️ Desert
-                                                </SelectItem>
-                                                <SelectItem value="coastal">
-                                                    🏖️ Coastal
-                                                </SelectItem>
-                                                <SelectItem value="hill-station">
-                                                    ⛰️ Hill Station
-                                                </SelectItem>
-                                                <SelectItem value="adventure">
-                                                    🧗 Adventure
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        {hasFieldErrors("trek_type") && (
-                                            <p className="text-red-500 text-xs mt-1">
-                                                {getFieldErrors("trek_type")[0]}
-                                            </p>
-                                        )}
-                                    </div>
 
-                                    {/* Difficulty Level */}
-                                    <div>
-                                        <Label
-                                            htmlFor="difficulty"
-                                            className="text-sm font-semibold text-gray-700"
-                                        >
-                                            Difficulty Level *
-                                        </Label>
-                                        <Select
-                                            value={formData.difficulty}
-                                            onValueChange={(value) =>
-                                                handleSelectChange(
-                                                    "difficulty",
-                                                    value
-                                                )
-                                            }
-                                        >
-                                            <SelectTrigger
-                                                className="mt-2 h-12 border-2 focus:border-green-500"
-                                                data-field="difficulty"
-                                            >
-                                                <SelectValue placeholder="Select difficulty level" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="easy">
-                                                    🟢 Easy
-                                                </SelectItem>
-                                                <SelectItem value="moderate">
-                                                    🟡 Moderate
-                                                </SelectItem>
-                                                <SelectItem value="difficult">
-                                                    🟠 Difficult
-                                                </SelectItem>
-                                                <SelectItem value="extreme">
-                                                    🔴 Extreme
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                        {hasFieldErrors("difficulty") && (
-                                            <p className="text-red-500 text-xs mt-1">
-                                                {
-                                                    getFieldErrors(
-                                                        "difficulty"
-                                                    )[0]
-                                                }
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    {/* Total Group Size */}
-                                    <div>
-                                        <Label
-                                            htmlFor="maxParticipants"
-                                            className="text-sm font-semibold text-gray-700"
-                                        >
-                                            Total Group Size *
-                                        </Label>
-                                        <Input
-                                            id="maxParticipants"
-                                            type="number"
-                                            value={formData.max_participants || ""}
-                                            onChange={(e) =>
-                                                handleInputChange(
-                                                    "max_participants",
-                                                    e.target.value === "" ? null : parseInt(e.target.value)
-                                                )
-                                            }
-                                            placeholder="Enter maximum number of participants"
-                                            min="1"
-                                            className="mt-2 h-12 border-2 focus:border-green-500"
-                                            data-field="max_participants"
-                                        />
-                                        {hasFieldErrors("max_participants") && (
-                                            <p className="text-red-500 text-xs mt-1">
-                                                {
-                                                    getFieldErrors(
-                                                        "max_participants"
-                                                    )[0]
-                                                }
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                            </AccordionContent>
-                        </AccordionItem>
-                    </Card>
 
                     {/* 4. Trek Stages & Route */}
                     <Card>

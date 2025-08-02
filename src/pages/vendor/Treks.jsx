@@ -209,7 +209,7 @@ const Treks = () => {
     // Advanced filter states
     const [selectedSourceCities, setSelectedSourceCities] = useState([]);
     const [selectedDestinations, setSelectedDestinations] = useState([]);
-    const [selectedTrekTypes, setSelectedTrekTypes] = useState([]);
+
     const [activeTab, setActiveTab] = useState("upcoming"); // upcoming, present, past
 
     // Load treks from API
@@ -304,11 +304,7 @@ const Treks = () => {
             ),
         ];
 
-        const trekTypes = [
-            ...new Set(
-                trekListings.map((trek) => trek.trek_type).filter(Boolean)
-            ),
-        ];
+
         return {
             sourceCities: sourceCities.map((city) => ({
                 value: city,
@@ -318,7 +314,6 @@ const Treks = () => {
                 value: dest,
                 label: dest,
             })),
-            trekTypes: trekTypes.map((type) => ({ value: type, label: type })),
         };
     };
 
@@ -332,7 +327,6 @@ const Treks = () => {
             statusFilter,
             selectedSourceCities,
             selectedDestinations,
-            selectedTrekTypes,
             activeTab
         };
         const today = new Date();
@@ -419,10 +413,7 @@ const Treks = () => {
             (trek.destinationData?.name &&
                 selectedDestinations.includes(trek.destinationData.name));
 
-        // Trek types filtering
-        const matchesTrekTypes =
-            selectedTrekTypes.length === 0 ||
-            (trek.trek_type && selectedTrekTypes.includes(trek.trek_type));
+
 
 
 
@@ -431,8 +422,7 @@ const Treks = () => {
             matchesSearch &&
             matchesStatus &&
             matchesSourceCities &&
-            matchesDestinations &&
-            matchesTrekTypes
+            matchesDestinations
         );
         
         // Debug logging for filter results
@@ -443,8 +433,7 @@ const Treks = () => {
                 matchesSearch,
                 matchesStatus,
                 matchesSourceCities,
-                matchesDestinations,
-                matchesTrekTypes
+                matchesDestinations
             });
         }
         
@@ -459,8 +448,7 @@ const Treks = () => {
             "Destination",
             "Cities",
             "Duration",
-            "Difficulty",
-            "Trek Type",
+
             "Base Price",
             "Status",
             "Total Capacity",
@@ -487,8 +475,7 @@ const Treks = () => {
                 trek.cityDetails?.map((city) => city.cityName).join(", ") ||
                     "",
                 trek.duration,
-                trek.difficulty,
-                trek.trek_type,
+
                 trek.base_price,
                 trek.status,
                 trek.totalCapacity,
@@ -602,10 +589,8 @@ const Treks = () => {
     console.log("🔍 Filter Options:", {
         sourceCities: uniqueOptions.sourceCities.length,
         destinations: uniqueOptions.destinations.length,
-        trekTypes: uniqueOptions.trekTypes.length,
         selectedSourceCities,
         selectedDestinations,
-        selectedTrekTypes,
         statusFilter,
         searchTerm,
         activeTab
@@ -646,7 +631,7 @@ const Treks = () => {
                 </CardHeader>
                 <CardContent className="space-y-6">
                     {/* First row of filters */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="space-y-2">
                             <Label
                                 htmlFor="search"
@@ -697,21 +682,7 @@ const Treks = () => {
                                 placeholder="Select destinations..."
                             />
                         </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="trek-types"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Trek Types
-                            </Label>
-                            <MultiSelect
-                                id="trek-types"
-                                options={uniqueOptions.trekTypes}
-                                selected={selectedTrekTypes}
-                                onSelect={setSelectedTrekTypes}
-                                placeholder="Select trek types..."
-                            />
-                        </div>
+
                         <div className="space-y-2">
                             <Label
                                 htmlFor="slot-status"
@@ -829,9 +800,8 @@ const Treks = () => {
                         treks
                     </div>
                     <div className="flex items-center gap-2">
-                        {(selectedSourceCities.length > 0 ||
+                        {                        (selectedSourceCities.length > 0 ||
                             selectedDestinations.length > 0 ||
-                            selectedTrekTypes.length > 0 ||
                             statusFilter !== "all") && (
                             <Button
                                 variant="outline"
@@ -839,7 +809,6 @@ const Treks = () => {
                                 onClick={() => {
                                     setSelectedSourceCities([]);
                                     setSelectedDestinations([]);
-                                    setSelectedTrekTypes([]);
                                     setStatusFilter("all");
                                     setSearchTerm("");
                                 }}
@@ -1219,24 +1188,7 @@ const Treks = () => {
                                                     {selectedTrek.duration}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Difficulty:
-                                                </span>
-                                                <Badge
-                                                    variant={
-                                                        selectedTrek.difficulty ===
-                                                        "easy"
-                                                            ? "default"
-                                                            : selectedTrek.difficulty ===
-                                                              "moderate"
-                                                            ? "secondary"
-                                                            : "destructive"
-                                                    }
-                                                >
-                                                    {selectedTrek.difficulty}
-                                                </Badge>
-                                            </div>
+
                                             <div className="flex justify-between items-center py-2 border-b border-gray-100">
                                                 <span className="font-medium text-gray-600">
                                                     Price:
@@ -1245,14 +1197,7 @@ const Treks = () => {
                                                     ₹{selectedTrek.base_price}
                                                 </span>
                                             </div>
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Trek Type:
-                                                </span>
-                                                <span>
-                                                    {selectedTrek.trek_type}
-                                                </span>
-                                            </div>
+
                                         </div>
                                     </div>
                                 </div>
@@ -1829,8 +1774,7 @@ const TrekTable = ({
                                                     {trek.title}
                                                 </div>
                                                 <div className="text-xs text-muted-foreground mt-1">
-                                                    {trek.duration} •{" "}
-                                                    {trek.difficulty}
+                                                    {trek.duration}
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-2">
