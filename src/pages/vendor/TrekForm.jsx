@@ -704,7 +704,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const handleCitySelect = (city) => {
         if (formData.selectedCities.length >= 5) {
             toast.error(
-                "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+                "Maximum 5 cities can be selected (1 mandatory + 4 optional)"
             );
             return;
         }
@@ -723,7 +723,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const handleAddNewCity = async () => {
         if (formData.selectedCities.length >= 5) {
             toast.error(
-                "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+                "Maximum 5 cities can be selected (1 mandatory + 4 optional)"
             );
             return;
         }
@@ -1434,13 +1434,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const validateDescription = (description) => {
         const sanitized = sanitizeText(description);
-        if (!sanitized)
-            return { isValid: false, error: "Description is required" };
-        if (sanitized.length < 20)
-            return {
-                isValid: false,
-                error: "Description must be at least 20 characters",
-            };
+        if (!sanitized) return { isValid: true, value: "" }; // Optional field, return empty string if not provided
         if (sanitized.length > 2000)
             return {
                 isValid: false,
@@ -2148,12 +2142,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             }
         }
 
-        // Remove description validation since we're not using it
-        // Only validate short_description
+        // Description is now optional
+        // Only validate short_description if provided
 
-        if (!formData.short_description?.trim()) {
-            errors.short_description = ["Short description is required"];
-        } else {
+        // Short description is now optional
+        if (formData.short_description?.trim()) {
             const sanitizedShortDesc = sanitizeText(formData.short_description);
             if (sanitizedShortDesc && sanitizedShortDesc.length > 200) {
                 errors.short_description = [
@@ -2173,15 +2166,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         if (!formData.selectedCities || formData.selectedCities.length === 0) {
             errors.selectedCities = [
-                "At least 3 cities must be selected (mandatory)",
+                "At least 1 city must be selected (mandatory)",
             ];
-        } else if (formData.selectedCities.length < 3) {
+        } else if (formData.selectedCities.length < 1) {
             errors.selectedCities = [
-                `At least 3 cities must be selected (mandatory). Currently selected: ${formData.selectedCities.length}/3`,
+                `At least 1 city must be selected (mandatory). Currently selected: ${formData.selectedCities.length}/1`,
             ];
         } else if (formData.selectedCities.length > 5) {
             errors.selectedCities = [
-                "Maximum 5 cities can be selected (3 mandatory + 2 optional)",
+                "Maximum 5 cities can be selected (1 mandatory + 4 optional)",
             ];
         }
         if (!formData.media || formData.media.length === 0) {
@@ -2360,8 +2353,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         if (errors.captain_id) delete errors.captain_id;
         if (errors.badge_id) delete errors.badge_id;
 
-        // Short description is now the main description field
-        // Only clear if it's properly filled (≥20 characters)
+        // Short description is now optional
+        // Only clear if it's properly filled (≥20 characters) or if it's empty (optional)
         if (
             errors.short_description &&
             formData.short_description &&
@@ -2392,7 +2385,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         // Also ensure short_description is properly handled
-        // Only validate if it's truly empty, not just falsy
+        // Since it's optional, only validate if provided and properly filled
         if (
             errors.short_description &&
             formData.short_description &&
@@ -3705,7 +3698,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         const fields = [
             formData.title?.trim(),
             formData.destination_id,
-            formData.selectedCities?.length >= 3, // Changed from > 0 to >= 3
+            formData.selectedCities?.length >= 1, // Changed from >= 3 to >= 1
         ];
         const completed = fields.filter(Boolean).length;
 
@@ -4222,7 +4215,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                                     <div>
                                         <Label htmlFor="shortDescription">
-                                            Description *
+                                            Description
                                         </Label>
                                         <Textarea
                                             id="shortDescription"
@@ -4234,7 +4227,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     e.target.value
                                                 )
                                             }
-                                            placeholder="Provide a description of your trek (minimum 20 characters)"
+                                            placeholder="Provide a description of your trek (optional)"
                                             rows={3}
                                             data-field="shortDescription"
                                             className={
@@ -4464,8 +4457,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         <CardContent className="space-y-4">
                                             <div data-field="cities">
                                                 <Label className="text-sm font-semibold text-gray-700">
-                                                    Available Cities * (3
-                                                    mandatory + 2 optional)
+                                                    Available Cities * (1
+                                                    mandatory + 4 optional)
                                                 </Label>
                                                 <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
                                                     <p className="text-xs text-blue-700 font-medium">
@@ -4475,7 +4468,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         <li>
                                                             •{" "}
                                                             <strong>
-                                                                3 cities are
+                                                                1 city is
                                                                 mandatory
                                                             </strong>{" "}
                                                             (minimum
@@ -4484,7 +4477,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         <li>
                                                             •{" "}
                                                             <strong>
-                                                                Up to 2
+                                                                Up to 4
                                                                 additional
                                                                 cities
                                                             </strong>{" "}
@@ -4497,7 +4490,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 Maximum 5 cities
                                                                 total
                                                             </strong>{" "}
-                                                            (3 mandatory + 2
+                                                            (1 mandatory + 4
                                                             optional)
                                                         </li>
                                                     </ul>
@@ -4545,7 +4538,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                     5
                                                                                 ) {
                                                                                     toast.error(
-                                                                                        "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+                                                                                        "Maximum 5 cities can be selected (1 mandatory + 4 optional)"
                                                                                     );
                                                                                     return;
                                                                                 }
@@ -4562,15 +4555,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                     })
                                                                                 );
                                                                             } else {
-                                                                                // Check if we can remove cities (minimum 3 required)
+                                                                                // Check if we can remove cities (minimum 1 required)
                                                                                 if (
                                                                                     formData
                                                                                         .selectedCities
                                                                                         .length <=
-                                                                                    3
+                                                                                    1
                                                                                 ) {
                                                                                     toast.error(
-                                                                                        "Cannot remove city. Minimum 3 cities required."
+                                                                                        "Cannot remove city. Minimum 1 city required."
                                                                                     );
                                                                                     return;
                                                                                 }
@@ -4679,10 +4672,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                             formData
                                                                                                 .selectedCities
                                                                                                 .length <=
-                                                                                            3
+                                                                                            1
                                                                                         ) {
                                                                                             toast.error(
-                                                                                                "Cannot remove city. Minimum 3 cities required."
+                                                                                                "Cannot remove city. Minimum 1 city required."
                                                                                             );
                                                                                             return;
                                                                                         }
@@ -4750,7 +4743,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             <div
                                                 className={`mt-3 text-sm ${
                                                     formData.selectedCities
-                                                        .length < 3
+                                                        .length < 1
                                                         ? "text-red-600 font-medium"
                                                         : formData
                                                               .selectedCities
@@ -4763,21 +4756,21 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 {formData.selectedCities.length}
                                                 /5 cities
                                                 {formData.selectedCities
-                                                    .length < 3 && (
+                                                    .length < 1 && (
                                                     <span className="ml-2 text-xs">
-                                                        (Minimum 3 required)
+                                                        (Minimum 1 required)
                                                     </span>
                                                 )}
                                                 {formData.selectedCities
-                                                    .length >= 3 &&
+                                                    .length >= 1 &&
                                                     formData.selectedCities
                                                         .length < 5 && (
                                                         <span className="ml-2 text-xs">
-                                                            (3 mandatory +{" "}
+                                                            (1 mandatory +{" "}
                                                             {formData
                                                                 .selectedCities
                                                                 .length -
-                                                                3}{" "}
+                                                                1}{" "}
                                                             optional)
                                                         </span>
                                                     )}
