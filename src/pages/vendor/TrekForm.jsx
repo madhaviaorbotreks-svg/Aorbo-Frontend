@@ -59,6 +59,7 @@ import {
     ChevronDown,
     ChevronUp,
     User,
+    Star,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 import ActivitySelector from "@/components/trek/ActivitySelector";
@@ -859,6 +860,64 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     await new Promise((resolve) => setTimeout(resolve, 100));
                 }
 
+                // Refresh boarding points for the specific city
+                try {
+                    setLoadingBoardingPoints((prev) => ({
+                        ...prev,
+                        [selectedCityForPickup.id]: true,
+                    }));
+                    const updatedBoardingPointsResponse =
+                        await apiVendor.getBoardingPointsByCity(
+                            selectedCityForPickup.id
+                        );
+                    if (updatedBoardingPointsResponse.success) {
+                        setBoardingPointsByCity((prev) => ({
+                            ...prev,
+                            [selectedCityForPickup.id]:
+                                updatedBoardingPointsResponse.data || [],
+                        }));
+                        // Remove from requested cities so it can be fetched again if needed
+                        requestedCities.current.delete(
+                            selectedCityForPickup.id
+                        );
+                    }
+                } catch (error) {
+                    console.error("Error refreshing boarding points:", error);
+                } finally {
+                    setLoadingBoardingPoints((prev) => ({
+                        ...prev,
+                        [selectedCityForPickup.id]: false,
+                    }));
+                }
+
+                // Also refresh boarding points for all cities currently used in trek stages
+                const citiesInStages = formData.trekStages
+                    .filter((stage) => stage.city_id)
+                    .map((stage) => stage.city_id);
+
+                const uniqueCities = [...new Set(citiesInStages)];
+                for (const cityId of uniqueCities) {
+                    if (cityId !== selectedCityForPickup.id) {
+                        try {
+                            const cityBoardingPointsResponse =
+                                await apiVendor.getBoardingPointsByCity(cityId);
+                            if (cityBoardingPointsResponse.success) {
+                                setBoardingPointsByCity((prev) => ({
+                                    ...prev,
+                                    [cityId]:
+                                        cityBoardingPointsResponse.data || [],
+                                }));
+                                requestedCities.current.delete(cityId);
+                            }
+                        } catch (error) {
+                            console.error(
+                                `Error refreshing boarding points for city ${cityId}:`,
+                                error
+                            );
+                        }
+                    }
+                }
+
                 setShowPickupPointModal(false);
                 setSelectedCityForPickup(null);
                 setNewPickupPoint("");
@@ -868,7 +927,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 toast.success(
                     `Pickup point "${newPickupPoint.trim()}" added to ${
                         selectedCityForPickup.cityName
-                    } and will appear in boarding points`
+                    } and boarding points have been refreshed`
                 );
             } else {
                 toast.error(
@@ -1183,6 +1242,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 const mergedData = {
                     ...initialFormData,
                     ...trekData,
+                    // Ensure description is properly mapped
+                    description: trekData.description || "",
+                    short_description: trekData.description || "", // Map description to short_description for form compatibility
                 };
 
                 // Map trek stages data
@@ -1269,15 +1331,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                         import.meta.env.VITE_API_BASE_URL ||
                         "http://localhost:5050";
 
-                    // Filter out cover images from media array
-                    const nonCoverImages = trekData.images.filter(
-                        (image) => !image.is_cover
-                    );
-
-                    mergedData.media = nonCoverImages.map((image) => ({
+                    // Include all images in media array and mark cover image
+                    mergedData.media = trekData.images.map((image) => ({
                         url: image.url,
                         caption: image.caption || "",
-                        isCover: false, // Always false for media array
+                        isCover: image.is_cover || false, // Mark cover image
                         // For existing images, create a preview URL and file-like structure
                         preview: `${API_BASE_URL}/${image.url}`,
                         file: {
@@ -1286,14 +1344,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             size: 0, // Unknown size for existing images
                         },
                     }));
-
-                    // Set cover image if one exists
-                    const coverImage = trekData.images.find(
-                        (img) => img.is_cover
-                    );
-                    if (coverImage) {
-                        mergedData.coverImage = `${API_BASE_URL}/${coverImage.url}`;
-                    }
                 }
 
                 setFormData(mergedData);
@@ -1811,7 +1861,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
             // Create preview URL
             const preview = URL.createObjectURL(file);
-            validFiles.push({ file, preview });
+            validFiles.push({ file, preview, isCover: false });
         });
 
         // Show errors for invalid files
@@ -1844,6 +1894,26 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             };
         });
         toast.success("Image removed successfully!");
+    };
+
+    const handleSetCoverImage = (index) => {
+        setFormData((prev) => {
+            const newMedia = [...prev.media];
+
+            // Remove cover flag from all images
+            newMedia.forEach((image, i) => {
+                image.isCover = i === index;
+            });
+
+            return {
+                ...prev,
+                media: newMedia,
+            };
+        });
+
+        const imageName =
+            formData.media[index]?.file?.name || `Image ${index + 1}`;
+        toast.success(`${imageName} set as cover image!`);
     };
 
     const handleTrekImagesDrop = (files) => {
@@ -1885,7 +1955,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
             // Create preview URL
             const preview = URL.createObjectURL(file);
-            validFiles.push({ file, preview });
+            validFiles.push({ file, preview, isCover: false });
         });
 
         // Show errors for invalid files
@@ -6251,10 +6321,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                 </div>
                                                                                 {/* Boarding Points */}
                                                                                 <div>
-                                                                                    <Label className="text-sm font-medium">
-                                                                                        Boarding
-                                                                                        Points
-                                                                                    </Label>
+                                                                                    <div>
+                                                                                        <Label className="text-sm font-medium">
+                                                                                            Boarding
+                                                                                            Points
+                                                                                        </Label>
+                                                                                    </div>
                                                                                     <div className="mt-1">
                                                                                         {(() => {
                                                                                             // Find the city for this stage
@@ -7816,10 +7888,22 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     <Alert className="border-amber-200 bg-amber-50">
                                         <AlertCircle className="h-4 w-4" />
                                         <AlertDescription>
-                                            <strong>Image Limit:</strong>{" "}
-                                            Maximum 5 images allowed. Upload
-                                            high-quality photos that showcase
-                                            your trek.
+                                            <div>
+                                                <div>
+                                                    <strong>
+                                                        Image Limit:
+                                                    </strong>{" "}
+                                                    Maximum 5 images allowed.
+                                                    Upload high-quality photos
+                                                    that showcase your trek.
+                                                </div>
+                                                <div>
+                                                    <strong>Tip:</strong> Click
+                                                    the star icon on any image
+                                                    to set it as the cover
+                                                    image.
+                                                </div>
+                                            </div>
                                         </AlertDescription>
                                     </Alert>
 
@@ -7924,6 +8008,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         Selected Images (
                                                         {formData.media.length}
                                                         /5)
+                                                        {formData.media.some(
+                                                            (img) => img.isCover
+                                                        ) && (
+                                                            <span className="ml-2 text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                                                                ✓ Cover set
+                                                            </span>
+                                                        )}
                                                     </h4>
                                                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                                                         {formData.media.map(
@@ -7932,7 +8023,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                     key={index}
                                                                     className="relative group"
                                                                 >
-                                                                    <div className="aspect-square rounded-lg overflow-hidden border-2 border-gray-200">
+                                                                    <div
+                                                                        className={`aspect-square rounded-lg overflow-hidden border-2 ${
+                                                                            image.isCover
+                                                                                ? "border-green-500 bg-green-50"
+                                                                                : "border-gray-200"
+                                                                        }`}
+                                                                    >
                                                                         <img
                                                                             src={
                                                                                 image.preview
@@ -7943,6 +8040,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                             }`}
                                                                             className="w-full h-full object-cover"
                                                                         />
+                                                                        {image.isCover && (
+                                                                            <div className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded-full font-medium">
+                                                                                Cover
+                                                                            </div>
+                                                                        )}
                                                                     </div>
                                                                     <button
                                                                         type="button"
@@ -7954,6 +8056,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                         className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors opacity-0 group-hover:opacity-100"
                                                                     >
                                                                         <X className="h-3 w-3" />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            handleSetCoverImage(
+                                                                                index
+                                                                            )
+                                                                        }
+                                                                        className={`absolute -top-2 -left-2 rounded-full p-1 transition-colors opacity-0 group-hover:opacity-100 ${
+                                                                            image.isCover
+                                                                                ? "bg-green-500 text-white hover:bg-green-600"
+                                                                                : "bg-blue-500 text-white hover:bg-blue-600"
+                                                                        }`}
+                                                                        title={
+                                                                            image.isCover
+                                                                                ? "Cover Image"
+                                                                                : "Set as Cover"
+                                                                        }
+                                                                    >
+                                                                        {image.isCover ? (
+                                                                            <CheckCircle className="h-3 w-3" />
+                                                                        ) : (
+                                                                            <Star className="h-3 w-3" />
+                                                                        )}
                                                                     </button>
                                                                     <div className="mt-1 text-xs text-gray-500 truncate">
                                                                         {
@@ -8813,16 +8939,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 </div>
                                                 <div>
                                                     <p>
-                                                        <strong>Type:</strong>{" "}
-                                                        {formData.trek_type ||
-                                                            "Not set"}
-                                                    </p>
-                                                    <p>
                                                         <strong>
-                                                            Difficulty:
+                                                            Description:
                                                         </strong>{" "}
-                                                        {formData.difficulty ||
-                                                            "Not set"}
+                                                        {formData.short_description
+                                                            ? formData
+                                                                  .short_description
+                                                                  .length > 50
+                                                                ? `${formData.short_description.substring(
+                                                                      0,
+                                                                      50
+                                                                  )}...`
+                                                                : formData.short_description
+                                                            : "Not set"}
                                                     </p>
                                                     <p>
                                                         <strong>
@@ -8836,6 +8965,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         {formData.trekStages
                                                             ?.length || 0}{" "}
                                                         stages
+                                                    </p>
+                                                    <p>
+                                                        <strong>Cities:</strong>{" "}
+                                                        {formData.selectedCities
+                                                            ?.length || 0}{" "}
+                                                        cities
                                                     </p>
                                                 </div>
                                             </div>
