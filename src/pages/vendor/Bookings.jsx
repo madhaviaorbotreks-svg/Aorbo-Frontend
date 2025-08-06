@@ -164,18 +164,23 @@ const Bookings = () => {
     const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
     const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-    const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
+    const [isCancellationDialogOpen, setIsCancellationDialogOpen] =
+        useState(false);
 
     // Form states
     const [statusUpdate, setStatusUpdate] = useState({ status: "", notes: "" });
-    const [paymentUpdate, setPaymentUpdate] = useState({ method: "", amount: "", notes: "" });
+    const [paymentUpdate, setPaymentUpdate] = useState({
+        method: "",
+        amount: "",
+        notes: "",
+    });
     const [cancellationReason, setCancellationReason] = useState("");
 
     // Fetch bookings data
     const fetchBookings = async () => {
         try {
             setIsLoading(true);
-            
+
             const params = {
                 page: currentPage,
                 limit: pageSize,
@@ -190,9 +195,9 @@ const Bookings = () => {
             const response = await apiVendor.getBookings(params);
 
             if (response.success) {
-                setBookings(response.data.bookings);
-                setTotalPages(response.data.pagination.total_pages);
-                setTotalBookings(response.data.pagination.total);
+                setBookings(response.bookings);
+                setTotalPages(response.totalPages);
+                setTotalBookings(response.totalCount);
             } else {
                 throw new Error(response.message || "Failed to fetch bookings");
             }
@@ -208,13 +213,15 @@ const Bookings = () => {
     const fetchAnalytics = async () => {
         try {
             setAnalyticsLoading(true);
-            
+
             const response = await apiVendor.getBookingAnalytics();
-            
+
             if (response.success) {
                 setAnalytics(response.data);
             } else {
-                throw new Error(response.message || "Failed to fetch analytics");
+                throw new Error(
+                    response.message || "Failed to fetch analytics"
+                );
             }
         } catch (error) {
             console.error("Analytics fetch error:", error);
@@ -228,9 +235,9 @@ const Bookings = () => {
     const fetchTreks = async () => {
         try {
             setTreksLoading(true);
-            
+
             const response = await apiVendor.getTreks();
-            
+
             if (response.success) {
                 setTreks(response.data.treks || []);
             } else {
@@ -247,13 +254,15 @@ const Bookings = () => {
     const fetchCustomers = async () => {
         try {
             setCustomersLoading(true);
-            
+
             const response = await apiVendor.getCustomers();
-            
+
             if (response.success) {
                 setCustomers(response.data.customers || []);
             } else {
-                throw new Error(response.message || "Failed to fetch customers");
+                throw new Error(
+                    response.message || "Failed to fetch customers"
+                );
             }
         } catch (error) {
             console.error("Customers fetch error:", error);
@@ -267,18 +276,23 @@ const Bookings = () => {
         try {
             if (!selectedBooking || !statusUpdate.status) {
                 toast.error("Please select a status");
-            return;
-        }
+                return;
+            }
 
-            const response = await apiVendor.updateBookingStatus(selectedBooking.id, statusUpdate.status);
-            
+            const response = await apiVendor.updateBookingStatus(
+                selectedBooking.id,
+                statusUpdate.status
+            );
+
             if (response.success) {
                 toast.success("Booking status updated successfully");
                 setIsStatusDialogOpen(false);
                 setStatusUpdate({ status: "", notes: "" });
                 fetchBookings(); // Refresh data
             } else {
-                throw new Error(response.message || "Failed to update booking status");
+                throw new Error(
+                    response.message || "Failed to update booking status"
+                );
             }
         } catch (error) {
             console.error("Status update error:", error);
@@ -289,24 +303,33 @@ const Bookings = () => {
     // Process payment
     const processPayment = async () => {
         try {
-            if (!selectedBooking || !paymentUpdate.method || !paymentUpdate.amount) {
-            toast.error("Please fill all required fields");
-            return;
-        }
+            if (
+                !selectedBooking ||
+                !paymentUpdate.method ||
+                !paymentUpdate.amount
+            ) {
+                toast.error("Please fill all required fields");
+                return;
+            }
 
-            const response = await apiVendor.post(`/bookings/${selectedBooking.id}/payment`, {
-                method: paymentUpdate.method,
-                amount: parseFloat(paymentUpdate.amount),
-                notes: paymentUpdate.notes,
-            });
-            
+            const response = await apiVendor.post(
+                `/bookings/${selectedBooking.id}/payment`,
+                {
+                    method: paymentUpdate.method,
+                    amount: parseFloat(paymentUpdate.amount),
+                    notes: paymentUpdate.notes,
+                }
+            );
+
             if (response.success) {
                 toast.success("Payment processed successfully");
                 setIsPaymentDialogOpen(false);
                 setPaymentUpdate({ method: "", amount: "", notes: "" });
                 fetchBookings(); // Refresh data
             } else {
-                throw new Error(response.message || "Failed to process payment");
+                throw new Error(
+                    response.message || "Failed to process payment"
+                );
             }
         } catch (error) {
             console.error("Payment processing error:", error);
@@ -322,19 +345,22 @@ const Bookings = () => {
                 return;
             }
 
-            const response = await apiVendor.post(`/bookings/${selectedBooking.id}/cancel`, {
-                reason: cancellationReason,
-            });
-            
+            const response = await apiVendor.post(
+                `/bookings/${selectedBooking.id}/cancel`,
+                {
+                    reason: cancellationReason,
+                }
+            );
+
             if (response.success) {
                 toast.success("Booking cancelled successfully");
                 setIsCancellationDialogOpen(false);
                 setCancellationReason("");
                 fetchBookings(); // Refresh data
-                        } else {
+            } else {
                 throw new Error(response.message || "Failed to cancel booking");
-                        }
-                    } catch (error) {
+            }
+        } catch (error) {
             console.error("Booking cancellation error:", error);
             toast.error("Failed to cancel booking");
         }
@@ -383,15 +409,23 @@ const Bookings = () => {
         return format(new Date(dateString), "dd MMM yyyy HH:mm");
     };
 
-        return (
+    return (
         <div className="space-y-6">
             <DashboardHeader
                 title="Bookings"
                 description="Manage and track all your trek bookings"
                 actions={
                     <div className="flex space-x-2">
-                        <Button variant="outline" onClick={fetchBookings} disabled={isLoading}>
-                            <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                        <Button
+                            variant="outline"
+                            onClick={fetchBookings}
+                            disabled={isLoading}
+                        >
+                            <RefreshCw
+                                className={`mr-2 h-4 w-4 ${
+                                    isLoading ? "animate-spin" : ""
+                                }`}
+                            />
                             Refresh
                         </Button>
                         <Button>
@@ -421,14 +455,18 @@ const Bookings = () => {
                     />
                     <StatCard
                         title="Total Revenue"
-                        value={formatCurrency(analytics.summary?.total_revenue || 0)}
+                        value={formatCurrency(
+                            analytics.summary?.total_revenue || 0
+                        )}
                         icon={DollarSign}
                         trend={analytics.summary?.revenue_growth || 0}
                         trendLabel="vs last month"
                     />
                     <StatCard
                         title="Average Booking Value"
-                        value={formatCurrency(analytics.summary?.average_booking_value || 0)}
+                        value={formatCurrency(
+                            analytics.summary?.average_booking_value || 0
+                        )}
                         icon={BarChart3}
                         trend={analytics.summary?.value_growth || 0}
                         trendLabel="vs last month"
@@ -457,29 +495,50 @@ const Bookings = () => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="status">Status</Label>
-                            <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <Select
+                                value={statusFilter}
+                                onValueChange={setStatusFilter}
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="All statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Statuses</SelectItem>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="confirmed">Confirmed</SelectItem>
-                                    <SelectItem value="completed">Completed</SelectItem>
-                                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                                    <SelectItem value="all">
+                                        All Statuses
+                                    </SelectItem>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                    <SelectItem value="confirmed">
+                                        Confirmed
+                                    </SelectItem>
+                                    <SelectItem value="completed">
+                                        Completed
+                                    </SelectItem>
+                                    <SelectItem value="cancelled">
+                                        Cancelled
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
-                    </div>
+                        </div>
                         <div className="space-y-2">
                             <Label htmlFor="trek">Trek</Label>
-                            <Select value={trekFilter} onValueChange={setTrekFilter}>
+                            <Select
+                                value={trekFilter}
+                                onValueChange={setTrekFilter}
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="All treks" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Treks</SelectItem>
+                                    <SelectItem value="all">
+                                        All Treks
+                                    </SelectItem>
                                     {treks.map((trek) => (
-                                        <SelectItem key={trek.id} value={trek.id.toString()}>
+                                        <SelectItem
+                                            key={trek.id}
+                                            value={trek.id.toString()}
+                                        >
                                             {trek.title}
                                         </SelectItem>
                                     ))}
@@ -488,14 +547,22 @@ const Bookings = () => {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="customer">Customer</Label>
-                            <Select value={customerFilter} onValueChange={setCustomerFilter}>
+                            <Select
+                                value={customerFilter}
+                                onValueChange={setCustomerFilter}
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="All customers" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Customers</SelectItem>
+                                    <SelectItem value="all">
+                                        All Customers
+                                    </SelectItem>
                                     {customers.map((customer) => (
-                                        <SelectItem key={customer.id} value={customer.id.toString()}>
+                                        <SelectItem
+                                            key={customer.id}
+                                            value={customer.id.toString()}
+                                        >
                                             {customer.name}
                                         </SelectItem>
                                     ))}
@@ -528,7 +595,9 @@ const Bookings = () => {
                                         <TableHead>Amount</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Payment</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
+                                        <TableHead className="text-right">
+                                            Actions
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -540,17 +609,30 @@ const Bookings = () => {
                                             <TableCell>
                                                 <div className="flex items-center space-x-2">
                                                     <Avatar className="h-8 w-8">
-                                                        <AvatarImage src={booking.customer?.avatar} />
+                                                        <AvatarImage
+                                                            src={
+                                                                booking.customer
+                                                                    ?.avatar
+                                                            }
+                                                        />
                                                         <AvatarFallback>
-                                                            {booking.customer?.name?.charAt(0)}
+                                                            {booking.customer?.name?.charAt(
+                                                                0
+                                                            )}
                                                         </AvatarFallback>
                                                     </Avatar>
                                                     <div>
                                                         <div className="font-medium">
-                                                            {booking.customer?.name}
+                                                            {
+                                                                booking.customer
+                                                                    ?.name
+                                                            }
                                                         </div>
                                                         <div className="text-sm text-muted-foreground">
-                                                            {booking.customer?.email}
+                                                            {
+                                                                booking.customer
+                                                                    ?.email
+                                                            }
                                                         </div>
                                                     </div>
                                                 </div>
@@ -561,46 +643,77 @@ const Bookings = () => {
                                                         {booking.trek?.title}
                                                     </div>
                                                     <div className="text-sm text-muted-foreground">
-                                                        {formatDate(booking.batch?.start_date)}
+                                                        {formatDate(
+                                                            booking.batch
+                                                                ?.start_date
+                                                        )}
                                                     </div>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                {formatDateTime(booking.booking_date)}
+                                                {formatDateTime(
+                                                    booking.booking_date
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 <div>
                                                     <div className="font-medium">
-                                                        {formatCurrency(booking.final_amount)}
+                                                        {formatCurrency(
+                                                            booking.final_amount
+                                                        )}
                                                     </div>
                                                     <div className="text-sm text-muted-foreground">
-                                                        {booking.total_travelers} travelers
+                                                        {
+                                                            booking.total_travelers
+                                                        }{" "}
+                                                        travelers
                                                     </div>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={getStatusBadgeVariant(booking.status)}>
-                                                    {getStatusIcon(booking.status)}
-                                                    <span className="ml-1">{booking.status}</span>
+                                                <Badge
+                                                    variant={getStatusBadgeVariant(
+                                                        booking.status
+                                                    )}
+                                                >
+                                                    {getStatusIcon(
+                                                        booking.status
+                                                    )}
+                                                    <span className="ml-1">
+                                                        {booking.status}
+                                                    </span>
                                                 </Badge>
                                             </TableCell>
                                             <TableCell>
-                                                <Badge variant={getPaymentBadgeVariant(booking.payment_status)}>
+                                                <Badge
+                                                    variant={getPaymentBadgeVariant(
+                                                        booking.payment_status
+                                                    )}
+                                                >
                                                     {booking.payment_status}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" className="h-8 w-8 p-0">
+                                                    <DropdownMenuTrigger
+                                                        asChild
+                                                    >
+                                                        <Button
+                                                            variant="ghost"
+                                                            className="h-8 w-8 p-0"
+                                                        >
                                                             <MoreHorizontal className="h-4 w-4" />
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end">
                                                         <DropdownMenuItem
                                                             onClick={() => {
-                                                                setSelectedBooking(booking);
-                                                                setIsBookingDialogOpen(true);
+                                                                setSelectedBooking(
+                                                                    booking
+                                                                );
+                                                                setIsBookingDialogOpen(
+                                                                    true
+                                                                );
                                                             }}
                                                         >
                                                             <Eye className="mr-2 h-4 w-4" />
@@ -608,8 +721,12 @@ const Bookings = () => {
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() => {
-                                                                setSelectedBooking(booking);
-                                                                setIsStatusDialogOpen(true);
+                                                                setSelectedBooking(
+                                                                    booking
+                                                                );
+                                                                setIsStatusDialogOpen(
+                                                                    true
+                                                                );
                                                             }}
                                                         >
                                                             <Edit className="mr-2 h-4 w-4" />
@@ -617,8 +734,12 @@ const Bookings = () => {
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() => {
-                                                                setSelectedBooking(booking);
-                                                                setIsPaymentDialogOpen(true);
+                                                                setSelectedBooking(
+                                                                    booking
+                                                                );
+                                                                setIsPaymentDialogOpen(
+                                                                    true
+                                                                );
                                                             }}
                                                         >
                                                             <CreditCard className="mr-2 h-4 w-4" />
@@ -627,8 +748,12 @@ const Bookings = () => {
                                                         <DropdownMenuSeparator />
                                                         <DropdownMenuItem
                                                             onClick={() => {
-                                                                setSelectedBooking(booking);
-                                                                setIsCancellationDialogOpen(true);
+                                                                setSelectedBooking(
+                                                                    booking
+                                                                );
+                                                                setIsCancellationDialogOpen(
+                                                                    true
+                                                                );
                                                             }}
                                                             className="text-red-600"
                                                         >
@@ -646,153 +771,229 @@ const Bookings = () => {
                             {/* Pagination */}
                             <div className="flex items-center justify-between mt-4">
                                 <div className="text-sm text-muted-foreground">
-                                    Showing {((currentPage - 1) * pageSize) + 1} to{" "}
-                                    {Math.min(currentPage * pageSize, totalBookings)} of{" "}
-                                    {totalBookings} bookings
-                                    </div>
+                                    Showing {(currentPage - 1) * pageSize + 1}{" "}
+                                    to{" "}
+                                    {Math.min(
+                                        currentPage * pageSize,
+                                        totalBookings
+                                    )}{" "}
+                                    of {totalBookings} bookings
+                                </div>
                                 <div className="flex items-center space-x-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                        onClick={() => setCurrentPage(currentPage - 1)}
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            setCurrentPage(currentPage - 1)
+                                        }
                                         disabled={currentPage === 1}
-                                        >
-                                            Previous
-                                        </Button>
+                                    >
+                                        Previous
+                                    </Button>
                                     <span className="text-sm">
                                         Page {currentPage} of {totalPages}
                                     </span>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                        onClick={() => setCurrentPage(currentPage + 1)}
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            setCurrentPage(currentPage + 1)
+                                        }
                                         disabled={currentPage === totalPages}
-                                        >
-                                            Next
-                                        </Button>
-                                    </div>
+                                    >
+                                        Next
+                                    </Button>
                                 </div>
+                            </div>
                         </>
                     ) : (
                         <div className="text-center py-8 text-muted-foreground">
                             <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
                             <p>No bookings found</p>
-                            <p className="text-sm">Try adjusting your filters</p>
+                            <p className="text-sm">
+                                Try adjusting your filters
+                            </p>
                         </div>
                     )}
                 </CardContent>
             </Card>
 
             {/* Booking Details Dialog */}
-            <Dialog open={isBookingDialogOpen} onOpenChange={setIsBookingDialogOpen}>
+            <Dialog
+                open={isBookingDialogOpen}
+                onOpenChange={setIsBookingDialogOpen}
+            >
                 <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Booking Details</DialogTitle>
-                </DialogHeader>
+                    <DialogHeader>
+                        <DialogTitle>Booking Details</DialogTitle>
+                    </DialogHeader>
                     {selectedBooking && (
                         <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
                                     <Label>Booking ID</Label>
-                                    <p className="text-sm font-medium">{selectedBooking.booking_id}</p>
-                                    </div>
+                                    <p className="text-sm font-medium">
+                                        {selectedBooking.booking_id}
+                                    </p>
+                                </div>
                                 <div>
                                     <Label>Status</Label>
-                                    <Badge variant={getStatusBadgeVariant(selectedBooking.status)}>
+                                    <Badge
+                                        variant={getStatusBadgeVariant(
+                                            selectedBooking.status
+                                        )}
+                                    >
                                         {selectedBooking.status}
-                                                    </Badge>
-                                            </div>
-                                                <div>
+                                    </Badge>
+                                </div>
+                                <div>
                                     <Label>Customer</Label>
-                                    <p className="text-sm font-medium">{selectedBooking.customer?.name}</p>
-                                    <p className="text-sm text-muted-foreground">{selectedBooking.customer?.email}</p>
-                                                </div>
-                                                <div>
+                                    <p className="text-sm font-medium">
+                                        {selectedBooking.customer?.name}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {selectedBooking.customer?.email}
+                                    </p>
+                                </div>
+                                <div>
                                     <Label>Trek</Label>
-                                    <p className="text-sm font-medium">{selectedBooking.trek?.title}</p>
-                                                </div>
-                                                <div>
+                                    <p className="text-sm font-medium">
+                                        {selectedBooking.trek?.title}
+                                    </p>
+                                </div>
+                                <div>
                                     <Label>Amount</Label>
-                                    <p className="text-sm font-medium">{formatCurrency(selectedBooking.final_amount)}</p>
-                                                </div>
-                                                <div>
+                                    <p className="text-sm font-medium">
+                                        {formatCurrency(
+                                            selectedBooking.final_amount
+                                        )}
+                                    </p>
+                                </div>
+                                <div>
                                     <Label>Payment Status</Label>
-                                    <Badge variant={getPaymentBadgeVariant(selectedBooking.payment_status)}>
+                                    <Badge
+                                        variant={getPaymentBadgeVariant(
+                                            selectedBooking.payment_status
+                                        )}
+                                    >
                                         {selectedBooking.payment_status}
                                     </Badge>
-                                                </div>
-                                        </div>
+                                </div>
+                            </div>
                             <Separator />
                             <div>
                                 <Label>Special Requests</Label>
                                 <p className="text-sm text-muted-foreground">
-                                    {selectedBooking.special_requests || "No special requests"}
+                                    {selectedBooking.special_requests ||
+                                        "No special requests"}
                                 </p>
                             </div>
                         </div>
                     )}
-            </DialogContent>
-        </Dialog>
+                </DialogContent>
+            </Dialog>
 
             {/* Status Update Dialog */}
-            <Dialog open={isStatusDialogOpen} onOpenChange={setIsStatusDialogOpen}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Update Booking Status</DialogTitle>
-                </DialogHeader>
+            <Dialog
+                open={isStatusDialogOpen}
+                onOpenChange={setIsStatusDialogOpen}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Update Booking Status</DialogTitle>
+                    </DialogHeader>
                     <div className="space-y-4">
                         <div>
-                        <Label htmlFor="status">Status</Label>
-                            <Select value={statusUpdate.status} onValueChange={(value) => setStatusUpdate({...statusUpdate, status: value})}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select status" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="confirmed">Confirmed</SelectItem>
-                                    <SelectItem value="completed">Completed</SelectItem>
-                                    <SelectItem value="cancelled">Cancelled</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                            <Label htmlFor="status">Status</Label>
+                            <Select
+                                value={statusUpdate.status}
+                                onValueChange={(value) =>
+                                    setStatusUpdate({
+                                        ...statusUpdate,
+                                        status: value,
+                                    })
+                                }
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                    <SelectItem value="confirmed">
+                                        Confirmed
+                                    </SelectItem>
+                                    <SelectItem value="completed">
+                                        Completed
+                                    </SelectItem>
+                                    <SelectItem value="cancelled">
+                                        Cancelled
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div>
                             <Label htmlFor="notes">Notes</Label>
                             <Textarea
                                 id="notes"
                                 placeholder="Add notes about the status change..."
                                 value={statusUpdate.notes}
-                                onChange={(e) => setStatusUpdate({...statusUpdate, notes: e.target.value})}
+                                onChange={(e) =>
+                                    setStatusUpdate({
+                                        ...statusUpdate,
+                                        notes: e.target.value,
+                                    })
+                                }
                             />
+                        </div>
                     </div>
-                </div>
-                <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsStatusDialogOpen(false)}>
-                        Cancel
-                    </Button>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsStatusDialogOpen(false)}
+                        >
+                            Cancel
+                        </Button>
                         <Button onClick={updateBookingStatus}>
                             Update Status
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {/* Payment Dialog */}
-            <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+            <Dialog
+                open={isPaymentDialogOpen}
+                onOpenChange={setIsPaymentDialogOpen}
+            >
                 <DialogContent>
-                <DialogHeader>
+                    <DialogHeader>
                         <DialogTitle>Process Payment</DialogTitle>
-                </DialogHeader>
+                    </DialogHeader>
                     <div className="space-y-4">
                         <div>
-                            <Label htmlFor="payment-method">Payment Method</Label>
-                            <Select value={paymentUpdate.method} onValueChange={(value) => setPaymentUpdate({...paymentUpdate, method: value})}>
+                            <Label htmlFor="payment-method">
+                                Payment Method
+                            </Label>
+                            <Select
+                                value={paymentUpdate.method}
+                                onValueChange={(value) =>
+                                    setPaymentUpdate({
+                                        ...paymentUpdate,
+                                        method: value,
+                                    })
+                                }
+                            >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select payment method" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="cash">Cash</SelectItem>
                                     <SelectItem value="card">Card</SelectItem>
-                                    <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                                    <SelectItem value="bank_transfer">
+                                        Bank Transfer
+                                    </SelectItem>
                                     <SelectItem value="upi">UPI</SelectItem>
                                 </SelectContent>
                             </Select>
@@ -804,7 +1005,12 @@ const Bookings = () => {
                                 type="number"
                                 placeholder="Enter amount"
                                 value={paymentUpdate.amount}
-                                onChange={(e) => setPaymentUpdate({...paymentUpdate, amount: e.target.value})}
+                                onChange={(e) =>
+                                    setPaymentUpdate({
+                                        ...paymentUpdate,
+                                        amount: e.target.value,
+                                    })
+                                }
                             />
                         </div>
                         <div>
@@ -813,51 +1019,70 @@ const Bookings = () => {
                                 id="payment-notes"
                                 placeholder="Add payment notes..."
                                 value={paymentUpdate.notes}
-                                onChange={(e) => setPaymentUpdate({...paymentUpdate, notes: e.target.value})}
+                                onChange={(e) =>
+                                    setPaymentUpdate({
+                                        ...paymentUpdate,
+                                        notes: e.target.value,
+                                    })
+                                }
                             />
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsPaymentDialogOpen(false)}
+                        >
                             Cancel
-                            </Button>
+                        </Button>
                         <Button onClick={processPayment}>
                             Process Payment
-                                                </Button>
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
 
             {/* Cancellation Dialog */}
-            <Dialog open={isCancellationDialogOpen} onOpenChange={setIsCancellationDialogOpen}>
+            <Dialog
+                open={isCancellationDialogOpen}
+                onOpenChange={setIsCancellationDialogOpen}
+            >
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Cancel Booking</DialogTitle>
                         <DialogDescription>
-                            Are you sure you want to cancel this booking? This action cannot be undone.
+                            Are you sure you want to cancel this booking? This
+                            action cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
                         <div>
-                            <Label htmlFor="cancellation-reason">Cancellation Reason</Label>
+                            <Label htmlFor="cancellation-reason">
+                                Cancellation Reason
+                            </Label>
                             <Textarea
                                 id="cancellation-reason"
                                 placeholder="Please provide a reason for cancellation..."
                                 value={cancellationReason}
-                                onChange={(e) => setCancellationReason(e.target.value)}
+                                onChange={(e) =>
+                                    setCancellationReason(e.target.value)
+                                }
                             />
+                        </div>
                     </div>
-                </div>
-                <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsCancellationDialogOpen(false)}>
-                        Cancel
-                    </Button>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsCancellationDialogOpen(false)}
+                        >
+                            Cancel
+                        </Button>
                         <Button variant="destructive" onClick={cancelBooking}>
                             Cancel Booking
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };
