@@ -28,11 +28,8 @@ export const apiCall = async (endpoint, options = {}) => {
     };
 
     try {
-        console.log("🌐 Making fetch request to:", url);
         const response = await fetch(url, config);
-        console.log("🌐 Response status:", response.status);
         const data = await response.json();
-        console.log("🌐 Response data:", data);
 
         if (!response.ok) {
             throw new Error(
@@ -349,19 +346,25 @@ export const apiVendor = {
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/revenue${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/bookings${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/customers${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getTrekAnalytics: (params = {}) => {
@@ -373,7 +376,9 @@ export const apiVendor = {
     getRealTimeAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/realtime${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/realtime${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
 
@@ -916,19 +921,25 @@ export const apiVendor = {
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/revenue${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/bookings${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/analytics/customers${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     getTrekAnalytics: (params = {}) => {

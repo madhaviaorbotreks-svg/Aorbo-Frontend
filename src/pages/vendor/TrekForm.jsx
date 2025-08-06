@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ import {
     Zap,
     Train,
     AlertCircle,
+    AlertTriangle,
     UserCheck,
     Upload,
     Crown,
@@ -92,7 +94,7 @@ const initialFormData = {
     duration_nights: "",
     base_price: "",
     max_participants: "",
-    
+
     category: "",
     short_description: "", // Added
     trekking_rules: "", // Added
@@ -148,7 +150,7 @@ const initialFormData = {
     // New fields from addnewtrek
     destination: "", // Destination display name
     destination_id: "", // Destination ID for form submission
-            captain_id: "none", // Captain ID for form submission
+    captain_id: "none", // Captain ID for form submission
     coverImage: null,
     assignedCaptain: "",
     selectedCities: [], // This will be mapped to city_ids
@@ -156,6 +158,7 @@ const initialFormData = {
 
 const TrekForm = ({ mode = "create", trekId = null }) => {
     const navigate = useNavigate();
+    const { user, isLoading: authLoading } = useAuth();
     const [formData, setFormData] = useState(initialFormData);
     const [loading, setLoading] = useState(false);
     const [destinations, setDestinations] = useState([]);
@@ -167,6 +170,65 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [isDataLoaded, setIsDataLoaded] = useState(false);
     const [activeAccordion, setActiveAccordion] = useState(["basic-info"]);
     const [accordionType, setAccordionType] = useState("multiple");
+
+    // Custom accordion handler for auto-collapse behavior
+    const handleAccordionChange = (newValue) => {
+        // If opening a new section, collapse the current one
+        if (newValue.length > 0) {
+            const newSection = newValue[newValue.length - 1]; // Get the latest opened section
+            const currentSections = activeAccordion;
+
+            // If this is a different section than what's currently open
+            if (
+                currentSections.length === 1 &&
+                currentSections[0] !== newSection
+            ) {
+                // Auto-collapse: only keep the new section open
+                setActiveAccordion([newSection]);
+            } else if (currentSections.length > 1) {
+                // If multiple sections are open, collapse all except the new one
+                setActiveAccordion([newSection]);
+            } else {
+                // Normal behavior for single section
+                setActiveAccordion(newValue);
+            }
+        } else {
+            // If closing all sections
+            setActiveAccordion([]);
+        }
+    };
+
+    // Clear validation errors when form is properly filled
+    useEffect(() => {
+        // Check if all required fields are filled and clear errors if so
+        const requiredFields = [
+            "title",
+            "description",
+            "short_description",
+            "destination",
+            "destination_id",
+            "selectedCities",
+            "media",
+            "max_participants",
+            "duration_days",
+            "duration_nights",
+            "base_price",
+            "cancellation_policy_id",
+        ];
+
+        const isFormValid = requiredFields.every((field) => {
+            const value = formData[field];
+            if (Array.isArray(value)) {
+                return value.length > 0;
+            }
+            return value && value.toString().trim() !== "";
+        });
+
+        if (isFormValid && Object.keys(validationErrors).length > 0) {
+            // Clear all validation errors if form is valid
+            setValidationErrors({});
+        }
+    }, [formData, validationErrors]);
     const [showCalendarView, setShowCalendarView] = useState(false);
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [destinationSuggestions, setDestinationSuggestions] = useState([]);
@@ -180,10 +242,14 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [selectedCityForPickup, setSelectedCityForPickup] = useState(null);
     const [newPickupPoint, setNewPickupPoint] = useState("");
     const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState("");
-    const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
-    const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
-    const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
-    
+    const [pickupPointSearchResults, setPickupPointSearchResults] = useState(
+        []
+    );
+    const [showPickupPointDropdown, setShowPickupPointDropdown] =
+        useState(false);
+    const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] =
+        useState(false);
+
     // Inclusions and Exclusions state
     const [inclusions, setInclusions] = useState([]);
     const [exclusions, setExclusions] = useState([]);
@@ -197,7 +263,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [showExclusionModal, setShowExclusionModal] = useState(false);
     const [newInclusion, setNewInclusion] = useState("");
     const [newExclusion, setNewExclusion] = useState("");
-    
+
     // Activities state
     const [activities, setActivities] = useState([]);
     const [activityCategories, setActivityCategories] = useState([]);
@@ -205,49 +271,81 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [activitySearchResults, setActivitySearchResults] = useState([]);
     const [showActivityDropdown, setShowActivityDropdown] = useState(false);
     const [showActivityModal, setShowActivityModal] = useState(false);
-    const [newActivity, setNewActivity] = useState({ name: "", category_name: "" });
+    const [newActivity, setNewActivity] = useState({
+        name: "",
+        category_name: "",
+    });
     const [categorySearchTerm, setCategorySearchTerm] = useState("");
     const [categorySearchResults, setCategorySearchResults] = useState([]);
     const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+
+    // State for boarding points by city
+    const [boardingPointsByCity, setBoardingPointsByCity] = useState({});
+    const [loadingBoardingPoints, setLoadingBoardingPoints] = useState({});
+    const requestedCities = useRef(new Set());
+
+    // Check authentication and role
+    useEffect(() => {
+        if (!authLoading && (!user || user.role !== "vendor")) {
+            toast.error("Please log in as a vendor to access this feature");
+            navigate("/vendor/login");
+        }
+    }, [user, authLoading, navigate]);
+
+    // Show loading while checking authentication
+    if (authLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-screen">
+                <div className="text-center">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+                    <p>Loading vendor portal...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Function to fetch boarding points for a city
+    const fetchBoardingPointsForCity = async (cityId) => {
+        if (!cityId) return;
+
+        setLoadingBoardingPoints((prev) => ({ ...prev, [cityId]: true }));
+
+        try {
+            const response = await apiVendor.getBoardingPointsByCity(cityId);
+            if (response.success) {
+                setBoardingPointsByCity((prev) => ({
+                    ...prev,
+                    [cityId]: response.data || [],
+                }));
+            } else {
+                setBoardingPointsByCity((prev) => ({
+                    ...prev,
+                    [cityId]: [],
+                }));
+            }
+        } catch (error) {
+            console.error("Error fetching boarding points:", error);
+            setBoardingPointsByCity((prev) => ({
+                ...prev,
+                [cityId]: [],
+            }));
+        } finally {
+            setLoadingBoardingPoints((prev) => ({ ...prev, [cityId]: false }));
+        }
+    };
 
     // Fetch cities, states, and cancellation policies from API on mount
     useEffect(() => {
         async function fetchData() {
             try {
-                console.log("🚀 Starting to fetch data...");
-
-                console.log("📡 Fetching cities...");
                 const cityRes = await apiVendor.getCities({ status: "active" });
-                console.log("📡 Cities response:", cityRes);
-
-                console.log("📡 Fetching cancellation policies...");
-                setPoliciesLoading(true);
                 const policyRes = await apiVendor.getCancellationPolicies();
-                console.log("📡 Cancellation policies response:", policyRes);
-
-                console.log("📡 Fetching badges...");
                 const badgeRes = await apiVendor.getBadges({ is_active: true });
-                console.log("📡 Badges response:", badgeRes);
-
-                console.log("📡 Fetching trek captains...");
                 const captainRes = await apiVendor.getTrekCaptains();
-                console.log("📡 Captains response:", captainRes);
-
-                console.log("📡 Fetching inclusions...");
                 const inclusionRes = await apiVendor.getInclusions();
-                console.log("📡 Inclusions response:", inclusionRes);
-
-                console.log("📡 Fetching exclusions...");
                 const exclusionRes = await apiVendor.getExclusions();
-                console.log("📡 Exclusions response:", exclusionRes);
-
-                console.log("📡 Fetching activities...");
                 const activityRes = await apiVendor.getActivities();
-                console.log("📡 Activities response:", activityRes);
-
-                console.log("📡 Fetching activity categories...");
                 const categoryRes = await apiVendor.getActivityCategories();
-                console.log("📡 Activity categories response:", categoryRes);
 
                 setCities(cityRes.data?.cities || []);
                 setCancellationPolicies(policyRes.data || []);
@@ -257,15 +355,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setExclusions(exclusionRes.data || []);
                 setActivities(activityRes.data || []);
                 setActivityCategories(categoryRes.data || []);
-
-                console.log("✅ All data fetched successfully");
             } catch (err) {
                 console.error("❌ Error in fetchData:", err);
                 if (
                     err.message === "Unauthorized" ||
-                    err.message === "Invalid token"
+                    err.message === "Invalid token" ||
+                    err.message?.includes("401")
                 ) {
                     toast.error("Please log in to access vendor features");
+                    // Redirect to vendor login if not authenticated
+                    navigate("/vendor/login");
                 } else {
                     toast.error("Failed to load form data");
                 }
@@ -300,15 +399,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
     }, [formData.duration_days, isDataLoaded]);
 
-    // Debug: Monitor formData changes
-    useEffect(() => {
-        console.log("📊 formData updated:", {
-            destination: formData.destination,
-            destination_id: formData.destination_id,
-            destinationSuggestions: destinationSuggestions.length,
-        });
-    }, [formData.destination, formData.destination_id, destinationSuggestions]);
-
     // Handle city search
     useEffect(() => {
         const timeoutId = setTimeout(() => {
@@ -321,13 +411,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Handle click outside for city dropdown
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (showCityDropdown && !event.target.closest('.city-search-container')) {
+            if (
+                showCityDropdown &&
+                !event.target.closest(".city-search-container")
+            ) {
                 setShowCityDropdown(false);
             }
         };
 
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, [showCityDropdown]);
 
     // Handle pickup point search (debounced)
@@ -342,13 +436,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Handle click outside for pickup point dropdown
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (showPickupPointDropdown && !event.target.closest('.pickup-point-search-container')) {
+            if (
+                showPickupPointDropdown &&
+                !event.target.closest(".pickup-point-search-container")
+            ) {
                 setShowPickupPointDropdown(false);
             }
         };
 
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, [showPickupPointDropdown]);
 
     // Auto-generate accommodations when duration changes (only if not in edit mode or data not loaded)
@@ -376,24 +474,21 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             formData.selectedServiceDates.length === 0 &&
             !autoSelectWeekendsEnabled // Only auto-populate when toggle is OFF
         ) {
-            console.log(
-                "🔍 Debug - Auto-populating service dates based on selectedServiceDays (toggle OFF):",
+            // Get next occurrence of each selected operating day
+            const nextOccurrences = getNextOccurrences(
                 formData.selectedServiceDays
             );
-
-            // Get next occurrence of each selected operating day
-            const nextOccurrences = getNextOccurrences(formData.selectedServiceDays);
-            
-            console.log("🔍 Debug - Next occurrences of selected days:", nextOccurrences);
 
             setFormData((prev) => ({
                 ...prev,
                 selectedServiceDates: nextOccurrences,
             }));
-
-            toast.info(`Auto-selected ${nextOccurrences.length} upcoming dates based on operating days`);
         }
-    }, [formData.selectedServiceDays, formData.duration_days, autoSelectWeekendsEnabled]);
+    }, [
+        formData.selectedServiceDays,
+        formData.duration_days,
+        autoSelectWeekendsEnabled,
+    ]);
 
     // Close destination and state dropdowns when clicking outside
     useEffect(() => {
@@ -410,9 +505,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 destinationSuggestionsDropdown &&
                 !destinationSuggestionsDropdown.contains(event.target)
             ) {
-                console.log(
-                    "🖱️ Click outside detected, clearing destination suggestions"
-                );
                 setDestinationSuggestions([]);
             }
         };
@@ -475,7 +567,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
 
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     // Click outside handler for exclusion dropdown
@@ -490,7 +583,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
 
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     // Debounced search for activities
@@ -518,7 +612,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
 
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     // Debounced search for categories
@@ -546,24 +641,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
 
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     const searchDestinations = async (searchTerm) => {
-        console.log("🔍 searchDestinations called with:", searchTerm);
         try {
             setDestinationLoading(true);
-            console.log("📡 Making API call to searchDestinations...");
             const response = await apiVendor.searchDestinations(searchTerm, 10);
-            console.log("📡 API response:", response);
             if (response.success) {
-                console.log(
-                    "✅ Setting destination suggestions:",
-                    response.data.destinations || []
-                );
                 setDestinationSuggestions(response.data.destinations || []);
             } else {
-                console.log("❌ API call failed, clearing suggestions");
                 setDestinationSuggestions([]);
             }
         } catch (error) {
@@ -571,7 +659,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             setDestinationSuggestions([]);
         } finally {
             setDestinationLoading(false);
-            console.log("🏁 searchDestinations completed");
         }
     };
 
@@ -584,17 +671,20 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         try {
             // Get popular cities that are displayed in the grid
-            const displayedCities = cities.filter(city => city.isPopular).slice(0, 10);
-            const displayedCityIds = displayedCities.map(city => city.id);
+            const displayedCities = cities
+                .filter((city) => city.isPopular)
+                .slice(0, 10);
+            const displayedCityIds = displayedCities.map((city) => city.id);
 
             // Make API call to search cities
             const response = await apiVendor.searchCities(searchTerm, 10);
-            
+
             if (response.success && response.data) {
                 // Filter out already selected cities and displayed popular cities
-                const filteredCities = response.data.cities.filter(city => 
-                    !formData.selectedCities.includes(city.id) &&
-                    !displayedCityIds.includes(city.id)
+                const filteredCities = response.data.cities.filter(
+                    (city) =>
+                        !formData.selectedCities.includes(city.id) &&
+                        !displayedCityIds.includes(city.id)
                 );
 
                 setCitySearchResults(filteredCities.slice(0, 5)); // Limit to 5 results
@@ -612,13 +702,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const handleCitySelect = (city) => {
         if (formData.selectedCities.length >= 5) {
-            toast.error("Maximum 5 cities can be selected (3 mandatory + 2 optional)");
+            toast.error(
+                "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+            );
             return;
         }
 
-        setFormData(prev => ({
+        setFormData((prev) => ({
             ...prev,
-            selectedCities: [...prev.selectedCities, city.id]
+            selectedCities: [...prev.selectedCities, city.id],
         }));
 
         setCitySearchTerm("");
@@ -629,7 +721,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const handleAddNewCity = async () => {
         if (formData.selectedCities.length >= 5) {
-            toast.error("Maximum 5 cities can be selected (3 mandatory + 2 optional)");
+            toast.error(
+                "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+            );
             return;
         }
 
@@ -638,30 +732,33 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             const newCityData = {
                 cityName: citySearchTerm.trim(),
                 stateId: 1, // Default state - you might want to add state selection
-                isPopular: false
+                isPopular: false,
             };
 
             const response = await apiVendor.createCity(newCityData);
-            
+
             if (response.success) {
                 const newCity = response.data;
-                
+
                 // Add to selected cities
-                setFormData(prev => ({
+                setFormData((prev) => ({
                     ...prev,
-                    selectedCities: [...prev.selectedCities, newCity.id]
+                    selectedCities: [...prev.selectedCities, newCity.id],
                 }));
 
-                // Refresh cities list
+                // Refresh cities list to get updated boarding points
                 const cityRes = await apiVendor.getCities({ status: "active" });
                 if (cityRes.success) {
                     setCities(cityRes.data?.cities || []);
+                    await new Promise((resolve) => setTimeout(resolve, 100));
                 }
 
                 setCitySearchTerm("");
                 setCitySearchResults([]);
                 setShowCityDropdown(false);
-                toast.success(`New city "${newCity.cityName}" created and added to selected cities`);
+                toast.success(
+                    `New city "${newCity.cityName}" created and added to selected cities`
+                );
             } else {
                 toast.error(response.message || "Failed to create city");
             }
@@ -689,11 +786,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         try {
             // Get existing boarding points for this city
-            const response = await apiVendor.getBoardingPointsByCity(selectedCityForPickup.id);
-            
+            const response = await apiVendor.getBoardingPointsByCity(
+                selectedCityForPickup.id
+            );
+
             if (response.success && response.data) {
                 // Filter boarding points that match the search term
-                const matchingBoardingPoints = response.data.filter(bp =>
+                const matchingBoardingPoints = response.data.filter((bp) =>
                     bp.name.toLowerCase().includes(searchTerm.toLowerCase())
                 );
 
@@ -726,11 +825,14 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         // Check if pickup point already exists
         const existingPickupPoint = pickupPointSearchResults.find(
-            bp => bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
+            (bp) =>
+                bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
         );
 
         if (existingPickupPoint) {
-            toast.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
+            toast.error(
+                `Pickup point "${newPickupPoint.trim()}" already exists for this city`
+            );
             return;
         }
 
@@ -738,16 +840,23 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             // Create a boarding point for the city (this serves as the pickup point)
             const boardingPointData = {
                 cityId: selectedCityForPickup.id,
-                name: newPickupPoint.trim()
+                name: newPickupPoint.trim(),
             };
 
-            const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
-            
+            const boardingPointResponse = await apiVendor.createBoardingPoint(
+                boardingPointData
+            );
+
             if (boardingPointResponse.success) {
+                // Small delay to ensure database transaction is committed
+                await new Promise((resolve) => setTimeout(resolve, 200));
+
                 // Refresh cities list to get updated boarding points
                 const cityRes = await apiVendor.getCities({ status: "active" });
                 if (cityRes.success) {
                     setCities(cityRes.data?.cities || []);
+                    // Small delay to ensure state is updated
+                    await new Promise((resolve) => setTimeout(resolve, 100));
                 }
 
                 setShowPickupPointModal(false);
@@ -756,9 +865,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setPickupPointSearchTerm("");
                 setPickupPointSearchResults([]);
                 setShowPickupPointDropdown(false);
-                toast.success(`Pickup point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName} and will appear in boarding points`);
+                toast.success(
+                    `Pickup point "${newPickupPoint.trim()}" added to ${
+                        selectedCityForPickup.cityName
+                    } and will appear in boarding points`
+                );
             } else {
-                toast.error(boardingPointResponse.message || "Failed to create pickup point");
+                toast.error(
+                    boardingPointResponse.message ||
+                        "Failed to create pickup point"
+                );
             }
         } catch (error) {
             console.error("Error creating pickup point:", error);
@@ -801,9 +917,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Handle inclusion selection
     const handleInclusionSelect = (inclusion) => {
         if (!formData.selectedInclusions.includes(inclusion.name)) {
-            setFormData(prev => ({
+            setFormData((prev) => ({
                 ...prev,
-                selectedInclusions: [...prev.selectedInclusions, inclusion.name]
+                selectedInclusions: [
+                    ...prev.selectedInclusions,
+                    inclusion.name,
+                ],
             }));
             toast.success(`Added inclusion: ${inclusion.name}`);
         }
@@ -815,9 +934,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Handle exclusion selection
     const handleExclusionSelect = (exclusion) => {
         if (!formData.customExclusions.includes(exclusion.name)) {
-            setFormData(prev => ({
+            setFormData((prev) => ({
                 ...prev,
-                customExclusions: [...prev.customExclusions, exclusion.name]
+                customExclusions: [...prev.customExclusions, exclusion.name],
             }));
             toast.success(`Added exclusion: ${exclusion.name}`);
         }
@@ -835,7 +954,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         try {
             const response = await apiVendor.createInclusion({
-                name: newInclusion.trim()
+                name: newInclusion.trim(),
             });
 
             if (response.success) {
@@ -844,14 +963,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setInclusions(inclusionRes.data || []);
 
                 // Add to selected inclusions
-                setFormData(prev => ({
+                setFormData((prev) => ({
                     ...prev,
-                    selectedInclusions: [...prev.selectedInclusions, newInclusion.trim()]
+                    selectedInclusions: [
+                        ...prev.selectedInclusions,
+                        newInclusion.trim(),
+                    ],
                 }));
 
                 setShowInclusionModal(false);
                 setNewInclusion("");
-                toast.success(`Inclusion "${newInclusion.trim()}" created and added to your trek`);
+                toast.success(
+                    `Inclusion "${newInclusion.trim()}" created and added to your trek`
+                );
             } else {
                 toast.error(response.message || "Failed to create inclusion");
             }
@@ -870,7 +994,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         try {
             const response = await apiVendor.createExclusion({
-                name: newExclusion.trim()
+                name: newExclusion.trim(),
             });
 
             if (response.success) {
@@ -879,14 +1003,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setExclusions(exclusionRes.data || []);
 
                 // Add to custom exclusions
-                setFormData(prev => ({
+                setFormData((prev) => ({
                     ...prev,
-                    customExclusions: [...prev.customExclusions, newExclusion.trim()]
+                    customExclusions: [
+                        ...prev.customExclusions,
+                        newExclusion.trim(),
+                    ],
                 }));
 
                 setShowExclusionModal(false);
                 setNewExclusion("");
-                toast.success(`Exclusion "${newExclusion.trim()}" created and added to your trek`);
+                toast.success(
+                    `Exclusion "${newExclusion.trim()}" created and added to your trek`
+                );
             } else {
                 toast.error(response.message || "Failed to create exclusion");
             }
@@ -914,14 +1043,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     // Handle activity selection
     const handleActivitySelect = (activity) => {
-        if (!formData.activities.some(a => a.id === activity.id)) {
-            setFormData(prev => ({
+        if (!formData.activities.some((a) => a.id === activity.id)) {
+            setFormData((prev) => ({
                 ...prev,
-                activities: [...prev.activities, {
-                    id: activity.id,
-                    name: activity.name,
-                    category_name: activity.category_name
-                }]
+                activities: [
+                    ...prev.activities,
+                    {
+                        id: activity.id,
+                        name: activity.name,
+                        category_name: activity.category_name,
+                    },
+                ],
             }));
             toast.success(`Added activity: ${activity.name}`);
         }
@@ -945,7 +1077,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         try {
             const response = await apiVendor.createActivity({
                 name: newActivity.name.trim(),
-                category_name: newActivity.category_name.trim()
+                category_name: newActivity.category_name.trim(),
             });
 
             if (response.success) {
@@ -954,13 +1086,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setActivities(activityRes.data || []);
 
                 // Add to selected activities
-                setFormData(prev => ({
+                setFormData((prev) => ({
                     ...prev,
-                    activities: [...prev.activities, {
-                        id: response.data.id,
-                        name: response.data.name,
-                        category_name: response.data.category_name
-                    }]
+                    activities: [
+                        ...prev.activities,
+                        {
+                            id: response.data.id,
+                            name: response.data.name,
+                            category_name: response.data.category_name,
+                        },
+                    ],
                 }));
 
                 // Clear search bar and close modal
@@ -972,7 +1107,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 setCategorySearchTerm("");
                 setCategorySearchResults([]);
                 setShowCategoryDropdown(false);
-                toast.success(`Activity "${newActivity.name.trim()}" created and added to your trek`);
+                toast.success(
+                    `Activity "${newActivity.name.trim()}" created and added to your trek`
+                );
             } else {
                 toast.error(response.message || "Failed to create activity");
             }
@@ -991,7 +1128,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         try {
             // Filter existing categories that match the search term
-            const matchingCategories = activityCategories.filter(category =>
+            const matchingCategories = activityCategories.filter((category) =>
                 category.toLowerCase().includes(searchTerm.toLowerCase())
             );
             setCategorySearchResults(matchingCategories);
@@ -1103,19 +1240,21 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 // Map inclusions and exclusions data
                 if (trekData.inclusions && Array.isArray(trekData.inclusions)) {
                     // Separate predefined inclusions from custom ones
-                    const predefinedInclusions = inclusions.map(inc => inc.name);
+                    const predefinedInclusions = inclusions.map(
+                        (inc) => inc.name
+                    );
                     const backendInclusions = trekData.inclusions;
-                    
+
                     // Find which inclusions are from the predefined list
-                    const selectedInclusions = backendInclusions.filter(inc => 
+                    const selectedInclusions = backendInclusions.filter((inc) =>
                         predefinedInclusions.includes(inc)
                     );
-                    
+
                     // Find which inclusions are custom (not in predefined list)
-                    const customInclusions = backendInclusions.filter(inc => 
-                        !predefinedInclusions.includes(inc)
+                    const customInclusions = backendInclusions.filter(
+                        (inc) => !predefinedInclusions.includes(inc)
                     );
-                    
+
                     mergedData.selectedInclusions = selectedInclusions;
                     mergedData.customInclusions = customInclusions;
                 }
@@ -1214,17 +1353,344 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
     };
 
+    // Validation and sanitization functions
+    const sanitizeText = (text) => {
+        if (typeof text !== "string") return "";
+        return text.trim().replace(/[<>]/g, ""); // Remove potential HTML tags
+    };
+
+    const validateTitle = (title) => {
+        const sanitized = sanitizeText(title);
+        if (!sanitized)
+            return { isValid: false, error: "Trek title is required" };
+        if (sanitized.length < 3)
+            return {
+                isValid: false,
+                error: "Trek title must be at least 3 characters",
+            };
+        if (sanitized.length > 100)
+            return {
+                isValid: false,
+                error: "Trek title must be less than 100 characters",
+            };
+        if (!/^[a-zA-Z0-9\s\-_.,!?()]+$/.test(sanitized)) {
+            return {
+                isValid: false,
+                error: "Trek title contains invalid characters",
+            };
+        }
+        return { isValid: true, value: sanitized };
+    };
+
+    const validateDescription = (description) => {
+        const sanitized = sanitizeText(description);
+        if (!sanitized)
+            return { isValid: false, error: "Description is required" };
+        if (sanitized.length < 20)
+            return {
+                isValid: false,
+                error: "Description must be at least 20 characters",
+            };
+        if (sanitized.length > 2000)
+            return {
+                isValid: false,
+                error: "Description must be less than 2000 characters",
+            };
+        return { isValid: true, value: sanitized };
+    };
+
+    const validateNumericField = (value, fieldName, min = 0, max = null) => {
+        const num = parseFloat(value);
+        if (isNaN(num))
+            return {
+                isValid: false,
+                error: `${fieldName} must be a valid number`,
+            };
+        if (num < min)
+            return {
+                isValid: false,
+                error: `${fieldName} must be at least ${min}`,
+            };
+        if (max !== null && num > max)
+            return {
+                isValid: false,
+                error: `${fieldName} must be less than ${max}`,
+            };
+        return { isValid: true, value: num };
+    };
+
+    const validatePrice = (price) => {
+        const result = validateNumericField(price, "Price", 1, 100000);
+        if (!result.isValid) return result;
+        if (result.value % 1 !== 0)
+            return { isValid: false, error: "Price must be a whole number" };
+        return result;
+    };
+
+    const validateParticipants = (participants) => {
+        const result = validateNumericField(
+            participants,
+            "Maximum participants",
+            1,
+            100
+        );
+        if (!result.isValid) return result;
+        if (result.value % 1 !== 0)
+            return {
+                isValid: false,
+                error: "Maximum participants must be a whole number",
+            };
+        return result;
+    };
+
+    const validateDuration = (days) => {
+        const result = validateNumericField(days, "Duration days", 1, 30);
+        if (!result.isValid) return result;
+        if (result.value % 1 !== 0)
+            return {
+                isValid: false,
+                error: "Duration days must be a whole number",
+            };
+        return result;
+    };
+
+    const validateDiscount = (discount, type) => {
+        if (type === "percentage") {
+            const result = validateNumericField(
+                discount,
+                "Discount percentage",
+                1,
+                100
+            );
+            if (!result.isValid) return result;
+            if (result.value % 1 !== 0)
+                return {
+                    isValid: false,
+                    error: "Discount percentage must be a whole number",
+                };
+            return result;
+        } else {
+            return validateNumericField(discount, "Discount amount", 1, 10000);
+        }
+    };
+
+    const validateTextArea = (
+        text,
+        fieldName,
+        minLength = 10,
+        maxLength = 1000
+    ) => {
+        const sanitized = sanitizeText(text);
+        if (!sanitized)
+            return { isValid: false, error: `${fieldName} is required` };
+        if (sanitized.length < minLength)
+            return {
+                isValid: false,
+                error: `${fieldName} must be at least ${minLength} characters`,
+            };
+        if (sanitized.length > maxLength)
+            return {
+                isValid: false,
+                error: `${fieldName} must be less than ${maxLength} characters`,
+            };
+        return { isValid: true, value: sanitized };
+    };
+
+    const validateEmail = (email) => {
+        const sanitized = sanitizeText(email);
+        if (!sanitized) return { isValid: false, error: "Email is required" };
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(sanitized))
+            return {
+                isValid: false,
+                error: "Please enter a valid email address",
+            };
+        return { isValid: true, value: sanitized };
+    };
+
+    const validatePhone = (phone) => {
+        const sanitized = sanitizeText(phone);
+        if (!sanitized)
+            return { isValid: false, error: "Phone number is required" };
+        const phoneRegex = /^[\+]?[1-9][\d]{0,15}$/;
+        if (!phoneRegex.test(sanitized.replace(/[\s\-\(\)]/g, ""))) {
+            return {
+                isValid: false,
+                error: "Please enter a valid phone number",
+            };
+        }
+        return { isValid: true, value: sanitized };
+    };
+
+    const validateUrl = (url) => {
+        const sanitized = sanitizeText(url);
+        if (!sanitized) return { isValid: true, value: "" }; // Optional field
+        try {
+            new URL(sanitized);
+            return { isValid: true, value: sanitized };
+        } catch {
+            return { isValid: false, error: "Please enter a valid URL" };
+        }
+    };
+
     const handleInputChange = (field, value) => {
-        console.log("🔄 handleInputChange called:", { field, value });
+        // Real-time input validation and sanitization
+        let validatedValue = value;
+        let fieldError = null;
+
+        // Prevent invalid characters in real-time
+        if (typeof value === "string") {
+            // Remove special characters that could cause issues
+            value = value.replace(/[<>]/g, ""); // Remove HTML tags
+        }
+
+        switch (field) {
+            case "title":
+                // Only allow alphanumeric, spaces, and basic punctuation
+                if (value && !/^[a-zA-Z0-9\s\-_.,!?()]+$/.test(value)) {
+                    fieldError =
+                        "Title can only contain letters, numbers, spaces, and basic punctuation";
+                    validatedValue = value.replace(
+                        /[^a-zA-Z0-9\s\-_.,!?()]/g,
+                        ""
+                    );
+                } else {
+                    const titleValidation = validateTitle(value);
+                    if (!titleValidation.isValid) {
+                        fieldError = titleValidation.error;
+                    } else {
+                        validatedValue = titleValidation.value;
+                    }
+                }
+                break;
+
+            case "description":
+                const descValidation = validateDescription(value);
+                if (!descValidation.isValid) {
+                    fieldError = descValidation.error;
+                } else {
+                    validatedValue = descValidation.value;
+                }
+                break;
+
+            case "short_description":
+                // Allow typing spaces, only validate length in real-time
+                if (value && value.length > 200) {
+                    fieldError =
+                        "Short description must be less than 200 characters";
+                    validatedValue = value.substring(0, 200); // Truncate to 200 chars
+                } else {
+                    validatedValue = value; // Allow all characters including spaces
+                }
+                break;
+
+            case "base_price":
+                // Only allow numbers
+                if (value && !/^\d*$/.test(value)) {
+                    fieldError = "Price must contain only numbers";
+                    validatedValue = value.replace(/[^\d]/g, "");
+                } else {
+                    const priceValidation = validatePrice(value);
+                    if (!priceValidation.isValid) {
+                        fieldError = priceValidation.error;
+                    } else {
+                        validatedValue = priceValidation.value;
+                    }
+                }
+                break;
+
+            case "max_participants":
+                // Only allow numbers
+                if (value && !/^\d*$/.test(value)) {
+                    fieldError =
+                        "Maximum participants must contain only numbers";
+                    validatedValue = value.replace(/[^\d]/g, "");
+                } else {
+                    const participantsValidation = validateParticipants(value);
+                    if (!participantsValidation.isValid) {
+                        fieldError = participantsValidation.error;
+                    } else {
+                        validatedValue = participantsValidation.value;
+                    }
+                }
+                break;
+
+            case "duration_days":
+                // Only allow numbers
+                if (value && !/^\d*$/.test(value)) {
+                    fieldError = "Duration days must contain only numbers";
+                    validatedValue = value.replace(/[^\d]/g, "");
+                } else {
+                    const durationValidation = validateDuration(value);
+                    if (!durationValidation.isValid) {
+                        fieldError = durationValidation.error;
+                    } else {
+                        validatedValue = durationValidation.value;
+                    }
+                }
+                break;
+
+            case "discount_value":
+                // Only allow numbers
+                if (value && !/^\d*$/.test(value)) {
+                    fieldError = "Discount value must contain only numbers";
+                    validatedValue = value.replace(/[^\d]/g, "");
+                } else if (formData.has_discount && formData.discount_type) {
+                    const discountValidation = validateDiscount(
+                        value,
+                        formData.discount_type
+                    );
+                    if (!discountValidation.isValid) {
+                        fieldError = discountValidation.error;
+                    } else {
+                        validatedValue = discountValidation.value;
+                    }
+                }
+                break;
+
+            case "trekking_rules":
+            case "emergency_protocols":
+            case "organizer_notes":
+                // Allow all characters including spaces during typing
+                // Only validate length, not content during real-time input
+                if (value.length > 0 && value.length < 10) {
+                    fieldError = `${
+                        field === "trekking_rules"
+                            ? "Trekking rules"
+                            : field === "emergency_protocols"
+                            ? "Emergency protocols"
+                            : "Organizer notes"
+                    } must be at least 10 characters`;
+                } else if (value.length > 1000) {
+                    fieldError = `${
+                        field === "trekking_rules"
+                            ? "Trekking rules"
+                            : field === "emergency_protocols"
+                            ? "Emergency protocols"
+                            : "Organizer notes"
+                    } must be less than 1000 characters`;
+                }
+                validatedValue = value; // Keep original value without sanitization
+                break;
+
+            default:
+                // For other fields, just sanitize text
+                if (typeof value === "string") {
+                    validatedValue = sanitizeText(value);
+                }
+                break;
+        }
+
         setFormData((prev) => {
             const newData = {
                 ...prev,
-                [field]: value,
+                [field]: validatedValue,
             };
 
             // Auto-calculate nights when days change
             if (field === "duration_days") {
-                const days = value === "" ? 0 : parseInt(value) || 0;
+                const days =
+                    validatedValue === "" ? 0 : parseInt(validatedValue) || 0;
                 const nights = Math.max(0, days - 1); // Nights = Days - 1
                 newData.duration_nights = nights;
 
@@ -1242,14 +1708,28 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
             return newData;
         });
-        setValidationErrors((prev) => ({
-            ...prev,
-            [field]: [],
-        }));
+
+        // Update validation errors
+        setValidationErrors((prev) => {
+            const newErrors = { ...prev };
+            if (fieldError) {
+                newErrors[field] = [fieldError];
+            } else {
+                // Clear the error if the field is now valid
+                delete newErrors[field];
+            }
+            return newErrors;
+        });
+
         setBackendErrors((prev) => ({
             ...prev,
             [field]: [],
         }));
+
+        // Show error toast if validation fails
+        if (fieldError) {
+            toast.error(fieldError);
+        }
     };
 
     const handleSelectChange = (field, value) => {
@@ -1588,10 +2068,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const validateForm = () => {
         const errors = {};
 
-        // Basic Info validation
+        // Enhanced Basic Info validation
         if (!formData.title?.trim()) {
             errors.title = ["Trek name is required"];
+        } else {
+            const titleValidation = validateTitle(formData.title);
+            if (!titleValidation.isValid) {
+                errors.title = [titleValidation.error];
+            }
         }
+
+        // Remove description validation since we're not using it
+        // Only validate short_description
+
+        if (!formData.short_description?.trim()) {
+            errors.short_description = ["Short description is required"];
+        } else {
+            const sanitizedShortDesc = sanitizeText(formData.short_description);
+            if (sanitizedShortDesc && sanitizedShortDesc.length > 200) {
+                errors.short_description = [
+                    "Short description must be less than 200 characters",
+                ];
+            }
+        }
+
         if (!formData.destination?.trim()) {
             errors.destination = ["Destination is required"];
         }
@@ -1602,41 +2102,68 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         if (!formData.selectedCities || formData.selectedCities.length === 0) {
-            errors.selectedCities = ["At least 3 cities must be selected (mandatory)"];
+            errors.selectedCities = [
+                "At least 3 cities must be selected (mandatory)",
+            ];
         } else if (formData.selectedCities.length < 3) {
-            errors.selectedCities = [`At least 3 cities must be selected (mandatory). Currently selected: ${formData.selectedCities.length}/3`];
+            errors.selectedCities = [
+                `At least 3 cities must be selected (mandatory). Currently selected: ${formData.selectedCities.length}/3`,
+            ];
         } else if (formData.selectedCities.length > 5) {
-            errors.selectedCities = ["Maximum 5 cities can be selected (3 mandatory + 2 optional)"];
+            errors.selectedCities = [
+                "Maximum 5 cities can be selected (3 mandatory + 2 optional)",
+            ];
         }
         if (!formData.media || formData.media.length === 0) {
             errors.media = ["At least one trek image is required"];
         }
 
-        // Trek Classification validation
-
+        // Enhanced Trek Classification validation
         if (!formData.max_participants || formData.max_participants <= 0) {
             errors.max_participants = [
                 "Maximum participants must be greater than 0",
             ];
+        } else {
+            const participantsValidation = validateParticipants(
+                formData.max_participants
+            );
+            if (!participantsValidation.isValid) {
+                errors.max_participants = [participantsValidation.error];
+            }
         }
 
-        // Dates & Pricing validation
+        // Enhanced Dates & Pricing validation
         if (!formData.duration_days || formData.duration_days <= 0) {
             errors.duration_days = ["Duration days must be greater than 0"];
+        } else {
+            const durationValidation = validateDuration(formData.duration_days);
+            if (!durationValidation.isValid) {
+                errors.duration_days = [durationValidation.error];
+            }
         }
         if (!formData.duration_nights || formData.duration_nights < 0) {
             errors.duration_nights = ["Duration nights cannot be negative"];
         }
         if (!formData.base_price || formData.base_price <= 0) {
             errors.base_price = ["Base price must be greater than 0"];
+        } else {
+            const priceValidation = validatePrice(formData.base_price);
+            if (!priceValidation.isValid) {
+                errors.base_price = [priceValidation.error];
+            }
         }
 
         // Cancellation Policy validation
-        if (!formData.cancellation_policy_id) {
+        if (
+            !formData.cancellation_policy_id ||
+            formData.cancellation_policy_id === "" ||
+            formData.cancellation_policy_id === "0" ||
+            formData.cancellation_policy_id === 0
+        ) {
             errors.cancellation_policy_id = ["Cancellation policy is required"];
         }
 
-        // Inclusions validation
+        // Enhanced Inclusions validation
         const inclusions = [
             ...formData.selectedInclusions,
             ...formData.customInclusions,
@@ -1645,7 +2172,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             errors.inclusions = ["At least one inclusion is required"];
         }
 
-        // Discount validation
+        // Enhanced Discount validation
         if (formData.has_discount) {
             if (!formData.discount_type) {
                 errors.discount_type = [
@@ -1656,6 +2183,14 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 errors.discount_value = [
                     "Discount value must be greater than 0",
                 ];
+            } else {
+                const discountValidation = validateDiscount(
+                    formData.discount_value,
+                    formData.discount_type
+                );
+                if (!discountValidation.isValid) {
+                    errors.discount_value = [discountValidation.error];
+                }
             }
             if (
                 formData.discount_type === "percentage" &&
@@ -1675,7 +2210,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
         // Only validate maxStages if it's set and less than minimum required
         // Allow form submission if stages are properly configured even with lower maxStages
-        if (formData.maxStages && (formData.maxStages < minimumStages || formData.maxStages > 10)) {
+        if (
+            formData.maxStages &&
+            (formData.maxStages < minimumStages || formData.maxStages > 10)
+        ) {
             errors.maxStages = [
                 `Number of stages must be between ${minimumStages} and 10 (minimum ${minimumStages} based on ${boardingStagesCount} boarding cities + 1 return stage)`,
             ];
@@ -1708,12 +2246,89 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             }
         }
 
-        // Trek policies validation
-        if (!formData.trekking_rules?.trim()) {
-            errors.trekking_rules = ["Trekking rules are required"];
+        // Enhanced Trek policies validation (optional fields)
+        if (formData.trekking_rules?.trim()) {
+            const rulesValidation = validateTextArea(
+                formData.trekking_rules,
+                "Trekking rules",
+                10, // Reduced from 20 to 10 characters for optional field
+                500
+            );
+            if (!rulesValidation.isValid) {
+                errors.trekking_rules = [rulesValidation.error];
+            }
         }
-        if (!formData.emergency_protocols?.trim()) {
-            errors.emergency_protocols = ["Emergency protocols are required"];
+        if (formData.emergency_protocols?.trim()) {
+            const protocolsValidation = validateTextArea(
+                formData.emergency_protocols,
+                "Emergency protocols",
+                20,
+                500
+            );
+            if (!protocolsValidation.isValid) {
+                errors.emergency_protocols = [protocolsValidation.error];
+            }
+        }
+
+        // Additional validation for organizer notes
+        if (formData.organizer_notes?.trim()) {
+            const notesValidation = validateTextArea(
+                formData.organizer_notes,
+                "Organizer notes",
+                10,
+                300
+            );
+            if (!notesValidation.isValid) {
+                errors.organizer_notes = [notesValidation.error];
+            }
+        }
+
+        // Remove validation for optional fields that are not required
+        // captain_id, badge_id are optional and should not cause validation errors
+
+        // Clear validation errors for optional fields that are not required
+        if (errors.captain_id) delete errors.captain_id;
+        if (errors.badge_id) delete errors.badge_id;
+
+        // Short description is now the main description field
+        // Only clear if it's properly filled (≥20 characters)
+        if (
+            errors.short_description &&
+            formData.short_description &&
+            formData.short_description.trim().length >= 20
+        ) {
+            delete errors.short_description;
+        }
+
+        // Also clear trekking_rules errors if it's optional and has some content
+        if (
+            errors.trekking_rules &&
+            formData.trekking_rules &&
+            formData.trekking_rules.trim().length >= 10
+        ) {
+            delete errors.trekking_rules;
+        }
+
+        // Also ensure cancellation_policy_id is properly handled
+        // Only validate if it's truly empty, not just falsy
+        if (
+            errors.cancellation_policy_id &&
+            formData.cancellation_policy_id &&
+            formData.cancellation_policy_id !== "" &&
+            formData.cancellation_policy_id !== 0 &&
+            formData.cancellation_policy_id !== "0"
+        ) {
+            delete errors.cancellation_policy_id;
+        }
+
+        // Also ensure short_description is properly handled
+        // Only validate if it's truly empty, not just falsy
+        if (
+            errors.short_description &&
+            formData.short_description &&
+            formData.short_description.trim().length >= 20
+        ) {
+            delete errors.short_description;
         }
 
         setValidationErrors(errors);
@@ -1728,6 +2343,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const hasFieldErrors = (fieldName) => {
         return getFieldErrors(fieldName).length > 0;
+    };
+
+    const clearValidationError = (fieldName) => {
+        setValidationErrors((prev) => {
+            const newErrors = { ...prev };
+            delete newErrors[fieldName];
+            return newErrors;
+        });
+    };
+
+    const clearAllValidationErrors = () => {
+        setValidationErrors({});
     };
 
     const getFirstErrorField = () => {
@@ -1785,10 +2412,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 // Get the error message
                 const errorMessage = getFieldErrors(fieldName)[0];
                 const fieldLabel = fieldLabels[fieldName] || fieldName;
-
-                console.log(
-                    `🔍 Found first error field: ${fieldName} (${fieldLabel})`
-                );
 
                 // Return field information for toast message
                 return {
@@ -1924,9 +2547,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     }, 3000);
 
                     const fieldLabel = fieldLabels[fieldName] || fieldName;
-                    console.log(
-                        `🔍 Scrolled to field with error: ${fieldName} (${fieldLabel})`
-                    );
                     return;
                 }
             }
@@ -1942,9 +2562,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!validateForm()) {
+        const isValid = validateForm();
+
+        if (!isValid) {
             // Get field info immediately after validation
             const fieldInfo = getFirstErrorField();
+
             if (fieldInfo) {
                 toast.error(
                     `${fieldInfo.fieldLabel}: ${fieldInfo.errorMessage}`
@@ -2028,13 +2651,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 });
             }
 
-            // Prepare trek stages data
+            // Prepare trek stages data - map to database schema
             const trekStages = formData.trekStages.map((stage) => ({
-                type: stage.type,
-                time: stage.time,
-                ampm: stage.ampm,
+                stage_name: stage.type, // Map type to stage_name
                 destination: stage.destination,
-                transport: stage.transport,
+                means_of_transport: stage.transport, // Map transport to means_of_transport
+                date_time: `${stage.time} ${stage.ampm}`, // Combine time and ampm
                 is_boarding_point: stage.is_boarding_point || false,
                 city_id: stage.city_id || null,
             }));
@@ -2047,14 +2669,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 ),
             }));
 
-            // Prepare accommodations data - will be processed by formatTrekDataForAPI
-            const accommodations = formData.accommodations;
+            // Prepare accommodations data - map to database schema
+            const accommodations = formData.accommodations.map((acc) => ({
+                type: acc.type,
+                details: {
+                    location: acc.location,
+                    night: acc.night,
+                },
+            }));
 
             // Note: Images will be handled separately after trek creation
             // For now, we'll create the trek without images
-            console.log(
-                "📸 Images will be uploaded separately after trek creation"
-            );
 
             // Store selected service dates for batch creation
             const selectedServiceDates = formData.selectedServiceDates || [];
@@ -2067,9 +2692,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 state_id: formData.state_id
                     ? parseInt(formData.state_id)
                     : null,
-                captain_id: formData.captain_id && formData.captain_id !== "none"
-                    ? parseInt(formData.captain_id)
-                    : null,
+                captain_id:
+                    formData.captain_id && formData.captain_id !== "none"
+                        ? parseInt(formData.captain_id)
+                        : null,
                 city_ids:
                     formData.selectedCities.length > 0
                         ? formData.selectedCities
@@ -2082,12 +2708,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 base_price: parseFloat(formData.base_price),
                 max_participants: parseInt(formData.max_participants),
 
-                // Trek details
-                
-                category: formData.category || "",
+                // Trek details - category removed as per requirements
 
-                // New text fields
-                short_description: formData.short_description || "",
+                // New text fields - map short_description to description for database
+                description: formData.short_description || "",
                 trekking_rules: formData.trekking_rules || "",
                 emergency_protocols: formData.emergency_protocols || "",
                 organizer_notes: formData.organizer_notes || "",
@@ -2099,7 +2723,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 cancellation_policy_id: parseInt(
                     formData.cancellation_policy_id
                 ),
-                other_policies: other_policies,
+                // other_policies removed as per requirements
 
                 // Optional badge
                 badge_id: formData.badge_id || null,
@@ -2111,8 +2735,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     ? parseFloat(formData.discount_value)
                     : null,
 
-                // Status
-                status: "deactive", // Default to deactive, can be activated later
+                // Status - default to active as per database schema
+                status: "active",
 
                 // Note: trek_stages, itinerary_items, and accommodations will be handled separately
                 // after trek creation through dedicated endpoints
@@ -2135,8 +2759,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 selectedCities: undefined,
             };
 
-            console.log("🚀 Submitting trek data:", submitData);
-
             let response;
             if (mode === "create") {
                 response = await apiVendor.createTrek(submitData);
@@ -2155,16 +2777,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             await apiVendor.createItineraryItems(trekId, {
                                 itineraryItems,
                             });
-                            console.log(
-                                "✅ Itinerary items created successfully"
-                            );
                         } else {
                             await apiVendor.updateItineraryItems(trekId, {
                                 itineraryItems,
                             });
-                            console.log(
-                                "✅ Itinerary items updated successfully"
-                            );
                         }
                     }
 
@@ -2174,12 +2790,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             await apiVendor.createTrekStages(trekId, {
                                 trekStages,
                             });
-                            console.log("✅ Trek stages created successfully");
                         } else {
                             await apiVendor.updateTrekStages(trekId, {
                                 trekStages,
                             });
-                            console.log("✅ Trek stages updated successfully");
                         }
                     }
 
@@ -2189,16 +2803,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             await apiVendor.createAccommodations(trekId, {
                                 accommodations,
                             });
-                            console.log(
-                                "✅ Accommodations created successfully"
-                            );
                         } else {
                             await apiVendor.updateAccommodations(trekId, {
                                 accommodations,
                             });
-                            console.log(
-                                "✅ Accommodations updated successfully"
-                            );
                         }
                     }
                 } catch (relatedDataError) {
@@ -2215,8 +2823,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     formData.coverImage
                 ) {
                     try {
-                        console.log("📸 Uploading images...");
-
                         // Convert files to base64 and prepare image data for upload
                         const imagesToUpload = [];
 
@@ -2269,7 +2875,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 });
 
                             if (imageResponse.success) {
-                                console.log("✅ Images uploaded successfully");
                             } else {
                                 console.error(
                                     "❌ Image upload failed:",
@@ -2283,29 +2888,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     }
                 }
 
-                // Create batches if service dates are selected
-                console.log(
-                    "🔍 Debug - selectedServiceDates:",
-                    selectedServiceDates
-                );
-                console.log(
-                    "🔍 Debug - selectedServiceDates length:",
-                    selectedServiceDates?.length
-                );
-
-                if (selectedServiceDates && selectedServiceDates.length > 0) {
+                // Create batches for each selected city as per requirements
+                if (
+                    formData.selectedCities &&
+                    formData.selectedCities.length > 0
+                ) {
                     try {
                         const trekId = response.data.id || trekId;
-                        console.log(
-                            "🔍 Debug - Creating batches for trek ID:",
-                            trekId
-                        );
-                        console.log(
-                            "🔍 Debug - Service dates:",
-                            selectedServiceDates
-                        );
 
-                        // Create batches with boarding point information
+                        // Create batches for each selected city
                         const batches = [];
 
                         // Get boarding stages to determine which cities are boarding points
@@ -2313,11 +2904,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             (stage) => stage.type === "boarding"
                         );
 
-                        for (const date of selectedServiceDates) {
-                            const startDate =
-                                typeof date === "string"
-                                    ? date
-                                    : date.toISOString().split("T")[0];
+                        // Create a batch for each selected city
+                        for (const cityId of formData.selectedCities) {
+                            // Check if this city is a boarding point
+                            const isBoardingPoint = boardingStages.some(
+                                (stage) => stage.city_id === cityId
+                            );
+
+                            // For now, create a default batch with current date
+                            // In a real implementation, you'd want to get the actual service dates
+                            const startDate = new Date()
+                                .toISOString()
+                                .split("T")[0];
 
                             // Calculate end date based on trek duration
                             const endDate = new Date(startDate);
@@ -2330,42 +2928,20 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 .toISOString()
                                 .split("T")[0];
 
-                            // Create a batch for each boarding point (city)
-                            for (const stage of boardingStages) {
-                                if (stage.cityId) {
-                                    batches.push({
-                                        start_date: startDate,
-                                        end_date: endDateStr,
-                                        capacity:
-                                            parseInt(
-                                                formData.max_participants
-                                            ) || 20,
-                                        is_boarding_point: true,
-                                        city_id: stage.cityId,
-                                    });
-                                }
-                            }
-
-                            // If no boarding points, create a regular batch
-                            if (boardingStages.length === 0) {
-                                batches.push({
-                                    start_date: startDate,
-                                    end_date: endDateStr,
-                                    capacity:
-                                        parseInt(formData.max_participants) ||
-                                        20,
-                                    is_boarding_point: false,
-                                    city_id: null,
-                                });
-                            }
+                            batches.push({
+                                start_date: startDate,
+                                end_date: endDateStr,
+                                capacity:
+                                    parseInt(formData.max_participants) || 20,
+                                booked_slots: 0,
+                                available_slots:
+                                    parseInt(formData.max_participants) || 20,
+                                is_boarding_point: isBoardingPoint,
+                                city_id: cityId,
+                            });
                         }
 
                         const batchData = { batches };
-
-                        console.log(
-                            "🔍 Debug - Batch data being sent:",
-                            batchData
-                        );
 
                         const batchResponse = await apiVendor.createBatches(
                             trekId,
@@ -2466,27 +3042,27 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             "friday",
             "saturday",
         ];
-        
+
         const nextDates = [];
-        
-        serviceDays.forEach(dayName => {
+
+        serviceDays.forEach((dayName) => {
             const dayIndex = dayNames.indexOf(dayName);
             if (dayIndex === -1) return;
-            
+
             const currentDay = today.getDay();
             let daysToAdd = dayIndex - currentDay;
-            
+
             // If the day is today or has passed this week, get next week's occurrence
             if (daysToAdd <= 0) {
                 daysToAdd += 7;
             }
-            
+
             const nextDate = new Date(today);
             nextDate.setDate(today.getDate() + daysToAdd);
-            
+
             nextDates.push(nextDate);
         });
-        
+
         // Sort dates chronologically
         return nextDates.sort((a, b) => a - b);
     };
@@ -2553,20 +3129,14 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Helper function to auto-generate weekend slots
     const autoSelectWeekends = () => {
         const weekendDates = getWeekendsOfYear(selectedYear, [4, 5, 6]); // Thu, Fri, Sat
-        console.log(
-            "🔍 Debug - autoSelectWeekends called, weekendDates:",
-            weekendDates
-        );
+
         setFormData((prev) => {
             const newData = {
                 ...prev,
                 autoGeneratedDates: weekendDates,
                 selectedServiceDates: weekendDates,
             };
-            console.log(
-                "🔍 Debug - Updated formData with selectedServiceDates:",
-                newData.selectedServiceDates
-            );
+
             return newData;
         });
         setShowCalendarView(true);
@@ -2591,15 +3161,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     // Helper function to toggle a specific date
     const toggleServiceDate = (date) => {
-        console.log("🔍 Debug - toggleServiceDate called with date:", date);
         setFormData((prev) => {
             const isSelected = prev.selectedServiceDates.some((d) =>
                 isSameDay(new Date(d), date)
-            );
-            console.log("🔍 Debug - isSelected:", isSelected);
-            console.log(
-                "🔍 Debug - current selectedServiceDates:",
-                prev.selectedServiceDates
             );
 
             let newSelectedDates;
@@ -2610,11 +3174,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             } else {
                 newSelectedDates = [...prev.selectedServiceDates, date];
             }
-
-            console.log(
-                "🔍 Debug - new selectedServiceDates:",
-                newSelectedDates
-            );
 
             return {
                 ...prev,
@@ -2681,7 +3240,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             const existingStage = currentBoardingStages.find(
                 (stage) => stage.city_id === cityId
             );
-            
+
             if (existingStage) {
                 return existingStage; // Preserve existing data
             } else {
@@ -2709,7 +3268,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         );
 
         // Calculate new total stages
-        const newTotalStages = newBoardingStages.length + currentMeetingStages.length + 1; // +1 for return
+        const newTotalStages =
+            newBoardingStages.length + currentMeetingStages.length + 1; // +1 for return
 
         // Update stages
         const newStages = [
@@ -2723,7 +3283,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 transport: "",
                 is_boarding_point: false,
                 city_id: null,
-            }
+            },
         ];
 
         setFormData((prev) => ({
@@ -2731,12 +3291,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             trekStages: newStages,
             maxStages: Math.max(prev.maxStages, newTotalStages),
         }));
-
-        console.log("🔄 Synced boarding stages:", {
-            selectedCities: selectedCityIds.length,
-            boardingStages: newBoardingStages.length,
-            totalStages: newStages.length,
-        });
     };
 
     const updateStagesCount = (count) => {
@@ -2762,13 +3316,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             0,
             count - boardingStagesCount - 1
         ); // -1 for return stage, ensure non-negative
-
-        console.log("🔄 Updating stages count:", {
-            requestedCount: count,
-            boardingStagesCount,
-            meetingStagesNeeded,
-            currentTotal: formData.trekStages.length,
-        });
 
         const newStages = [];
 
@@ -2809,24 +3356,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             });
         }
 
-        console.log("✅ New stages structure:", {
-            boarding: newStages.filter((s) => s.type === "boarding").length,
-            meeting: newStages.filter((s) => s.type === "meeting").length,
-            return: newStages.filter((s) => s.type === "return").length,
-            total: newStages.length,
-        });
-
         setFormData((prev) => ({
             ...prev,
             trekStages: newStages,
             maxStages: count,
         }));
-
-        // Force re-render of stage breakdown
-        setTimeout(() => {
-            const breakdown = getStageBreakdown();
-            console.log("🔄 Updated stage breakdown:", breakdown);
-        }, 100);
     };
 
     const clearStageField = (stageIndex, field) => {
@@ -2873,24 +3407,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         return formData.trekStages.filter(
             (stage) => stage.time && stage.destination && stage.transport
         );
-    };
-
-    // Debug function to log stage data
-    const debugStages = () => {
-        console.log("🔍 Current stages data:", {
-            totalStages: formData.trekStages.length,
-            boarding: formData.trekStages.filter(s => s.type === "boarding").length,
-            meeting: formData.trekStages.filter(s => s.type === "meeting").length,
-            return: formData.trekStages.filter(s => s.type === "return").length,
-            stages: formData.trekStages.map((stage, index) => ({
-                index,
-                type: stage.type,
-                destination: stage.destination,
-                time: stage.time,
-                transport: stage.transport,
-                city_id: stage.city_id,
-            }))
-        });
     };
 
     // Itinerary Days helper functions
@@ -3036,37 +3552,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     };
 
     const calculateFormProgress = () => {
-        const totalFields = 15; // Total number of required fields
-        let completedFields = 0;
+        // Calculate progress based on all major sections
+        const sections = [
+            getBasicInfoStatus(),
+            getClassificationStatus(),
+            getDatesPricingStatus(),
+            getStagesStatus(),
+            getItineraryStatus(),
+            getLogisticsStatus(),
+            getInclusionsStatus(),
+            getActivitiesStatus(),
+            getMediaStatus(),
+            getPoliciesStatus(),
+        ];
 
-        // Basic Info
-        if (formData.title?.trim()) completedFields++;
-        if (formData.destination_id) completedFields++;
-        if (formData.selectedCities?.length >= 3) completedFields++; // Changed from > 0 to >= 3
-        if (formData.media?.length > 0) completedFields++;
+        const totalSections = sections.length;
+        const completedSections = sections.filter(
+            (section) => section.status === "Completed"
+        ).length;
+        const inProgressSections = sections.filter(
+            (section) => section.status === "In Progress"
+        ).length;
 
-        // Trek Classification
-
-        if (formData.max_participants > 0) completedFields++;
-
-        // Dates & Pricing
-        if (formData.duration_days > 0) completedFields++;
-        if (formData.base_price > 0) completedFields++;
-        if (formData.selectedServiceDays?.length > 0) completedFields++;
-        if (formData.cancellation_policy_id) completedFields++;
-
-        // Trek Policies
-        if (formData.trekking_rules?.trim()) completedFields++;
-        if (formData.emergency_protocols?.trim()) completedFields++;
-
-        // Inclusions
-        if (
-            formData.selectedInclusions?.length > 0 ||
-            formData.customInclusions?.length > 0
-        )
-            completedFields++;
-
-        const progress = Math.round((completedFields / totalFields) * 100);
+        // Calculate overall percentage
+        const progress = Math.round((completedSections / totalSections) * 100);
 
         // Return both progress percentage and status
         return {
@@ -3127,17 +3636,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             formData.title?.trim(),
             formData.destination_id,
             formData.selectedCities?.length >= 3, // Changed from > 0 to >= 3
-            formData.media?.length > 0,
         ];
         const completed = fields.filter(Boolean).length;
+
         return {
             completed,
-            total: 4,
-            percentage: Math.round((completed / 4) * 100),
+            total: 3,
+            percentage: Math.round((completed / 3) * 100),
             status:
-                completed === 4
+                completed === 3
                     ? "Completed"
-                    : completed > 2
+                    : completed > 1
                     ? "In Progress"
                     : "Incomplete",
         };
@@ -3145,17 +3654,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
     const getClassificationStatus = () => {
         const fields = [
-            formData.max_participants && formData.max_participants > 0 && !isNaN(formData.max_participants),
+            formData.max_participants &&
+                formData.max_participants > 0 &&
+                !isNaN(formData.max_participants),
         ];
         const completed = fields.filter(Boolean).length;
         return {
             completed,
             total: 1,
             percentage: Math.round((completed / 1) * 100),
-            status:
-                completed === 1
-                    ? "Completed"
-                    : "Incomplete",
+            status: completed === 1 ? "Completed" : "Incomplete",
         };
     };
 
@@ -3163,7 +3671,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         const fields = [
             formData.duration_days > 0,
             formData.base_price > 0,
-            formData.max_participants && formData.max_participants > 0 && !isNaN(formData.max_participants),
+            formData.max_participants &&
+                formData.max_participants > 0 &&
+                !isNaN(formData.max_participants),
             formData.selectedServiceDays?.length > 0,
             formData.cancellation_policy_id,
         ];
@@ -3227,7 +3737,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const getLogisticsStatus = () => {
         const fields = [
             formData.accommodations?.length > 0,
-            formData.accommodations?.some((acc) => acc.type && acc.description),
+            formData.accommodations?.some((acc) => acc.type && acc.location),
         ];
         const completed = fields.filter(Boolean).length;
         return {
@@ -3244,10 +3754,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     };
 
     const getInclusionsStatus = () => {
-        const fields = [
-            formData.inclusions?.length > 0,
-            formData.exclusions?.length > 0,
-        ];
+        const hasInclusions =
+            formData.selectedInclusions?.length > 0 ||
+            formData.customInclusions?.length > 0;
+        const hasExclusions = formData.customExclusions?.length > 0;
+
+        const fields = [hasInclusions, hasExclusions];
         const completed = fields.filter(Boolean).length;
         return {
             completed,
@@ -3290,21 +3802,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     };
 
     const getPoliciesStatus = () => {
-        const fields = [
-            formData.cancellation_policy_id,
-            formData.otherPolicies?.length > 0,
-        ];
+        const fields = [formData.cancellation_policy_id];
         const completed = fields.filter(Boolean).length;
         return {
             completed,
-            total: 2,
-            percentage: Math.round((completed / 2) * 100),
-            status:
-                completed === 2
-                    ? "Completed"
-                    : completed > 0
-                    ? "In Progress"
-                    : "Incomplete",
+            total: 1,
+            percentage: Math.round((completed / 1) * 100),
+            status: completed === 1 ? "Completed" : "Incomplete",
         };
     };
 
@@ -3346,13 +3850,20 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     // Add this useEffect after formData and cities are loaded
     useEffect(() => {
         // Only run if cities are loaded and selectedCities is an array
-        if (!cities || cities.length === 0 || !Array.isArray(formData.selectedCities)) return;
+        if (
+            !cities ||
+            cities.length === 0 ||
+            !Array.isArray(formData.selectedCities)
+        )
+            return;
 
         // Use the improved syncBoardingStages function
         syncBoardingStages();
-        
+
         // Show notification if stages were automatically updated
-        const boardingStages = formData.trekStages.filter(s => s.type === "boarding");
+        const boardingStages = formData.trekStages.filter(
+            (s) => s.type === "boarding"
+        );
         if (boardingStages.length > 0 && formData.selectedCities.length > 0) {
             const newMinStages = Math.max(3, boardingStages.length + 1);
             if (formData.maxStages < newMinStages) {
@@ -3424,7 +3935,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 <Accordion
                     type="multiple"
                     value={activeAccordion}
-                    onValueChange={setActiveAccordion}
+                    onValueChange={handleAccordionChange}
                     className="space-y-4"
                 >
                     {/* 1. Basic Info */}
@@ -3444,13 +3955,24 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </div>
                                         </div>
                                     </div>
-                                    <span
-                                        className={getStatusBadge(
-                                            getBasicInfoStatus().status
+                                    <div className="flex flex-col items-end gap-1">
+                                        <span
+                                            className={getStatusBadge(
+                                                getBasicInfoStatus().status
+                                            )}
+                                        >
+                                            {getBasicInfoStatus().status}
+                                        </span>
+                                        {getBasicInfoStatus().status ===
+                                            "In Progress" && (
+                                            <div className="text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded">
+                                                Missing:{" "}
+                                                {getBasicInfoStatus().debugInfo?.missing?.join(
+                                                    ", "
+                                                ) || "Required fields"}
+                                            </div>
                                         )}
-                                    >
-                                        {getBasicInfoStatus().status}
-                                    </span>
+                                    </div>
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent className="px-6 pb-6 pt-2">
@@ -3496,14 +4018,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 onChange={(e) => {
                                                     const value =
                                                         e.target.value;
-                                                    console.log(
-                                                        "🎯 Destination input onChange:",
-                                                        {
-                                                            value,
-                                                            currentFormData:
-                                                                formData,
-                                                        }
-                                                    );
+
                                                     handleInputChange(
                                                         "destination",
                                                         value
@@ -3512,48 +4027,27 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     if (
                                                         formData.destination_id
                                                     ) {
-                                                        console.log(
-                                                            "🧹 Clearing destination_id because user is typing"
-                                                        );
                                                         handleInputChange(
                                                             "destination_id",
                                                             ""
                                                         );
                                                     }
                                                     if (value.length >= 2) {
-                                                        console.log(
-                                                            "🔍 Triggering search for:",
-                                                            value
-                                                        );
                                                         searchDestinations(
                                                             value
                                                         );
                                                     } else {
-                                                        console.log(
-                                                            "🗑️ Clearing suggestions (input too short)"
-                                                        );
                                                         setDestinationSuggestions(
                                                             []
                                                         );
                                                     }
                                                 }}
                                                 onFocus={() => {
-                                                    console.log(
-                                                        "🎯 Destination input onFocus:",
-                                                        {
-                                                            currentDestination:
-                                                                formData.destination,
-                                                        }
-                                                    );
                                                     // Show suggestions for current destination if it exists
                                                     if (
                                                         formData.destination
                                                             .length >= 2
                                                     ) {
-                                                        console.log(
-                                                            "🔍 Triggering search on focus for:",
-                                                            formData.destination
-                                                        );
                                                         searchDestinations(
                                                             formData.destination
                                                         );
@@ -3590,10 +4084,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 key={dest.id}
                                                                 className="px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0"
                                                                 onClick={() => {
-                                                                    console.log(
-                                                                        "👆 Destination suggestion clicked:",
-                                                                        dest
-                                                                    );
                                                                     handleInputChange(
                                                                         "destination",
                                                                         dest.name
@@ -3611,9 +4101,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                             "destination"
                                                                         )
                                                                         ?.blur();
-                                                                    console.log(
-                                                                        "✅ Destination selection completed"
-                                                                    );
                                                                 }}
                                                             >
                                                                 <div className="flex items-center justify-between">
@@ -3665,7 +4152,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                                     <div>
                                         <Label htmlFor="shortDescription">
-                                            Short Description (Optional)
+                                            Description *
                                         </Label>
                                         <Textarea
                                             id="shortDescription"
@@ -3677,7 +4164,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     e.target.value
                                                 )
                                             }
-                                            placeholder="Brief description that captures the essence of your trek (optional)"
+                                            placeholder="Provide a description of your trek (minimum 20 characters)"
                                             rows={3}
                                             data-field="shortDescription"
                                             className={
@@ -3712,13 +4199,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             </p>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
-                                    <div>
+                                            <div>
                                                 <Label className="text-sm font-semibold text-gray-700">
                                                     Select Trek Captain
-                                        </Label>
-                                        <Select
-                                            value={formData.captain_id}
-                                            onValueChange={(value) =>
+                                                </Label>
+                                                <Select
+                                                    value={formData.captain_id}
+                                                    onValueChange={(value) =>
                                                         handleSelectChange(
                                                             "captain_id",
                                                             value
@@ -3727,35 +4214,56 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 >
                                                     <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
                                                         <SelectValue placeholder="Choose a trek captain" />
-                                            </SelectTrigger>
-                                            <SelectContent>
+                                                    </SelectTrigger>
+                                                    <SelectContent>
                                                         <SelectItem value="none">
-                                                    No Captain Assigned
-                                                </SelectItem>
-                                                {captains.map((captain) => (
-                                                    <SelectItem
-                                                        key={captain.id}
-                                                        value={captain.id.toString()}
-                                                    >
-                                                        <div className="flex items-center gap-2">
-                                                            <User className="h-4 w-4" />
-                                                            <span>{captain.name}</span>
-                                                            <Badge variant="outline" className="text-xs">
-                                                                {captain.email}
-                                                            </Badge>
-                                                        </div>
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        {hasFieldErrors("captain_id") && (
-                                            <p className="text-red-500 text-xs mt-1">
-                                                {getFieldErrors("captain_id")[0]}
-                                            </p>
-                                        )}
-                                        <p className="text-xs text-gray-500 mt-1">
-                                            Assign a trek captain to lead this expedition. Only active captains are shown.
-                                        </p>
+                                                            No Captain Assigned
+                                                        </SelectItem>
+                                                        {captains.map(
+                                                            (captain) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        captain.id
+                                                                    }
+                                                                    value={captain.id.toString()}
+                                                                >
+                                                                    <div className="flex items-center gap-2">
+                                                                        <User className="h-4 w-4" />
+                                                                        <span>
+                                                                            {
+                                                                                captain.name
+                                                                            }
+                                                                        </span>
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className="text-xs"
+                                                                        >
+                                                                            {
+                                                                                captain.email
+                                                                            }
+                                                                        </Badge>
+                                                                    </div>
+                                                                </SelectItem>
+                                                            )
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                                {hasFieldErrors(
+                                                    "captain_id"
+                                                ) && (
+                                                    <p className="text-red-500 text-xs mt-1">
+                                                        {
+                                                            getFieldErrors(
+                                                                "captain_id"
+                                                            )[0]
+                                                        }
+                                                    </p>
+                                                )}
+                                                <p className="text-xs text-gray-500 mt-1">
+                                                    Assign a trek captain to
+                                                    lead this expedition. Only
+                                                    active captains are shown.
+                                                </p>
                                             </div>
                                         </CardContent>
                                     </Card>
@@ -3765,16 +4273,17 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                         <CardHeader>
                                             <div className="flex justify-between items-start">
                                                 <div>
-                                            <CardTitle className="text-lg flex items-center gap-2">
-                                                <MapPin className="h-5 w-5 text-green-600" />
-                                                Trek Location & Coverage
-                                            </CardTitle>
-                                            <p className="text-sm text-gray-600">
-                                                Select cities where this trek is
-                                                available. Boarding points will
-                                                auto-update based on selected
-                                                locations.
-                                            </p>
+                                                    <CardTitle className="text-lg flex items-center gap-2">
+                                                        <MapPin className="h-5 w-5 text-green-600" />
+                                                        Trek Location & Coverage
+                                                    </CardTitle>
+                                                    <p className="text-sm text-gray-600">
+                                                        Select cities where this
+                                                        trek is available.
+                                                        Boarding points will
+                                                        auto-update based on
+                                                        selected locations.
+                                                    </p>
                                                 </div>
                                                 <div className="relative city-search-container">
                                                     <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
@@ -3782,170 +4291,262 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         type="text"
                                                         placeholder="Search cities..."
                                                         value={citySearchTerm}
-                                                        onChange={(e) => setCitySearchTerm(e.target.value)}
+                                                        onChange={(e) =>
+                                                            setCitySearchTerm(
+                                                                e.target.value
+                                                            )
+                                                        }
                                                         className="pl-10 pr-4 h-8 w-48 text-sm"
-                                                        onFocus={() => setShowCityDropdown(true)}
+                                                        onFocus={() =>
+                                                            setShowCityDropdown(
+                                                                true
+                                                            )
+                                                        }
                                                     />
-                                                                                                            {showCityDropdown && (
-                                                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
-                                                                {citySearchResults.length > 0 ? (
-                                                                    <>
-                                                                        {citySearchResults.map((city) => (
+                                                    {showCityDropdown && (
+                                                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                                            {citySearchResults.length >
+                                                            0 ? (
+                                                                <>
+                                                                    {citySearchResults.map(
+                                                                        (
+                                                                            city
+                                                                        ) => (
                                                                             <div
-                                                                                key={city.id}
+                                                                                key={
+                                                                                    city.id
+                                                                                }
                                                                                 className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
-                                                                                onClick={() => handleCitySelect(city)}
+                                                                                onClick={() =>
+                                                                                    handleCitySelect(
+                                                                                        city
+                                                                                    )
+                                                                                }
                                                                             >
-                                                                                {city.cityName}
+                                                                                {
+                                                                                    city.cityName
+                                                                                }
                                                                                 {city.isPopular && (
                                                                                     <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
                                                                                         Popular
                                                                                     </Badge>
                                                                                 )}
                                                                             </div>
-                                                                        ))}
-                                                                        <div className="border-t border-gray-200">
-                                                                            <div
-                                                                                className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
-                                                                                onClick={handleAddNewCity}
-                                                                            >
-                                                                                ➕ Add "{citySearchTerm}" as new city
-                                                                            </div>
+                                                                        )
+                                                                    )}
+                                                                    <div className="border-t border-gray-200">
+                                                                        <div
+                                                                            className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
+                                                                            onClick={
+                                                                                handleAddNewCity
+                                                                            }
+                                                                        >
+                                                                            ➕
+                                                                            Add
+                                                                            "
+                                                                            {
+                                                                                citySearchTerm
+                                                                            }
+                                                                            " as
+                                                                            new
+                                                                            city
                                                                         </div>
-                                                                    </>
-                                                                ) : citySearchTerm.trim() && (
+                                                                    </div>
+                                                                </>
+                                                            ) : (
+                                                                citySearchTerm.trim() && (
                                                                     <div className="px-3 py-2">
                                                                         <div className="text-sm text-gray-500 mb-2">
-                                                                            No cities found for "{citySearchTerm}"
+                                                                            No
+                                                                            cities
+                                                                            found
+                                                                            for
+                                                                            "
+                                                                            {
+                                                                                citySearchTerm
+                                                                            }
+                                                                            "
                                                                         </div>
                                                                         <div
                                                                             className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium border border-blue-200 rounded"
-                                                                            onClick={handleAddNewCity}
+                                                                            onClick={
+                                                                                handleAddNewCity
+                                                                            }
                                                                         >
-                                                                            ➕ Add "{citySearchTerm}" as new city
+                                                                            ➕
+                                                                            Add
+                                                                            "
+                                                                            {
+                                                                                citySearchTerm
+                                                                            }
+                                                                            " as
+                                                                            new
+                                                                            city
                                                                         </div>
                                                                     </div>
-                                                                )}
-                                                            </div>
-                                                        )}
+                                                                )
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
                                             <div data-field="cities">
                                                 <Label className="text-sm font-semibold text-gray-700">
-                                                    Available Cities * (3 mandatory + 2 optional)
+                                                    Available Cities * (3
+                                                    mandatory + 2 optional)
                                                 </Label>
                                                 <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
                                                     <p className="text-xs text-blue-700 font-medium">
                                                         📋 City Selection Rules:
                                                     </p>
                                                     <ul className="text-xs text-blue-600 mt-1 space-y-1">
-                                                        <li>• <strong>3 cities are mandatory</strong> (minimum requirement)</li>
-                                                        <li>• <strong>Up to 2 additional cities</strong> can be selected optionally</li>
-                                                        <li>• <strong>Maximum 5 cities total</strong> (3 mandatory + 2 optional)</li>
+                                                        <li>
+                                                            •{" "}
+                                                            <strong>
+                                                                3 cities are
+                                                                mandatory
+                                                            </strong>{" "}
+                                                            (minimum
+                                                            requirement)
+                                                        </li>
+                                                        <li>
+                                                            •{" "}
+                                                            <strong>
+                                                                Up to 2
+                                                                additional
+                                                                cities
+                                                            </strong>{" "}
+                                                            can be selected
+                                                            optionally
+                                                        </li>
+                                                        <li>
+                                                            •{" "}
+                                                            <strong>
+                                                                Maximum 5 cities
+                                                                total
+                                                            </strong>{" "}
+                                                            (3 mandatory + 2
+                                                            optional)
+                                                        </li>
                                                     </ul>
                                                 </div>
                                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
                                                     {cities.length > 0 ? (
-                                                        cities.filter(city => city.isPopular).slice(0, 10).map((city) => (
-                                                            <div
-                                                                key={city.id}
-                                                                className="flex items-center space-x-2"
-                                                            >
-                                                                <Checkbox
-                                                                    id={`city-${city.id}`}
-                                                                    checked={formData.selectedCities.includes(
+                                                        cities
+                                                            .filter(
+                                                                (city) =>
+                                                                    city.isPopular
+                                                            )
+                                                            .slice(0, 10)
+                                                            .map((city) => (
+                                                                <div
+                                                                    key={
                                                                         city.id
-                                                                    )}
-                                                                    disabled={
-                                                                        !formData.selectedCities.includes(
-                                                                            city.id
-                                                                        ) &&
-                                                                        formData
-                                                                            .selectedCities
-                                                                            .length >=
-                                                                            5
                                                                     }
-                                                                    onCheckedChange={(
-                                                                        checked
-                                                                    ) => {
-                                                                        if (
-                                                                            checked
-                                                                        ) {
-                                                                            // Check if we can add more cities
-                                                                            if (
-                                                                                formData
-                                                                                    .selectedCities
-                                                                                    .length >=
-                                                                                5
-                                                                            ) {
-                                                                                toast.error(
-                                                                                    "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
-                                                                                );
-                                                                                return;
-                                                                            }
-                                                                            setFormData(
-                                                                                (
-                                                                                    prev
-                                                                                ) => ({
-                                                                                    ...prev,
-                                                                                    selectedCities:
-                                                                                        [
-                                                                                            ...prev.selectedCities,
-                                                                                            city.id,
-                                                                                        ],
-                                                                                })
-                                                                            );
-                                                                        } else {
-                                                                            // Check if we can remove cities (minimum 3 required)
-                                                                            if (formData.selectedCities.length <= 3) {
-                                                                                toast.error("Cannot remove city. Minimum 3 cities required.");
-                                                                                return;
-                                                                            }
-                                                                            setFormData(
-                                                                                (
-                                                                                    prev
-                                                                                ) => ({
-                                                                                    ...prev,
-                                                                                    selectedCities:
-                                                                                        prev.selectedCities.filter(
-                                                                                            (
-                                                                                                c
-                                                                                            ) =>
-                                                                                                c !==
-                                                                                                city.id
-                                                                                        ),
-                                                                                })
-                                                                            );
-                                                                        }
-                                                                    }}
-                                                                />
-                                                                <Label
-                                                                    htmlFor={`city-${city.id}`}
-                                                                    className={`text-sm ${
-                                                                        !formData.selectedCities.includes(
-                                                                            city.id
-                                                                        ) &&
-                                                                        formData
-                                                                            .selectedCities
-                                                                            .length >=
-                                                                            5
-                                                                            ? "cursor-not-allowed text-gray-400"
-                                                                            : "cursor-pointer"
-                                                                    }`}
+                                                                    className="flex items-center space-x-2"
                                                                 >
-                                                                    {
-                                                                        city.cityName
-                                                                    }
-                                                                    {city.isPopular && (
-                                                                        <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
-                                                                            Popular
-                                                                        </Badge>
-                                                                    )}
-                                                                </Label>
-                                                            </div>
-                                                        ))
+                                                                    <Checkbox
+                                                                        id={`city-${city.id}`}
+                                                                        checked={formData.selectedCities.includes(
+                                                                            city.id
+                                                                        )}
+                                                                        disabled={
+                                                                            !formData.selectedCities.includes(
+                                                                                city.id
+                                                                            ) &&
+                                                                            formData
+                                                                                .selectedCities
+                                                                                .length >=
+                                                                                5
+                                                                        }
+                                                                        onCheckedChange={(
+                                                                            checked
+                                                                        ) => {
+                                                                            if (
+                                                                                checked
+                                                                            ) {
+                                                                                // Check if we can add more cities
+                                                                                if (
+                                                                                    formData
+                                                                                        .selectedCities
+                                                                                        .length >=
+                                                                                    5
+                                                                                ) {
+                                                                                    toast.error(
+                                                                                        "Maximum 5 cities can be selected (3 mandatory + 2 optional)"
+                                                                                    );
+                                                                                    return;
+                                                                                }
+                                                                                setFormData(
+                                                                                    (
+                                                                                        prev
+                                                                                    ) => ({
+                                                                                        ...prev,
+                                                                                        selectedCities:
+                                                                                            [
+                                                                                                ...prev.selectedCities,
+                                                                                                city.id,
+                                                                                            ],
+                                                                                    })
+                                                                                );
+                                                                            } else {
+                                                                                // Check if we can remove cities (minimum 3 required)
+                                                                                if (
+                                                                                    formData
+                                                                                        .selectedCities
+                                                                                        .length <=
+                                                                                    3
+                                                                                ) {
+                                                                                    toast.error(
+                                                                                        "Cannot remove city. Minimum 3 cities required."
+                                                                                    );
+                                                                                    return;
+                                                                                }
+                                                                                setFormData(
+                                                                                    (
+                                                                                        prev
+                                                                                    ) => ({
+                                                                                        ...prev,
+                                                                                        selectedCities:
+                                                                                            prev.selectedCities.filter(
+                                                                                                (
+                                                                                                    c
+                                                                                                ) =>
+                                                                                                    c !==
+                                                                                                    city.id
+                                                                                            ),
+                                                                                    })
+                                                                                );
+                                                                            }
+                                                                        }}
+                                                                    />
+                                                                    <Label
+                                                                        htmlFor={`city-${city.id}`}
+                                                                        className={`text-sm ${
+                                                                            !formData.selectedCities.includes(
+                                                                                city.id
+                                                                            ) &&
+                                                                            formData
+                                                                                .selectedCities
+                                                                                .length >=
+                                                                                5
+                                                                                ? "cursor-not-allowed text-gray-400"
+                                                                                : "cursor-pointer"
+                                                                        }`}
+                                                                    >
+                                                                        {
+                                                                            city.cityName
+                                                                        }
+                                                                        {city.isPopular && (
+                                                                            <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                                                Popular
+                                                                            </Badge>
+                                                                        )}
+                                                                    </Label>
+                                                                </div>
+                                                            ))
                                                     ) : (
                                                         <div className="col-span-full text-center py-4">
                                                             <div className="flex items-center justify-center gap-2 text-gray-500">
@@ -3958,68 +4559,119 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         </div>
                                                     )}
                                                 </div>
-                                                
+
                                                 {/* Show selected cities that are not in popular list */}
-                                                {formData.selectedCities.length > 0 && (
+                                                {formData.selectedCities
+                                                    .length > 0 && (
                                                     <div className="mt-4">
                                                         <h4 className="text-sm font-semibold text-gray-700 mb-2">
                                                             Selected Cities:
                                                         </h4>
                                                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                                                            {formData.selectedCities.map((cityId) => {
-                                                                const city = cities.find((c) => c.id === cityId);
-                                                                if (!city) return null;
-                                                                
-                                                                return (
-                                                                    <div
-                                                                        key={city.id}
-                                                                        className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-md p-2"
-                                                                    >
-                                                                        <Checkbox
-                                                                            id={`selected-city-${city.id}`}
-                                                                            checked={true}
-                                                                            disabled={formData.selectedCities.length <= 3}
-                                                                            onCheckedChange={(checked) => {
-                                                                                if (!checked) {
-                                                                                    if (formData.selectedCities.length <= 3) {
-                                                                                        toast.error("Cannot remove city. Minimum 3 cities required.");
-                                                                                        return;
-                                                                                    }
-                                                                                    setFormData((prev) => ({
-                                                                                        ...prev,
-                                                                                        selectedCities: prev.selectedCities.filter(
-                                                                                            (c) => c !== city.id
-                                                                                        ),
-                                                                                    }));
+                                                            {formData.selectedCities.map(
+                                                                (cityId) => {
+                                                                    const city =
+                                                                        cities.find(
+                                                                            (
+                                                                                c
+                                                                            ) =>
+                                                                                c.id ===
+                                                                                cityId
+                                                                        );
+                                                                    if (!city)
+                                                                        return null;
+
+                                                                    return (
+                                                                        <div
+                                                                            key={
+                                                                                city.id
+                                                                            }
+                                                                            className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-md p-2"
+                                                                        >
+                                                                            <Checkbox
+                                                                                id={`selected-city-${city.id}`}
+                                                                                checked={
+                                                                                    true
                                                                                 }
-                                                                            }}
-                                                                        />
-                                                                        <Label
-                                                                            htmlFor={`selected-city-${city.id}`}
-                                                                            className="text-sm cursor-pointer flex-1"
-                                                                        >
-                                                                            {city.cityName}
-                                                                            {city.isPopular && (
-                                                                                <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
-                                                                                    Popular
-                                                                                </Badge>
-                                                                            )}
-                                                                        </Label>
-                                                                        <Button
-                                                                            type="button"
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            className="h-6 px-2 text-xs"
-                                                                            onClick={() => handleAddPickupPoint(city)}
-                                                                        >
-                                                                            + Pickup
-                                                                        </Button>
-                                                                    </div>
-                                                                );
-                                                            })}
+                                                                                disabled={
+                                                                                    formData
+                                                                                        .selectedCities
+                                                                                        .length <=
+                                                                                    3
+                                                                                }
+                                                                                onCheckedChange={(
+                                                                                    checked
+                                                                                ) => {
+                                                                                    if (
+                                                                                        !checked
+                                                                                    ) {
+                                                                                        if (
+                                                                                            formData
+                                                                                                .selectedCities
+                                                                                                .length <=
+                                                                                            3
+                                                                                        ) {
+                                                                                            toast.error(
+                                                                                                "Cannot remove city. Minimum 3 cities required."
+                                                                                            );
+                                                                                            return;
+                                                                                        }
+                                                                                        setFormData(
+                                                                                            (
+                                                                                                prev
+                                                                                            ) => ({
+                                                                                                ...prev,
+                                                                                                selectedCities:
+                                                                                                    prev.selectedCities.filter(
+                                                                                                        (
+                                                                                                            c
+                                                                                                        ) =>
+                                                                                                            c !==
+                                                                                                            city.id
+                                                                                                    ),
+                                                                                            })
+                                                                                        );
+                                                                                    }
+                                                                                }}
+                                                                            />
+                                                                            <Label
+                                                                                htmlFor={`selected-city-${city.id}`}
+                                                                                className="text-sm cursor-pointer flex-1"
+                                                                            >
+                                                                                {
+                                                                                    city.cityName
+                                                                                }
+                                                                                {city.isPopular && (
+                                                                                    <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                                                        Popular
+                                                                                    </Badge>
+                                                                                )}
+                                                                            </Label>
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                className="h-6 px-2 text-xs"
+                                                                                onClick={() =>
+                                                                                    handleAddPickupPoint(
+                                                                                        city
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                +
+                                                                                Pickup
+                                                                            </Button>
+                                                                        </div>
+                                                                    );
+                                                                }
+                                                            )}
                                                         </div>
                                                         <p className="text-xs text-gray-500 mt-2">
-                                                            * Boarding points will be automatically suggested based on these cities
+                                                            * Boarding points
+                                                            will be
+                                                            automatically
+                                                            suggested based on
+                                                            these cities
                                                         </p>
                                                     </div>
                                                 )}
@@ -4027,9 +4679,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                                             <div
                                                 className={`mt-3 text-sm ${
-                                                    formData.selectedCities.length < 3
+                                                    formData.selectedCities
+                                                        .length < 3
                                                         ? "text-red-600 font-medium"
-                                                        : formData.selectedCities.length >= 5
+                                                        : formData
+                                                              .selectedCities
+                                                              .length >= 5
                                                         ? "text-orange-600 font-medium"
                                                         : "text-gray-600"
                                                 }`}
@@ -4037,17 +4692,27 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 Selected:{" "}
                                                 {formData.selectedCities.length}
                                                 /5 cities
-                                                {formData.selectedCities.length < 3 && (
+                                                {formData.selectedCities
+                                                    .length < 3 && (
                                                     <span className="ml-2 text-xs">
                                                         (Minimum 3 required)
                                                     </span>
                                                 )}
-                                                {formData.selectedCities.length >= 3 && formData.selectedCities.length < 5 && (
-                                                    <span className="ml-2 text-xs">
-                                                        (3 mandatory + {formData.selectedCities.length - 3} optional)
-                                                    </span>
-                                                )}
-                                                {formData.selectedCities.length >= 5 && (
+                                                {formData.selectedCities
+                                                    .length >= 3 &&
+                                                    formData.selectedCities
+                                                        .length < 5 && (
+                                                        <span className="ml-2 text-xs">
+                                                            (3 mandatory +{" "}
+                                                            {formData
+                                                                .selectedCities
+                                                                .length -
+                                                                3}{" "}
+                                                            optional)
+                                                        </span>
+                                                    )}
+                                                {formData.selectedCities
+                                                    .length >= 5 && (
                                                     <span className="ml-2 text-xs">
                                                         (Maximum reached)
                                                     </span>
@@ -4063,138 +4728,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     </p>
                                                 </div>
                                             )}
-
                                         </CardContent>
                                     </Card>
-
-                                    <div data-field="trek-images">
-                                        <Label className="text-sm font-semibold text-gray-700">
-                                            Trek Cover Image *
-                                        </Label>
-                                        <div className="mt-2">
-                                            {formData.coverImage ? (
-                                                <div className="relative">
-                                                    <img
-                                                        src={
-                                                            typeof formData.coverImage ===
-                                                            "string"
-                                                                ? formData.coverImage
-                                                                : URL.createObjectURL(
-                                                                      formData.coverImage
-                                                                  )
-                                                        }
-                                                        alt="Trek Cover"
-                                                        className="w-full h-48 object-cover rounded-lg border-2 border-blue-200"
-                                                    />
-                                                    <Button
-                                                        type="button"
-                                                        variant="destructive"
-                                                        size="sm"
-                                                        className="absolute top-2 right-2"
-                                                        onClick={() =>
-                                                            handleInputChange(
-                                                                "coverImage",
-                                                                null
-                                                            )
-                                                        }
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </Button>
-                                                    {formData.coverImage instanceof
-                                                        File && (
-                                                        <div className="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
-                                                            {
-                                                                formData
-                                                                    .coverImage
-                                                                    .name
-                                                            }
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <div
-                                                    className="border-2 border-dashed border-blue-300 rounded-xl p-8 text-center hover:border-blue-500 transition-colors bg-gradient-to-br from-blue-50 to-indigo-50"
-                                                    onDragOver={(e) => {
-                                                        e.preventDefault();
-                                                        e.currentTarget.classList.add(
-                                                            "border-blue-500",
-                                                            "bg-blue-100"
-                                                        );
-                                                    }}
-                                                    onDragLeave={(e) => {
-                                                        e.preventDefault();
-                                                        e.currentTarget.classList.remove(
-                                                            "border-blue-500",
-                                                            "bg-blue-100"
-                                                        );
-                                                    }}
-                                                    onDrop={(e) => {
-                                                        e.preventDefault();
-                                                        e.currentTarget.classList.remove(
-                                                            "border-blue-500",
-                                                            "bg-blue-100"
-                                                        );
-                                                        const file =
-                                                            e.dataTransfer
-                                                                .files[0];
-                                                        if (file) {
-                                                            handleFileSelect(
-                                                                file
-                                                            );
-                                                        }
-                                                    }}
-                                                >
-                                                    <Upload className="h-12 w-12 mx-auto text-blue-500 mb-4" />
-                                                    <p className="text-sm font-medium text-gray-700">
-                                                        Click to upload or drag
-                                                        and drop
-                                                    </p>
-                                                    <p className="text-xs text-gray-500 mt-1">
-                                                        PNG, JPG up to 5MB •
-                                                        Recommended: 1200x800px
-                                                    </p>
-                                                    <input
-                                                        type="file"
-                                                        id="coverImage"
-                                                        accept="image/*"
-                                                        className="hidden"
-                                                        onChange={(e) => {
-                                                            const file =
-                                                                e.target
-                                                                    .files[0];
-                                                            if (file) {
-                                                                handleFileSelect(
-                                                                    file
-                                                                );
-                                                            }
-                                                        }}
-                                                    />
-                                                    <Button
-                                                        type="button"
-                                                        className="mt-4 bg-blue-600 hover:bg-blue-700"
-                                                        onClick={() =>
-                                                            document
-                                                                .getElementById(
-                                                                    "coverImage"
-                                                                )
-                                                                .click()
-                                                        }
-                                                    >
-                                                        Choose File
-                                                    </Button>
-                                                </div>
-                                            )}
-                                        </div>
-                                        {hasFieldErrors("coverImage") && (
-                                            <p className="text-red-500 text-xs mt-1">
-                                                {
-                                                    getFieldErrors(
-                                                        "coverImage"
-                                                    )[0]
-                                                }
-                                            </p>
-                                        )}
-                                    </div>
                                 </div>
                             </AccordionContent>
                         </AccordionItem>
@@ -4377,11 +4912,20 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                 <Input
                                                     id="maxParticipants"
                                                     type="number"
-                                                    value={formData.max_participants || ""}
+                                                    value={
+                                                        formData.max_participants ||
+                                                        ""
+                                                    }
                                                     onChange={(e) =>
                                                         handleInputChange(
                                                             "max_participants",
-                                                            e.target.value === "" ? null : parseInt(e.target.value)
+                                                            e.target.value ===
+                                                                ""
+                                                                ? null
+                                                                : parseInt(
+                                                                      e.target
+                                                                          .value
+                                                                  )
                                                         )
                                                     }
                                                     placeholder="Enter maximum number of participants"
@@ -4843,70 +5387,89 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             </h5>
                                                         </div>
                                                         <p className="text-sm text-blue-700 mb-4">
-                                                            Toggle to automatically select all weekend slots
-                                                            for the selected year. You can still manually
-                                                            override dates in the calendar view.
+                                                            Toggle to
+                                                            automatically select
+                                                            all weekend slots
+                                                            for the selected
+                                                            year. You can still
+                                                            manually override
+                                                            dates in the
+                                                            calendar view.
                                                         </p>
                                                         <div className="flex items-center justify-between">
-                                                        <div className="flex items-center gap-4">
-                                                            <div>
-                                                                <Label className="text-sm font-medium">
-                                                                    Select Year
-                                                                </Label>
-                                                                <Select
-                                                                    value={selectedYear.toString()}
-                                                                    onValueChange={(
-                                                                        value
-                                                                    ) =>
-                                                                        setSelectedYear(
-                                                                            Number.parseInt(
-                                                                                value
+                                                            <div className="flex items-center gap-4">
+                                                                <div>
+                                                                    <Label className="text-sm font-medium">
+                                                                        Select
+                                                                        Year
+                                                                    </Label>
+                                                                    <Select
+                                                                        value={selectedYear.toString()}
+                                                                        onValueChange={(
+                                                                            value
+                                                                        ) =>
+                                                                            setSelectedYear(
+                                                                                Number.parseInt(
+                                                                                    value
+                                                                                )
                                                                             )
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <SelectTrigger className="w-32 mt-1 border-2 focus:border-blue-500">
-                                                                        <SelectValue />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        {Array.from(
-                                                                            {
-                                                                                length: 3,
-                                                                            },
-                                                                            (
-                                                                                _,
-                                                                                i
-                                                                            ) =>
-                                                                                new Date().getFullYear() +
-                                                                                i
-                                                                        ).map(
-                                                                            (
-                                                                                year
-                                                                            ) => (
-                                                                                <SelectItem
-                                                                                    key={
-                                                                                        year
-                                                                                    }
-                                                                                    value={year.toString()}
-                                                                                >
-                                                                                    {
-                                                                                        year
-                                                                                    }
-                                                                                </SelectItem>
-                                                                            )
-                                                                        )}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            </div>
+                                                                        }
+                                                                    >
+                                                                        <SelectTrigger className="w-32 mt-1 border-2 focus:border-blue-500">
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            {Array.from(
+                                                                                {
+                                                                                    length: 3,
+                                                                                },
+                                                                                (
+                                                                                    _,
+                                                                                    i
+                                                                                ) =>
+                                                                                    new Date().getFullYear() +
+                                                                                    i
+                                                                            ).map(
+                                                                                (
+                                                                                    year
+                                                                                ) => (
+                                                                                    <SelectItem
+                                                                                        key={
+                                                                                            year
+                                                                                        }
+                                                                                        value={year.toString()}
+                                                                                    >
+                                                                                        {
+                                                                                            year
+                                                                                        }
+                                                                                    </SelectItem>
+                                                                                )
+                                                                            )}
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
                                                                 <div className="flex items-center space-x-3">
                                                                     <Switch
                                                                         id="auto-select-weekends"
-                                                                        checked={autoSelectWeekendsEnabled}
-                                                                        onCheckedChange={toggleAutoSelectWeekends}
+                                                                        checked={
+                                                                            autoSelectWeekendsEnabled
+                                                                        }
+                                                                        onCheckedChange={
+                                                                            toggleAutoSelectWeekends
+                                                                        }
                                                                         className="data-[state=checked]:bg-blue-600"
                                                                     />
-                                                                    <Label htmlFor="auto-select-weekends" className="text-sm font-medium">
-                                                                        Auto-select all weekends for {selectedYear}
+                                                                    <Label
+                                                                        htmlFor="auto-select-weekends"
+                                                                        className="text-sm font-medium"
+                                                                    >
+                                                                        Auto-select
+                                                                        all
+                                                                        weekends
+                                                                        for{" "}
+                                                                        {
+                                                                            selectedYear
+                                                                        }
                                                                     </Label>
                                                                 </div>
                                                             </div>
@@ -4917,23 +5480,51 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             </p>
                                                             <ul className="text-xs text-blue-600 space-y-1">
                                                                 <li>
-                                                                    • Toggle ON to automatically select all
-                                                                    Thursdays, Fridays & Saturdays for {selectedYear}
+                                                                    • Toggle ON
+                                                                    to
+                                                                    automatically
+                                                                    select all
+                                                                    Thursdays,
+                                                                    Fridays &
+                                                                    Saturdays
+                                                                    for{" "}
+                                                                    {
+                                                                        selectedYear
+                                                                    }
                                                                 </li>
                                                                 <li>
-                                                                    • Toggle OFF to clear all selected dates
+                                                                    • Toggle OFF
+                                                                    to clear all
+                                                                    selected
+                                                                    dates
                                                                 </li>
                                                                 <li>
-                                                                    • Calendar view opens for manual date override
+                                                                    • Calendar
+                                                                    view opens
+                                                                    for manual
+                                                                    date
+                                                                    override
                                                                 </li>
                                                                 <li>
-                                                                    • You can toggle OFF holidays or unavailable dates
+                                                                    • You can
+                                                                    toggle OFF
+                                                                    holidays or
+                                                                    unavailable
+                                                                    dates
                                                                 </li>
                                                                 <li>
-                                                                    • You can toggle ON additional custom dates
+                                                                    • You can
+                                                                    toggle ON
+                                                                    additional
+                                                                    custom dates
                                                                 </li>
                                                                 <li>
-                                                                    • Final selection will be saved to your trek schedule
+                                                                    • Final
+                                                                    selection
+                                                                    will be
+                                                                    saved to
+                                                                    your trek
+                                                                    schedule
                                                                 </li>
                                                             </ul>
                                                         </div>
@@ -5028,36 +5619,71 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 <div className="flex items-center gap-2 mb-3">
                                                                     <Calendar className="h-4 w-4 text-blue-600" />
                                                                     <h5 className="text-base font-semibold">
-                                                                        Available Service
+                                                                        Available
+                                                                        Service
                                                                         Slots
                                                                     </h5>
                                                                 </div>
                                                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                                                    {getNextOccurrences(formData.selectedServiceDays)
-                                                                        .map((date, index) => {
-                                                                            const startDate = format(date, "dd MMM yyyy");
-                                                                            const endDate = format(
-                                                                                new Date(date.getTime() + (parseInt(formData.duration_days) - 1) * 24 * 60 * 60 * 1000),
-                                                                                "dd MMM yyyy"
-                                                                            );
-                                                                            const duration = `${parseInt(formData.duration_days)} days`;
-                                                                            const isSelected = isDateSelected(date);
-                                                                            
+                                                                    {getNextOccurrences(
+                                                                        formData.selectedServiceDays
+                                                                    ).map(
+                                                                        (
+                                                                            date,
+                                                                            index
+                                                                        ) => {
+                                                                            const startDate =
+                                                                                format(
+                                                                                    date,
+                                                                                    "dd MMM yyyy"
+                                                                                );
+                                                                            const endDate =
+                                                                                format(
+                                                                                    new Date(
+                                                                                        date.getTime() +
+                                                                                            (parseInt(
+                                                                                                formData.duration_days
+                                                                                            ) -
+                                                                                                1) *
+                                                                                                24 *
+                                                                                                60 *
+                                                                                                60 *
+                                                                                                1000
+                                                                                    ),
+                                                                                    "dd MMM yyyy"
+                                                                                );
+                                                                            const duration = `${parseInt(
+                                                                                formData.duration_days
+                                                                            )} days`;
+                                                                            const isSelected =
+                                                                                isDateSelected(
+                                                                                    date
+                                                                                );
+
                                                                             return (
                                                                                 <div
-                                                                                    key={index}
+                                                                                    key={
+                                                                                        index
+                                                                                    }
                                                                                     className="bg-gradient-to-r from-blue-100 to-indigo-100 p-3 rounded-lg border border-blue-200"
                                                                                 >
                                                                                     <div className="flex items-center justify-between">
                                                                                         <div>
                                                                                             <p className="font-medium text-gray-800">
-                                                                                                {startDate}
+                                                                                                {
+                                                                                                    startDate
+                                                                                                }
                                                                                             </p>
                                                                                             <p className="text-sm text-gray-600">
-                                                                                                to {endDate}
+                                                                                                to{" "}
+                                                                                                {
+                                                                                                    endDate
+                                                                                                }
                                                                                             </p>
                                                                                             <p className="text-xs text-blue-700">
-                                                                                                {duration}
+                                                                                                {
+                                                                                                    duration
+                                                                                                }
                                                                                             </p>
                                                                                         </div>
                                                                                         <Badge className="bg-green-100 text-green-800 text-xs">
@@ -5066,10 +5692,20 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                     </div>
                                                                                 </div>
                                                                             );
-                                                                        })}
+                                                                        }
+                                                                    )}
                                                                 </div>
                                                                 <p className="text-xs text-gray-500 mt-3">
-                                                                    * Shows next occurrence of each selected operating day • Control via "Select Your Operating Days" above
+                                                                    * Shows next
+                                                                    occurrence
+                                                                    of each
+                                                                    selected
+                                                                    operating
+                                                                    day •
+                                                                    Control via
+                                                                    "Select Your
+                                                                    Operating
+                                                                    Days" above
                                                                 </p>
                                                             </div>
                                                         )}
@@ -5300,8 +5936,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                         </AccordionItem>
                     </Card>
 
-
-
                     {/* 4. Trek Stages & Route */}
                     <Card>
                         <AccordionItem value="stages" className="border-0">
@@ -5444,23 +6078,21 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             >
                                                 Update Stages
                                             </Button>
-                                            <Button
-                                                type="button"
-                                                onClick={debugStages}
-                                                className="bg-gray-600 hover:bg-gray-700 text-xs"
-                                                size="sm"
-                                            >
-                                                Debug Stages
-                                            </Button>
                                         </div>
                                         {/* Stage Breakdown */}
                                         <div className="mt-3 text-xs text-gray-600">
                                             {(() => {
-                                                const breakdown = getStageBreakdown();
+                                                const breakdown =
+                                                    getStageBreakdown();
                                                 // Force re-render by using a key that changes when stages update
-                                                const breakdownKey = formData.trekStages.length + breakdown.total;
+                                                const breakdownKey =
+                                                    formData.trekStages.length +
+                                                    breakdown.total;
                                                 return (
-                                                    <div key={breakdownKey} className="flex gap-4">
+                                                    <div
+                                                        key={breakdownKey}
+                                                        className="flex gap-4"
+                                                    >
                                                         <span>
                                                             Boarding:{" "}
                                                             {breakdown.boarding}
@@ -5555,9 +6187,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                             (
                                                                                 s
                                                                             ) =>
-                                                                                s.type === stage.type &&
-                                                                                s.city_id === stage.city_id &&
-                                                                                s.destination === stage.destination
+                                                                                s.type ===
+                                                                                    stage.type &&
+                                                                                s.city_id ===
+                                                                                    stage.city_id &&
+                                                                                s.destination ===
+                                                                                    stage.destination
                                                                         );
                                                                     return (
                                                                         <Card
@@ -5622,31 +6257,64 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                     </Label>
                                                                                     <div className="mt-1">
                                                                                         {(() => {
+                                                                                            // Find the city for this stage
                                                                                             const city =
                                                                                                 cities.find(
                                                                                                     (
                                                                                                         c
                                                                                                     ) =>
-                                                                                                        c.id ===
-                                                                                                        stage.cityId
+                                                                                                        c.id ==
+                                                                                                        stage.city_id
                                                                                                 );
-                                                                                            const availableBoardingPoints =
-                                                                                                city?.boardingPoints ||
+
+                                                                                            // Get boarding points for this city
+                                                                                            const boardingPoints =
+                                                                                                boardingPointsByCity[
+                                                                                                    stage
+                                                                                                        .city_id
+                                                                                                ] ||
                                                                                                 [];
+                                                                                            const isLoading =
+                                                                                                loadingBoardingPoints[
+                                                                                                    stage
+                                                                                                        .city_id
+                                                                                                ] ||
+                                                                                                false;
+
+                                                                                            // Trigger boarding points fetch if not already loaded
+                                                                                            if (
+                                                                                                stage.city_id &&
+                                                                                                !boardingPointsByCity[
+                                                                                                    stage
+                                                                                                        .city_id
+                                                                                                ] &&
+                                                                                                !isLoading &&
+                                                                                                !requestedCities.current.has(
+                                                                                                    stage.city_id
+                                                                                                )
+                                                                                            ) {
+                                                                                                requestedCities.current.add(
+                                                                                                    stage.city_id
+                                                                                                );
+                                                                                                // Use setTimeout to avoid calling during render
+                                                                                                setTimeout(
+                                                                                                    () => {
+                                                                                                        fetchBoardingPointsForCity(
+                                                                                                            stage.city_id
+                                                                                                        );
+                                                                                                    },
+                                                                                                    0
+                                                                                                );
+                                                                                            }
 
                                                                                             if (
-                                                                                                availableBoardingPoints.length ===
-                                                                                                0
+                                                                                                isLoading
                                                                                             ) {
                                                                                                 return (
                                                                                                     <div className="text-sm text-gray-500 italic">
-                                                                                                        No
+                                                                                                        Loading
                                                                                                         boarding
-                                                                                                        points
-                                                                                                        available
-                                                                                                        for
-                                                                                                        this
-                                                                                                        city
+                                                                                                        points...
                                                                                                     </div>
                                                                                                 );
                                                                                             }
@@ -5654,11 +6322,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                             return (
                                                                                                 <Select
                                                                                                     value={
-                                                                                                        stage.destination &&
-                                                                                                        stage.destination.trim() !==
-                                                                                                            ""
-                                                                                                            ? stage.destination
-                                                                                                            : undefined
+                                                                                                        stage.destination ||
+                                                                                                        ""
                                                                                                     }
                                                                                                     onValueChange={(
                                                                                                         value
@@ -5672,41 +6337,69 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                                     }}
                                                                                                 >
                                                                                                     <SelectTrigger className="mt-1 border-2 focus:border-blue-500">
-                                                                                                        <SelectValue
-                                                                                                            placeholder={`Select boarding point for ${
-                                                                                                                stage.cityName ||
-                                                                                                                "this city"
-                                                                                                            }`}
-                                                                                                        >
-                                                                                                            {stage.destination &&
-                                                                                                            stage.destination.trim() !==
-                                                                                                                ""
-                                                                                                                ? `📍 ${stage.destination}`
-                                                                                                                : null}
+                                                                                                        <SelectValue>
+                                                                                                            {(() => {
+                                                                                                                // Check if the selected destination is a valid boarding point
+                                                                                                                const isValidBoardingPoint =
+                                                                                                                    boardingPoints.some(
+                                                                                                                        (
+                                                                                                                            bp
+                                                                                                                        ) =>
+                                                                                                                            bp.name ===
+                                                                                                                            stage.destination
+                                                                                                                    );
+
+                                                                                                                if (
+                                                                                                                    stage.destination &&
+                                                                                                                    stage.destination.trim() !==
+                                                                                                                        "" &&
+                                                                                                                    isValidBoardingPoint
+                                                                                                                ) {
+                                                                                                                    return `📍 ${stage.destination}`;
+                                                                                                                } else {
+                                                                                                                    return `Select boarding point for ${
+                                                                                                                        city?.cityName ||
+                                                                                                                        "this city"
+                                                                                                                    }`;
+                                                                                                                }
+                                                                                                            })()}
                                                                                                         </SelectValue>
                                                                                                     </SelectTrigger>
                                                                                                     <SelectContent>
-                                                                                                        {availableBoardingPoints
-                                                                                                            .filter(bp => bp.name && bp.name.trim() !== "")
-                                                                                                            .map(
-                                                                                                            (
-                                                                                                                bp
-                                                                                                            ) => (
-                                                                                                                <SelectItem
-                                                                                                                    key={
-                                                                                                                        bp.id
-                                                                                                                    }
-                                                                                                                    value={
-                                                                                                                        bp.name
-                                                                                                                    }
-                                                                                                                >
-                                                                                                                    📍{" "}
-                                                                                                                    {
-                                                                                                                        bp.name
-                                                                                                                    }
-                                                                                                                </SelectItem>
+                                                                                                        {boardingPoints
+                                                                                                            .filter(
+                                                                                                                (
+                                                                                                                    bp
+                                                                                                                ) =>
+                                                                                                                    bp.name &&
+                                                                                                                    bp.name.trim() !==
+                                                                                                                        ""
                                                                                                             )
-                                                                                                        )}
+                                                                                                            .map(
+                                                                                                                (
+                                                                                                                    bp,
+                                                                                                                    bpIndex
+                                                                                                                ) => (
+                                                                                                                    <SelectItem
+                                                                                                                        key={`${
+                                                                                                                            stage.city_id ||
+                                                                                                                            "unknown"
+                                                                                                                        }-${
+                                                                                                                            bp.id
+                                                                                                                        }-${
+                                                                                                                            bp.name
+                                                                                                                        }-${bpIndex}`}
+                                                                                                                        value={
+                                                                                                                            bp.name
+                                                                                                                        }
+                                                                                                                    >
+                                                                                                                        📍{" "}
+                                                                                                                        {
+                                                                                                                            bp.name
+                                                                                                                        }
+                                                                                                                    </SelectItem>
+                                                                                                                )
+                                                                                                            )}
                                                                                                     </SelectContent>
                                                                                                 </Select>
                                                                                             );
@@ -6425,84 +7118,149 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             Popular Inclusions
                                                         </Label>
                                                         <div className="grid grid-cols-1 gap-2">
-                                                            {inclusions.slice(0, 5).map((inclusion) => (
-                                                                <div
-                                                                    key={inclusion.id}
-                                                                className="flex items-center space-x-2"
-                                                            >
-                                                                <Checkbox
-                                                                        id={`inc-${inclusion.id}`}
-                                                                        checked={formData.selectedInclusions.includes(inclusion.name)}
-                                                                        onCheckedChange={(checked) =>
-                                                                            toggleInclusion(inclusion.name, checked)
-                                                                    }
-                                                                />
-                                                                <Label
-                                                                        htmlFor={`inc-${inclusion.id}`}
-                                                                        className="text-sm cursor-pointer"
-                                                                    >
-                                                                        {inclusion.name}
-                                                                </Label>
-                                                            </div>
-                                                        ))}
+                                                            {inclusions
+                                                                .slice(0, 5)
+                                                                .map(
+                                                                    (
+                                                                        inclusion
+                                                                    ) => (
+                                                                        <div
+                                                                            key={
+                                                                                inclusion.id
+                                                                            }
+                                                                            className="flex items-center space-x-2"
+                                                                        >
+                                                                            <Checkbox
+                                                                                id={`inc-${inclusion.id}`}
+                                                                                checked={formData.selectedInclusions.includes(
+                                                                                    inclusion.name
+                                                                                )}
+                                                                                onCheckedChange={(
+                                                                                    checked
+                                                                                ) =>
+                                                                                    toggleInclusion(
+                                                                                        inclusion.name,
+                                                                                        checked
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <Label
+                                                                                htmlFor={`inc-${inclusion.id}`}
+                                                                                className="text-sm cursor-pointer"
+                                                                            >
+                                                                                {
+                                                                                    inclusion.name
+                                                                                }
+                                                                            </Label>
+                                                                        </div>
+                                                                    )
+                                                                )}
                                                         </div>
                                                     </div>
 
                                                     {/* Search and Add Inclusions */}
                                                     <div className="pt-4 border-t border-green-200">
                                                         <Label className="text-sm font-semibold text-green-800 mb-3 block">
-                                                            Search & Add Inclusions
+                                                            Search & Add
+                                                            Inclusions
                                                         </Label>
                                                         <div className="relative">
                                                             <div className="relative inclusion-search">
                                                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                                            <Input
+                                                                <Input
                                                                     placeholder="Search inclusions..."
                                                                     className="pl-10 border-2 focus:border-green-500"
-                                                                    value={inclusionSearchTerm}
-                                                                    onChange={(e) => {
-                                                                        setInclusionSearchTerm(e.target.value);
-                                                                        setShowInclusionDropdown(true);
+                                                                    value={
+                                                                        inclusionSearchTerm
+                                                                    }
+                                                                    onChange={(
+                                                                        e
+                                                                    ) => {
+                                                                        setInclusionSearchTerm(
+                                                                            e
+                                                                                .target
+                                                                                .value
+                                                                        );
+                                                                        setShowInclusionDropdown(
+                                                                            true
+                                                                        );
                                                                     }}
-                                                                    onFocus={() => setShowInclusionDropdown(true)}
+                                                                    onFocus={() =>
+                                                                        setShowInclusionDropdown(
+                                                                            true
+                                                                        )
+                                                                    }
                                                                 />
                                                             </div>
-                                                            
+
                                                             {/* Search Results Dropdown */}
-                                                            {showInclusionDropdown && inclusionSearchResults.length > 0 && (
-                                                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto inclusion-dropdown">
-                                                                    {inclusionSearchResults.map((inclusion) => (
-                                                                        <div
-                                                                            key={inclusion.id}
-                                                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
-                                                                            onClick={() => handleInclusionSelect(inclusion)}
-                                                                        >
-                                                                            <span>{inclusion.name}</span>
-                                                                            <Badge className="bg-green-100 text-green-800 text-xs">
-                                                                                {inclusion.usage_count} uses
-                                                                            </Badge>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            )}
+                                                            {showInclusionDropdown &&
+                                                                inclusionSearchResults.length >
+                                                                    0 && (
+                                                                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto inclusion-dropdown">
+                                                                        {inclusionSearchResults.map(
+                                                                            (
+                                                                                inclusion
+                                                                            ) => (
+                                                                                <div
+                                                                                    key={
+                                                                                        inclusion.id
+                                                                                    }
+                                                                                    className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                                    onClick={() =>
+                                                                                        handleInclusionSelect(
+                                                                                            inclusion
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <span>
+                                                                                        {
+                                                                                            inclusion.name
+                                                                                        }
+                                                                                    </span>
+                                                                                    <Badge className="bg-green-100 text-green-800 text-xs">
+                                                                                        {
+                                                                                            inclusion.usage_count
+                                                                                        }{" "}
+                                                                                        uses
+                                                                                    </Badge>
+                                                                                </div>
+                                                                            )
+                                                                        )}
+                                                                    </div>
+                                                                )}
                                                         </div>
 
                                                         {/* Add New Inclusion Button */}
-                                                        {inclusionSearchTerm && inclusionSearchResults.length === 0 && (
-                                                            <div className="mt-2 p-3 border border-dashed border-green-300 rounded-md bg-green-50">
-                                                                <p className="text-sm text-green-700 mb-2">
-                                                                    No inclusion found for "{inclusionSearchTerm}"
-                                                                </p>
-                                                            <Button
-                                                                type="button"
-                                                                    size="sm"
-                                                                className="bg-green-600 hover:bg-green-700"
-                                                                    onClick={() => setShowInclusionModal(true)}
-                                                                >
-                                                                    Add New Inclusion
-                                                            </Button>
-                                                        </div>
-                                                        )}
+                                                        {inclusionSearchTerm &&
+                                                            inclusionSearchResults.length ===
+                                                                0 && (
+                                                                <div className="mt-2 p-3 border border-dashed border-green-300 rounded-md bg-green-50">
+                                                                    <p className="text-sm text-green-700 mb-2">
+                                                                        No
+                                                                        inclusion
+                                                                        found
+                                                                        for "
+                                                                        {
+                                                                            inclusionSearchTerm
+                                                                        }
+                                                                        "
+                                                                    </p>
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        className="bg-green-600 hover:bg-green-700"
+                                                                        onClick={() =>
+                                                                            setShowInclusionModal(
+                                                                                true
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Add New
+                                                                        Inclusion
+                                                                    </Button>
+                                                                </div>
+                                                            )}
                                                     </div>
 
                                                     {/* Selected Inclusions */}
@@ -6511,21 +7269,38 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             Selected Inclusions
                                                         </Label>
                                                         <div className="flex flex-wrap gap-2">
-                                                            {formData.selectedInclusions.map((item, index) => (
+                                                            {formData.selectedInclusions.map(
+                                                                (
+                                                                    item,
+                                                                    index
+                                                                ) => (
                                                                     <Badge
-                                                                    key={index}
+                                                                        key={
+                                                                            index
+                                                                        }
                                                                         className="bg-green-100 text-green-800 flex items-center gap-1"
                                                                     >
                                                                         {item}
                                                                         <X
                                                                             className="h-3 w-3 cursor-pointer"
-                                                                        onClick={() => toggleInclusion(item, false)}
+                                                                            onClick={() =>
+                                                                                toggleInclusion(
+                                                                                    item,
+                                                                                    false
+                                                                                )
+                                                                            }
                                                                         />
                                                                     </Badge>
-                                                            ))}
-                                                            {formData.selectedInclusions.length === 0 && (
+                                                                )
+                                                            )}
+                                                            {formData
+                                                                .selectedInclusions
+                                                                .length ===
+                                                                0 && (
                                                                 <p className="text-sm text-gray-500 italic">
-                                                                    No inclusions selected
+                                                                    No
+                                                                    inclusions
+                                                                    selected
                                                                 </p>
                                                             )}
                                                         </div>
@@ -6549,45 +7324,85 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             Popular Exclusions
                                                         </Label>
                                                         <div className="grid grid-cols-1 gap-2">
-                                                            {exclusions.slice(0, 5).map((exclusion) => (
-                                                                <div
-                                                                    key={exclusion.id}
-                                                                    className="flex items-center space-x-2"
-                                                                >
-                                                                    <Checkbox
-                                                                        id={`exc-${exclusion.id}`}
-                                                                        checked={formData.customExclusions.includes(exclusion.name)}
-                                                                        onCheckedChange={(checked) => {
-                                                                            if (checked) {
-                                                                                if (!formData.customExclusions.includes(exclusion.name)) {
-                                                                                    setFormData(prev => ({
-                                                                                        ...prev,
-                                                                                        customExclusions: [...prev.customExclusions, exclusion.name]
-                                                                                    }));
+                                                            {exclusions
+                                                                .slice(0, 5)
+                                                                .map(
+                                                                    (
+                                                                        exclusion
+                                                                    ) => (
+                                                                        <div
+                                                                            key={
+                                                                                exclusion.id
+                                                                            }
+                                                                            className="flex items-center space-x-2"
+                                                                        >
+                                                                            <Checkbox
+                                                                                id={`exc-${exclusion.id}`}
+                                                                                checked={formData.customExclusions.includes(
+                                                                                    exclusion.name
+                                                                                )}
+                                                                                onCheckedChange={(
+                                                                                    checked
+                                                                                ) => {
+                                                                                    if (
+                                                                                        checked
+                                                                                    ) {
+                                                                                        if (
+                                                                                            !formData.customExclusions.includes(
+                                                                                                exclusion.name
+                                                                                            )
+                                                                                        ) {
+                                                                                            setFormData(
+                                                                                                (
+                                                                                                    prev
+                                                                                                ) => ({
+                                                                                                    ...prev,
+                                                                                                    customExclusions:
+                                                                                                        [
+                                                                                                            ...prev.customExclusions,
+                                                                                                            exclusion.name,
+                                                                                                        ],
+                                                                                                })
+                                                                                            );
+                                                                                        }
+                                                                                    } else {
+                                                                                        setFormData(
+                                                                                            (
+                                                                                                prev
+                                                                                            ) => ({
+                                                                                                ...prev,
+                                                                                                customExclusions:
+                                                                                                    prev.customExclusions.filter(
+                                                                                                        (
+                                                                                                            item
+                                                                                                        ) =>
+                                                                                                            item !==
+                                                                                                            exclusion.name
+                                                                                                    ),
+                                                                                            })
+                                                                                        );
+                                                                                    }
+                                                                                }}
+                                                                            />
+                                                                            <Label
+                                                                                htmlFor={`exc-${exclusion.id}`}
+                                                                                className="text-sm cursor-pointer"
+                                                                            >
+                                                                                {
+                                                                                    exclusion.name
                                                                                 }
-                                                                            } else {
-                                                                                setFormData(prev => ({
-                                                                                    ...prev,
-                                                                                    customExclusions: prev.customExclusions.filter(item => item !== exclusion.name)
-                                                                                }));
-                                                                    }
-                                                                }}
-                                                            />
-                                                                    <Label
-                                                                        htmlFor={`exc-${exclusion.id}`}
-                                                                        className="text-sm cursor-pointer"
-                                                                    >
-                                                                        {exclusion.name}
-                                                                    </Label>
-                                                                </div>
-                                                            ))}
+                                                                            </Label>
+                                                                        </div>
+                                                                    )
+                                                                )}
                                                         </div>
                                                     </div>
 
                                                     {/* Search and Add Exclusions */}
                                                     <div className="pt-4 border-t border-red-200">
                                                         <Label className="text-sm font-semibold text-red-800 mb-3 block">
-                                                            Search & Add Exclusions
+                                                            Search & Add
+                                                            Exclusions
                                                         </Label>
                                                         <div className="relative">
                                                             <div className="relative exclusion-search">
@@ -6595,50 +7410,97 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                 <Input
                                                                     placeholder="Search exclusions..."
                                                                     className="pl-10 border-2 focus:border-red-500"
-                                                                    value={exclusionSearchTerm}
-                                                                    onChange={(e) => {
-                                                                        setExclusionSearchTerm(e.target.value);
-                                                                        setShowExclusionDropdown(true);
+                                                                    value={
+                                                                        exclusionSearchTerm
+                                                                    }
+                                                                    onChange={(
+                                                                        e
+                                                                    ) => {
+                                                                        setExclusionSearchTerm(
+                                                                            e
+                                                                                .target
+                                                                                .value
+                                                                        );
+                                                                        setShowExclusionDropdown(
+                                                                            true
+                                                                        );
                                                                     }}
-                                                                    onFocus={() => setShowExclusionDropdown(true)}
+                                                                    onFocus={() =>
+                                                                        setShowExclusionDropdown(
+                                                                            true
+                                                                        )
+                                                                    }
                                                                 />
                                                             </div>
-                                                            
+
                                                             {/* Search Results Dropdown */}
-                                                            {showExclusionDropdown && exclusionSearchResults.length > 0 && (
-                                                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto exclusion-dropdown">
-                                                                    {exclusionSearchResults.map((exclusion) => (
-                                                                        <div
-                                                                            key={exclusion.id}
-                                                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
-                                                                            onClick={() => handleExclusionSelect(exclusion)}
-                                                                        >
-                                                                            <span>{exclusion.name}</span>
-                                                                            <Badge className="bg-red-100 text-red-800 text-xs">
-                                                                                {exclusion.usage_count} uses
-                                                                            </Badge>
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            )}
+                                                            {showExclusionDropdown &&
+                                                                exclusionSearchResults.length >
+                                                                    0 && (
+                                                                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto exclusion-dropdown">
+                                                                        {exclusionSearchResults.map(
+                                                                            (
+                                                                                exclusion
+                                                                            ) => (
+                                                                                <div
+                                                                                    key={
+                                                                                        exclusion.id
+                                                                                    }
+                                                                                    className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                                    onClick={() =>
+                                                                                        handleExclusionSelect(
+                                                                                            exclusion
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <span>
+                                                                                        {
+                                                                                            exclusion.name
+                                                                                        }
+                                                                                    </span>
+                                                                                    <Badge className="bg-red-100 text-red-800 text-xs">
+                                                                                        {
+                                                                                            exclusion.usage_count
+                                                                                        }{" "}
+                                                                                        uses
+                                                                                    </Badge>
+                                                                                </div>
+                                                                            )
+                                                                        )}
+                                                                    </div>
+                                                                )}
                                                         </div>
 
                                                         {/* Add New Exclusion Button */}
-                                                        {exclusionSearchTerm && exclusionSearchResults.length === 0 && (
-                                                            <div className="mt-2 p-3 border border-dashed border-red-300 rounded-md bg-red-50">
-                                                                <p className="text-sm text-red-700 mb-2">
-                                                                    No exclusion found for "{exclusionSearchTerm}"
-                                                                </p>
-                                                            <Button
-                                                                type="button"
-                                                                    size="sm"
-                                                                className="bg-red-600 hover:bg-red-700"
-                                                                    onClick={() => setShowExclusionModal(true)}
-                                                                >
-                                                                    Add New Exclusion
-                                                            </Button>
-                                                        </div>
-                                                        )}
+                                                        {exclusionSearchTerm &&
+                                                            exclusionSearchResults.length ===
+                                                                0 && (
+                                                                <div className="mt-2 p-3 border border-dashed border-red-300 rounded-md bg-red-50">
+                                                                    <p className="text-sm text-red-700 mb-2">
+                                                                        No
+                                                                        exclusion
+                                                                        found
+                                                                        for "
+                                                                        {
+                                                                            exclusionSearchTerm
+                                                                        }
+                                                                        "
+                                                                    </p>
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        className="bg-red-600 hover:bg-red-700"
+                                                                        onClick={() =>
+                                                                            setShowExclusionModal(
+                                                                                true
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Add New
+                                                                        Exclusion
+                                                                    </Button>
+                                                                </div>
+                                                            )}
                                                     </div>
 
                                                     {/* Selected Exclusions */}
@@ -6647,21 +7509,37 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                             Selected Exclusions
                                                         </Label>
                                                         <div className="flex flex-wrap gap-2">
-                                                            {formData.customExclusions.map((item, index) => (
+                                                            {formData.customExclusions.map(
+                                                                (
+                                                                    item,
+                                                                    index
+                                                                ) => (
                                                                     <Badge
-                                                                    key={index}
+                                                                        key={
+                                                                            index
+                                                                        }
                                                                         className="bg-red-100 text-red-800 flex items-center gap-1"
                                                                     >
                                                                         {item}
                                                                         <X
                                                                             className="h-3 w-3 cursor-pointer"
-                                                                        onClick={() => removeCustomExclusion(index)}
+                                                                            onClick={() =>
+                                                                                removeCustomExclusion(
+                                                                                    index
+                                                                                )
+                                                                            }
                                                                         />
                                                                     </Badge>
-                                                            ))}
-                                                            {formData.customExclusions.length === 0 && (
+                                                                )
+                                                            )}
+                                                            {formData
+                                                                .customExclusions
+                                                                .length ===
+                                                                0 && (
                                                                 <p className="text-sm text-gray-500 italic">
-                                                                    No exclusions selected
+                                                                    No
+                                                                    exclusions
+                                                                    selected
                                                                 </p>
                                                             )}
                                                         </div>
@@ -6709,33 +7587,54 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             Popular Activities
                                         </Label>
                                         <div className="grid grid-cols-1 gap-2">
-                                            {activities.slice(0, 5).map((activity) => (
-                                                <div
-                                                    key={activity.id}
-                                                    className="flex items-center space-x-2"
-                                                >
-                                                    <Checkbox
-                                                        id={`act-${activity.id}`}
-                                                        checked={formData.activities.some(a => a.id === activity.id)}
-                                                        onCheckedChange={(checked) => {
-                                                            if (checked) {
-                                                                handleActivitySelect(activity);
-                                                            } else {
-                                                                setFormData(prev => ({
-                                                                    ...prev,
-                                                                    activities: prev.activities.filter(a => a.id !== activity.id)
-                                                                }));
-                                                            }
-                                                        }}
-                                                    />
-                                                    <Label
-                                                        htmlFor={`act-${activity.id}`}
-                                                        className="text-sm cursor-pointer"
+                                            {activities
+                                                .slice(0, 5)
+                                                .map((activity) => (
+                                                    <div
+                                                        key={activity.id}
+                                                        className="flex items-center space-x-2"
                                                     >
-                                                        {activity.name}
-                                                    </Label>
-                                                </div>
-                                            ))}
+                                                        <Checkbox
+                                                            id={`act-${activity.id}`}
+                                                            checked={formData.activities.some(
+                                                                (a) =>
+                                                                    a.id ===
+                                                                    activity.id
+                                                            )}
+                                                            onCheckedChange={(
+                                                                checked
+                                                            ) => {
+                                                                if (checked) {
+                                                                    handleActivitySelect(
+                                                                        activity
+                                                                    );
+                                                                } else {
+                                                                    setFormData(
+                                                                        (
+                                                                            prev
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            activities:
+                                                                                prev.activities.filter(
+                                                                                    (
+                                                                                        a
+                                                                                    ) =>
+                                                                                        a.id !==
+                                                                                        activity.id
+                                                                                ),
+                                                                        })
+                                                                    );
+                                                                }
+                                                            }}
+                                                        />
+                                                        <Label
+                                                            htmlFor={`act-${activity.id}`}
+                                                            className="text-sm cursor-pointer"
+                                                        >
+                                                            {activity.name}
+                                                        </Label>
+                                                    </div>
+                                                ))}
                                         </div>
                                     </div>
 
@@ -6752,43 +7651,81 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     className="pl-10 border-2 focus:border-emerald-500"
                                                     value={activitySearchTerm}
                                                     onChange={(e) => {
-                                                        setActivitySearchTerm(e.target.value);
-                                                        setShowActivityDropdown(true);
+                                                        setActivitySearchTerm(
+                                                            e.target.value
+                                                        );
+                                                        setShowActivityDropdown(
+                                                            true
+                                                        );
                                                     }}
-                                                    onFocus={() => setShowActivityDropdown(true)}
+                                                    onFocus={() =>
+                                                        setShowActivityDropdown(
+                                                            true
+                                                        )
+                                                    }
                                                 />
                                             </div>
-                                            
+
                                             {/* Search Results Dropdown */}
                                             {showActivityDropdown && (
                                                 <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto activity-dropdown">
-                                                    {activitySearchResults.length > 0 ? (
-                                                        activitySearchResults.map((activity) => (
-                                                            <div
-                                                                key={activity.id}
-                                                                className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
-                                                                onClick={() => handleActivitySelect(activity)}
-                                                            >
-                                                                <span>{activity.name}</span>
-                                                                <Badge className="bg-emerald-100 text-emerald-800 text-xs">
-                                                                    {activity.category_name}
-                                                                </Badge>
-                                                            </div>
-                                                        ))
+                                                    {activitySearchResults.length >
+                                                    0 ? (
+                                                        activitySearchResults.map(
+                                                            (activity) => (
+                                                                <div
+                                                                    key={
+                                                                        activity.id
+                                                                    }
+                                                                    className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center justify-between"
+                                                                    onClick={() =>
+                                                                        handleActivitySelect(
+                                                                            activity
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        {
+                                                                            activity.name
+                                                                        }
+                                                                    </span>
+                                                                    <Badge className="bg-emerald-100 text-emerald-800 text-xs">
+                                                                        {
+                                                                            activity.category_name
+                                                                        }
+                                                                    </Badge>
+                                                                </div>
+                                                            )
+                                                        )
                                                     ) : activitySearchTerm ? (
                                                         <div className="px-4 py-3 border-b border-gray-100">
                                                             <div className="flex items-center justify-between">
                                                                 <span className="text-sm text-gray-600">
-                                                                    No activity found for "{activitySearchTerm}"
+                                                                    No activity
+                                                                    found for "
+                                                                    {
+                                                                        activitySearchTerm
+                                                                    }
+                                                                    "
                                                                 </span>
                                                                 <Button
                                                                     type="button"
                                                                     size="sm"
                                                                     className="bg-emerald-600 hover:bg-emerald-700 text-xs"
                                                                     onClick={() => {
-                                                                        setNewActivity({ name: activitySearchTerm, category_name: "" });
-                                                                        setShowActivityModal(true);
-                                                                        setShowActivityDropdown(false);
+                                                                        setNewActivity(
+                                                                            {
+                                                                                name: activitySearchTerm,
+                                                                                category_name:
+                                                                                    "",
+                                                                            }
+                                                                        );
+                                                                        setShowActivityModal(
+                                                                            true
+                                                                        );
+                                                                        setShowActivityDropdown(
+                                                                            false
+                                                                        );
                                                                     }}
                                                                 >
                                                                     Add New
@@ -6807,24 +7744,36 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             Selected Activities
                                         </Label>
                                         <div className="flex flex-wrap gap-2">
-                                            {formData.activities.map((activity, index) => (
-                                                <Badge
-                                                    key={activity.id}
-                                                    className="bg-emerald-100 text-emerald-800 flex items-center gap-1"
-                                                >
-                                                    {activity.name}
-                                                    <X
-                                                        className="h-3 w-3 cursor-pointer"
-                                                        onClick={() => {
-                                                            setFormData(prev => ({
-                                                                ...prev,
-                                                                activities: prev.activities.filter(a => a.id !== activity.id)
-                                                            }));
-                                                        }}
-                                                    />
-                                                </Badge>
-                                            ))}
-                                            {formData.activities.length === 0 && (
+                                            {formData.activities.map(
+                                                (activity, index) => (
+                                                    <Badge
+                                                        key={activity.id}
+                                                        className="bg-emerald-100 text-emerald-800 flex items-center gap-1"
+                                                    >
+                                                        {activity.name}
+                                                        <X
+                                                            className="h-3 w-3 cursor-pointer"
+                                                            onClick={() => {
+                                                                setFormData(
+                                                                    (prev) => ({
+                                                                        ...prev,
+                                                                        activities:
+                                                                            prev.activities.filter(
+                                                                                (
+                                                                                    a
+                                                                                ) =>
+                                                                                    a.id !==
+                                                                                    activity.id
+                                                                            ),
+                                                                    })
+                                                                );
+                                                            }}
+                                                        />
+                                                    </Badge>
+                                                )
+                                            )}
+                                            {formData.activities.length ===
+                                                0 && (
                                                 <p className="text-sm text-gray-500 italic">
                                                     No activities selected
                                                 </p>
@@ -6875,13 +7824,32 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     </Alert>
 
                                     <div>
-                                        <Label className="text-sm font-semibold text-gray-700">
+                                        <Label
+                                            className={`text-sm font-semibold ${
+                                                getBasicInfoStatus().debugInfo
+                                                    ?.media === false
+                                                    ? "text-red-600"
+                                                    : "text-gray-700"
+                                            }`}
+                                        >
                                             Trek Images (Max 5) *
+                                            {getBasicInfoStatus().debugInfo
+                                                ?.media === false && (
+                                                <span className="ml-2 text-xs text-red-500 bg-red-50 px-2 py-1 rounded">
+                                                    ⚠️ Required
+                                                </span>
+                                            )}
                                         </Label>
                                         <div className="mt-2 space-y-4">
                                             {/* Image Upload Area */}
                                             <div
-                                                className="border-2 border-dashed border-pink-300 rounded-xl p-8 text-center hover:border-pink-500 transition-colors bg-gradient-to-br from-pink-50 to-rose-50"
+                                                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+                                                    getBasicInfoStatus()
+                                                        .debugInfo?.media ===
+                                                    false
+                                                        ? "border-red-300 bg-red-50 hover:border-red-500 hover:bg-red-100"
+                                                        : "border-pink-300 bg-gradient-to-br from-pink-50 to-rose-50 hover:border-pink-500 hover:bg-pink-100"
+                                                }`}
                                                 onDragOver={(e) => {
                                                     e.preventDefault();
                                                     e.currentTarget.classList.add(
@@ -6908,7 +7876,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     handleTrekImagesDrop(files);
                                                 }}
                                             >
-                                                <Camera className="h-12 w-12 mx-auto text-pink-500 mb-4" />
+                                                <Camera
+                                                    className={`h-12 w-12 mx-auto mb-4 ${
+                                                        getBasicInfoStatus()
+                                                            .debugInfo
+                                                            ?.media === false
+                                                            ? "text-red-500"
+                                                            : "text-pink-500"
+                                                    }`}
+                                                />
                                                 <p className="text-sm font-medium text-gray-700">
                                                     Upload trek images (Maximum
                                                     5)
@@ -7162,7 +8138,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             htmlFor="trekkingRules"
                                             className="text-sm font-semibold text-gray-700"
                                         >
-                                            Trekking Rules *
+                                            Trekking Rules (Optional)
                                         </Label>
                                         <Textarea
                                             id="trekkingRules"
@@ -7195,7 +8171,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             htmlFor="emergencyProtocols"
                                             className="text-sm font-semibold text-gray-700"
                                         >
-                                            Emergency Protocols/Safety Notes *
+                                            Emergency Protocols/Safety Notes
+                                            (Optional)
                                         </Label>
                                         <Textarea
                                             id="emergencyProtocols"
@@ -7345,6 +8322,452 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     >
                                                         {formProgress.status}
                                                     </span>
+                                                </div>
+
+                                                {/* Validation Errors Display */}
+                                                {Object.keys(validationErrors)
+                                                    .length > 0 && (
+                                                    <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                                                        <div className="flex items-center justify-between mb-2">
+                                                            <div className="flex items-center gap-2">
+                                                                <AlertTriangle className="h-4 w-4 text-red-600" />
+                                                                <span className="text-sm font-medium text-red-800">
+                                                                    Validation
+                                                                    Errors
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex gap-2">
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={
+                                                                        clearAllValidationErrors
+                                                                    }
+                                                                    className="text-xs h-6 px-2"
+                                                                >
+                                                                    Clear Errors
+                                                                </Button>
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() => {
+                                                                        console.log(
+                                                                            "All validation errors:",
+                                                                            validationErrors
+                                                                        );
+                                                                        console.log(
+                                                                            "Form data:",
+                                                                            formData
+                                                                        );
+                                                                    }}
+                                                                    className="text-xs h-6 px-2"
+                                                                >
+                                                                    Debug
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                        <div className="space-y-2">
+                                                            {Object.entries(
+                                                                validationErrors
+                                                            )
+                                                                .filter(
+                                                                    ([field]) =>
+                                                                        // Filter out optional fields that shouldn't show errors
+                                                                        ![
+                                                                            "captain_id",
+                                                                            "badge_id",
+                                                                            "cancellation_policy_id",
+                                                                            "trekking_rules",
+                                                                        ].includes(
+                                                                            field
+                                                                        )
+                                                                )
+                                                                .map(
+                                                                    ([
+                                                                        field,
+                                                                        errors,
+                                                                    ]) => (
+                                                                        <div
+                                                                            key={
+                                                                                field
+                                                                            }
+                                                                            className="text-xs"
+                                                                        >
+                                                                            <span className="font-medium text-red-700 capitalize">
+                                                                                {field.replace(
+                                                                                    /_/g,
+                                                                                    " "
+                                                                                )}
+
+                                                                                :
+                                                                            </span>
+                                                                            <ul className="ml-4 mt-1 space-y-1">
+                                                                                {Array.isArray(
+                                                                                    errors
+                                                                                ) ? (
+                                                                                    errors.map(
+                                                                                        (
+                                                                                            error,
+                                                                                            index
+                                                                                        ) => (
+                                                                                            <li
+                                                                                                key={
+                                                                                                    index
+                                                                                                }
+                                                                                                className="text-red-600"
+                                                                                            >
+                                                                                                •{" "}
+                                                                                                {
+                                                                                                    error
+                                                                                                }
+                                                                                            </li>
+                                                                                        )
+                                                                                    )
+                                                                                ) : (
+                                                                                    <li className="text-red-600">
+                                                                                        •{" "}
+                                                                                        {
+                                                                                            errors
+                                                                                        }
+                                                                                    </li>
+                                                                                )}
+                                                                            </ul>
+                                                                        </div>
+                                                                    )
+                                                                )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Section-by-Section Progress */}
+                                                <div className="mt-4 space-y-3">
+                                                    <h4 className="text-sm font-medium text-gray-700">
+                                                        Section Progress:
+                                                    </h4>
+                                                    <div className="space-y-2">
+                                                        {/* Basic Info */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Basic Info
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getBasicInfoStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getBasicInfoStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getBasicInfoStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.title ||
+                                                                validationErrors.description ||
+                                                                validationErrors.short_description ||
+                                                                validationErrors.destination ||
+                                                                validationErrors.selectedCities ||
+                                                                validationErrors.media ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Classification */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Classification
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getClassificationStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getClassificationStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getClassificationStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.max_participants ||
+                                                                validationErrors.difficulty ||
+                                                                validationErrors.trek_type ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Dates & Pricing */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Dates & Pricing
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getDatesPricingStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getDatesPricingStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getDatesPricingStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.duration_days ||
+                                                                validationErrors.duration_nights ||
+                                                                validationErrors.base_price ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Trek Stages */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Trek Stages
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getStagesStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getStagesStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getStagesStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.trekStages ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Itinerary */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Itinerary
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getItineraryStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getItineraryStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getItineraryStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.itineraryDays ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Logistics */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Logistics
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getLogisticsStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getLogisticsStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getLogisticsStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.accommodations ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Inclusions & Exclusions */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Inclusions &
+                                                                Exclusions
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getInclusionsStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getInclusionsStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getInclusionsStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.selectedInclusions ||
+                                                                validationErrors.customInclusions ||
+                                                                validationErrors.customExclusions ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Activities */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Activities
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getActivitiesStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getActivitiesStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getActivitiesStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.selectedActivities ||
+                                                                validationErrors.customActivities ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Media */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Media
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getMediaStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getMediaStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getMediaStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.media ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Policies */}
+                                                        <div className="flex items-center justify-between p-2 bg-white rounded border">
+                                                            <span className="text-xs font-medium">
+                                                                Policies
+                                                            </span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`text-xs px-2 py-1 rounded-full ${
+                                                                        getPoliciesStatus()
+                                                                            .status ===
+                                                                        "Completed"
+                                                                            ? "bg-green-100 text-green-800"
+                                                                            : getPoliciesStatus()
+                                                                                  .status ===
+                                                                              "In Progress"
+                                                                            ? "bg-yellow-100 text-yellow-800"
+                                                                            : "bg-red-100 text-red-800"
+                                                                    }`}
+                                                                >
+                                                                    {
+                                                                        getPoliciesStatus()
+                                                                            .percentage
+                                                                    }
+                                                                    %
+                                                                </span>
+                                                                {validationErrors.cancellation_policy_id ? (
+                                                                    <AlertTriangle className="h-3 w-3 text-red-500" />
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </CardContent>
@@ -7501,81 +8924,103 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             {showPickupPointModal && selectedCityForPickup && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-                                           <div className="flex justify-between items-center mb-4">
-                       <h3 className="text-lg font-semibold">
-                           Add Pickup Point to {selectedCityForPickup.cityName}
-                       </h3>
-                       <Button
-                           type="button"
-                           variant="ghost"
-                           size="sm"
-                           onClick={() => setShowPickupPointModal(false)}
-                       >
-                           <X className="h-4 w-4" />
-                       </Button>
-                   </div>
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold">
+                                Add Pickup Point to{" "}
+                                {selectedCityForPickup.cityName}
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setShowPickupPointModal(false)}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
 
-                   <div className="space-y-4">
-                       <div>
-                           <Label htmlFor="pickup-point" className="text-sm font-medium">
-                               Pickup Point Name *
-                           </Label>
-                           <div className="relative pickup-point-search-container">
-                               <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
-                               <Input
-                                   id="pickup-point"
-                                   type="text"
-                                   placeholder="e.g., Central Station, Airport Terminal, Main Square"
-                                   value={newPickupPoint}
-                                   onChange={(e) => {
-                                       setNewPickupPoint(e.target.value);
-                                       setPickupPointSearchTerm(e.target.value);
-                                   }}
-                                   className="mt-1 pl-10"
-                                   onFocus={() => setShowPickupPointDropdown(true)}
-                               />
-                               {showPickupPointDropdown && (
-                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
-                                       {pickupPointSearchResults.length > 0 ? (
-                                           pickupPointSearchResults.map((boardingPoint) => (
-                                               <div
-                                                   key={boardingPoint.id}
-                                                   className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
-                                                   onClick={() => handlePickupPointSelect(boardingPoint)}
-                                               >
-                                                   📍 {boardingPoint.name}
-                                               </div>
-                                           ))
-                                       ) : pickupPointSearchTerm.trim() && (
-                                           <div className="px-3 py-2 text-sm text-gray-500">
-                                               No matching pickup points found
-                                           </div>
-                                       )}
-                                   </div>
-                               )}
-                           </div>
-                           <p className="text-xs text-gray-500 mt-1">
-                               Type to search existing pickup points or enter a new one. This will be added as a boarding point.
-                           </p>
-                       </div>
-                   </div>
+                        <div className="space-y-4">
+                            <div>
+                                <Label
+                                    htmlFor="pickup-point"
+                                    className="text-sm font-medium"
+                                >
+                                    Pickup Point Name *
+                                </Label>
+                                <div className="relative pickup-point-search-container">
+                                    <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                    <Input
+                                        id="pickup-point"
+                                        type="text"
+                                        placeholder="e.g., Central Station, Airport Terminal, Main Square"
+                                        value={newPickupPoint}
+                                        onChange={(e) => {
+                                            setNewPickupPoint(e.target.value);
+                                            setPickupPointSearchTerm(
+                                                e.target.value
+                                            );
+                                        }}
+                                        className="mt-1 pl-10"
+                                        onFocus={() =>
+                                            setShowPickupPointDropdown(true)
+                                        }
+                                    />
+                                    {showPickupPointDropdown && (
+                                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                            {pickupPointSearchResults.length > 0
+                                                ? pickupPointSearchResults.map(
+                                                      (boardingPoint) => (
+                                                          <div
+                                                              key={
+                                                                  boardingPoint.id
+                                                              }
+                                                              className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                              onClick={() =>
+                                                                  handlePickupPointSelect(
+                                                                      boardingPoint
+                                                                  )
+                                                              }
+                                                          >
+                                                              📍{" "}
+                                                              {
+                                                                  boardingPoint.name
+                                                              }
+                                                          </div>
+                                                      )
+                                                  )
+                                                : pickupPointSearchTerm.trim() && (
+                                                      <div className="px-3 py-2 text-sm text-gray-500">
+                                                          No matching pickup
+                                                          points found
+                                                      </div>
+                                                  )}
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Type to search existing pickup points or
+                                    enter a new one. This will be added as a
+                                    boarding point.
+                                </p>
+                            </div>
+                        </div>
 
-                   <div className="flex justify-end space-x-3 mt-6">
-                       <Button
-                           type="button"
-                           variant="outline"
-                           onClick={() => setShowPickupPointModal(false)}
-                       >
-                           Cancel
-                       </Button>
-                       <Button
-                           type="button"
-                           onClick={handleCreatePickupPoint}
-                           disabled={!newPickupPoint.trim()}
-                       >
-                           Add Pickup Point
-                       </Button>
-                   </div>
+                        <div className="flex justify-end space-x-3 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowPickupPointModal(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={handleCreatePickupPoint}
+                                disabled={!newPickupPoint.trim()}
+                            >
+                                Add Pickup Point
+                            </Button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -7603,7 +9048,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                         <div className="space-y-4">
                             <div>
-                                <Label htmlFor="new-inclusion" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="new-inclusion"
+                                    className="text-sm font-medium"
+                                >
                                     Inclusion Name *
                                 </Label>
                                 <Input
@@ -7611,7 +9059,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     type="text"
                                     placeholder="e.g., Professional Photography, Local Guide, Equipment Rental"
                                     value={newInclusion}
-                                    onChange={(e) => setNewInclusion(e.target.value)}
+                                    onChange={(e) =>
+                                        setNewInclusion(e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                                 <p className="text-xs text-gray-500 mt-1">
@@ -7667,7 +9117,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                         <div className="space-y-4">
                             <div>
-                                <Label htmlFor="new-exclusion" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="new-exclusion"
+                                    className="text-sm font-medium"
+                                >
                                     Exclusion Name *
                                 </Label>
                                 <Input
@@ -7675,7 +9128,9 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     type="text"
                                     placeholder="e.g., Personal Expenses, Airfare, Extra Meals"
                                     value={newExclusion}
-                                    onChange={(e) => setNewExclusion(e.target.value)}
+                                    onChange={(e) =>
+                                        setNewExclusion(e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                                 <p className="text-xs text-gray-500 mt-1">
@@ -7722,7 +9177,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 size="sm"
                                 onClick={() => {
                                     setShowActivityModal(false);
-                                    setNewActivity({ name: "", category_name: "" });
+                                    setNewActivity({
+                                        name: "",
+                                        category_name: "",
+                                    });
                                     setCategorySearchTerm("");
                                     setCategorySearchResults([]);
                                     setShowCategoryDropdown(false);
@@ -7734,7 +9192,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                         <div className="space-y-4">
                             <div>
-                                <Label htmlFor="new-activity-name" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="new-activity-name"
+                                    className="text-sm font-medium"
+                                >
                                     Activity Name *
                                 </Label>
                                 <Input
@@ -7742,7 +9203,12 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     type="text"
                                     placeholder="e.g., Rock Climbing, River Rafting, Camping"
                                     value={newActivity.name}
-                                    onChange={(e) => setNewActivity(prev => ({ ...prev, name: e.target.value }))}
+                                    onChange={(e) =>
+                                        setNewActivity((prev) => ({
+                                            ...prev,
+                                            name: e.target.value,
+                                        }))
+                                    }
                                     className="mt-1"
                                 />
                                 <p className="text-xs text-gray-500 mt-1">
@@ -7751,7 +9217,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             </div>
 
                             <div>
-                                <Label htmlFor="new-activity-category" className="text-sm font-medium">
+                                <Label
+                                    htmlFor="new-activity-category"
+                                    className="text-sm font-medium"
+                                >
                                     Activity Category *
                                 </Label>
                                 <div className="relative">
@@ -7762,43 +9231,78 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             className="pl-10 border-2 focus:border-emerald-500"
                                             value={categorySearchTerm}
                                             onChange={(e) => {
-                                                setCategorySearchTerm(e.target.value);
-                                                setNewActivity(prev => ({ ...prev, category_name: e.target.value }));
+                                                setCategorySearchTerm(
+                                                    e.target.value
+                                                );
+                                                setNewActivity((prev) => ({
+                                                    ...prev,
+                                                    category_name:
+                                                        e.target.value,
+                                                }));
                                                 setShowCategoryDropdown(true);
                                             }}
-                                            onFocus={() => setShowCategoryDropdown(true)}
+                                            onFocus={() =>
+                                                setShowCategoryDropdown(true)
+                                            }
                                         />
                                     </div>
-                                    
+
                                     {/* Search Results Dropdown */}
                                     {showCategoryDropdown && (
                                         <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto category-dropdown">
-                                            {categorySearchResults.length > 0 ? (
-                                                categorySearchResults.map((category) => (
-                                                    <div
-                                                        key={category}
-                                                        className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
-                                                        onClick={() => {
-                                                            setNewActivity(prev => ({ ...prev, category_name: category }));
-                                                            setCategorySearchTerm(category);
-                                                            setShowCategoryDropdown(false);
-                                                        }}
-                                                    >
-                                                        <span>{category}</span>
-                                                    </div>
-                                                ))
+                                            {categorySearchResults.length >
+                                            0 ? (
+                                                categorySearchResults.map(
+                                                    (category) => (
+                                                        <div
+                                                            key={category}
+                                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer"
+                                                            onClick={() => {
+                                                                setNewActivity(
+                                                                    (prev) => ({
+                                                                        ...prev,
+                                                                        category_name:
+                                                                            category,
+                                                                    })
+                                                                );
+                                                                setCategorySearchTerm(
+                                                                    category
+                                                                );
+                                                                setShowCategoryDropdown(
+                                                                    false
+                                                                );
+                                                            }}
+                                                        >
+                                                            <span>
+                                                                {category}
+                                                            </span>
+                                                        </div>
+                                                    )
+                                                )
                                             ) : categorySearchTerm ? (
-                                                <div 
+                                                <div
                                                     className="px-4 py-3 border-b border-gray-100 hover:bg-gray-100 cursor-pointer"
                                                     onClick={() => {
-                                                        setNewActivity(prev => ({ ...prev, category_name: categorySearchTerm }));
-                                                        setCategorySearchTerm(categorySearchTerm);
-                                                        setShowCategoryDropdown(false);
+                                                        setNewActivity(
+                                                            (prev) => ({
+                                                                ...prev,
+                                                                category_name:
+                                                                    categorySearchTerm,
+                                                            })
+                                                        );
+                                                        setCategorySearchTerm(
+                                                            categorySearchTerm
+                                                        );
+                                                        setShowCategoryDropdown(
+                                                            false
+                                                        );
                                                     }}
                                                 >
                                                     <div className="flex items-center justify-between">
                                                         <span className="text-sm text-gray-600">
-                                                            Add new "{categorySearchTerm}" Category
+                                                            Add new "
+                                                            {categorySearchTerm}
+                                                            " Category
                                                         </span>
                                                         <span className="text-xs text-emerald-600 font-medium">
                                                             +
@@ -7810,7 +9314,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     )}
                                 </div>
                                 <p className="text-xs text-gray-500 mt-1">
-                                    Search for existing categories or enter a new one
+                                    Search for existing categories or enter a
+                                    new one
                                 </p>
                             </div>
                         </div>
@@ -7821,7 +9326,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 variant="outline"
                                 onClick={() => {
                                     setShowActivityModal(false);
-                                    setNewActivity({ name: "", category_name: "" });
+                                    setNewActivity({
+                                        name: "",
+                                        category_name: "",
+                                    });
                                     setCategorySearchTerm("");
                                     setCategorySearchResults([]);
                                     setShowCategoryDropdown(false);
@@ -7833,7 +9341,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                 type="button"
                                 className="bg-emerald-600 hover:bg-emerald-700"
                                 onClick={handleAddNewActivity}
-                                disabled={!newActivity.name.trim() || !newActivity.category_name.trim()}
+                                disabled={
+                                    !newActivity.name.trim() ||
+                                    !newActivity.category_name.trim()
+                                }
                             >
                                 Add Activity
                             </Button>
