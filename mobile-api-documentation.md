@@ -295,12 +295,23 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
     "trek": {
       "id": 3,
       "title": "Goa Adventure",
-      "base_price": 12000
+      "base_price": 12000,
+      "destinationData": {
+        "id": 1,
+        "name": "Goa"
+      }
     },
     "batch": {
       "id": 4,
       "start_date": "2025-08-07",
-      "end_date": "2025-08-11"
+      "end_date": "2025-08-11",
+      "capacity": 15,
+      "booked_slots": 2,
+      "available_slots": 13,
+      "city": {
+        "id": 1,
+        "cityName": "Panaji"
+      }
     },
     "travelers": [
       {
@@ -316,15 +327,6 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
         }
       }
     ]
-  },
-  "batchInfo": {
-    "id": 4,
-    "startDate": "2025-08-07",
-    "endDate": "2025-08-11",
-    "capacity": 15,
-    "bookedSlots": 2,
-    "availableSlots": 13,
-    "isAvailable": true
   },
   "payment": {
     "orderId": "order_1234567890",
