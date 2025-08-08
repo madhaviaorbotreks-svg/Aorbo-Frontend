@@ -264,7 +264,6 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
     }
   ],
   "finalAmount": 21600,
-  "pickupPointId": 1,
   "couponCode": "SAVE10",
   "specialRequests": "Vegetarian meals preferred"
 }
@@ -599,7 +598,6 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 
 #### Optional Fields
 
-- **pickupPointId** (integer): ID of the pickup point
 - **couponCode** (string): Coupon code applied (if any)
 - **specialRequests** (string): Special requests or notes
 
