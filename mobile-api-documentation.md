@@ -302,6 +302,15 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
       "start_date": "2025-08-07",
       "end_date": "2025-08-11"
     },
+    "batchInfo": {
+      "id": 4,
+      "startDate": "2025-08-07",
+      "endDate": "2025-08-11",
+      "capacity": 15,
+      "bookedSlots": 2,
+      "availableSlots": 13,
+      "isAvailable": true
+    },
     "travelers": [
       {
         "id": 1,
