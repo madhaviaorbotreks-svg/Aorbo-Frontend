@@ -1442,14 +1442,6 @@ const Treks = () => {
                                                                                 Upcoming
                                                                             </Badge>
                                                                         )}
-                                                                    {batch.is_boarding_point && (
-                                                                        <Badge
-                                                                            variant="secondary"
-                                                                            className="text-xs px-1.5 py-0.5"
-                                                                        >
-                                                                            Boarding
-                                                                        </Badge>
-                                                                    )}
                                                                 </div>
                                                             </div>
 
@@ -1473,39 +1465,14 @@ const Treks = () => {
                                                                 </div>
                                                             </div>
 
-                                                            {/* City */}
+                                                            {/* Batch Type */}
                                                             <div className="mb-2">
                                                                 <div className="text-xs text-gray-500 mb-1">
-                                                                    City
+                                                                    Batch Type
                                                                 </div>
                                                                 <div className="text-xs font-medium text-gray-800 truncate">
-                                                                    {batch.city
-                                                                        ?.cityName ||
-                                                                        batch.cityDetails
-                                                                            ?.map(
-                                                                                (
-                                                                                    city
-                                                                                ) =>
-                                                                                    city.cityName
-                                                                            )
-                                                                            .join(
-                                                                                ", "
-                                                                            ) ||
-                                                                        batch
-                                                                            .city
-                                                                            ?.name ||
-                                                                        selectedTrek.cityDetails
-                                                                            ?.map(
-                                                                                (
-                                                                                    city
-                                                                                ) =>
-                                                                                    city.cityName
-                                                                            )
-                                                                            .join(
-                                                                                ", "
-                                                                            ) ||
-                                                                        batch.city_id ||
-                                                                        "Not specified"}
+                                                                    Trek-based
+                                                                    (First-come-first-serve)
                                                                 </div>
                                                             </div>
 
@@ -1646,7 +1613,8 @@ const Treks = () => {
                                     Description
                                 </h3>
                                 <p className="text-gray-600 leading-relaxed">
-                                    {selectedTrek.trekDescription}
+                                    {selectedTrek.description ||
+                                        "No description available"}
                                 </p>
                             </div>
 
