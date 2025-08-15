@@ -54,8 +54,25 @@ import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { apiVendor } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import {
+    saveSlotPreferences,
+    loadSlotPreferences,
+    saveTrekSpecificPreferences,
+    loadTrekSpecificPreferences,
+    exportSlotPreferences,
+    importSlotPreferences,
+    getStorageInfo,
+} from "@/lib/slotPreferences";
 
-// Helper function to format dates in dd-mm-yyyy format
+// Import date utilities for proper timezone handling
+import {
+    formatDateAsIST,
+    formatDateRangeAsIST,
+    isBatchEditable,
+    parseISODateAsIST,
+} from "@/lib/dateUtils";
+
+// Helper function to format dates in dd-mm-yyyy format (legacy, kept for compatibility)
 const formatDateDDMMYYYY = (dateString) => {
     if (!dateString) return "Not set";
     const date = new Date(dateString);
@@ -215,11 +232,14 @@ const StatCard = ({ title, value, description, trend }) => {
 };
 
 const SlotManagement = () => {
+    const { user } = useAuth(); // Get current user for vendor ID
     const [treks, setTreks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedDates, setSelectedDates] = useState([]);
     const [blockedDates, setBlockedDates] = useState([]);
     const [activeTab, setActiveTab] = useState("calendar");
+    const [currentTrekId, setCurrentTrekId] = useState(null); // Current trek being edited
+    const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
     // Hold Service Request states
     const [holdType, setHoldType] = useState("all");
@@ -236,7 +256,7 @@ const SlotManagement = () => {
     const [holdRequests, setHoldRequests] = useState([]);
     const [holdRequestsLoading, setHoldRequestsLoading] = useState(false);
 
-    const today = new Date();
+    const today = getCurrentDateIST();
     today.setHours(0, 0, 0, 0);
 
     // Load treks from API
@@ -259,10 +279,96 @@ const SlotManagement = () => {
         }
     };
 
+    // Load user preferences when component mounts
+    useEffect(() => {
+        if (user?.id) {
+            loadUserPreferences();
+        }
+    }, [user?.id]);
+
     useEffect(() => {
         loadTreks();
         loadHoldRequests();
     }, []);
+
+    // Load user's slot preferences
+    const loadUserPreferences = async () => {
+        try {
+            const preferences = loadSlotPreferences(user.id);
+
+            // If there's a current trek being edited, load trek-specific preferences
+            if (currentTrekId) {
+                const trekPrefs = loadTrekSpecificPreferences(
+                    user.id,
+                    currentTrekId
+                );
+                if (trekPrefs) {
+                    setSelectedDates(trekPrefs.selectedDates);
+                    setBlockedDates(trekPrefs.blockedDates);
+                } else {
+                    // Fall back to global preferences
+                    setSelectedDates(preferences.selectedDates);
+                    setBlockedDates(preferences.blockedDates);
+                }
+            } else {
+                // Load global preferences
+                setSelectedDates(preferences.selectedDates);
+                setBlockedDates(preferences.blockedDates);
+            }
+
+            setPreferencesLoaded(true);
+        } catch (error) {
+            console.error("Error loading user preferences:", error);
+            setPreferencesLoaded(true);
+        }
+    };
+
+    // Sync preferences when switching between treks
+    const syncPreferencesToTrek = async (trekId) => {
+        if (!user?.id || !trekId) return;
+
+        try {
+            // Save current preferences to the selected trek
+            await saveTrekSpecificPreferences(user.id, trekId, {
+                selectedDates,
+                blockedDates,
+            });
+
+            toast.success("Preferences synced to trek");
+        } catch (error) {
+            console.error("Error syncing preferences:", error);
+            toast.error("Failed to sync preferences");
+        }
+    };
+
+    // Auto-save preferences when dates change
+    const saveUserPreferences = async (
+        newSelectedDates = selectedDates,
+        newBlockedDates = blockedDates
+    ) => {
+        if (!user?.id) return;
+
+        try {
+            const preferences = {
+                selectedDates: newSelectedDates,
+                blockedDates: newBlockedDates,
+            };
+
+            // Save global preferences
+            saveSlotPreferences(preferences, user.id);
+
+            // If editing a specific trek, also save trek-specific preferences
+            if (currentTrekId) {
+                saveTrekSpecificPreferences(
+                    user.id,
+                    currentTrekId,
+                    preferences
+                );
+            }
+        } catch (error) {
+            console.error("Error saving user preferences:", error);
+        }
+    };
 
     // Load hold requests from API
     const loadHoldRequests = async () => {
@@ -344,7 +450,7 @@ const SlotManagement = () => {
         (batch) =>
             !batch.hasNoBatches &&
             batch.start_date &&
-            new Date(batch.start_date) >= today
+            parseISODateAsIST(batch.start_date) >= today
     );
 
     // Auto-select weekends for current year
@@ -363,19 +469,21 @@ const SlotManagement = () => {
             }
         }
         setSelectedDates(newSelectedDates);
+        saveUserPreferences(newSelectedDates, blockedDates);
     };
 
     // Toggle blocked day
     const toggleBlockedDay = (day) => {
+        let newBlockedDates;
         if (blockedDates.some((d) => d.toDateString() === day.toDateString())) {
-            setBlockedDates(
-                blockedDates.filter(
-                    (d) => d.toDateString() !== day.toDateString()
-                )
+            newBlockedDates = blockedDates.filter(
+                (d) => d.toDateString() !== day.toDateString()
             );
         } else {
-            setBlockedDates([...blockedDates, day]);
+            newBlockedDates = [...blockedDates, day];
         }
+        setBlockedDates(newBlockedDates);
+        saveUserPreferences(selectedDates, newBlockedDates);
     };
 
     const modifiers = {
@@ -637,6 +745,62 @@ const SlotManagement = () => {
                         Manage your trek dates and availability.
                     </p>
                 </div>
+
+                {/* Trek Selector */}
+                <div className="flex items-center gap-4">
+                    <div className="flex flex-col gap-2">
+                        <Label className="text-sm font-medium">
+                            Edit Trek:
+                        </Label>
+                        <div className="flex gap-2">
+                            <Select
+                                value={currentTrekId || "global"}
+                                onValueChange={(value) => {
+                                    if (value === "global") {
+                                        setCurrentTrekId(null);
+                                    } else {
+                                        setCurrentTrekId(value);
+                                    }
+                                    // Reload preferences for the selected trek
+                                    setTimeout(
+                                        () => loadUserPreferences(),
+                                        100
+                                    );
+                                }}
+                            >
+                                <SelectTrigger className="w-48">
+                                    <SelectValue placeholder="Select trek..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="global">
+                                        Global Preferences
+                                    </SelectItem>
+                                    {treks.map((trek) => (
+                                        <SelectItem
+                                            key={trek.id}
+                                            value={trek.id.toString()}
+                                        >
+                                            {trek.title || `Trek ${trek.id}`}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            {currentTrekId && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        syncPreferencesToTrek(currentTrekId)
+                                    }
+                                    title="Sync current preferences to this trek"
+                                >
+                                    <Save className="h-4 w-4" />
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
             </div>
 
             {/* Statistics */}
@@ -695,6 +859,22 @@ const SlotManagement = () => {
                     <Card className="overflow-hidden">
                         <CardHeader className="bg-muted/50">
                             <CardTitle>Slot Planner</CardTitle>
+                            {preferencesLoaded && (
+                                <div className="text-sm text-muted-foreground mt-2">
+                                    {currentTrekId ? (
+                                        <span>
+                                            Editing:{" "}
+                                            {treks.find(
+                                                (t) =>
+                                                    t.id.toString() ===
+                                                    currentTrekId
+                                            )?.title || `Trek ${currentTrekId}`}
+                                        </span>
+                                    ) : (
+                                        <span>Global preferences</span>
+                                    )}
+                                </div>
+                            )}
                         </CardHeader>
                         <CardContent className="p-0">
                             <div className="flex flex-col lg:flex-row">
@@ -702,7 +882,13 @@ const SlotManagement = () => {
                                     <Calendar
                                         mode="multiple"
                                         selected={selectedDates}
-                                        onSelect={setSelectedDates}
+                                        onSelect={(dates) => {
+                                            setSelectedDates(dates || []);
+                                            saveUserPreferences(
+                                                dates || [],
+                                                blockedDates
+                                            );
+                                        }}
                                         modifiers={modifiers}
                                         modifiersStyles={modifiersStyles}
                                         className="rounded-md border shadow"
@@ -776,10 +962,140 @@ const SlotManagement = () => {
                                             Toggle Today as Blocked
                                         </Button>
                                     </div>
-                                    <Button className="w-full mt-4">
-                                        <Save className="h-4 w-4 mr-2" /> Save
-                                        Slot Configuration
-                                    </Button>
+                                    <div className="space-y-4 mt-4">
+                                        <Button className="w-full">
+                                            <Save className="h-4 w-4 mr-2" />{" "}
+                                            Save Slot Configuration
+                                        </Button>
+
+                                        {/* Preferences Management */}
+                                        <div className="border-t pt-4">
+                                            <h4 className="font-medium mb-2">
+                                                Preferences Management
+                                            </h4>
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        const data =
+                                                            exportSlotPreferences(
+                                                                user?.id
+                                                            );
+                                                        if (data) {
+                                                            const blob =
+                                                                new Blob(
+                                                                    [data],
+                                                                    {
+                                                                        type: "application/json",
+                                                                    }
+                                                                );
+                                                            const url =
+                                                                URL.createObjectURL(
+                                                                    blob
+                                                                );
+                                                            const a =
+                                                                document.createElement(
+                                                                    "a"
+                                                                );
+                                                            a.href = url;
+                                                            a.download = `slot-preferences-${
+                                                                new Date()
+                                                                    .toISOString()
+                                                                    .split(
+                                                                        "T"
+                                                                    )[0]
+                                                            }.json`;
+                                                            a.click();
+                                                            URL.revokeObjectURL(
+                                                                url
+                                                            );
+                                                            toast.success(
+                                                                "Preferences exported successfully"
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    Export
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        const input =
+                                                            document.createElement(
+                                                                "input"
+                                                            );
+                                                        input.type = "file";
+                                                        input.accept = ".json";
+                                                        input.onchange = (
+                                                            e
+                                                        ) => {
+                                                            const file =
+                                                                e.target
+                                                                    .files[0];
+                                                            if (file) {
+                                                                const reader =
+                                                                    new FileReader();
+                                                                reader.onload =
+                                                                    (e) => {
+                                                                        const success =
+                                                                            importSlotPreferences(
+                                                                                user?.id,
+                                                                                e
+                                                                                    .target
+                                                                                    .result
+                                                                            );
+                                                                        if (
+                                                                            success
+                                                                        ) {
+                                                                            loadUserPreferences();
+                                                                            toast.success(
+                                                                                "Preferences imported successfully"
+                                                                            );
+                                                                        } else {
+                                                                            toast.error(
+                                                                                "Failed to import preferences"
+                                                                            );
+                                                                        }
+                                                                    };
+                                                                reader.readAsText(
+                                                                    file
+                                                                );
+                                                            }
+                                                        };
+                                                        input.click();
+                                                    }}
+                                                >
+                                                    Import
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        if (
+                                                            confirm(
+                                                                "Are you sure you want to clear all preferences?"
+                                                            )
+                                                        ) {
+                                                            clearSlotPreferences(
+                                                                user?.id
+                                                            );
+                                                            setSelectedDates(
+                                                                []
+                                                            );
+                                                            setBlockedDates([]);
+                                                            toast.success(
+                                                                "Preferences cleared"
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    Clear All
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </CardContent>
@@ -791,8 +1107,32 @@ const SlotManagement = () => {
                         <CardHeader>
                             <CardTitle>All Available Trek Slots</CardTitle>
                             <CardDescription>
-                                View and manage all your active trek slots.
+                                View and manage all your active trek slots. All
+                                dates are displayed in Asia/Kolkata (IST)
+                                timezone.
                             </CardDescription>
+                            <div className="flex gap-4 text-sm text-muted-foreground">
+                                <span>
+                                    📅 Editable:{" "}
+                                    {
+                                        activeBatchListings.filter((batch) =>
+                                            isBatchEditable(batch.end_date)
+                                        ).length
+                                    }
+                                </span>
+                                <span>
+                                    🔒 Past:{" "}
+                                    {
+                                        activeBatchListings.filter(
+                                            (batch) =>
+                                                !isBatchEditable(batch.end_date)
+                                        ).length
+                                    }
+                                </span>
+                                <span>
+                                    📊 Total: {activeBatchListings.length}
+                                </span>
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <Table>
@@ -800,7 +1140,7 @@ const SlotManagement = () => {
                                     <TableRow>
                                         <TableHead>TBR ID</TableHead>
                                         <TableHead>Service Name</TableHead>
-                                        <TableHead>Date</TableHead>
+                                        <TableHead>Date Range</TableHead>
                                         <TableHead>
                                             Slots (Booked/Total)
                                         </TableHead>
@@ -824,26 +1164,61 @@ const SlotManagement = () => {
                                         activeBatchListings.map((batch) => (
                                             <TableRow
                                                 key={batch.id}
-                                                className="table-row-hover"
+                                                className={`table-row-hover ${
+                                                    !isBatchEditable(
+                                                        batch.end_date
+                                                    )
+                                                        ? "opacity-60 bg-muted/30"
+                                                        : ""
+                                                }`}
                                             >
                                                 <TableCell className="font-medium">
                                                     {batch.tbr_id ? (
-                                                        <Badge variant="outline" className="font-mono bg-purple-100 text-purple-700">
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="font-mono bg-purple-100 text-purple-700"
+                                                        >
                                                             {batch.tbr_id}
                                                         </Badge>
                                                     ) : (
-                                                        <span className="text-gray-400">N/A</span>
+                                                        <span className="text-gray-400">
+                                                            N/A
+                                                        </span>
                                                     )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {batch.trekTitle}
                                                 </TableCell>
                                                 <TableCell>
-                                                    {batch.start_date
-                                                        ? formatDateDDMMYYYY(
-                                                              batch.start_date
-                                                          )
-                                                        : "Not set"}
+                                                    {batch.start_date &&
+                                                    batch.end_date ? (
+                                                        <div className="space-y-1">
+                                                            <div className="font-medium">
+                                                                {formatDateRangeAsIST(
+                                                                    batch.start_date,
+                                                                    batch.end_date
+                                                                )}
+                                                            </div>
+                                                            <Badge
+                                                                variant={
+                                                                    isBatchEditable(
+                                                                        batch.end_date
+                                                                    )
+                                                                        ? "default"
+                                                                        : "secondary"
+                                                                }
+                                                                className="text-xs"
+                                                            >
+                                                                {isBatchEditable(
+                                                                    batch.end_date
+                                                                )
+                                                                    ? "Editable"
+                                                                    : "Past (Locked)"}
+                                                            </Badge>
+                                                        </div>
+                                                    ) : (
+                                                        "Not set"
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     {batch.booked_slots || 0}/
@@ -872,6 +1247,11 @@ const SlotManagement = () => {
                                                                     "Status toggle functionality to be implemented"
                                                                 );
                                                             }}
+                                                            disabled={
+                                                                !isBatchEditable(
+                                                                    batch.end_date
+                                                                )
+                                                            }
                                                             aria-label={`Toggle status for ${batch.trekTitle}`}
                                                         />
                                                     </div>
@@ -899,9 +1279,25 @@ const SlotManagement = () => {
                                                                         "Edit functionality to be implemented"
                                                                     )
                                                                 }
+                                                                disabled={
+                                                                    !isBatchEditable(
+                                                                        batch.end_date
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    !isBatchEditable(
+                                                                        batch.end_date
+                                                                    )
+                                                                        ? "opacity-50 cursor-not-allowed"
+                                                                        : ""
+                                                                }
                                                             >
                                                                 <Edit className="h-4 w-4 mr-2" />{" "}
-                                                                Edit Slot
+                                                                {isBatchEditable(
+                                                                    batch.end_date
+                                                                )
+                                                                    ? "Edit Slot"
+                                                                    : "Edit Slot (Past)"}
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem
                                                                 onClick={() =>
@@ -909,10 +1305,25 @@ const SlotManagement = () => {
                                                                         "Hold/Stop functionality to be implemented"
                                                                     )
                                                                 }
+                                                                disabled={
+                                                                    !isBatchEditable(
+                                                                        batch.end_date
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    !isBatchEditable(
+                                                                        batch.end_date
+                                                                    )
+                                                                        ? "opacity-50 cursor-not-allowed"
+                                                                        : ""
+                                                                }
                                                             >
                                                                 <PauseCircle className="h-4 w-4 mr-2" />{" "}
-                                                                Request
-                                                                Hold/Stop
+                                                                {isBatchEditable(
+                                                                    batch.end_date
+                                                                )
+                                                                    ? "Request Hold/Stop"
+                                                                    : "Request Hold/Stop (Past)"}
                                                             </DropdownMenuItem>
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>

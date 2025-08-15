@@ -10,7 +10,6 @@ import {
     DollarSign,
     Users,
     Edit,
-    Trash2,
     Eye,
     List,
     Grid,
@@ -23,6 +22,8 @@ import {
     X,
     Check,
     Layers,
+    Bed,
+    UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +50,6 @@ import {
     DialogContent,
     DialogHeader,
     DialogTitle,
-    DialogFooter,
 } from "@/components/ui/dialog";
 import {
     Popover,
@@ -69,6 +69,7 @@ import { Label } from "@/components/ui/label";
 import { apiVendor } from "@/lib/api";
 import { getTrekImageUrl } from "@/lib/trekUtils";
 import { cn } from "@/lib/utils";
+import LimitedTrekEdit from "@/components/trek/LimitedTrekEdit";
 
 // Helper function to format dates in dd-mm-yyyy format
 const formatDateDDMMYYYY = (dateString) => {
@@ -205,7 +206,6 @@ const Treks = () => {
     const [statusFilter, setStatusFilter] = useState("all");
     const [viewMode, setViewMode] = useState("grid");
     const [selectedTrek, setSelectedTrek] = useState(null);
-    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
     // Advanced filter states
@@ -213,6 +213,10 @@ const Treks = () => {
     const [selectedDestinations, setSelectedDestinations] = useState([]);
 
     const [activeTab, setActiveTab] = useState("upcoming"); // upcoming, present, past
+
+    // Limited edit popup state
+    const [isLimitedEditOpen, setIsLimitedEditOpen] = useState(false);
+    const [selectedTrekForEdit, setSelectedTrekForEdit] = useState(null);
 
     // Load treks from API
     const loadTreks = async () => {
@@ -363,6 +367,18 @@ const Treks = () => {
                 label: dest,
             })),
         };
+    };
+
+    // Handle limited trek editing
+    const handleLimitedEdit = (trek) => {
+        if (trek.has_been_edited === 1) {
+            toast.error(
+                "This trek has already been edited and cannot be modified further"
+            );
+            return;
+        }
+        setSelectedTrekForEdit(trek);
+        setIsLimitedEditOpen(true);
     };
 
     // Enhanced filtering logic for trek listings
@@ -525,26 +541,6 @@ const Treks = () => {
         document.body.removeChild(link);
 
         toast.success("Trek listings exported successfully!");
-    };
-
-    // Handle trek deletion
-    const handleDeleteTrek = async () => {
-        if (!selectedTrek) return;
-
-        try {
-            const response = await apiVendor.deleteTrek(selectedTrek.id);
-            if (response.success) {
-                toast.success("Trek deleted successfully!");
-                setTreks(treks.filter((trek) => trek.id !== selectedTrek.id));
-                setSelectedTrek(null);
-                setIsDeleteDialogOpen(false);
-            } else {
-                toast.error("Failed to delete trek");
-            }
-        } catch (error) {
-            console.error("Error deleting trek:", error);
-            toast.error("Failed to delete trek: " + error.message);
-        }
     };
 
     // Handle status toggle
@@ -900,14 +896,8 @@ const Treks = () => {
                                     key={trek.id}
                                     trek={trek}
                                     getTrekImage={getTrekImage}
-                                    onEdit={(trek) =>
-                                        navigate(`/vendor/edit-trek/${trek.id}`)
-                                    }
+                                    onEdit={handleLimitedEdit}
                                     onView={viewTrekDetails}
-                                    onDelete={(trek) => {
-                                        setSelectedTrek(trek);
-                                        setIsDeleteDialogOpen(true);
-                                    }}
                                     onToggleStatus={handleStatusToggle}
                                 />
                             ))}
@@ -916,14 +906,8 @@ const Treks = () => {
                         <TrekTable
                             trekListings={filteredTrekListings}
                             loading={loading}
-                            onEdit={(trek) =>
-                                navigate(`/vendor/edit-trek/${trek.id}`)
-                            }
+                            onEdit={handleLimitedEdit}
                             onView={viewTrekDetails}
-                            onDelete={(trek) => {
-                                setSelectedTrek(trek);
-                                setIsDeleteDialogOpen(true);
-                            }}
                             onToggleStatus={handleStatusToggle}
                         />
                     )}
@@ -1154,39 +1138,6 @@ const Treks = () => {
                     </div>
                 </CardContent>
             </Card>
-
-            {/* Delete Confirmation Dialog */}
-            <Dialog
-                open={isDeleteDialogOpen}
-                onOpenChange={setIsDeleteDialogOpen}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Delete Trek</DialogTitle>
-                    </DialogHeader>
-                    <div className="py-4">
-                        <p>
-                            Are you sure you want to delete "
-                            {selectedTrek?.title}"? This action cannot be
-                            undone.
-                        </p>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setIsDeleteDialogOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handleDeleteTrek}
-                        >
-                            Delete
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
             {/* View Trek Details Dialog */}
             <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
@@ -1618,6 +1569,116 @@ const Treks = () => {
                                 </p>
                             </div>
 
+                            {/* Accommodations */}
+                            {selectedTrek.accommodations &&
+                                selectedTrek.accommodations.length > 0 && (
+                                    <div>
+                                        <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
+                                            <Bed className="h-5 w-5 text-teal-600" />
+                                            Accommodations
+                                        </h3>
+                                        <div className="space-y-3">
+                                            {selectedTrek.accommodations.map(
+                                                (accommodation, index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="border rounded-lg p-4 bg-teal-50 border-teal-200"
+                                                    >
+                                                        <div className="flex items-center justify-between mb-2">
+                                                            <h4 className="font-medium text-teal-700">
+                                                                Night{" "}
+                                                                {accommodation
+                                                                    .details
+                                                                    ?.night ||
+                                                                    accommodation.night ||
+                                                                    index + 1}
+                                                            </h4>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="text-xs bg-teal-100 text-teal-700 border-teal-300"
+                                                            >
+                                                                {accommodation.type ||
+                                                                    "Not specified"}
+                                                            </Badge>
+                                                        </div>
+                                                        <div className="text-sm text-gray-700">
+                                                            <span className="font-medium">
+                                                                Location:
+                                                            </span>{" "}
+                                                            {accommodation
+                                                                .details
+                                                                ?.location ||
+                                                                accommodation.location ||
+                                                                "Not specified"}
+                                                        </div>
+                                                    </div>
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                            {/* Trek Captain */}
+                            {selectedTrek.captain && (
+                                <div>
+                                    <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
+                                        <UserCheck className="h-5 w-5 text-blue-600" />
+                                        Trek Captain
+                                    </h3>
+                                    <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <span className="text-sm font-medium text-gray-600">
+                                                    Name:
+                                                </span>
+                                                <div className="text-sm text-gray-800 font-medium">
+                                                    {selectedTrek.captain
+                                                        .name ||
+                                                        "Not specified"}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <span className="text-sm font-medium text-gray-600">
+                                                    Email:
+                                                </span>
+                                                <div className="text-sm text-gray-800">
+                                                    {selectedTrek.captain
+                                                        .email ||
+                                                        "Not specified"}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <span className="text-sm font-medium text-gray-600">
+                                                    Phone:
+                                                </span>
+                                                <div className="text-sm text-gray-800">
+                                                    {selectedTrek.captain
+                                                        .phone ||
+                                                        "Not specified"}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <span className="text-sm font-medium text-gray-600">
+                                                    Status:
+                                                </span>
+                                                <Badge
+                                                    variant={
+                                                        selectedTrek.captain
+                                                            .status === "active"
+                                                            ? "default"
+                                                            : "secondary"
+                                                    }
+                                                    className="text-xs"
+                                                >
+                                                    {selectedTrek.captain
+                                                        .status || "Unknown"}
+                                                </Badge>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Itinerary */}
                             {selectedTrek.itinerary &&
                                 selectedTrek.itinerary.length > 0 && (
@@ -1668,26 +1729,32 @@ const Treks = () => {
                                 )}
                         </div>
                     )}
-                    <DialogFooter>
+                    <div className="flex justify-end pt-4">
                         <Button onClick={() => setIsViewDialogOpen(false)}>
                             Close
                         </Button>
-                    </DialogFooter>
+                    </div>
                 </DialogContent>
             </Dialog>
+
+            {/* Limited Trek Edit Popup */}
+            <LimitedTrekEdit
+                trek={selectedTrekForEdit}
+                isOpen={isLimitedEditOpen}
+                onClose={() => {
+                    setIsLimitedEditOpen(false);
+                    setSelectedTrekForEdit(null);
+                }}
+                onSuccess={() => {
+                    loadTreks(); // Refresh treks after successful edit
+                }}
+            />
         </div>
     );
 };
 
 // Trek Card Component
-const TrekCard = ({
-    trek,
-    getTrekImage,
-    onEdit,
-    onView,
-    onDelete,
-    onToggleStatus,
-}) => {
+const TrekCard = ({ trek, getTrekImage, onEdit, onView, onToggleStatus }) => {
     // Get the best image for display (prioritize cover image)
     const getBestTrekImage = (images) => {
         if (!images || images.length === 0) return null;
@@ -1856,15 +1923,29 @@ const TrekCard = ({
                             <Eye className="h-4 w-4 mr-1" />
                             View
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => onEdit(trek)}
-                            className="flex-1 h-8"
-                        >
-                            <Edit className="h-4 w-4 mr-1" />
-                            Edit
-                        </Button>
+                        {trek.has_been_edited !== 1 && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => onEdit(trek)}
+                                className="flex-1 h-8"
+                            >
+                                <Edit className="h-4 w-4 mr-1" />
+                                Edit
+                            </Button>
+                        )}
+                        {trek.has_been_edited === 1 && (
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled
+                                className="flex-1 h-8"
+                                title="Trek has already been edited"
+                            >
+                                <Edit className="h-4 w-4 mr-1" />
+                                Edited
+                            </Button>
+                        )}
                         <Button
                             size="sm"
                             variant={
@@ -1879,15 +1960,6 @@ const TrekCard = ({
                                 ? "Deactivate"
                                 : "Activate"}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => onDelete(trek)}
-                            className="flex-1 h-8"
-                        >
-                            <Trash2 className="h-4 w-4 mr-1" />
-                            Delete
-                        </Button>
                     </div>
                 </div>
             </CardContent>
@@ -1901,7 +1973,6 @@ const TrekTable = ({
     loading,
     onEdit,
     onView,
-    onDelete,
     onToggleStatus,
 }) => {
     if (loading) {
@@ -2062,15 +2133,27 @@ const TrekTable = ({
                                             >
                                                 <Eye className="h-4 w-4" />
                                             </Button>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                onClick={() => onEdit(trek)}
-                                                className="h-8 w-8 p-0"
-                                                title="Edit Trek"
-                                            >
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
+                                            {trek.has_been_edited !== 1 ? (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => onEdit(trek)}
+                                                    className="h-8 w-8 p-0"
+                                                    title="Edit Trek"
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                            ) : (
+                                                <Button
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    disabled
+                                                    className="h-8 w-8 p-0"
+                                                    title="Trek has already been edited"
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                             <Button
                                                 size="sm"
                                                 variant={
@@ -2091,15 +2174,6 @@ const TrekTable = ({
                                                 {trek.status === "active"
                                                     ? "Deactivate"
                                                     : "Activate"}
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                variant="destructive"
-                                                onClick={() => onDelete(trek)}
-                                                className="h-8 w-8 p-0"
-                                                title="Delete Trek"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
                                     </TableCell>

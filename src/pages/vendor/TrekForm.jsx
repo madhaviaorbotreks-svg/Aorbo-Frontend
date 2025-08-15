@@ -2967,42 +2967,108 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             (stage) => stage.type === "boarding"
                         );
 
-                        // Create a batch for each selected city
-                        for (const cityId of formData.selectedCities) {
-                            // Check if this city is a boarding point
-                            const isBoardingPoint = boardingStages.some(
-                                (stage) => stage.city_id === cityId
-                            );
+                        // Get the selected service dates for batch creation
+                        const selectedServiceDates =
+                            formData.selectedServiceDates || [];
 
-                            // For now, create a default batch with current date
-                            // In a real implementation, you'd want to get the actual service dates
-                            const startDate = new Date()
+                        // If no specific service dates are selected, generate them from service days
+                        let serviceDates = selectedServiceDates;
+                        if (
+                            serviceDates.length === 0 &&
+                            formData.selectedServiceDays &&
+                            formData.selectedServiceDays.length > 0
+                        ) {
+                            serviceDates = getNextOccurrences(
+                                formData.selectedServiceDays
+                            );
+                        }
+
+                        console.log(
+                            "Service dates for batch creation:",
+                            serviceDates
+                        );
+                        console.log(
+                            "Selected cities:",
+                            formData.selectedCities
+                        );
+                        console.log("Trek duration:", formData.duration_days);
+
+                        // If no service dates available, create a fallback batch
+                        if (serviceDates.length === 0) {
+                            console.warn(
+                                "No service dates available, creating fallback batch"
+                            );
+                            const fallbackStartDate = new Date()
                                 .toISOString()
                                 .split("T")[0];
-
-                            // Calculate end date based on trek duration
-                            const endDate = new Date(startDate);
-                            endDate.setDate(
-                                endDate.getDate() +
+                            const fallbackEndDate = new Date(fallbackStartDate);
+                            fallbackEndDate.setDate(
+                                fallbackEndDate.getDate() +
                                     (parseInt(formData.duration_days) || 1) -
                                     1
                             );
-                            const endDateStr = endDate
+                            const fallbackEndDateStr = fallbackEndDate
                                 .toISOString()
                                 .split("T")[0];
 
+                            // Create one fallback batch
+                            const isBoardingPoint = boardingStages.length > 0;
                             batches.push({
-                                start_date: startDate,
-                                end_date: endDateStr,
+                                start_date: fallbackStartDate,
+                                end_date: fallbackEndDateStr,
                                 capacity:
                                     parseInt(formData.max_participants) || 20,
                                 booked_slots: 0,
                                 available_slots:
                                     parseInt(formData.max_participants) || 20,
                                 is_boarding_point: isBoardingPoint,
-                                city_id: cityId,
                             });
+                        } else {
+                            // Create a batch for each service date
+                            for (const serviceDate of serviceDates) {
+                                // Check if any city is a boarding point
+                                const isBoardingPoint =
+                                    boardingStages.length > 0;
+
+                                // Use the actual service date
+                                const startDate = format(
+                                    serviceDate,
+                                    "yyyy-MM-dd"
+                                );
+
+                                // Calculate end date based on trek duration
+                                const endDate = new Date(serviceDate);
+                                endDate.setDate(
+                                    endDate.getDate() +
+                                        (parseInt(formData.duration_days) ||
+                                            1) -
+                                        1
+                                );
+                                const endDateStr = format(
+                                    endDate,
+                                    "yyyy-MM-dd"
+                                );
+
+                                batches.push({
+                                    start_date: startDate,
+                                    end_date: endDateStr,
+                                    capacity:
+                                        parseInt(formData.max_participants) ||
+                                        20,
+                                    booked_slots: 0,
+                                    available_slots:
+                                        parseInt(formData.max_participants) ||
+                                        20,
+                                    is_boarding_point: isBoardingPoint,
+                                });
+                            }
                         }
+
+                        console.log(
+                            "Total batches to be created:",
+                            batches.length
+                        );
+                        console.log("Batch details:", batches);
 
                         const batchData = { batches };
 

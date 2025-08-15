@@ -17,7 +17,7 @@ import AdminBookings from "./pages/admin/Bookings";
 import VendorDashboard from "./pages/vendor/Dashboard";
 import VendorTreks from "./pages/vendor/Treks";
 import CreateTrek from "./pages/vendor/CreateTrek";
-import EditTrek from "./pages/vendor/EditTrek";
+
 import VendorBookings from "./pages/vendor/Bookings";
 import Customers from "./pages/vendor/Customers";
 import ManageLocations from "./pages/vendor/ManageLocations";
@@ -415,10 +415,7 @@ function App() {
                                     path="create-trek"
                                     element={<CreateTrek />}
                                 />
-                                <Route
-                                    path="edit-trek/:id"
-                                    element={<EditTrek />}
-                                />
+
                                 <Route
                                     path="bookings"
                                     element={<VendorBookings />}
@@ -470,7 +467,10 @@ function App() {
                                     element={<EditDetails />}
                                 />
                                 <Route path="kyc" element={<Kyc />} />
-                                <Route path="trek-captains" element={<TrekCaptains />} />
+                                <Route
+                                    path="trek-captains"
+                                    element={<TrekCaptains />}
+                                />
                             </Route>
                             <Route path="*" element={<NotFound />} />
                         </Routes>
