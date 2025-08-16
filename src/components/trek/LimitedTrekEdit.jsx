@@ -25,17 +25,9 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
 
     useEffect(() => {
         if (isOpen && trek) {
-            console.log("Trek prop received:", trek);
-            console.log("Trek accommodations:", trek.accommodations);
             loadInitialData();
         }
     }, [isOpen, trek]);
-
-    // Debug formData changes
-    useEffect(() => {
-        console.log("Form data changed:", formData);
-        console.log("Accommodations in formData:", formData.accommodations);
-    }, [formData]);
 
     const loadInitialData = async () => {
         try {
@@ -52,12 +44,6 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
             if (trekResponse.success) {
                 const trekData = trekResponse.data;
 
-                console.log("Trek data from API:", trekData);
-                console.log(
-                    "Accommodations from API:",
-                    trekData.accommodations
-                );
-
                 // Set initial form data with complete trek information
                 setFormData({
                     captain_id: trekData.captain?.id?.toString() || "none",
@@ -69,8 +55,6 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                             type: acc.type || "",
                         })) || [],
                 });
-
-                console.log("Form data set:", formData);
             } else {
                 // Fallback to the trek data passed as prop
                 setFormData({
@@ -294,13 +278,6 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                     </p>
                                 </CardHeader>
                                 <CardContent className="space-y-6">
-                                    {/* Debug info */}
-                                    <div className="text-xs text-gray-500 bg-gray-100 p-2 rounded">
-                                        Debug:{" "}
-                                        {formData.accommodations?.length || 0}{" "}
-                                        accommodations loaded
-                                    </div>
-
                                     {formData.accommodations &&
                                     formData.accommodations.length > 0 ? (
                                         <div className="space-y-6">

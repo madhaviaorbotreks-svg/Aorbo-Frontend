@@ -874,6 +874,13 @@ export const apiVendor = {
         }),
     getBatches: (trekId) => apiCall(`/api/vendor/treks/${trekId}/batches`),
 
+    // Duplicate trek check endpoint
+    checkDuplicateTrek: (data) =>
+        apiCall("/api/vendor/treks/check-duplicate", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+
     // Hold Request endpoints
     getHoldRequests: () => apiCall("/api/vendor/hold-requests"),
     getHoldRequestById: (id) => apiCall(`/api/vendor/hold-requests/${id}`),

@@ -371,10 +371,15 @@ const Treks = () => {
 
     // Handle limited trek editing
     const handleLimitedEdit = (trek) => {
-        if (trek.has_been_edited === 1) {
-            toast.error(
-                "This trek has already been edited and cannot be modified further"
-            );
+        if (!isEditingAllowed(trek)) {
+            if (trek.has_been_edited === 1) {
+                toast.error(
+                    "This trek has already been edited and cannot be modified further"
+                );
+            } else {
+                const deadlineInfo = getEditingDeadlineInfo(trek);
+                toast.error(`Trek editing is not allowed: ${deadlineInfo}`);
+            }
             return;
         }
         setSelectedTrekForEdit(trek);
@@ -1753,6 +1758,84 @@ const Treks = () => {
     );
 };
 
+// Check if trek editing is allowed based on 3-day rule
+const isEditingAllowed = (trek) => {
+    // If trek has already been edited, editing is not allowed
+    if (trek.has_been_edited === 1) {
+        return false;
+    }
+
+    // If no batches exist, editing is not allowed
+    if (!trek.batches || trek.batches.length === 0) {
+        return false;
+    }
+
+    // Find the earliest batch start date
+    const earliestBatch = trek.batches.reduce((earliest, batch) => {
+        if (!batch.start_date) return earliest;
+        const batchDate = new Date(batch.start_date);
+        if (!earliest || batchDate < earliest) {
+            return batchDate;
+        }
+        return earliest;
+    }, null);
+
+    if (!earliestBatch) {
+        return false;
+    }
+
+    // Calculate 3 days before the earliest batch
+    const threeDaysBefore = new Date(earliestBatch);
+    threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
+
+    // Check if current date is before the 3-day cutoff
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return today < threeDaysBefore;
+};
+
+// Get editing deadline information for display
+const getEditingDeadlineInfo = (trek) => {
+    if (trek.has_been_edited === 1) {
+        return "Already edited";
+    }
+
+    if (!trek.batches || trek.batches.length === 0) {
+        return "No batches available";
+    }
+
+    // Find the earliest batch start date
+    const earliestBatch = trek.batches.reduce((earliest, batch) => {
+        if (!batch.start_date) return earliest;
+        const batchDate = new Date(batch.start_date);
+        if (!earliest || batchDate < earliest) {
+            return batchDate;
+        }
+        return earliest;
+    }, null);
+
+    if (!earliestBatch) {
+        return "No valid batch dates";
+    }
+
+    // Calculate 3 days before the earliest batch
+    const threeDaysBefore = new Date(earliestBatch);
+    threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (today >= threeDaysBefore) {
+        return `Editing closed (deadline: ${threeDaysBefore.toLocaleDateString()})`;
+    } else {
+        const daysLeft = Math.ceil(
+            (threeDaysBefore - today) / (1000 * 60 * 60 * 24)
+        );
+        return `Edit by: ${threeDaysBefore.toLocaleDateString()} (${daysLeft} days left)`;
+    }
+};
+
 // Trek Card Component
 const TrekCard = ({ trek, getTrekImage, onEdit, onView, onToggleStatus }) => {
     // Get the best image for display (prioritize cover image)
@@ -1923,29 +2006,48 @@ const TrekCard = ({ trek, getTrekImage, onEdit, onView, onToggleStatus }) => {
                             <Eye className="h-4 w-4 mr-1" />
                             View
                         </Button>
-                        {trek.has_been_edited !== 1 && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => onEdit(trek)}
-                                className="flex-1 h-8"
-                            >
-                                <Edit className="h-4 w-4 mr-1" />
-                                Edit
-                            </Button>
-                        )}
-                        {trek.has_been_edited === 1 && (
-                            <Button
-                                size="sm"
-                                variant="secondary"
-                                disabled
-                                className="flex-1 h-8"
-                                title="Trek has already been edited"
-                            >
-                                <Edit className="h-4 w-4 mr-1" />
-                                Edited
-                            </Button>
-                        )}
+                        {(() => {
+                            const canEdit = isEditingAllowed(trek);
+                            if (trek.has_been_edited === 1) {
+                                return (
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled
+                                        className="flex-1 h-8"
+                                        title="Trek has already been edited"
+                                    >
+                                        <Edit className="h-4 w-4 mr-1" />
+                                        Edited
+                                    </Button>
+                                );
+                            } else if (canEdit) {
+                                return (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => onEdit(trek)}
+                                        className="flex-1 h-8"
+                                    >
+                                        <Edit className="h-4 w-4 mr-1" />
+                                        Edit
+                                    </Button>
+                                );
+                            } else {
+                                return (
+                                    <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled
+                                        className="flex-1 h-8"
+                                        title={getEditingDeadlineInfo(trek)}
+                                    >
+                                        <Edit className="h-4 w-4 mr-1" />
+                                        Edit
+                                    </Button>
+                                );
+                            }
+                        })()}
                         <Button
                             size="sm"
                             variant={
@@ -2133,27 +2235,53 @@ const TrekTable = ({
                                             >
                                                 <Eye className="h-4 w-4" />
                                             </Button>
-                                            {trek.has_been_edited !== 1 ? (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => onEdit(trek)}
-                                                    className="h-8 w-8 p-0"
-                                                    title="Edit Trek"
-                                                >
-                                                    <Edit className="h-4 w-4" />
-                                                </Button>
-                                            ) : (
-                                                <Button
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    disabled
-                                                    className="h-8 w-8 p-0"
-                                                    title="Trek has already been edited"
-                                                >
-                                                    <Edit className="h-4 w-4" />
-                                                </Button>
-                                            )}
+                                            {(() => {
+                                                const canEdit =
+                                                    isEditingAllowed(trek);
+                                                if (
+                                                    trek.has_been_edited === 1
+                                                ) {
+                                                    return (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            disabled
+                                                            className="h-8 w-8 p-0"
+                                                            title="Trek has already been edited"
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                    );
+                                                } else if (canEdit) {
+                                                    return (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() =>
+                                                                onEdit(trek)
+                                                            }
+                                                            className="h-8 w-8 p-0"
+                                                            title="Edit Trek"
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                    );
+                                                } else {
+                                                    return (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            disabled
+                                                            className="h-8 w-8 p-0"
+                                                            title={getEditingDeadlineInfo(
+                                                                trek
+                                                            )}
+                                                        >
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                    );
+                                                }
+                                            })()}
                                             <Button
                                                 size="sm"
                                                 variant={
