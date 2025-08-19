@@ -1443,17 +1443,13 @@ const Treks = () => {
                             <div className="flex items-center gap-4">
                                 <div>
                                     <CardTitle className="text-lg">
-                                        Trek Booking Records
+                                        Trek Listings
                                     </CardTitle>
                                     <p className="text-sm text-muted-foreground mt-1">
                                         {bookingRecords.length} of{" "}
                                         {bookingPagination.total} records
                                     </p>
                                 </div>
-                                <Badge variant="outline" className="h-8 px-3">
-                                    {bookingTimePeriod.charAt(0).toUpperCase() +
-                                        bookingTimePeriod.slice(1)}
-                                </Badge>
                             </div>
 
                             <div className="flex items-center gap-2">
