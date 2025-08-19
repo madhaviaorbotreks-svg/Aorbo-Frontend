@@ -24,6 +24,8 @@ import {
     Layers,
     Bed,
     UserCheck,
+    MoreHorizontal,
+    RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,6 +215,27 @@ const Treks = () => {
     const [selectedDestinations, setSelectedDestinations] = useState([]);
 
     const [activeTab, setActiveTab] = useState("upcoming"); // upcoming, present, past
+    const [mainTab, setMainTab] = useState("booking-records"); // booking-records, listings
+
+    // Trek Booking Records filter states
+    const [bookingTimePeriod, setBookingTimePeriod] = useState("future");
+    const [bookingFromDate, setBookingFromDate] = useState(null);
+    const [bookingToDate, setBookingToDate] = useState(null);
+    const [bookingDestinationGroup, setBookingDestinationGroup] =
+        useState("all");
+    const [bookingSearchTerm, setBookingSearchTerm] = useState("");
+    const [bookingSlotStatus, setBookingSlotStatus] = useState("all");
+
+    // Dynamic data states for Trek Booking Records
+    const [bookingRecords, setBookingRecords] = useState([]);
+    const [bookingRecordsLoading, setBookingRecordsLoading] = useState(false);
+    const [bookingDestinations, setBookingDestinations] = useState([]);
+    const [bookingPagination, setBookingPagination] = useState({
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+    });
 
     // Limited edit popup state
     const [isLimitedEditOpen, setIsLimitedEditOpen] = useState(false);
@@ -255,9 +278,121 @@ const Treks = () => {
         }
     };
 
+    // Load booking records from API
+    const loadBookingRecords = async (page = 1) => {
+        console.log("🔍 loadBookingRecords called with page:", page);
+        console.log("🔍 Current filter state:", {
+            timePeriod: bookingTimePeriod,
+            fromDate: bookingFromDate,
+            toDate: bookingToDate,
+            destinationGroup: bookingDestinationGroup,
+            searchTerm: bookingSearchTerm,
+            slotStatus: bookingSlotStatus,
+        });
+
+        try {
+            setBookingRecordsLoading(true);
+            const params = {
+                timePeriod: bookingTimePeriod,
+                fromDate: bookingFromDate,
+                toDate: bookingToDate,
+                destinationGroup: bookingDestinationGroup,
+                searchTerm: bookingSearchTerm,
+                slotStatus: bookingSlotStatus,
+                page: page,
+                limit: 20,
+            };
+
+            console.log("🔍 Making API call with params:", params);
+            const response = await apiVendor.getVendorBatches(params);
+            console.log("🔍 API response received:", response);
+
+            if (response.success && response.data) {
+                setBookingRecords(response.data.batches);
+                setBookingPagination(response.data.pagination);
+                setBookingDestinations(response.data.filters.destinations);
+                console.log(
+                    "🔍 Successfully set booking records:",
+                    response.data.batches.length
+                );
+            } else {
+                console.error(
+                    "Failed to load booking records:",
+                    response.message
+                );
+                toast.error("Failed to load booking records");
+            }
+        } catch (error) {
+            console.error("❌ Error loading booking records:", error);
+            toast.error("Error loading booking records");
+        } finally {
+            setBookingRecordsLoading(false);
+        }
+    };
+
+    // Handle filter changes and reset pagination
+    const handleFilterChange = (filterType, value) => {
+        // Reset pagination when filters change
+        setBookingPagination((prev) => ({ ...prev, page: 1 }));
+
+        switch (filterType) {
+            case "timePeriod":
+                setBookingTimePeriod(value);
+                break;
+            case "fromDate":
+                setBookingFromDate(value);
+                break;
+            case "toDate":
+                setBookingToDate(value);
+                break;
+            case "destinationGroup":
+                setBookingDestinationGroup(value);
+                break;
+            case "searchTerm":
+                setBookingSearchTerm(value);
+                break;
+            case "slotStatus":
+                setBookingSlotStatus(value);
+                break;
+            default:
+                break;
+        }
+    };
+
     useEffect(() => {
         loadTreks();
     }, []);
+
+    // Load booking records when main tab changes or filters change
+    useEffect(() => {
+        console.log(
+            "🔍 useEffect triggered - mainTab:",
+            mainTab,
+            "timePeriod:",
+            bookingTimePeriod
+        );
+        if (mainTab === "booking-records") {
+            console.log("🔍 Loading booking records due to mainTab change");
+            loadBookingRecords(1);
+        }
+    }, [
+        mainTab,
+        bookingTimePeriod,
+        bookingFromDate,
+        bookingToDate,
+        bookingDestinationGroup,
+        bookingSlotStatus,
+    ]);
+
+    // Load booking records when search term changes (with debounce)
+    useEffect(() => {
+        if (mainTab === "booking-records" && bookingSearchTerm !== "") {
+            const timer = setTimeout(() => {
+                loadBookingRecords(1);
+            }, 500);
+            return () => clearTimeout(timer);
+        }
+    }, [bookingSearchTerm]);
 
     // Update filter options when treks data changes
     useEffect(() => {
@@ -654,1095 +789,842 @@ const Treks = () => {
                 </div>
             </div>
 
-            {/* Advanced Filters */}
-            <Card>
-                <CardHeader className="pb-4">
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <Filter className="h-5 w-5" />
-                        Advanced Filters
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    {/* First row of filters */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="search"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Search
-                            </Label>
-                            <div className="relative">
-                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    id="search"
-                                    placeholder="Search treks, destinations, or trek ID..."
-                                    value={searchTerm}
-                                    onChange={(e) =>
-                                        setSearchTerm(e.target.value)
-                                    }
-                                    className="pl-9 h-10"
-                                />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="source-cities"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Source Cities
-                            </Label>
-                            <MultiSelect
-                                id="source-cities"
-                                options={uniqueOptions.sourceCities}
-                                selected={selectedSourceCities}
-                                onSelect={setSelectedSourceCities}
-                                placeholder="Select cities..."
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="destinations"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Destinations
-                            </Label>
-                            <MultiSelect
-                                id="destinations"
-                                options={uniqueOptions.destinations}
-                                selected={selectedDestinations}
-                                onSelect={setSelectedDestinations}
-                                placeholder="Select destinations..."
-                            />
-                        </div>
+            {/* Main Tabs */}
+            <Tabs value={mainTab} onValueChange={setMainTab} className="w-full">
+                <TabsList className="grid w-full sm:w-auto grid-cols-2 h-12">
+                    <TabsTrigger
+                        value="booking-records"
+                        className="flex items-center gap-2 text-base font-medium"
+                    >
+                        <Users className="h-5 w-5" />
+                        Trek Booking Records
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="listings"
+                        className="flex items-center gap-2 text-base font-medium"
+                    >
+                        <List className="h-5 w-5" />
+                        Trek Listings
+                    </TabsTrigger>
+                </TabsList>
 
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor="slot-status"
-                                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                            >
-                                Status
-                            </Label>
-                            <Select
-                                value={statusFilter}
-                                onValueChange={setStatusFilter}
-                            >
-                                <SelectTrigger
-                                    id="slot-status"
-                                    className="h-10"
-                                >
-                                    <SelectValue placeholder="Filter by status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Status
-                                    </SelectItem>
-                                    <SelectItem value="active">
-                                        Active Treks
-                                    </SelectItem>
-                                    <SelectItem value="deactive">
-                                        Inactive Treks
-                                    </SelectItem>
-                                    <SelectItem value="available">
-                                        Available Slots
-                                    </SelectItem>
-                                    <SelectItem value="full">
-                                        Full Slots
-                                    </SelectItem>
-                                    <SelectItem value="limited">
-                                        Limited Slots
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-
-                    {/* View Mode Toggle */}
-                    <div className="flex justify-end">
-                        <div className="flex items-center border rounded-md h-10">
-                            <Button
-                                variant={
-                                    viewMode === "grid" ? "secondary" : "ghost"
-                                }
-                                size="sm"
-                                className="rounded-r-none h-10 px-3"
-                                onClick={() => setViewMode("grid")}
-                            >
-                                <Grid className="h-4 w-4" />
-                            </Button>
-                            <Button
-                                variant={
-                                    viewMode === "list" ? "secondary" : "ghost"
-                                }
-                                size="sm"
-                                className="rounded-l-none h-10 px-3"
-                                onClick={() => setViewMode("list")}
-                            >
-                                <List className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* Date-based Tabs */}
-            <div className="space-y-4">
-                <Tabs
-                    value={activeTab}
-                    onValueChange={setActiveTab}
-                    className="w-full"
-                >
-                    <TabsList className="grid w-full sm:w-auto grid-cols-3 h-10">
-                        <TabsTrigger
-                            value="upcoming"
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <Clock className="h-4 w-4" />
-                            Upcoming
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="present"
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <CheckCircle2 className="h-4 w-4 text-green-600" />
-                            Present
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="past"
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <Archive className="h-4 w-4 text-muted-foreground" />
-                            Past
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
-
-                {/* Results Summary */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="text-sm text-muted-foreground">
-                        Showing{" "}
-                        <span className="font-medium text-foreground">
-                            {filteredTrekListings.length}
-                        </span>{" "}
-                        of{" "}
-                        <span className="font-medium text-foreground">
-                            {getTrekListings().length}
-                        </span>{" "}
-                        treks
-                    </div>
-                    <div className="flex items-center gap-2">
-                        {(selectedSourceCities.length > 0 ||
-                            selectedDestinations.length > 0 ||
-                            statusFilter !== "all") && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    setSelectedSourceCities([]);
-                                    setSelectedDestinations([]);
-                                    setStatusFilter("all");
-                                    setSearchTerm("");
-                                }}
-                                className="h-8"
-                            >
-                                Clear Filters
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {/* Content */}
-            {loading ? (
-                <Card>
-                    <CardContent className="flex justify-center items-center h-64">
-                        <div className="text-center space-y-2">
-                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                            <div className="text-lg text-muted-foreground">
-                                Loading treks...
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-            ) : filteredTrekListings.length === 0 ? (
-                <Card>
-                    <CardContent className="text-center py-16">
-                        <div className="space-y-4">
-                            <div className="text-6xl">🏔️</div>
-                            <div className="space-y-2">
-                                <h3 className="text-lg font-semibold">
-                                    {getTrekListings().length === 0
-                                        ? "No treks found"
-                                        : "No matching treks"}
-                                </h3>
-                                <p className="text-muted-foreground">
-                                    {getTrekListings().length === 0
-                                        ? "Create your first trek to get started!"
-                                        : "Try adjusting your search criteria."}
-                                </p>
-                            </div>
-                            {getTrekListings().length === 0 && (
-                                <Link to="/vendor/create-trek">
-                                    <Button className="mt-4">
-                                        <Plus className="h-4 w-4 mr-2" />
-                                        Create Your First Trek
-                                    </Button>
-                                </Link>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
-            ) : (
-                <div className="space-y-6">
-                    {viewMode === "grid" ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {filteredTrekListings.map((trek) => (
-                                <TrekCard
-                                    key={trek.id}
-                                    trek={trek}
-                                    getTrekImage={getTrekImage}
-                                    onEdit={handleLimitedEdit}
-                                    onView={viewTrekDetails}
-                                    onToggleStatus={handleStatusToggle}
-                                />
-                            ))}
-                        </div>
-                    ) : (
-                        <TrekTable
-                            trekListings={filteredTrekListings}
-                            loading={loading}
-                            onEdit={handleLimitedEdit}
-                            onView={viewTrekDetails}
-                            onToggleStatus={handleStatusToggle}
-                        />
-                    )}
-                </div>
-            )}
-
-            {/* TBR Records Section */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">
-                        <Layers className="h-5 w-5 text-purple-600" />
-                        Trek Booking Records (TBR)
-                    </CardTitle>
-                    <p className="text-sm text-gray-600">
-                        View and manage booking records for your treks
-                    </p>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        {/* TBR Summary */}
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                                    <span className="text-sm font-medium text-blue-700">
-                                        Total TBRs
-                                    </span>
-                                </div>
-                                <div className="text-2xl font-bold text-blue-900 mt-2">
-                                    {
-                                        filteredTrekListings.filter(
-                                            (trek) => trek.tbr_id
-                                        ).length
-                                    }
-                                </div>
-                            </div>
-                            <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                                    <span className="text-sm font-medium text-green-700">
-                                        Active TBRs
-                                    </span>
-                                </div>
-                                <div className="text-2xl font-bold text-green-900 mt-2">
-                                    {
-                                        filteredTrekListings.filter(
-                                            (trek) =>
-                                                trek.tbr_id &&
-                                                trek.status === "active"
-                                        ).length
-                                    }
-                                </div>
-                            </div>
-                            <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                                    <span className="text-sm font-medium text-orange-700">
-                                        Pending TBRs
-                                    </span>
-                                </div>
-                                <div className="text-2xl font-bold text-orange-900 mt-2">
-                                    {
-                                        filteredTrekListings.filter(
-                                            (trek) =>
-                                                trek.tbr_id &&
-                                                trek.status === "deactive"
-                                        ).length
-                                    }
-                                </div>
-                            </div>
-                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 bg-purple-500 rounded-full"></div>
-                                    <span className="text-sm font-medium text-purple-700">
-                                        Total Bookings
-                                    </span>
-                                </div>
-                                <div className="text-2xl font-bold text-purple-900 mt-2">
-                                    {filteredTrekListings.reduce(
-                                        (total, trek) =>
-                                            total +
-                                            (trek.batches?.reduce(
-                                                (batchTotal, batch) =>
-                                                    batchTotal +
-                                                    batch.booked_slots,
-                                                0
-                                            ) || 0),
-                                        0
+                {/* Trek Booking Records Tab Content */}
+                <TabsContent value="booking-records" className="space-y-6">
+                    {/* Time Period Selection Card */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                                <Calendar className="h-5 w-5" />
+                                Time Period Selection
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {/* Time Period Tabs */}
+                            <div className="space-y-3">
+                                <Label className="text-sm font-medium">
+                                    Time Period:
+                                </Label>
+                                <div className="flex space-x-1">
+                                    {["past", "present", "future"].map(
+                                        (period) => (
+                                            <Button
+                                                key={period}
+                                                variant={
+                                                    bookingTimePeriod === period
+                                                        ? "default"
+                                                        : "outline"
+                                                }
+                                                size="sm"
+                                                onClick={() =>
+                                                    handleFilterChange(
+                                                        "timePeriod",
+                                                        period
+                                                    )
+                                                }
+                                                className="flex-1"
+                                            >
+                                                {period
+                                                    .charAt(0)
+                                                    .toUpperCase() +
+                                                    period.slice(1)}
+                                            </Button>
+                                        )
                                     )}
                                 </div>
                             </div>
-                        </div>
 
-                        {/* TBR Table */}
-                        <div className="border rounded-lg">
-                            <div className="p-4 border-b bg-gray-50">
-                                <h3 className="font-semibold text-gray-900">
-                                    TBR Records
-                                </h3>
+                            {/* Date Range Selection */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        From Date
+                                    </Label>
+                                    <Input
+                                        type="date"
+                                        value={bookingFromDate || ""}
+                                        onChange={(e) =>
+                                            handleFilterChange(
+                                                "fromDate",
+                                                e.target.value
+                                            )
+                                        }
+                                        className="h-10"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Filter: Based on departure dates
+                                    </p>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        To Date
+                                    </Label>
+                                    <Input
+                                        type="date"
+                                        value={bookingToDate || ""}
+                                        onChange={(e) =>
+                                            handleFilterChange(
+                                                "toDate",
+                                                e.target.value
+                                            )
+                                        }
+                                        className="h-10"
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Filter: Based on departure dates
+                                    </p>
+                                </div>
                             </div>
-                            <div className="overflow-x-auto">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>TBR ID</TableHead>
-                                            <TableHead>Trek Title</TableHead>
-                                            <TableHead>Status</TableHead>
-                                            <TableHead>Total Batches</TableHead>
-                                            <TableHead>
-                                                Total Bookings
-                                            </TableHead>
-                                            <TableHead>Actions</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {filteredTrekListings
-                                            .filter((trek) => trek.tbr_id)
-                                            .map((trek) => (
-                                                <TableRow key={trek.id}>
+
+                            {/* Current Selection Summary */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-muted/50 rounded-lg">
+                                <div className="space-y-1">
+                                    <div className="text-sm font-medium">
+                                        Showing:{" "}
+                                        {bookingFromDate && bookingToDate
+                                            ? `${formatDateDDMMYYYY(
+                                                  bookingFromDate
+                                              )} - ${formatDateDDMMYYYY(
+                                                  bookingToDate
+                                              )}`
+                                            : "All dates"}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                        Filter: Based on departure dates
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4 text-sm">
+                                    <div className="text-green-600 font-medium">
+                                        Total Records: {bookingRecords.length}
+                                    </div>
+                                    <div className="text-blue-600 font-medium">
+                                        Days:{" "}
+                                        {bookingFromDate && bookingToDate
+                                            ? Math.ceil(
+                                                  (new Date(bookingToDate) -
+                                                      new Date(
+                                                          bookingFromDate
+                                                      )) /
+                                                      (1000 * 60 * 60 * 24)
+                                              ) + 1
+                                            : 0}
+                                    </div>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Filters Card */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                                <Filter className="h-5 w-5" />
+                                Filters
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        Group by Destination
+                                    </Label>
+                                    <Select
+                                        value={bookingDestinationGroup}
+                                        onValueChange={(value) =>
+                                            handleFilterChange(
+                                                "destinationGroup",
+                                                value
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="All Destinations" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                All Destinations
+                                            </SelectItem>
+                                            {bookingDestinations.map(
+                                                (destination) => (
+                                                    <SelectItem
+                                                        key={destination.id}
+                                                        value={destination.name}
+                                                    >
+                                                        {destination.name}
+                                                    </SelectItem>
+                                                )
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        Search TBR ID
+                                    </Label>
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            placeholder="Search TBR ID or service name..."
+                                            value={bookingSearchTerm}
+                                            onChange={(e) =>
+                                                handleFilterChange(
+                                                    "searchTerm",
+                                                    e.target.value
+                                                )
+                                            }
+                                            className="pl-10 h-10"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        Slot Status
+                                    </Label>
+                                    <Select
+                                        value={bookingSlotStatus}
+                                        onValueChange={(value) =>
+                                            handleFilterChange(
+                                                "slotStatus",
+                                                value
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger className="h-10">
+                                            <SelectValue placeholder="Select status" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                All Status
+                                            </SelectItem>
+                                            <SelectItem value="available">
+                                                Available
+                                            </SelectItem>
+                                            <SelectItem value="almost_full">
+                                                Almost Full
+                                            </SelectItem>
+                                            <SelectItem value="full">
+                                                Full
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Trek Booking Records Table */}
+                    <Card>
+                        <CardHeader>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <CardTitle className="flex items-center gap-2 text-lg">
+                                        <Users className="h-5 w-5" />
+                                        Trek Booking Records (TBR)
+                                    </CardTitle>
+                                    <p className="text-sm text-muted-foreground mt-1">
+                                        {bookingRecords.length} of{" "}
+                                        {bookingPagination.total} records
+                                    </p>
+                                </div>
+                                <Badge variant="outline" className="h-8 px-3">
+                                    {bookingTimePeriod.charAt(0).toUpperCase() +
+                                        bookingTimePeriod.slice(1)}
+                                </Badge>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            {/* Results Table */}
+                            <div className="rounded-md border">
+                                {bookingRecordsLoading ? (
+                                    <div className="p-8 text-center">
+                                        <div className="flex items-center justify-center gap-2">
+                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+                                            <span className="text-sm text-muted-foreground">
+                                                Loading booking records...
+                                            </span>
+                                        </div>
+                                    </div>
+                                ) : bookingRecords.length === 0 ? (
+                                    <div className="p-8 text-center">
+                                        <div className="text-muted-foreground">
+                                            No booking records found for the
+                                            selected filters.
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="w-[180px]">
+                                                    TBR ID
+                                                </TableHead>
+                                                <TableHead className="min-w-[200px]">
+                                                    Service Name
+                                                </TableHead>
+                                                <TableHead className="w-[100px]">
+                                                    Trek Type
+                                                </TableHead>
+                                                <TableHead className="min-w-[150px]">
+                                                    Source City
+                                                </TableHead>
+                                                <TableHead className="w-[120px]">
+                                                    Destination
+                                                </TableHead>
+                                                <TableHead className="w-[120px]">
+                                                    Departure
+                                                </TableHead>
+                                                <TableHead className="w-[120px]">
+                                                    Arrival
+                                                </TableHead>
+                                                <TableHead className="w-[100px]">
+                                                    Slots
+                                                </TableHead>
+                                                <TableHead className="w-[100px]">
+                                                    Duration
+                                                </TableHead>
+                                                <TableHead className="w-[100px]">
+                                                    Status
+                                                </TableHead>
+                                                <TableHead className="w-[80px]">
+                                                    Actions
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {bookingRecords.map((record) => (
+                                                <TableRow key={record.id}>
                                                     <TableCell className="font-mono text-sm">
                                                         <Badge
                                                             variant="outline"
-                                                            className="font-mono"
+                                                            className="font-mono text-xs"
                                                         >
-                                                            {trek.tbr_id}
+                                                            {record.tbrId}
                                                         </Badge>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            {trek.images &&
-                                                                trek.images
-                                                                    .length >
-                                                                    0 && (
-                                                                    <img
-                                                                        src={getTrekImageUrl(
-                                                                            getBestTrekImage(
-                                                                                trek.images
-                                                                            )
-                                                                        )}
-                                                                        alt={
-                                                                            trek.title
-                                                                        }
-                                                                        className="w-8 h-8 rounded object-cover"
-                                                                        onError={(
-                                                                            e
-                                                                        ) => {
-                                                                            e.target.src =
-                                                                                "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=100&auto=format&fit=crop";
-                                                                        }}
-                                                                    />
-                                                                )}
-                                                            <div>
-                                                                <div className="font-medium">
-                                                                    {trek.title}
-                                                                </div>
-                                                                <div className="text-sm text-gray-500">
-                                                                    {trek
-                                                                        .destinationData
-                                                                        ?.name ||
-                                                                        "No destination"}
-                                                                </div>
+                                                        <div className="max-w-[200px]">
+                                                            <div className="text-sm font-medium truncate">
+                                                                {
+                                                                    record.serviceName
+                                                                }
                                                             </div>
                                                         </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="text-xs"
+                                                        >
+                                                            {record.trekType}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="max-w-[150px]">
+                                                            <div className="text-sm truncate">
+                                                                {record.sourceCities.join(
+                                                                    ", "
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <MapPin className="h-3 w-3 text-muted-foreground" />
+                                                            <span className="text-sm">
+                                                                {
+                                                                    record.destination
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="text-sm">
+                                                            {new Date(
+                                                                record.departure
+                                                            ).toLocaleDateString(
+                                                                "en-US",
+                                                                {
+                                                                    month: "short",
+                                                                    day: "numeric",
+                                                                }
+                                                            )}
+                                                            <br />
+                                                            <span className="text-muted-foreground">
+                                                                {new Date(
+                                                                    record.departure
+                                                                ).toLocaleTimeString(
+                                                                    "en-US",
+                                                                    {
+                                                                        hour: "2-digit",
+                                                                        minute: "2-digit",
+                                                                        hour12: false,
+                                                                    }
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="text-sm">
+                                                            {new Date(
+                                                                record.arrival
+                                                            ).toLocaleDateString(
+                                                                "en-US",
+                                                                {
+                                                                    month: "short",
+                                                                    day: "numeric",
+                                                                }
+                                                            )}
+                                                            <br />
+                                                            <span className="text-muted-foreground">
+                                                                {new Date(
+                                                                    record.arrival
+                                                                ).toLocaleTimeString(
+                                                                    "en-US",
+                                                                    {
+                                                                        hour: "2-digit",
+                                                                        minute: "2-digit",
+                                                                        hour12: false,
+                                                                    }
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="text-sm">
+                                                            <div className="font-medium">
+                                                                {
+                                                                    record.bookedSlots
+                                                                }
+                                                                /
+                                                                {
+                                                                    record.totalSlots
+                                                                }
+                                                            </div>
+                                                            <div className="text-muted-foreground text-xs">
+                                                                (
+                                                                {record.totalSlots -
+                                                                    record.bookedSlots}{" "}
+                                                                avail)
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="text-xs"
+                                                        >
+                                                            {record.duration}
+                                                        </Badge>
                                                     </TableCell>
                                                     <TableCell>
                                                         <Badge
                                                             variant={
-                                                                trek.status ===
-                                                                "active"
+                                                                record.status ===
+                                                                "Active"
                                                                     ? "default"
-                                                                    : "secondary"
+                                                                    : "destructive"
                                                             }
+                                                            className="text-xs"
                                                         >
-                                                            {trek.status}
+                                                            {record.status}
                                                         </Badge>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <span className="font-medium">
-                                                            {trek.batches
-                                                                ?.length || 0}
-                                                        </span>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <span className="font-medium">
-                                                            {trek.batches?.reduce(
-                                                                (
-                                                                    total,
-                                                                    batch
-                                                                ) =>
-                                                                    total +
-                                                                    batch.booked_slots,
-                                                                0
-                                                            ) || 0}
-                                                        </span>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    viewTrekDetails(
-                                                                        trek
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Eye className="h-4 w-4" />
-                                                            </Button>
-                                                            <Button
-                                                                variant="outline"
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        `/vendor/edit-trek/${trek.id}`
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Edit className="h-4 w-4" />
-                                                            </Button>
-                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            className="h-8 w-8 p-0"
+                                                        >
+                                                            <MoreHorizontal className="h-4 w-4" />
+                                                        </Button>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
-                                    </TableBody>
-                                </Table>
+                                        </TableBody>
+                                    </Table>
+                                )}
                             </div>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
 
-            {/* View Trek Details Dialog */}
-            <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-3">
-                            <span>{selectedTrek?.title}</span>
-                            <Badge variant="outline" className="font-mono">
-                                #{selectedTrek?.id}
-                            </Badge>
-                        </DialogTitle>
-                    </DialogHeader>
-                    {selectedTrek && (
-                        <div className="space-y-6">
-                            {/* Trek Images */}
-                            {selectedTrek.images &&
-                            selectedTrek.images.length > 0 ? (
-                                <div>
-                                    <h3 className="font-semibold mb-3 flex items-center">
-                                        <span>
-                                            Images ({selectedTrek.images.length}
-                                            )
-                                        </span>
-                                    </h3>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        {selectedTrek.images.map(
-                                            (image, index) => (
-                                                <div
-                                                    key={index}
-                                                    className="relative group"
-                                                >
-                                                    <img
-                                                        src={getTrekImageUrl(
-                                                            image.url
-                                                        )}
-                                                        alt={`Trek ${
-                                                            index + 1
-                                                        }`}
-                                                        className="w-full h-40 object-cover rounded-lg shadow-sm hover:shadow-md transition-shadow"
-                                                        onError={(e) => {
-                                                            e.target.src =
-                                                                "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
-                                                        }}
-                                                    />
-                                                    {image.is_cover && (
-                                                        <Badge className="absolute top-2 left-2 bg-green-600 text-white text-xs">
-                                                            Cover
-                                                        </Badge>
-                                                    )}
-                                                    {image.caption && (
-                                                        <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-xs p-2 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                                                            {image.caption}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )
-                                        )}
+                {/* Trek Listings Tab Content */}
+                <TabsContent value="listings" className="space-y-6">
+                    {/* Advanced Filters */}
+                    <Card>
+                        <CardHeader className="pb-4">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                                <Filter className="h-5 w-5" />
+                                Advanced Filters
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {/* First row of filters */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="space-y-2">
+                                    <Label
+                                        htmlFor="search"
+                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                    >
+                                        Search
+                                    </Label>
+                                    <div className="relative">
+                                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                        <Input
+                                            id="search"
+                                            placeholder="Search treks, destinations, or trek ID..."
+                                            value={searchTerm}
+                                            onChange={(e) =>
+                                                setSearchTerm(e.target.value)
+                                            }
+                                            className="pl-9 h-10"
+                                        />
                                     </div>
                                 </div>
-                            ) : (
-                                <div className="text-center py-8 bg-gray-50 rounded-lg">
-                                    <div className="text-4xl mb-2">🏔️</div>
-                                    <p className="text-gray-500">
-                                        No images available for this trek
+                                <div className="space-y-2">
+                                    <Label
+                                        htmlFor="source-cities"
+                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                    >
+                                        Source Cities
+                                    </Label>
+                                    <MultiSelect
+                                        id="source-cities"
+                                        options={uniqueOptions.sourceCities}
+                                        selected={selectedSourceCities}
+                                        onSelect={setSelectedSourceCities}
+                                        placeholder="Select cities..."
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label
+                                        htmlFor="destinations"
+                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                    >
+                                        Destinations
+                                    </Label>
+                                    <MultiSelect
+                                        id="destinations"
+                                        options={uniqueOptions.destinations}
+                                        selected={selectedDestinations}
+                                        onSelect={setSelectedDestinations}
+                                        placeholder="Select destinations..."
+                                    />
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label
+                                        htmlFor="slot-status"
+                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                                    >
+                                        Status
+                                    </Label>
+                                    <Select
+                                        value={statusFilter}
+                                        onValueChange={setStatusFilter}
+                                    >
+                                        <SelectTrigger
+                                            id="slot-status"
+                                            className="h-10"
+                                        >
+                                            <SelectValue placeholder="Filter by status" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                All Status
+                                            </SelectItem>
+                                            <SelectItem value="active">
+                                                Active Treks
+                                            </SelectItem>
+                                            <SelectItem value="deactive">
+                                                Inactive Treks
+                                            </SelectItem>
+                                            <SelectItem value="available">
+                                                Available Slots
+                                            </SelectItem>
+                                            <SelectItem value="full">
+                                                Full Slots
+                                            </SelectItem>
+                                            <SelectItem value="limited">
+                                                Limited Slots
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {/* View Mode Toggle */}
+                            <div className="flex justify-end">
+                                <div className="flex items-center border rounded-md h-10">
+                                    <Button
+                                        variant={
+                                            viewMode === "grid"
+                                                ? "secondary"
+                                                : "ghost"
+                                        }
+                                        size="sm"
+                                        className="rounded-r-none h-10 px-3"
+                                        onClick={() => setViewMode("grid")}
+                                    >
+                                        <Grid className="h-4 w-4" />
+                                    </Button>
+                                    <Button
+                                        variant={
+                                            viewMode === "list"
+                                                ? "secondary"
+                                                : "ghost"
+                                        }
+                                        size="sm"
+                                        className="rounded-l-none h-10 px-3"
+                                        onClick={() => setViewMode("list")}
+                                    >
+                                        <List className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Date-based Tabs */}
+                    <div className="space-y-4">
+                        <Tabs
+                            value={activeTab}
+                            onValueChange={setActiveTab}
+                            className="w-full"
+                        >
+                            <TabsList className="grid w-full sm:w-auto grid-cols-3 h-10">
+                                <TabsTrigger
+                                    value="upcoming"
+                                    className="flex items-center gap-2 text-sm"
+                                >
+                                    <Clock className="h-4 w-4" />
+                                    Upcoming
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="present"
+                                    className="flex items-center gap-2 text-sm"
+                                >
+                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                    Present
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="past"
+                                    className="flex items-center gap-2 text-sm"
+                                >
+                                    <Archive className="h-4 w-4 text-muted-foreground" />
+                                    Past
+                                </TabsTrigger>
+                            </TabsList>
+                        </Tabs>
+
+                        {/* Results Summary */}
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-4">
+                                <div>
+                                    <CardTitle className="text-lg">
+                                        Trek Booking Records
+                                    </CardTitle>
+                                    <p className="text-sm text-muted-foreground mt-1">
+                                        {bookingRecords.length} of{" "}
+                                        {bookingPagination.total} records
                                     </p>
                                 </div>
-                            )}
-
-                            {/* Key Information Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-4">
-                                    <div>
-                                        <h3 className="font-semibold mb-3 text-lg">
-                                            Basic Information
-                                        </h3>
-                                        <div className="space-y-3">
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Destination:
-                                                </span>
-                                                <span>
-                                                    {selectedTrek
-                                                        .destinationData
-                                                        ?.name ||
-                                                        "Not specified"}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Cities:
-                                                </span>
-                                                <span>
-                                                    {selectedTrek.cityDetails
-                                                        ?.map(
-                                                            (city) =>
-                                                                city.cityName
-                                                        )
-                                                        .join(", ") ||
-                                                        "Not specified"}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Duration:
-                                                </span>
-                                                <span>
-                                                    {selectedTrek.duration}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                                                <span className="font-medium text-gray-600">
-                                                    Price:
-                                                </span>
-                                                <span className="font-semibold">
-                                                    ₹{selectedTrek.base_price}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                <Badge variant="outline" className="h-8 px-3">
+                                    {bookingTimePeriod.charAt(0).toUpperCase() +
+                                        bookingTimePeriod.slice(1)}
+                                </Badge>
                             </div>
 
-                            {/* Batch Information - Full Width */}
-                            {selectedTrek.batches &&
-                                selectedTrek.batches.length > 0 && (
-                                    <div className="mt-6">
-                                        <h3 className="font-semibold mb-4 text-lg flex items-center gap-2">
-                                            <Layers className="h-5 w-5" />
-                                            Batch Information
-                                        </h3>
-
-                                        {/* Summary Stats */}
-                                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-                                            <div className="grid grid-cols-5 gap-4 text-sm">
-                                                <div>
-                                                    <span className="text-gray-600 text-xs">
-                                                        Total Capacity:
-                                                    </span>
-                                                    <div className="font-medium text-lg">
-                                                        {selectedTrek.batches.reduce(
-                                                            (sum, batch) =>
-                                                                sum +
-                                                                (batch.capacity ||
-                                                                    0),
-                                                            0
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-600 text-xs">
-                                                        Total Booked:
-                                                    </span>
-                                                    <div className="font-medium text-lg">
-                                                        {selectedTrek.batches.reduce(
-                                                            (sum, batch) =>
-                                                                sum +
-                                                                (batch.booked_slots ||
-                                                                    0),
-                                                            0
-                                                        )}
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-600 text-xs">
-                                                        Total Available:
-                                                    </span>
-                                                    <div className="font-medium text-lg text-green-600">
-                                                        {selectedTrek.batches.reduce(
-                                                            (sum, batch) =>
-                                                                sum +
-                                                                (batch.capacity ||
-                                                                    0),
-                                                            0
-                                                        ) -
-                                                            selectedTrek.batches.reduce(
-                                                                (sum, batch) =>
-                                                                    sum +
-                                                                    (batch.booked_slots ||
-                                                                        0),
-                                                                0
-                                                            )}
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-600 text-xs">
-                                                        Total Batches:
-                                                    </span>
-                                                    <div className="font-medium text-lg">
-                                                        {
-                                                            selectedTrek.batches
-                                                                .length
-                                                        }
-                                                    </div>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-600 text-xs">
-                                                        TBR IDs:
-                                                    </span>
-                                                    <div className="font-medium text-lg text-purple-600">
-                                                        {
-                                                            selectedTrek.batches.filter(
-                                                                (batch) =>
-                                                                    batch.tbr_id
-                                                            ).length
-                                                        }
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Individual Batch Details - 12 Column Grid */}
-                                        <div className="space-y-4">
-                                            <h4 className="font-medium text-gray-700 mb-3 text-base">
-                                                Individual Batches:
-                                            </h4>
-                                            <div className="grid grid-cols-12 gap-3">
-                                                {selectedTrek.batches.map(
-                                                    (batch, index) => (
-                                                        <div
-                                                            key={
-                                                                batch.id ||
-                                                                index
-                                                            }
-                                                            className={`col-span-12 md:col-span-6 lg:col-span-4 xl:col-span-3 border rounded-lg p-3 ${
-                                                                batch.start_date &&
-                                                                new Date(
-                                                                    batch.start_date
-                                                                ) > new Date()
-                                                                    ? "border-blue-200 bg-blue-50"
-                                                                    : "border-gray-200 bg-gray-50"
-                                                            }`}
-                                                        >
-                                                            <div className="flex items-center justify-between mb-2">
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className="font-semibold text-sm text-gray-800">
-                                                                        Batch #
-                                                                        {batch.id ||
-                                                                            index +
-                                                                                1}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="flex items-center gap-1">
-                                                                    {batch.start_date &&
-                                                                        new Date(
-                                                                            batch.start_date
-                                                                        ) >
-                                                                            new Date() && (
-                                                                            <Badge
-                                                                                variant="default"
-                                                                                className="text-xs px-1.5 py-0.5 bg-blue-600"
-                                                                            >
-                                                                                Upcoming
-                                                                            </Badge>
-                                                                        )}
-                                                                </div>
-                                                            </div>
-
-                                                            {/* Date Range */}
-                                                            <div className="mb-2">
-                                                                <div className="text-xs text-gray-500 mb-1">
-                                                                    Date Range
-                                                                </div>
-                                                                <div className="text-xs font-medium text-gray-800">
-                                                                    {batch.start_date
-                                                                        ? formatDateDDMMYYYY(
-                                                                              batch.start_date
-                                                                          )
-                                                                        : "Not set"}{" "}
-                                                                    -{" "}
-                                                                    {batch.end_date
-                                                                        ? formatDateDDMMYYYY(
-                                                                              batch.end_date
-                                                                          )
-                                                                        : "Not set"}
-                                                                </div>
-                                                            </div>
-
-                                                            {/* Batch Type */}
-                                                            <div className="mb-2">
-                                                                <div className="text-xs text-gray-500 mb-1">
-                                                                    Batch Type
-                                                                </div>
-                                                                <div className="text-xs font-medium text-gray-800 truncate">
-                                                                    Trek-based
-                                                                    (First-come-first-serve)
-                                                                </div>
-                                                            </div>
-
-                                                            {/* Capacity & Availability */}
-                                                            <div className="grid grid-cols-3 gap-2">
-                                                                <div>
-                                                                    <div className="text-xs text-gray-500 mb-1">
-                                                                        Capacity
-                                                                    </div>
-                                                                    <div className="text-xs font-medium text-gray-800">
-                                                                        {batch.capacity ||
-                                                                            0}
-                                                                    </div>
-                                                                </div>
-                                                                <div>
-                                                                    <div className="text-xs text-gray-500 mb-1">
-                                                                        Booked
-                                                                    </div>
-                                                                    <div className="text-xs font-medium text-gray-800">
-                                                                        {batch.booked_slots ||
-                                                                            0}
-                                                                    </div>
-                                                                </div>
-                                                                <div>
-                                                                    <div className="text-xs text-gray-500 mb-1">
-                                                                        Available
-                                                                    </div>
-                                                                    <div className="text-xs font-medium text-green-600">
-                                                                        {(batch.capacity ||
-                                                                            0) -
-                                                                            (batch.booked_slots ||
-                                                                                0)}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-                                                            {/* TBR ID if available - Enhanced Display */}
-                                                            {batch.tbr_id && (
-                                                                <div className="mt-2 pt-2 border-t border-gray-200">
-                                                                    <div className="flex items-center justify-between">
-                                                                        <div className="text-xs text-gray-500">
-                                                                            TBR
-                                                                            ID
-                                                                        </div>
-                                                                        <Badge
-                                                                            variant="outline"
-                                                                            className="text-xs px-1.5 py-0.5 font-mono bg-purple-100 text-purple-700"
-                                                                        >
-                                                                            {
-                                                                                batch.tbr_id
-                                                                            }
-                                                                        </Badge>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
+                            <div className="flex items-center gap-2">
+                                {/* Clear Filters Button */}
+                                {(bookingTimePeriod !== "future" ||
+                                    bookingFromDate ||
+                                    bookingToDate ||
+                                    bookingDestinationGroup !== "all" ||
+                                    bookingSearchTerm ||
+                                    bookingSlotStatus !== "all") && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            handleFilterChange(
+                                                "timePeriod",
+                                                "future"
+                                            );
+                                            handleFilterChange(
+                                                "fromDate",
+                                                null
+                                            );
+                                            handleFilterChange("toDate", null);
+                                            handleFilterChange(
+                                                "destinationGroup",
+                                                "all"
+                                            );
+                                            handleFilterChange(
+                                                "searchTerm",
+                                                ""
+                                            );
+                                            handleFilterChange(
+                                                "slotStatus",
+                                                "all"
+                                            );
+                                        }}
+                                        className="h-8"
+                                    >
+                                        Clear Filters
+                                    </Button>
                                 )}
 
-                            <div className="space-y-4">
-                                {/* Activities */}
-                                {selectedTrek.activityDetails &&
-                                    selectedTrek.activityDetails.length > 0 && (
-                                        <div>
-                                            <h3 className="font-semibold mb-3 text-lg">
-                                                Activities
-                                            </h3>
-                                            <div className="grid grid-cols-1 gap-2">
-                                                {selectedTrek.activityDetails.map(
-                                                    (activity, index) => (
-                                                        <Badge
-                                                            key={index}
-                                                            variant="outline"
-                                                            className="text-sm justify-start"
-                                                        >
-                                                            {activity.name}
-                                                        </Badge>
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
+                                {/* Refresh Button */}
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => loadBookingRecords(1)}
+                                    disabled={bookingRecordsLoading}
+                                    className="h-8"
+                                >
+                                    <RefreshCw
+                                        className={`h-4 w-4 ${
+                                            bookingRecordsLoading
+                                                ? "animate-spin"
+                                                : ""
+                                        }`}
+                                    />
+                                </Button>
+
+                                {/* Pagination Controls */}
+                                {bookingPagination.totalPages > 1 && (
+                                    <>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                loadBookingRecords(
+                                                    bookingPagination.page - 1
+                                                )
+                                            }
+                                            disabled={
+                                                bookingPagination.page <= 1
+                                            }
+                                        >
+                                            Previous
+                                        </Button>
+                                        <span className="text-sm text-muted-foreground">
+                                            Page {bookingPagination.page} of{" "}
+                                            {bookingPagination.totalPages}
+                                        </span>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                loadBookingRecords(
+                                                    bookingPagination.page + 1
+                                                )
+                                            }
+                                            disabled={
+                                                bookingPagination.page >=
+                                                bookingPagination.totalPages
+                                            }
+                                        >
+                                            Next
+                                        </Button>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Content */}
+                    {loading ? (
+                        <Card>
+                            <CardContent className="flex justify-center items-center h-64">
+                                <div className="text-center space-y-2">
+                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+                                    <div className="text-lg text-muted-foreground">
+                                        Loading treks...
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ) : filteredTrekListings.length === 0 ? (
+                        <Card>
+                            <CardContent className="text-center py-16">
+                                <div className="space-y-4">
+                                    <div className="text-6xl">🏔️</div>
+                                    <div className="space-y-2">
+                                        <h3 className="text-lg font-semibold">
+                                            {getTrekListings().length === 0
+                                                ? "No treks found"
+                                                : "No matching treks"}
+                                        </h3>
+                                        <p className="text-muted-foreground">
+                                            {getTrekListings().length === 0
+                                                ? "Create your first trek to get started!"
+                                                : "Try adjusting your search criteria."}
+                                        </p>
+                                    </div>
+                                    {getTrekListings().length === 0 && (
+                                        <Link to="/vendor/create-trek">
+                                            <Button className="mt-4">
+                                                <Plus className="h-4 w-4 mr-2" />
+                                                Create Your First Trek
+                                            </Button>
+                                        </Link>
                                     )}
-
-                                {/* Inclusions & Exclusions */}
-                                <div className="space-y-4">
-                                    {selectedTrek.inclusions &&
-                                        selectedTrek.inclusions.length > 0 && (
-                                            <div>
-                                                <h3 className="font-semibold mb-2 text-green-600">
-                                                    Inclusions
-                                                </h3>
-                                                <ul className="space-y-1 text-sm">
-                                                    {selectedTrek.inclusions.map(
-                                                        (item, index) => (
-                                                            <li
-                                                                key={index}
-                                                                className="flex items-center"
-                                                            >
-                                                                <CheckCircle2 className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
-                                                                {item}
-                                                            </li>
-                                                        )
-                                                    )}
-                                                </ul>
-                                            </div>
-                                        )}
-                                    {selectedTrek.exclusions &&
-                                        selectedTrek.exclusions.length > 0 && (
-                                            <div>
-                                                <h3 className="font-semibold mb-2 text-red-600">
-                                                    Exclusions
-                                                </h3>
-                                                <ul className="space-y-1 text-sm">
-                                                    {selectedTrek.exclusions.map(
-                                                        (item, index) => (
-                                                            <li
-                                                                key={index}
-                                                                className="flex items-center"
-                                                            >
-                                                                <XCircle className="h-4 w-4 text-red-500 mr-2 flex-shrink-0" />
-                                                                {item}
-                                                            </li>
-                                                        )
-                                                    )}
-                                                </ul>
-                                            </div>
-                                        )}
                                 </div>
-                            </div>
-
-                            {/* Description */}
-                            <div>
-                                <h3 className="font-semibold mb-2 text-lg">
-                                    Description
-                                </h3>
-                                <p className="text-gray-600 leading-relaxed">
-                                    {selectedTrek.description ||
-                                        "No description available"}
-                                </p>
-                            </div>
-
-                            {/* Accommodations */}
-                            {selectedTrek.accommodations &&
-                                selectedTrek.accommodations.length > 0 && (
-                                    <div>
-                                        <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
-                                            <Bed className="h-5 w-5 text-teal-600" />
-                                            Accommodations
-                                        </h3>
-                                        <div className="space-y-3">
-                                            {selectedTrek.accommodations.map(
-                                                (accommodation, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="border rounded-lg p-4 bg-teal-50 border-teal-200"
-                                                    >
-                                                        <div className="flex items-center justify-between mb-2">
-                                                            <h4 className="font-medium text-teal-700">
-                                                                Night{" "}
-                                                                {accommodation
-                                                                    .details
-                                                                    ?.night ||
-                                                                    accommodation.night ||
-                                                                    index + 1}
-                                                            </h4>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="text-xs bg-teal-100 text-teal-700 border-teal-300"
-                                                            >
-                                                                {accommodation.type ||
-                                                                    "Not specified"}
-                                                            </Badge>
-                                                        </div>
-                                                        <div className="text-sm text-gray-700">
-                                                            <span className="font-medium">
-                                                                Location:
-                                                            </span>{" "}
-                                                            {accommodation
-                                                                .details
-                                                                ?.location ||
-                                                                accommodation.location ||
-                                                                "Not specified"}
-                                                        </div>
-                                                    </div>
-                                                )
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                            {/* Trek Captain */}
-                            {selectedTrek.captain && (
-                                <div>
-                                    <h3 className="font-semibold mb-3 text-lg flex items-center gap-2">
-                                        <UserCheck className="h-5 w-5 text-blue-600" />
-                                        Trek Captain
-                                    </h3>
-                                    <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div>
-                                                <span className="text-sm font-medium text-gray-600">
-                                                    Name:
-                                                </span>
-                                                <div className="text-sm text-gray-800 font-medium">
-                                                    {selectedTrek.captain
-                                                        .name ||
-                                                        "Not specified"}
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <span className="text-sm font-medium text-gray-600">
-                                                    Email:
-                                                </span>
-                                                <div className="text-sm text-gray-800">
-                                                    {selectedTrek.captain
-                                                        .email ||
-                                                        "Not specified"}
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <span className="text-sm font-medium text-gray-600">
-                                                    Phone:
-                                                </span>
-                                                <div className="text-sm text-gray-800">
-                                                    {selectedTrek.captain
-                                                        .phone ||
-                                                        "Not specified"}
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <span className="text-sm font-medium text-gray-600">
-                                                    Status:
-                                                </span>
-                                                <Badge
-                                                    variant={
-                                                        selectedTrek.captain
-                                                            .status === "active"
-                                                            ? "default"
-                                                            : "secondary"
-                                                    }
-                                                    className="text-xs"
-                                                >
-                                                    {selectedTrek.captain
-                                                        .status || "Unknown"}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                    </div>
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <div className="space-y-6">
+                            {viewMode === "grid" ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    {filteredTrekListings.map((trek) => (
+                                        <TrekCard
+                                            key={trek.id}
+                                            trek={trek}
+                                            getTrekImage={getTrekImage}
+                                            onEdit={handleLimitedEdit}
+                                            onView={viewTrekDetails}
+                                            onToggleStatus={handleStatusToggle}
+                                        />
+                                    ))}
                                 </div>
+                            ) : (
+                                <TrekTable
+                                    trekListings={filteredTrekListings}
+                                    loading={loading}
+                                    onEdit={handleLimitedEdit}
+                                    onView={viewTrekDetails}
+                                    onToggleStatus={handleStatusToggle}
+                                />
                             )}
-
-                            {/* Itinerary */}
-                            {selectedTrek.itinerary &&
-                                selectedTrek.itinerary.length > 0 && (
-                                    <div>
-                                        <h3 className="font-semibold mb-3 text-lg">
-                                            Itinerary
-                                        </h3>
-                                        <div className="space-y-3">
-                                            {selectedTrek.itinerary.map(
-                                                (day, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="border rounded-lg p-4 bg-gray-50"
-                                                    >
-                                                        <h4 className="font-medium mb-3 text-blue-600">
-                                                            Day{" "}
-                                                            {day.day ||
-                                                                index + 1}
-                                                        </h4>
-                                                        <ul className="space-y-2">
-                                                            {day.activities &&
-                                                                day.activities.map(
-                                                                    (
-                                                                        activity,
-                                                                        actIndex
-                                                                    ) => (
-                                                                        <li
-                                                                            key={
-                                                                                actIndex
-                                                                            }
-                                                                            className="flex items-start"
-                                                                        >
-                                                                            <span className="w-2 h-2 bg-blue-500 rounded-full mt-2 mr-3 flex-shrink-0"></span>
-                                                                            <span className="text-sm">
-                                                                                {
-                                                                                    activity
-                                                                                }
-                                                                            </span>
-                                                                        </li>
-                                                                    )
-                                                                )}
-                                                        </ul>
-                                                    </div>
-                                                )
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
                         </div>
                     )}
-                    <div className="flex justify-end pt-4">
-                        <Button onClick={() => setIsViewDialogOpen(false)}>
-                            Close
-                        </Button>
-                    </div>
-                </DialogContent>
-            </Dialog>
+                </TabsContent>
+            </Tabs>
 
-            {/* Limited Trek Edit Popup */}
+            {/* Limited Edit Dialog */}
             <LimitedTrekEdit
                 trek={selectedTrekForEdit}
                 isOpen={isLimitedEditOpen}
@@ -1751,9 +1633,283 @@ const Treks = () => {
                     setSelectedTrekForEdit(null);
                 }}
                 onSuccess={() => {
-                    loadTreks(); // Refresh treks after successful edit
+                    setIsLimitedEditOpen(false);
+                    setSelectedTrekForEdit(null);
+                    loadTreks();
                 }}
             />
+
+            {/* View Trek Dialog */}
+            <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Eye className="h-5 w-5" />
+                            Trek Details
+                        </DialogTitle>
+                    </DialogHeader>
+                    {selectedTrek && (
+                        <div className="space-y-6">
+                            {/* Trek Header */}
+                            <div className="flex flex-col sm:flex-row gap-4">
+                                <div className="flex-1">
+                                    <h2 className="text-2xl font-bold mb-2">
+                                        {selectedTrek.title}
+                                    </h2>
+                                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                                        <div className="flex items-center gap-1">
+                                            <MapPin className="h-4 w-4" />
+                                            {selectedTrek.destinationData
+                                                ?.name || "Unknown Destination"}
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                            <Calendar className="h-4 w-4" />
+                                            {selectedTrek.duration} days
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                            <DollarSign className="h-4 w-4" />₹
+                                            {selectedTrek.base_price}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Badge
+                                        variant={
+                                            selectedTrek.status === "active"
+                                                ? "default"
+                                                : "secondary"
+                                        }
+                                    >
+                                        {selectedTrek.status === "active"
+                                            ? "Active"
+                                            : "Inactive"}
+                                    </Badge>
+                                </div>
+                            </div>
+
+                            {/* Trek Image */}
+                            {selectedTrek.images &&
+                                selectedTrek.images.length > 0 && (
+                                    <div className="relative h-64 rounded-lg overflow-hidden">
+                                        <img
+                                            src={getBestTrekImage(
+                                                selectedTrek.images
+                                            )}
+                                            alt={selectedTrek.title}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
+                                )}
+
+                            {/* Trek Description */}
+                            {selectedTrek.description && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-2">
+                                        Description
+                                    </h3>
+                                    <p className="text-muted-foreground leading-relaxed">
+                                        {selectedTrek.description}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Source Cities */}
+                            {selectedTrek.cityDetails &&
+                                selectedTrek.cityDetails.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Source Cities
+                                        </h3>
+                                        <div className="flex flex-wrap gap-2">
+                                            {selectedTrek.cityDetails.map(
+                                                (city, index) => (
+                                                    <Badge
+                                                        key={index}
+                                                        variant="outline"
+                                                    >
+                                                        {city.cityName ||
+                                                            city.name ||
+                                                            city}
+                                                    </Badge>
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                            {/* Inclusions */}
+                            {selectedTrek.inclusions &&
+                                selectedTrek.inclusions.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Inclusions
+                                        </h3>
+                                        <ul className="space-y-1">
+                                            {selectedTrek.inclusions.map(
+                                                (inclusion, index) => (
+                                                    <li
+                                                        key={index}
+                                                        className="flex items-center gap-2"
+                                                    >
+                                                        <Check className="h-4 w-4 text-green-600" />
+                                                        <span className="text-muted-foreground">
+                                                            {inclusion.description ||
+                                                                inclusion}
+                                                        </span>
+                                                    </li>
+                                                )
+                                            )}
+                                        </ul>
+                                    </div>
+                                )}
+
+                            {/* Exclusions */}
+                            {selectedTrek.exclusions &&
+                                selectedTrek.exclusions.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Exclusions
+                                        </h3>
+                                        <ul className="space-y-1">
+                                            {selectedTrek.exclusions.map(
+                                                (exclusion, index) => (
+                                                    <li
+                                                        key={index}
+                                                        className="flex items-center gap-2"
+                                                    >
+                                                        <X className="h-4 w-4 text-red-600" />
+                                                        <span className="text-muted-foreground">
+                                                            {exclusion.description ||
+                                                                exclusion}
+                                                        </span>
+                                                    </li>
+                                                )
+                                            )}
+                                        </ul>
+                                    </div>
+                                )}
+
+                            {/* Batches Summary */}
+                            {selectedTrek.batches &&
+                                selectedTrek.batches.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Batches
+                                        </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            {selectedTrek.batches
+                                                .slice(0, 6)
+                                                .map((batch, index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="p-3 border rounded-lg space-y-2"
+                                                    >
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="font-medium">
+                                                                Batch{" "}
+                                                                {index + 1}
+                                                            </span>
+                                                            <Badge
+                                                                variant={
+                                                                    batch.booked_slots >=
+                                                                    batch.capacity
+                                                                        ? "destructive"
+                                                                        : "default"
+                                                                }
+                                                            >
+                                                                {
+                                                                    batch.booked_slots
+                                                                }
+                                                                /
+                                                                {batch.capacity}
+                                                            </Badge>
+                                                        </div>
+                                                        <div className="text-sm text-muted-foreground">
+                                                            <div className="flex items-center gap-1">
+                                                                <Calendar className="h-3 w-3" />
+                                                                {formatDateDDMMYYYY(
+                                                                    batch.start_date
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-1">
+                                                                <Calendar className="h-3 w-3" />
+                                                                {formatDateDDMMYYYY(
+                                                                    batch.end_date
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            {selectedTrek.batches.length >
+                                                6 && (
+                                                <div className="p-3 border rounded-lg text-center text-muted-foreground">
+                                                    +
+                                                    {selectedTrek.batches
+                                                        .length - 6}{" "}
+                                                    more batches
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                            {/* Trek Statistics */}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <div className="text-center p-4 border rounded-lg">
+                                    <div className="text-2xl font-bold text-primary">
+                                        {selectedTrek.batches?.length || 0}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                        Total Batches
+                                    </div>
+                                </div>
+                                <div className="text-center p-4 border rounded-lg">
+                                    <div className="text-2xl font-bold text-green-600">
+                                        {selectedTrek.batches?.reduce(
+                                            (sum, batch) =>
+                                                sum + (batch.capacity || 0),
+                                            0
+                                        ) || 0}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                        Total Capacity
+                                    </div>
+                                </div>
+                                <div className="text-center p-4 border rounded-lg">
+                                    <div className="text-2xl font-bold text-blue-600">
+                                        {selectedTrek.batches?.reduce(
+                                            (sum, batch) =>
+                                                sum + (batch.booked_slots || 0),
+                                            0
+                                        ) || 0}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                        Total Booked
+                                    </div>
+                                </div>
+                                <div className="text-center p-4 border rounded-lg">
+                                    <div className="text-2xl font-bold text-orange-600">
+                                        {selectedTrek.batches?.reduce(
+                                            (sum, batch) =>
+                                                sum + (batch.capacity || 0),
+                                            0
+                                        ) -
+                                            selectedTrek.batches?.reduce(
+                                                (sum, batch) =>
+                                                    sum +
+                                                    (batch.booked_slots || 0),
+                                                0
+                                            ) || 0}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                        Available Slots
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };

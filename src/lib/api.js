@@ -1,6 +1,14 @@
 // API configuration
-const API_BASE_URL =
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:5050";
+console.log("🔍 Environment variables:", {
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+    MODE: import.meta.env.MODE,
+    DEV: import.meta.env.DEV,
+});
+
+// Temporarily hardcode the correct URL for testing
+const API_BASE_URL = "http://localhost:5000";
+
+console.log("🔍 Final API_BASE_URL:", API_BASE_URL);
 
 // Helper function to make API calls
 export const apiCall = async (endpoint, options = {}) => {
@@ -442,6 +450,14 @@ export const apiVendor = {
             method: "POST",
             body: JSON.stringify(batchData),
         }),
+
+    // New endpoint for Trek Booking Records - get all vendor batches with filters
+    getVendorBatches: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/batches${queryString ? `?${queryString}` : ""}`
+        );
+    },
 
     // Itinerary items endpoints
     createItineraryItems: (trekId, itineraryData) =>
@@ -1473,4 +1489,4 @@ export const apiV1 = {
         }),
 };
 
-export default api;
+export default apiVendor;
