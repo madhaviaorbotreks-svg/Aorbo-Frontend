@@ -86,6 +86,104 @@ const formatDateDDMMYYYY = (dateString) => {
     return `${day}-${month}-${year}`;
 };
 
+// Helper function to get city names from city IDs or values
+const getCityNames = (cityIds) => {
+    if (!cityIds || !Array.isArray(cityIds)) return "No cities";
+
+    // If cityIds are already city names, return them
+    if (
+        cityIds.every(
+            (city) => typeof city === "string" && !city.match(/^City \d+$/)
+        )
+    ) {
+        return cityIds.join(", ");
+    }
+
+    // If cityIds look like "City 22", show a better message
+    if (
+        cityIds.every(
+            (city) => typeof city === "string" && city.match(/^City \d+$/)
+        )
+    ) {
+        return `${cityIds.length} city${
+            cityIds.length > 1 ? "ies" : "y"
+        } configured`;
+    }
+
+    // If cityIds are numbers (IDs), show a generic message
+    if (cityIds.every((city) => typeof city === "number" || !isNaN(city))) {
+        return `${cityIds.length} city${
+            cityIds.length > 1 ? "ies" : "y"
+        } configured`;
+    }
+
+    return cityIds.join(", ");
+};
+
+// Process batches to get actual city names from trek data
+const processBatchesWithCityNames = async (batches) => {
+    if (!batches || !Array.isArray(batches)) return [];
+
+    try {
+        // Get unique trek IDs from batches
+        const uniqueTrekIds = [
+            ...new Set(batches.map((batch) => batch.trekId)),
+        ];
+        console.log("🔍 Fetching city names for trek IDs:", uniqueTrekIds);
+
+        // Fetch trek details for each unique trek ID
+        const trekDetails = {};
+        for (const trekId of uniqueTrekIds) {
+            try {
+                const trekResponse = await apiVendor.getTrekById(trekId);
+                if (trekResponse.success && trekResponse.data) {
+                    trekDetails[trekId] = trekResponse.data;
+                    console.log(
+                        `🔍 Trek ${trekId} city details:`,
+                        trekResponse.data.cityDetails
+                    );
+                }
+            } catch (error) {
+                console.warn(`Failed to fetch trek ${trekId}:`, error);
+            }
+        }
+
+        // Process each batch with city names
+        return batches.map((batch) => {
+            const trekData = trekDetails[batch.trekId];
+            let cityNames = batch.sourceCities;
+
+            // If we have trek data with city details, use actual city names
+            if (
+                trekData &&
+                trekData.cityDetails &&
+                Array.isArray(trekData.cityDetails)
+            ) {
+                cityNames = trekData.cityDetails.map(
+                    (city) => city.cityName || city.name || city
+                );
+                console.log(
+                    `🔍 Batch ${batch.id}: Using actual city names:`,
+                    cityNames
+                );
+            } else {
+                console.log(
+                    `🔍 Batch ${batch.id}: No trek data or city details, using fallback`
+                );
+            }
+
+            return {
+                ...batch,
+                sourceCities: cityNames,
+                originalSourceCities: batch.sourceCities, // Keep original for debugging
+            };
+        });
+    } catch (error) {
+        console.error("Error processing batches with city names:", error);
+        return batches; // Return original batches if processing fails
+    }
+};
+
 // MultiSelect Component
 const MultiSelect = ({
     options,
@@ -308,12 +406,17 @@ const Treks = () => {
             console.log("🔍 API response received:", response);
 
             if (response.success && response.data) {
-                setBookingRecords(response.data.batches);
+                // Process batches to get city names from trek data instead of placeholder "City 22"
+                const processedBatches = await processBatchesWithCityNames(
+                    response.data.batches
+                );
+
+                setBookingRecords(processedBatches);
                 setBookingPagination(response.data.pagination);
                 setBookingDestinations(response.data.filters.destinations);
                 console.log(
                     "🔍 Successfully set booking records:",
-                    response.data.batches.length
+                    processedBatches.length
                 );
             } else {
                 console.error(
@@ -1142,8 +1245,8 @@ const Treks = () => {
                                                     <TableCell>
                                                         <div className="max-w-[150px]">
                                                             <div className="text-sm truncate">
-                                                                {record.sourceCities.join(
-                                                                    ", "
+                                                                {getCityNames(
+                                                                    record.sourceCities
                                                                 )}
                                                             </div>
                                                         </div>
@@ -1167,21 +1270,9 @@ const Treks = () => {
                                                                 {
                                                                     month: "short",
                                                                     day: "numeric",
+                                                                    year: "numeric",
                                                                 }
                                                             )}
-                                                            <br />
-                                                            <span className="text-muted-foreground">
-                                                                {new Date(
-                                                                    record.departure
-                                                                ).toLocaleTimeString(
-                                                                    "en-US",
-                                                                    {
-                                                                        hour: "2-digit",
-                                                                        minute: "2-digit",
-                                                                        hour12: false,
-                                                                    }
-                                                                )}
-                                                            </span>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
@@ -1193,21 +1284,9 @@ const Treks = () => {
                                                                 {
                                                                     month: "short",
                                                                     day: "numeric",
+                                                                    year: "numeric",
                                                                 }
                                                             )}
-                                                            <br />
-                                                            <span className="text-muted-foreground">
-                                                                {new Date(
-                                                                    record.arrival
-                                                                ).toLocaleTimeString(
-                                                                    "en-US",
-                                                                    {
-                                                                        hour: "2-digit",
-                                                                        minute: "2-digit",
-                                                                        hour12: false,
-                                                                    }
-                                                                )}
-                                                            </span>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
