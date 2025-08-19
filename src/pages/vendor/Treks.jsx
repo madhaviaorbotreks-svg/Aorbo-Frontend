@@ -837,12 +837,10 @@ const Treks = () => {
         // First try to find cover image
         const coverImage = images.find((img) => img.is_cover);
         if (coverImage) {
-            console.log("Using cover image:", coverImage.url);
             return coverImage.url;
         }
 
         // Fallback to first image
-        console.log("Using first image:", images[0].url);
         return images[0].url;
     };
 
@@ -1767,11 +1765,17 @@ const Treks = () => {
                                 selectedTrek.images.length > 0 && (
                                     <div className="relative h-64 rounded-lg overflow-hidden">
                                         <img
-                                            src={getBestTrekImage(
-                                                selectedTrek.images
+                                            src={getTrekImageUrl(
+                                                getBestTrekImage(
+                                                    selectedTrek.images
+                                                )
                                             )}
                                             alt={selectedTrek.title}
                                             className="w-full h-full object-cover"
+                                            onError={(e) => {
+                                                e.target.src =
+                                                    "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
+                                            }}
                                         />
                                     </div>
                                 )}
