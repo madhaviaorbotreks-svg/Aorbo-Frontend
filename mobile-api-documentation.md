@@ -41,7 +41,21 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 - **Query Parameters:**
   - `start_date` (optional): Get batch info for specific date
   - `batch_id` (optional): Get specific batch details
+  - `city_id` (optional): Filter boarding point stages by city (only shows matching boarding point + all non-boarding points)
 - **Response:** Complete trek data with all related information
+
+**Note:** When `city_id` is provided, the `trek_stages` will be filtered as follows:
+
+- Only the boarding point stage (`is_boarding_point: true`) matching the specified `city_id` will be included
+- All other non-boarding point stages (`is_boarding_point: false`) will be included regardless of city
+- This allows mobile apps to show relevant boarding information for the user's city while maintaining complete trek itinerary
+
+**Example:**
+
+- `GET /api/v1/treks/16?batch_id=27&city_id=1` will return:
+  - Only the boarding point stage for city_id=1
+  - All other trek stages (destinations, activities, etc.)
+- `GET /api/v1/treks/16?batch_id=27` (without city_id) will return all trek stages including all boarding points
 
 #### Get Trek Batches
 
@@ -264,6 +278,7 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
     }
   ],
   "finalAmount": 21600,
+  "city_id": 1,
   "couponCode": "SAVE10",
   "specialRequests": "Vegetarian meals preferred"
 }
@@ -282,6 +297,7 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
     "trek_id": 3,
     "batch_id": 4,
     "vendor_id": 1,
+    "city_id": 1,
     "status": "confirmed",
     "payment_status": "completed",
     "total_travelers": 2,
@@ -307,11 +323,11 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
       "end_date": "2025-08-11",
       "capacity": 15,
       "booked_slots": 2,
-      "available_slots": 13,
-      "city": {
-        "id": 1,
-        "cityName": "Panaji"
-      }
+      "available_slots": 13
+    },
+    "city": {
+      "id": 1,
+      "cityName": "Panaji"
     },
     "travelers": [
       {
@@ -606,6 +622,7 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 - **batchId** (integer): ID of the specific batch/date
 - **travelers** (array): Array of traveler objects (same structure as booking)
 - **finalAmount** (number): Final amount after discounts (in paise for Razorpay)
+- **city_id** (integer): ID of the city for boarding point location
 
 #### Optional Fields
 
