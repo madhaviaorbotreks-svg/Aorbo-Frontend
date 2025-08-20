@@ -2294,19 +2294,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }
 
         // Trek Stages validation
-        const boardingStagesCount = formData.trekStages.filter(
+        const hasBoardingPoints = formData.trekStages.some(
             (stage) => stage.type === "boarding"
-        ).length;
-        const minimumStages = boardingStagesCount + 1; // boarding stages + return stage
+        );
+        const minimumStages = (hasBoardingPoints ? 1 : 0) + 1; // boarding stage (if any) + return stage
 
         // Only validate maxStages if it's set and less than minimum required
         // Allow form submission if stages are properly configured even with lower maxStages
-        if (
-            formData.maxStages &&
-            (formData.maxStages < minimumStages || formData.maxStages > 10)
-        ) {
+        if (formData.maxStages && formData.maxStages < minimumStages) {
             errors.maxStages = [
-                `Number of stages must be between ${minimumStages} and 10 (minimum ${minimumStages} based on ${boardingStagesCount} boarding cities + 1 return stage)`,
+                `Number of stages must be at least ${minimumStages} (minimum ${minimumStages} based on ${
+                    hasBoardingPoints ? "boarding points" : "no boarding"
+                } + 1 return stage)`,
             ];
         }
 
@@ -3536,76 +3535,6 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         }));
     };
 
-    const updateStagesCount = (count) => {
-        // Get current boarding stages (preserve them with their data)
-        const currentBoardingStages = formData.trekStages.filter(
-            (stage) => stage.type === "boarding"
-        );
-
-        // Get current meeting stages (preserve them with their data)
-        const currentMeetingStages = formData.trekStages.filter(
-            (stage) => stage.type === "meeting"
-        );
-
-        // Get current return stage (preserve it with its data)
-        const currentReturnStage = formData.trekStages.find(
-            (stage) => stage.type === "return"
-        );
-
-        // Calculate how many meeting stages we need
-        // Total stages = boarding stages + meeting stages + return stage
-        const boardingStagesCount = currentBoardingStages.length;
-        const meetingStagesNeeded = Math.max(
-            0,
-            count - boardingStagesCount - 1
-        ); // -1 for return stage, ensure non-negative
-
-        const newStages = [];
-
-        // Add existing boarding stages (preserve them with all their data)
-        newStages.push(...currentBoardingStages);
-
-        // Add meeting stages (preserve existing ones, add new ones if needed)
-        for (let i = 0; i < meetingStagesNeeded; i++) {
-            if (currentMeetingStages[i]) {
-                // Use existing meeting stage with its data
-                newStages.push(currentMeetingStages[i]);
-            } else {
-                // Create new meeting stage
-                newStages.push({
-                    type: "meeting",
-                    time: "",
-                    ampm: "AM",
-                    destination: "",
-                    transport: "",
-                    is_boarding_point: false,
-                    city_id: null,
-                });
-            }
-        }
-
-        // Always add return journey as last stage (preserve existing data)
-        if (currentReturnStage) {
-            newStages.push(currentReturnStage);
-        } else {
-            newStages.push({
-                type: "return",
-                time: "",
-                ampm: "PM",
-                destination: "Home Location",
-                transport: "",
-                is_boarding_point: false,
-                city_id: null,
-            });
-        }
-
-        setFormData((prev) => ({
-            ...prev,
-            trekStages: newStages,
-            maxStages: count,
-        }));
-    };
-
     const clearStageField = (stageIndex, field) => {
         updateStageField(stageIndex, field, "");
     };
@@ -3865,11 +3794,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             (stage) => stage.type === "return"
         );
 
+        // Count boarding points as one stage total, not individual stages
+        const boardingCount = boardingStages.length > 0 ? 1 : 0;
+        const actualTotal =
+            boardingCount + meetingStages.length + returnStages.length;
+
         return {
-            boarding: boardingStages.length,
+            boarding: boardingCount, // Always 1 if there are any boarding points, 0 if none
             meeting: meetingStages.length,
             return: returnStages.length,
-            total: formData.trekStages.length,
+            total: actualTotal, // Use the corrected total
         };
     };
 
@@ -4114,14 +4048,14 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         syncBoardingStages();
 
         // Show notification if stages were automatically updated
-        const boardingStages = formData.trekStages.filter(
+        const hasBoardingPoints = formData.trekStages.some(
             (s) => s.type === "boarding"
         );
-        if (boardingStages.length > 0 && formData.selectedCities.length > 0) {
-            const newMinStages = Math.max(3, boardingStages.length + 1);
+        if (hasBoardingPoints && formData.selectedCities.length > 0) {
+            const newMinStages = Math.max(3, (hasBoardingPoints ? 1 : 0) + 1);
             if (formData.maxStages < newMinStages) {
                 toast.success(
-                    `Stages count automatically updated to ${newMinStages} to accommodate ${boardingStages.length} boarding point(s)`
+                    `Stages count automatically updated to ${newMinStages} to accommodate boarding points`
                 );
             }
         }
@@ -6552,119 +6486,60 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             </AccordionTrigger>
                             <AccordionContent className="px-6 pb-6 pt-2">
                                 <div className="space-y-8">
-                                    {/* Number of Stages */}
+                                    {/* Add New Stage */}
                                     <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-xl border border-purple-200">
-                                        <Label className="text-sm font-semibold text-gray-700">
-                                            Number of Stages (
-                                            {(() => {
-                                                const boardingCount =
-                                                    formData.trekStages.filter(
-                                                        (stage) =>
-                                                            stage.type ===
-                                                            "boarding"
-                                                    ).length;
-                                                const min = Math.max(
-                                                    3,
-                                                    boardingCount + 1
-                                                );
-                                                return `${min}-10`;
-                                            })()}
-                                            ) - Auto-updated based on selected
-                                            cities
-                                        </Label>
                                         <div className="flex items-center gap-4 mt-3">
-                                            <div className="flex items-center gap-2">
-                                                <Input
-                                                    type="number"
-                                                    min="1"
-                                                    max="10"
-                                                    value={formData.maxStages}
-                                                    onChange={(e) => {
-                                                        const value =
-                                                            e.target.value;
-                                                        if (value === "") {
-                                                            // Allow empty input for clearing
-                                                            setFormData(
-                                                                (prev) => ({
-                                                                    ...prev,
-                                                                    maxStages:
-                                                                        "",
-                                                                })
-                                                            );
-                                                        } else {
-                                                            const numValue =
-                                                                Number.parseInt(
-                                                                    value
-                                                                );
-                                                            if (
-                                                                !isNaN(
-                                                                    numValue
-                                                                ) &&
-                                                                numValue >= 1 &&
-                                                                numValue <= 10
-                                                            ) {
-                                                                setFormData(
-                                                                    (prev) => ({
-                                                                        ...prev,
-                                                                        maxStages:
-                                                                            numValue,
-                                                                    })
-                                                                );
-                                                            }
-                                                        }
-                                                    }}
-                                                    onBlur={(e) => {
-                                                        // Validate and set minimum value on blur if empty or invalid
-                                                        const value =
-                                                            e.target.value;
-                                                        if (
-                                                            value === "" ||
-                                                            isNaN(
-                                                                Number.parseInt(
-                                                                    value
-                                                                )
-                                                            )
-                                                        ) {
-                                                            const boardingCount =
-                                                                formData.trekStages.filter(
-                                                                    (stage) =>
-                                                                        stage.type ===
-                                                                        "boarding"
-                                                                ).length;
-                                                            const minStages =
-                                                                Math.max(
-                                                                    3,
-                                                                    boardingCount +
-                                                                        1
-                                                                );
-                                                            setFormData(
-                                                                (prev) => ({
-                                                                    ...prev,
-                                                                    maxStages:
-                                                                        minStages,
-                                                                })
-                                                            );
-                                                        }
-                                                    }}
-                                                    className={`w-20 h-10 border-2 focus:border-purple-500 ${
-                                                        hasFieldErrors(
-                                                            "maxStages"
-                                                        )
-                                                            ? "border-red-500"
-                                                            : ""
-                                                    }`}
-                                                />
-                                            </div>
                                             <Button
                                                 type="button"
-                                                onClick={() =>
-                                                    updateStagesCount(
-                                                        formData.maxStages
-                                                    )
-                                                }
-                                                className="bg-purple-600 hover:bg-purple-700"
+                                                onClick={() => {
+                                                    // Add a new meeting stage
+                                                    const newStage = {
+                                                        type: "meeting",
+                                                        time: "",
+                                                        ampm: "AM",
+                                                        destination: "",
+                                                        transport: "",
+                                                        is_boarding_point: false,
+                                                        city_id: null,
+                                                    };
+
+                                                    // Insert the new stage before the return stage
+                                                    const updatedStages = [
+                                                        ...formData.trekStages,
+                                                    ];
+                                                    const returnStageIndex =
+                                                        updatedStages.findIndex(
+                                                            (stage) =>
+                                                                stage.type ===
+                                                                "return"
+                                                        );
+
+                                                    if (
+                                                        returnStageIndex !== -1
+                                                    ) {
+                                                        updatedStages.splice(
+                                                            returnStageIndex,
+                                                            0,
+                                                            newStage
+                                                        );
+                                                    } else {
+                                                        updatedStages.push(
+                                                            newStage
+                                                        );
+                                                    }
+
+                                                    setFormData((prev) => ({
+                                                        ...prev,
+                                                        trekStages:
+                                                            updatedStages,
+                                                        maxStages:
+                                                            updatedStages.length,
+                                                    }));
+                                                }}
+                                                className="bg-purple-600 hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
                                             >
-                                                Update Stages
+                                                <Plus className="w-4 h-4 mr-2" />
+                                                Add New Stage
                                             </Button>
                                         </div>
                                         {/* Stage Breakdown */}
@@ -6706,8 +6581,10 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             created for each selected city with
                                             Time and Transportation fields.
                                             Select one boarding point per city
-                                            from the dropdown. Meeting and
-                                            return stages are shown separately.
+                                            from the dropdown. All boarding
+                                            points count as one stage total.
+                                            Meeting and return stages are shown
+                                            separately.
                                         </div>
                                         {hasFieldErrors("maxStages") && (
                                             <div className="mt-2">
