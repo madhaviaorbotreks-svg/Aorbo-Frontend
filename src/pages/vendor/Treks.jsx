@@ -1873,61 +1873,109 @@ const Treks = () => {
                                 selectedTrek.batches.length > 0 && (
                                     <div>
                                         <h3 className="text-lg font-semibold mb-2">
-                                            Batches
+                                            All Batches (
+                                            {selectedTrek.batches.length})
                                         </h3>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            {selectedTrek.batches
-                                                .slice(0, 6)
-                                                .map((batch, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="p-3 border rounded-lg space-y-2"
-                                                    >
-                                                        <div className="flex items-center justify-between">
-                                                            <span className="font-medium">
-                                                                Batch{" "}
-                                                                {index + 1}
-                                                            </span>
-                                                            <Badge
-                                                                variant={
-                                                                    batch.booked_slots >=
-                                                                    batch.capacity
-                                                                        ? "destructive"
-                                                                        : "default"
-                                                                }
-                                                            >
-                                                                {
-                                                                    batch.booked_slots
-                                                                }
-                                                                /
-                                                                {batch.capacity}
-                                                            </Badge>
-                                                        </div>
-                                                        <div className="text-sm text-muted-foreground">
-                                                            <div className="flex items-center gap-1">
-                                                                <Calendar className="h-3 w-3" />
-                                                                {formatDateDDMMYYYY(
-                                                                    batch.start_date
-                                                                )}
+                                        <div className="max-h-96 overflow-y-auto">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                {selectedTrek.batches.map(
+                                                    (batch, index) => (
+                                                        <div
+                                                            key={
+                                                                batch.id ||
+                                                                index
+                                                            }
+                                                            className="p-3 border rounded-lg space-y-2"
+                                                        >
+                                                            <div className="flex items-center justify-between">
+                                                                <div className="flex items-center gap-2">
+                                                                    <span className="font-medium">
+                                                                        Batch{" "}
+                                                                        {index +
+                                                                            1}
+                                                                    </span>
+                                                                    {batch.tbr_id && (
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className="text-xs font-mono bg-purple-100 text-purple-700"
+                                                                        >
+                                                                            {
+                                                                                batch.tbr_id
+                                                                            }
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                                <Badge
+                                                                    variant={
+                                                                        batch.booked_slots >=
+                                                                        batch.capacity
+                                                                            ? "destructive"
+                                                                            : batch.booked_slots >
+                                                                              0
+                                                                            ? "default"
+                                                                            : "secondary"
+                                                                    }
+                                                                >
+                                                                    {batch.booked_slots ||
+                                                                        0}
+                                                                    /
+                                                                    {batch.capacity ||
+                                                                        0}
+                                                                </Badge>
                                                             </div>
-                                                            <div className="flex items-center gap-1">
-                                                                <Calendar className="h-3 w-3" />
-                                                                {formatDateDDMMYYYY(
-                                                                    batch.end_date
+                                                            <div className="text-sm text-muted-foreground space-y-1">
+                                                                <div className="flex items-center gap-1">
+                                                                    <Calendar className="h-3 w-3 text-green-600" />
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        Start:
+                                                                    </span>
+                                                                    <span className="font-medium">
+                                                                        {formatDateDDMMYYYY(
+                                                                            batch.start_date
+                                                                        )}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1">
+                                                                    <Calendar className="h-3 w-3 text-red-600" />
+                                                                    <span className="text-xs text-muted-foreground">
+                                                                        End:
+                                                                    </span>
+                                                                    <span className="font-medium">
+                                                                        {formatDateDDMMYYYY(
+                                                                            batch.end_date
+                                                                        )}
+                                                                    </span>
+                                                                </div>
+                                                                {batch.status && (
+                                                                    <div className="flex items-center gap-1">
+                                                                        <div
+                                                                            className={`h-2 w-2 rounded-full ${
+                                                                                batch.status ===
+                                                                                "active"
+                                                                                    ? "bg-green-500"
+                                                                                    : "bg-gray-400"
+                                                                            }`}
+                                                                        />
+                                                                        <span className="text-xs capitalize">
+                                                                            {
+                                                                                batch.status
+                                                                            }
+                                                                        </span>
+                                                                    </div>
                                                                 )}
+                                                                <div className="text-xs text-blue-600 font-medium">
+                                                                    {(batch.capacity ||
+                                                                        0) -
+                                                                        (batch.booked_slots ||
+                                                                            0)}{" "}
+                                                                    slots
+                                                                    available
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                    </div>
-                                                ))}
-                                            {selectedTrek.batches.length >
-                                                6 && (
-                                                <div className="p-3 border rounded-lg text-center text-muted-foreground">
-                                                    +
-                                                    {selectedTrek.batches
-                                                        .length - 6}{" "}
-                                                    more batches
-                                                </div>
-                                            )}
+                                                    )
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 )}
