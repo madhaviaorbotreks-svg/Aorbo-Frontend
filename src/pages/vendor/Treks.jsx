@@ -26,6 +26,7 @@ import {
     UserCheck,
     MoreHorizontal,
     RefreshCw,
+    RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,7 @@ import { apiVendor } from "@/lib/api";
 import { getTrekImageUrl } from "@/lib/trekUtils";
 import { cn } from "@/lib/utils";
 import LimitedTrekEdit from "@/components/trek/LimitedTrekEdit";
+import { DatePicker } from "@/components/ui/date-picker";
 
 // Helper function to format dates in dd-mm-yyyy format
 const formatDateDDMMYYYY = (dateString) => {
@@ -316,7 +318,7 @@ const Treks = () => {
     const [mainTab, setMainTab] = useState("booking-records"); // booking-records, listings
 
     // Trek Booking Records filter states
-    const [bookingTimePeriod, setBookingTimePeriod] = useState("future");
+    const [bookingTimePeriod, setBookingTimePeriod] = useState("present");
     const [bookingFromDate, setBookingFromDate] = useState(null);
     const [bookingToDate, setBookingToDate] = useState(null);
     const [bookingDestinationGroup, setBookingDestinationGroup] =
@@ -334,10 +336,61 @@ const Treks = () => {
         limit: 20,
         totalPages: 0,
     });
+    const [hasMoreRecords, setHasMoreRecords] = useState(true);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
 
     // Limited edit popup state
     const [isLimitedEditOpen, setIsLimitedEditOpen] = useState(false);
     const [selectedTrekForEdit, setSelectedTrekForEdit] = useState(null);
+
+    // Set default dates for past period (January 1 to yesterday)
+    const setDefaultPastDates = () => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const yesterday = new Date(today);
+        yesterday.setDate(today.getDate() - 1);
+
+        const januaryFirst = new Date(today.getFullYear(), 0, 1);
+
+        const fromDateString = januaryFirst.toISOString().split("T")[0];
+        const toDateString = yesterday.toISOString().split("T")[0];
+
+        setBookingFromDate(fromDateString);
+        setBookingToDate(toDateString);
+    };
+
+    // Set default dates for present period (current date to next 7 days)
+    const setDefaultPresentDates = () => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const nextWeek = new Date(today);
+        nextWeek.setDate(today.getDate() + 7);
+
+        const todayString = today.toISOString().split("T")[0];
+        const nextWeekString = nextWeek.toISOString().split("T")[0];
+
+        setBookingFromDate(todayString);
+        setBookingToDate(nextWeekString);
+    };
+
+    // Set default dates for future period (8 days from today to December 31)
+    const setDefaultFutureDates = () => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const eightDaysFromToday = new Date(today);
+        eightDaysFromToday.setDate(today.getDate() + 8);
+
+        const decemberThirtyFirst = new Date(today.getFullYear(), 11, 31);
+
+        const fromDateString = eightDaysFromToday.toISOString().split("T")[0];
+        const toDateString = decemberThirtyFirst.toISOString().split("T")[0];
+
+        setBookingFromDate(fromDateString);
+        setBookingToDate(toDateString);
+    };
 
     // Load treks from API
     const loadTreks = async () => {
@@ -377,8 +430,13 @@ const Treks = () => {
     };
 
     // Load booking records from API
-    const loadBookingRecords = async (page = 1) => {
-        console.log("🔍 loadBookingRecords called with page:", page);
+    const loadBookingRecords = async (page = 1, append = false) => {
+        console.log(
+            "🔍 loadBookingRecords called with page:",
+            page,
+            "append:",
+            append
+        );
         console.log("🔍 Current filter state:", {
             timePeriod: bookingTimePeriod,
             fromDate: bookingFromDate,
@@ -389,7 +447,12 @@ const Treks = () => {
         });
 
         try {
-            setBookingRecordsLoading(true);
+            if (append) {
+                setIsLoadingMore(true);
+            } else {
+                setBookingRecordsLoading(true);
+            }
+
             const params = {
                 timePeriod: bookingTimePeriod,
                 fromDate: bookingFromDate,
@@ -411,12 +474,30 @@ const Treks = () => {
                     response.data.batches
                 );
 
-                setBookingRecords(processedBatches);
+                if (append) {
+                    // Append new records to existing ones
+                    setBookingRecords((prev) => [...prev, ...processedBatches]);
+                } else {
+                    // Replace all records (new search/filter)
+                    setBookingRecords(processedBatches);
+                }
+
                 setBookingPagination(response.data.pagination);
                 setBookingDestinations(response.data.filters.destinations);
+
+                // Check if there are more records to load
+                const totalLoaded = append
+                    ? bookingRecords.length + processedBatches.length
+                    : processedBatches.length;
+                setHasMoreRecords(totalLoaded < response.data.pagination.total);
+
                 console.log(
                     "🔍 Successfully set booking records:",
-                    processedBatches.length
+                    processedBatches.length,
+                    "Total loaded:",
+                    totalLoaded,
+                    "Has more:",
+                    totalLoaded < response.data.pagination.total
                 );
             } else {
                 console.error(
@@ -429,18 +510,34 @@ const Treks = () => {
             console.error("❌ Error loading booking records:", error);
             toast.error("Error loading booking records");
         } finally {
-            setBookingRecordsLoading(false);
+            if (append) {
+                setIsLoadingMore(false);
+            } else {
+                setBookingRecordsLoading(false);
+            }
         }
+    };
+
+    // Load more records (View More functionality)
+    const loadMoreRecords = async () => {
+        const nextPage = Math.ceil(bookingRecords.length / 20) + 1;
+        await loadBookingRecords(nextPage, true);
     };
 
     // Handle filter changes and reset pagination
     const handleFilterChange = (filterType, value) => {
         // Reset pagination when filters change
         setBookingPagination((prev) => ({ ...prev, page: 1 }));
+        // Reset view more state when filters change
+        setHasMoreRecords(true);
 
         switch (filterType) {
             case "timePeriod":
                 setBookingTimePeriod(value);
+                // Clear visible date fields when switching time periods
+                // No default dates are set - backend will handle tab-based filtering
+                setBookingFromDate(null);
+                setBookingToDate(null);
                 break;
             case "fromDate":
                 setBookingFromDate(value);
@@ -466,6 +563,12 @@ const Treks = () => {
         loadTreks();
     }, []);
 
+    // Component mount - no default dates set
+    useEffect(() => {
+        // No default dates are set on mount
+        // Backend will handle tab-based filtering automatically
+    }, []);
+
     // Load booking records when main tab changes or filters change
     useEffect(() => {
         console.log(
@@ -476,6 +579,9 @@ const Treks = () => {
         );
         if (mainTab === "booking-records") {
             console.log("🔍 Loading booking records due to mainTab change");
+            // No default dates are set - backend handles tab-based filtering automatically
+            // Reset view more state when filters change
+            setHasMoreRecords(true);
             loadBookingRecords(1);
         }
     }, [
@@ -485,12 +591,15 @@ const Treks = () => {
         bookingToDate,
         bookingDestinationGroup,
         bookingSlotStatus,
+        bookingSearchTerm,
     ]);
 
     // Load booking records when search term changes (with debounce)
     useEffect(() => {
-        if (mainTab === "booking-records" && bookingSearchTerm !== "") {
+        if (mainTab === "booking-records") {
             const timer = setTimeout(() => {
+                // Reset view more state when search changes
+                setHasMoreRecords(true);
                 loadBookingRecords(1);
             }, 500);
             return () => clearTimeout(timer);
@@ -927,72 +1036,265 @@ const Treks = () => {
                                 </Label>
                                 <div className="flex space-x-1">
                                     {["past", "present", "future"].map(
-                                        (period) => (
-                                            <Button
-                                                key={period}
-                                                variant={
-                                                    bookingTimePeriod === period
-                                                        ? "default"
-                                                        : "outline"
-                                                }
-                                                size="sm"
-                                                onClick={() =>
-                                                    handleFilterChange(
-                                                        "timePeriod",
+                                        (period) => {
+                                            // Only disable tabs when custom dates are selected AND search has been performed
+                                            const hasCustomDates =
+                                                bookingFromDate &&
+                                                bookingToDate;
+                                            const isDisabled =
+                                                hasCustomDates &&
+                                                bookingTimePeriod !== period;
+
+                                            return (
+                                                <Button
+                                                    key={period}
+                                                    variant={
+                                                        bookingTimePeriod ===
                                                         period
-                                                    )
-                                                }
-                                                className="flex-1"
-                                            >
-                                                {period
-                                                    .charAt(0)
-                                                    .toUpperCase() +
-                                                    period.slice(1)}
-                                            </Button>
-                                        )
+                                                            ? "default"
+                                                            : "outline"
+                                                    }
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        handleFilterChange(
+                                                            "timePeriod",
+                                                            period
+                                                        )
+                                                    }
+                                                    disabled={isDisabled}
+                                                    className={`flex-1 ${
+                                                        isDisabled
+                                                            ? "opacity-50 cursor-not-allowed"
+                                                            : ""
+                                                    }`}
+                                                    title={
+                                                        isDisabled
+                                                            ? "Custom date range is active. Clear dates to use time period tabs."
+                                                            : ""
+                                                    }
+                                                >
+                                                    {period
+                                                        .charAt(0)
+                                                        .toUpperCase() +
+                                                        period.slice(1)}
+                                                </Button>
+                                            );
+                                        }
                                     )}
                                 </div>
                             </div>
 
+                            {/* Custom Date Range Indicator */}
+                            {bookingFromDate && bookingToDate && (
+                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2 text-blue-800">
+                                            <Calendar className="h-4 w-4" />
+                                            <span className="text-sm font-medium">
+                                                Custom Date Range Active
+                                            </span>
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                setBookingFromDate(null);
+                                                setBookingToDate(null);
+                                                // Reset to present tab - no default dates set
+                                                setBookingTimePeriod("present");
+                                            }}
+                                            className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-100"
+                                        >
+                                            Clear & Use Present Tab
+                                        </Button>
+                                    </div>
+                                    <p className="text-xs text-blue-700 mt-1">
+                                        Time period tabs are disabled. Records
+                                        will be filtered by your custom date
+                                        selection.
+                                    </p>
+                                    <div className="text-xs text-blue-600 mt-2">
+                                        {formatDateDDMMYYYY(bookingFromDate)} -{" "}
+                                        {formatDateDDMMYYYY(bookingToDate)}
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Date Range Selection */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
+                            <div className="flex flex-col md:flex-row gap-6 items-start">
+                                <div className="space-y-3 flex-1 max-w-xs">
                                     <Label className="text-sm font-medium">
                                         From Date
                                     </Label>
-                                    <Input
-                                        type="date"
-                                        value={bookingFromDate || ""}
-                                        onChange={(e) =>
-                                            handleFilterChange(
-                                                "fromDate",
-                                                e.target.value
-                                            )
+                                    <DatePicker
+                                        date={
+                                            bookingFromDate
+                                                ? new Date(
+                                                      bookingFromDate +
+                                                          "T00:00:00"
+                                                  )
+                                                : null
                                         }
-                                        className="h-10"
+                                        setDate={(date) => {
+                                            if (date) {
+                                                // Format date as YYYY-MM-DD in local timezone
+                                                const year = date.getFullYear();
+                                                const month = String(
+                                                    date.getMonth() + 1
+                                                ).padStart(2, "0");
+                                                const day = String(
+                                                    date.getDate()
+                                                ).padStart(2, "0");
+                                                const dateString = `${year}-${month}-${day}`;
+                                                handleFilterChange(
+                                                    "fromDate",
+                                                    dateString
+                                                );
+                                            } else {
+                                                handleFilterChange(
+                                                    "fromDate",
+                                                    null
+                                                );
+                                            }
+                                        }}
+                                        className="w-full"
+                                        disabled={(date) => {
+                                            // Date picker is always enabled for custom date selection
+                                            // Only apply range validation when both dates are selected
+                                            if (bookingToDate) {
+                                                const toDate = new Date(
+                                                    bookingToDate
+                                                );
+                                                return date > toDate;
+                                            }
+                                            return false;
+                                        }}
                                     />
                                     <p className="text-xs text-muted-foreground">
                                         Filter: Based on departure dates
+                                        {bookingFromDate && bookingToDate && (
+                                            <span className="block text-blue-600 font-medium">
+                                                Custom date range active - no
+                                                restrictions
+                                            </span>
+                                        )}
                                     </p>
                                 </div>
-                                <div className="space-y-2">
+                                <div className="space-y-3 flex-1 max-w-xs">
                                     <Label className="text-sm font-medium">
                                         To Date
                                     </Label>
-                                    <Input
-                                        type="date"
-                                        value={bookingToDate || ""}
-                                        onChange={(e) =>
-                                            handleFilterChange(
-                                                "toDate",
-                                                e.target.value
-                                            )
+                                    <DatePicker
+                                        date={
+                                            bookingToDate
+                                                ? new Date(
+                                                      bookingToDate +
+                                                          "T00:00:00"
+                                                  )
+                                                : null
                                         }
-                                        className="h-10"
+                                        setDate={(date) => {
+                                            if (date) {
+                                                // Format date as YYYY-MM-DD in local timezone
+                                                const year = date.getFullYear();
+                                                const month = String(
+                                                    date.getMonth() + 1
+                                                ).padStart(2, "0");
+                                                const day = String(
+                                                    date.getDate()
+                                                ).padStart(2, "0");
+                                                const dateString = `${year}-${month}-${day}`;
+                                                handleFilterChange(
+                                                    "toDate",
+                                                    dateString
+                                                );
+                                            } else {
+                                                handleFilterChange(
+                                                    "toDate",
+                                                    null
+                                                );
+                                            }
+                                        }}
+                                        className="w-full"
+                                        disabled={(date) => {
+                                            // Date picker is always enabled for custom date selection
+                                            // Only apply range validation when both dates are selected
+                                            if (bookingFromDate) {
+                                                const fromDate = new Date(
+                                                    bookingFromDate
+                                                );
+                                                return date < fromDate;
+                                            }
+                                            return false;
+                                        }}
                                     />
                                     <p className="text-xs text-muted-foreground">
                                         Filter: Based on departure dates
+                                        {bookingFromDate && bookingToDate && (
+                                            <span className="block text-blue-600 font-medium">
+                                                Custom date range active - no
+                                                restrictions
+                                            </span>
+                                        )}
                                     </p>
+                                </div>
+                            </div>
+
+                            {/* Search and Reset Buttons */}
+                            <div className="flex items-center justify-between gap-4 pt-4 border-t">
+                                <div className="flex items-center gap-3">
+                                    <Button
+                                        onClick={() => {
+                                            // Reset pagination and load records
+                                            setBookingPagination((prev) => ({
+                                                ...prev,
+                                                page: 1,
+                                            }));
+                                            setHasMoreRecords(true);
+                                            loadBookingRecords(1);
+                                        }}
+                                        className="px-6"
+                                    >
+                                        <Search className="h-4 w-4 mr-2" />
+                                        Search Records
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => {
+                                            // Reset all selections to defaults
+                                            setBookingTimePeriod("present");
+                                            // Clear all custom dates - no default dates set
+                                            setBookingFromDate(null);
+                                            setBookingToDate(null);
+                                            setBookingDestinationGroup("all");
+                                            setBookingSearchTerm("");
+                                            setBookingSlotStatus("all");
+                                            setBookingPagination((prev) => ({
+                                                ...prev,
+                                                page: 1,
+                                            }));
+                                            setHasMoreRecords(true);
+                                            // Load records with default settings
+                                            loadBookingRecords(1);
+                                        }}
+                                        className="px-6"
+                                    >
+                                        <RotateCcw className="h-4 w-4 mr-2" />
+                                        Reset All
+                                    </Button>
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                    {bookingFromDate && bookingToDate ? (
+                                        <span className="text-blue-600">
+                                            Custom date range selected - tabs
+                                            disabled
+                                        </span>
+                                    ) : (
+                                        <span>
+                                            Using {bookingTimePeriod} tab
+                                            defaults - all tabs active
+                                        </span>
+                                    )}
                                 </div>
                             </div>
 
@@ -1007,10 +1309,51 @@ const Treks = () => {
                                               )} - ${formatDateDDMMYYYY(
                                                   bookingToDate
                                               )}`
-                                            : "All dates"}
+                                            : `${
+                                                  bookingTimePeriod
+                                                      .charAt(0)
+                                                      .toUpperCase() +
+                                                  bookingTimePeriod.slice(1)
+                                              } tab defaults`}
                                     </div>
                                     <div className="text-xs text-muted-foreground">
                                         Filter: Based on departure dates
+                                        {bookingFromDate && bookingToDate ? (
+                                            <span className="block text-blue-600 font-medium mt-1">
+                                                Custom range:{" "}
+                                                {formatDateDDMMYYYY(
+                                                    bookingFromDate
+                                                )}{" "}
+                                                to{" "}
+                                                {formatDateDDMMYYYY(
+                                                    bookingToDate
+                                                )}
+                                            </span>
+                                        ) : (
+                                            <>
+                                                {bookingTimePeriod ===
+                                                    "present" && (
+                                                    <span className="block text-blue-600 font-medium mt-1">
+                                                        Tab range: Today to +7
+                                                        days
+                                                    </span>
+                                                )}
+                                                {bookingTimePeriod ===
+                                                    "past" && (
+                                                    <span className="block text-orange-600 font-medium mt-1">
+                                                        Tab range: Jan 1 to
+                                                        yesterday
+                                                    </span>
+                                                )}
+                                                {bookingTimePeriod ===
+                                                    "future" && (
+                                                    <span className="block text-green-600 font-medium mt-1">
+                                                        Tab range: +8 days to
+                                                        Dec 31
+                                                    </span>
+                                                )}
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-4 text-sm">
@@ -1093,8 +1436,22 @@ const Treks = () => {
                                                     e.target.value
                                                 )
                                             }
-                                            className="pl-10 h-10"
+                                            className="pl-10 h-10 pr-10"
                                         />
+                                        {bookingSearchTerm && (
+                                            <button
+                                                onClick={() =>
+                                                    handleFilterChange(
+                                                        "searchTerm",
+                                                        ""
+                                                    )
+                                                }
+                                                className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground hover:text-foreground"
+                                                type="button"
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
 
@@ -1183,9 +1540,6 @@ const Treks = () => {
                                                 <TableHead className="min-w-[200px]">
                                                     Service Name
                                                 </TableHead>
-                                                <TableHead className="w-[100px]">
-                                                    Trek Type
-                                                </TableHead>
                                                 <TableHead className="min-w-[150px]">
                                                     Source City
                                                 </TableHead>
@@ -1231,14 +1585,6 @@ const Treks = () => {
                                                                 }
                                                             </div>
                                                         </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="text-xs"
-                                                        >
-                                                            {record.trekType}
-                                                        </Badge>
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="max-w-[150px]">
@@ -1340,6 +1686,32 @@ const Treks = () => {
                                             ))}
                                         </TableBody>
                                     </Table>
+                                )}
+
+                                {/* View More Button - positioned after the table */}
+                                {!bookingRecordsLoading && hasMoreRecords && (
+                                    <div className="flex justify-center p-4 border-t bg-muted/30">
+                                        <Button
+                                            variant="outline"
+                                            size="lg"
+                                            onClick={loadMoreRecords}
+                                            disabled={isLoadingMore}
+                                            className="px-8"
+                                        >
+                                            {isLoadingMore ? (
+                                                <>
+                                                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent mr-2"></div>
+                                                    Loading More Records...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    View More Records (
+                                                    {bookingRecords.length} of{" "}
+                                                    {bookingPagination.total})
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
                                 )}
                             </div>
                         </CardContent>
@@ -1531,7 +1903,7 @@ const Treks = () => {
 
                             <div className="flex items-center gap-2">
                                 {/* Clear Filters Button */}
-                                {(bookingTimePeriod !== "future" ||
+                                {(bookingTimePeriod !== "present" ||
                                     bookingFromDate ||
                                     bookingToDate ||
                                     bookingDestinationGroup !== "all" ||
@@ -1541,15 +1913,12 @@ const Treks = () => {
                                         variant="outline"
                                         size="sm"
                                         onClick={() => {
+                                            // Reset view more state
+                                            setHasMoreRecords(true);
                                             handleFilterChange(
                                                 "timePeriod",
-                                                "future"
+                                                "present"
                                             );
-                                            handleFilterChange(
-                                                "fromDate",
-                                                null
-                                            );
-                                            handleFilterChange("toDate", null);
                                             handleFilterChange(
                                                 "destinationGroup",
                                                 "all"
@@ -1585,45 +1954,6 @@ const Treks = () => {
                                         }`}
                                     />
                                 </Button>
-
-                                {/* Pagination Controls */}
-                                {bookingPagination.totalPages > 1 && (
-                                    <>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                loadBookingRecords(
-                                                    bookingPagination.page - 1
-                                                )
-                                            }
-                                            disabled={
-                                                bookingPagination.page <= 1
-                                            }
-                                        >
-                                            Previous
-                                        </Button>
-                                        <span className="text-sm text-muted-foreground">
-                                            Page {bookingPagination.page} of{" "}
-                                            {bookingPagination.totalPages}
-                                        </span>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                loadBookingRecords(
-                                                    bookingPagination.page + 1
-                                                )
-                                            }
-                                            disabled={
-                                                bookingPagination.page >=
-                                                bookingPagination.totalPages
-                                            }
-                                        >
-                                            Next
-                                        </Button>
-                                    </>
-                                )}
                             </div>
                         </div>
                     </div>

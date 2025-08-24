@@ -10,7 +10,7 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 
-export function DatePicker({ date, setDate, className }) {
+export function DatePicker({ date, setDate, className, disabled }) {
     return (
         <Popover>
             <PopoverTrigger asChild>
@@ -31,6 +31,7 @@ export function DatePicker({ date, setDate, className }) {
                     mode="single"
                     selected={date}
                     onSelect={setDate}
+                    disabled={disabled}
                     initialFocus
                 />
             </PopoverContent>
