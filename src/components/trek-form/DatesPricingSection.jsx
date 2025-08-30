@@ -1,0 +1,1080 @@
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { DollarSign, Crown, Zap, Loader2, Calendar, AlertTriangle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { format, startOfYear, endOfYear, eachDayOfInterval, getDay, addDays } from 'date-fns';
+import { useTrekForm } from '@/contexts/TrekFormContext';
+import { apiVendor } from '@/lib/api';
+
+const DatesPricingSection = () => {
+    const { formData, updateField, validationErrors } = useTrekForm();
+    
+    // Local state
+    const [badges, setBadges] = useState([]);
+    const [badgesLoading, setBadgesLoading] = useState(true);
+    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+    const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
+    const [showCalendarView, setShowCalendarView] = useState(false);
+    const [duplicateWarning, setDuplicateWarning] = useState(null);
+    const [duplicateChecking, setDuplicateChecking] = useState(false);
+
+    // Fetch badges on mount
+    useEffect(() => {
+        const fetchBadges = async () => {
+            try {
+                setBadgesLoading(true);
+                console.log('🏆 Fetching badges...');
+                const response = await apiVendor.getBadges({ is_active: true });
+                console.log('📊 Badges response:', response);
+                if (response.success && response.data) {
+                    // The badges are directly in response.data array, not response.data.badges
+                    setBadges(Array.isArray(response.data) ? response.data : []);
+                    console.log('✅ Badges set:', Array.isArray(response.data) ? response.data.length : 0);
+                }
+            } catch (error) {
+                console.error('❌ Error fetching badges:', error);
+            } finally {
+                setBadgesLoading(false);
+            }
+        };
+        fetchBadges();
+    }, []);
+
+    // Auto-calculate nights from days
+    useEffect(() => {
+        if (formData.duration_days && formData.duration_days > 0) {
+            const nights = Math.max(0, formData.duration_days - 1);
+            updateField('duration_nights', nights);
+            
+            // Generate duration string
+            let durationString = '';
+            if (formData.duration_days === 1) {
+                durationString = '1 Day';
+            } else if (nights === 0) {
+                durationString = `${formData.duration_days} Days`;
+            } else {
+                durationString = `${formData.duration_days} Days ${nights} Night${nights > 1 ? 's' : ''}`;
+            }
+            updateField('duration', durationString);
+        }
+    }, [formData.duration_days]);
+
+    // Check for duplicate treks when destination, service dates, operating days, or duration change
+    useEffect(() => {
+        const checkDuplicates = async () => {
+            // Only check if we have destination and date-related data
+            if (!formData.destination_id || !formData.duration_days) {
+                setDuplicateWarning(null);
+                return;
+            }
+
+            // Simplified: Use the single selectedServiceDates variable
+            let datesToCheck = [];
+            
+            if (formData.selectedServiceDates?.length > 0) {
+                datesToCheck = formData.selectedServiceDates.map(date => new Date(date));
+            } else {
+                // No dates to check
+                setDuplicateWarning(null);
+                return;
+            }
+
+            // If we have dates to check, create batch objects
+            if (datesToCheck.length > 0) {
+                const batches = datesToCheck.map(startDate => {
+                    const endDate = new Date(startDate);
+                    endDate.setDate(startDate.getDate() + (parseInt(formData.duration_days) || 1) - 1);
+                    
+                    return {
+                        start_date: startDate.toISOString().split('T')[0],
+                        end_date: endDate.toISOString().split('T')[0],
+                        capacity: formData.max_participants || 20,
+                        booked_slots: 0,
+                        available_slots: formData.max_participants || 20
+                    };
+                });
+
+                console.log("🔍 Checking for duplicate treks...", {
+                    destination_id: formData.destination_id,
+                    batchesCount: batches.length,
+                    firstFewBatches: batches.slice(0, 3),
+                });
+
+                try {
+                    setDuplicateChecking(true);
+                    const response = await apiVendor.checkDuplicateTrek({
+                        destination_id: formData.destination_id,
+                        batches: batches,
+                    });
+
+                    if (response.success && response.data && response.data.hasDuplicate) {
+                        console.log("⚠️ Duplicate trek found:", response.data);
+                        setDuplicateWarning(response.data);
+                    } else {
+                        console.log("✅ No duplicate treks found");
+                        setDuplicateWarning(null);
+                    }
+                } catch (error) {
+                    console.error("❌ Error checking duplicate trek:", error);
+                    setDuplicateWarning(null);
+                } finally {
+                    setDuplicateChecking(false);
+                }
+            } else {
+                setDuplicateWarning(null);
+            }
+        };
+
+        // Debounce the check to avoid too many API calls
+        const timeoutId = setTimeout(checkDuplicates, 800);
+        return () => clearTimeout(timeoutId);
+    }, [
+        formData.destination_id,
+        formData.selectedServiceDates,
+        formData.duration_days,
+        formData.max_participants
+    ]);
+
+    // Simplified date management - single variable controlled by switch
+    useEffect(() => {
+        if (formData.selectedServiceDays?.length > 0 && formData.duration_days) {
+            console.log('🔄 Managing dates based on auto-select switch:', autoSelectWeekendsEnabled ? 'ON' : 'OFF');
+            
+            if (autoSelectWeekendsEnabled) {
+                // Switch ON: Generate weekend dates for the year
+                console.log('📅 Generating weekend dates for year:', selectedYear);
+                const weekendSlots = generateWeekendsOfYear(selectedYear);
+                updateField('selectedServiceDates', weekendSlots);
+            } else {
+                // Switch OFF: Use next occurrences only (what UI displays)
+                console.log('📅 Using next occurrences from service days');
+                const displayedDates = getNextOccurrences(formData.selectedServiceDays);
+                const dateStrings = displayedDates.map(date => date.toISOString().split('T')[0]);
+                updateField('selectedServiceDates', dateStrings);
+            }
+        } else if (formData.selectedServiceDays?.length === 0) {
+            // Clear dates when no service days selected
+            updateField('selectedServiceDates', []);
+        }
+    }, [formData.selectedServiceDays, autoSelectWeekendsEnabled, formData.duration_days, selectedYear]);
+
+    // Handle service day selection
+    const handleServiceDayChange = (dayId, checked) => {
+        const currentDays = formData.selectedServiceDays || [];
+        let updatedDays;
+        
+        if (checked) {
+            updatedDays = [...currentDays, dayId];
+        } else {
+            updatedDays = currentDays.filter(d => d !== dayId);
+        }
+        
+        updateField('selectedServiceDays', updatedDays);
+        // The useEffect will handle date management automatically
+    };
+
+    // Quick select for service days
+    const selectServiceDays = (days) => {
+        updateField('selectedServiceDays', days);
+        // The useEffect will handle date management automatically
+    };
+
+
+    // Handle input changes with validation
+    const handleInputChange = (field, value) => {
+        updateField(field, value);
+    };
+
+    // Handle select changes
+    const handleSelectChange = (field, value) => {
+        updateField(field, value);
+    };
+
+    // Helper function to get next occurrence of each selected operating day
+    const getNextOccurrences = (serviceDays) => {
+        const today = new Date();
+        const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+        const nextDates = [];
+
+        serviceDays.forEach((dayName) => {
+            const dayIndex = dayNames.indexOf(dayName);
+            if (dayIndex === -1) return;
+
+            const currentDay = today.getDay();
+            let daysToAdd = dayIndex - currentDay;
+
+            // If the day is today or has passed this week, get next week's occurrence
+            if (daysToAdd <= 0) {
+                daysToAdd += 7;
+            }
+
+            const nextDate = new Date(today);
+            nextDate.setDate(today.getDate() + daysToAdd);
+
+            nextDates.push(nextDate);
+        });
+
+        // Sort dates chronologically
+        return nextDates.sort((a, b) => a - b);
+    };
+
+    // Helper function to generate upcoming slots (8 weeks worth)
+    const getUpcomingSlots = (serviceDays, trekDuration) => {
+        const slots = [];
+        const today = new Date();
+        const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+        // Generate slots for next 8 weeks
+        for (let week = 0; week < 8; week++) {
+            for (let day = 0; day < 7; day++) {
+                const currentDate = new Date(today);
+                currentDate.setDate(today.getDate() + week * 7 + day);
+
+                const dayName = dayNames[currentDate.getDay()];
+
+                if (serviceDays.includes(dayName)) {
+                    const endDate = new Date(currentDate);
+                    endDate.setDate(currentDate.getDate() + trekDuration - 1);
+
+                    slots.push({
+                        startDate: format(currentDate, 'dd MMM yyyy'),
+                        endDate: format(endDate, 'dd MMM yyyy'),
+                        duration: `${trekDuration} day${trekDuration > 1 ? 's' : ''}`,
+                        dayName: dayName,
+                    });
+                }
+            }
+        }
+
+        return slots;
+    };
+
+    // Simplified toggle handler - useEffect handles all date management
+    const toggleAutoSelectWeekends = () => {
+        const newValue = !autoSelectWeekendsEnabled;
+        setAutoSelectWeekendsEnabled(newValue);
+        console.log(`🔄 Auto-select switch: ${newValue ? 'ON' : 'OFF'}`);
+        
+        // Show calendar view when enabled
+        if (newValue) {
+            setShowCalendarView(true);
+        }
+        
+        // The useEffect will automatically handle date population based on switch state
+    };
+
+    // Generate weekends for a specific year (future dates only)
+    const generateWeekendsOfYear = (year = new Date().getFullYear(), dayNumbers = [4, 5, 6]) => {
+        const weekends = [];
+        const today = new Date();
+        const startDate = startOfYear(new Date(year, 0, 1));
+        const endDate = endOfYear(new Date(year, 0, 1));
+        
+        const allDays = eachDayOfInterval({ start: startDate, end: endDate });
+        
+        allDays.forEach((date) => {
+            const dayOfWeek = getDay(date);
+            // Only include future dates (not past dates)
+            if (dayNumbers.includes(dayOfWeek) && date >= today) {
+                weekends.push(date);
+            }
+        });
+        
+        return weekends;
+    };
+
+    // Service days configuration
+    const serviceDays = [
+        { id: 'monday', label: 'Mon', popular: false },
+        { id: 'tuesday', label: 'Tue', popular: false },
+        { id: 'wednesday', label: 'Wed', popular: false },
+        { id: 'thursday', label: 'Thu', popular: true },
+        { id: 'friday', label: 'Fri', popular: true },
+        { id: 'saturday', label: 'Sat', popular: true },
+        { id: 'sunday', label: 'Sun', popular: false },
+    ];
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <DollarSign className="h-5 w-5" />
+                    Dates & Pricing
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                {/* Trek Duration Section */}
+                <div>
+                    <h4 className="text-md font-medium mb-4">Trek Duration</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <Label htmlFor="durationDays">
+                                Number of Days *
+                            </Label>
+                            <Input
+                                id="durationDays"
+                                name="durationDays"
+                                type="number"
+                                value={formData.duration_days || ''}
+                                onChange={(e) =>
+                                    handleInputChange(
+                                        'duration_days',
+                                        e.target.value === '' ? '' : parseInt(e.target.value) || 0
+                                    )
+                                }
+                                placeholder="Enter days"
+                                min="1"
+                                className={validationErrors.duration_days ? 'border-red-500' : ''}
+                            />
+                            {validationErrors.duration_days && (
+                                <p className="text-red-500 text-xs mt-1">
+                                    {validationErrors.duration_days}
+                                </p>
+                            )}
+                        </div>
+                        <div>
+                            <Label htmlFor="durationNights">
+                                Number of Nights
+                            </Label>
+                            <Input
+                                id="durationNights"
+                                name="durationNights"
+                                type="number"
+                                value={formData.duration_nights}
+                                readOnly
+                                className="bg-gray-50"
+                                placeholder="Auto-calculated"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                                Automatically calculated (Days - 1)
+                            </p>
+                        </div>
+                        <div>
+                            <Label htmlFor="duration">
+                                Duration (Auto-generated)
+                            </Label>
+                            <Input
+                                id="duration"
+                                name="duration"
+                                value={formData.duration}
+                                readOnly
+                                className="bg-gray-50"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                                This field is automatically generated based on days and nights
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Pricing Section */}
+                <div>
+                    <h4 className="text-md font-medium mb-4">Pricing</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <Label htmlFor="price">
+                                Price per Person (₹) *
+                            </Label>
+                            <Input
+                                id="price"
+                                name="price"
+                                type="number"
+                                value={formData.base_price}
+                                onChange={(e) =>
+                                    handleInputChange(
+                                        'base_price',
+                                        parseFloat(e.target.value) || 0
+                                    )
+                                }
+                                placeholder="Enter price"
+                                min="0"
+                                step="0.01"
+                                className={validationErrors.base_price ? 'border-red-500' : ''}
+                            />
+                            {validationErrors.base_price && (
+                                <p className="text-red-500 text-xs mt-1">
+                                    {validationErrors.base_price}
+                                </p>
+                            )}
+                        </div>
+                        <div>
+                            <Label htmlFor="maxParticipants">
+                                Total Group Size *
+                            </Label>
+                            <Input
+                                id="maxParticipants"
+                                type="number"
+                                value={formData.max_participants || ''}
+                                onChange={(e) =>
+                                    handleInputChange(
+                                        'max_participants',
+                                        e.target.value === '' ? null : parseInt(e.target.value)
+                                    )
+                                }
+                                placeholder="Enter maximum number of participants"
+                                min="1"
+                                className={validationErrors.max_participants ? 'border-red-500' : ''}
+                            />
+                            {validationErrors.max_participants && (
+                                <p className="text-red-500 text-xs mt-1">
+                                    {validationErrors.max_participants}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* Discount Section */}
+                <div>
+                    <h4 className="text-md font-medium mb-4">Discount Settings</h4>
+                    <div className="space-y-4">
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="hasDiscount"
+                                checked={formData.has_discount}
+                                onCheckedChange={(checked) =>
+                                    handleInputChange('has_discount', checked)
+                                }
+                            />
+                            <Label htmlFor="hasDiscount">
+                                Has Discount
+                            </Label>
+                        </div>
+
+                        {formData.has_discount && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="discountType">
+                                        Discount Type
+                                    </Label>
+                                    <Select
+                                        value={formData.discount_type}
+                                        onValueChange={(value) =>
+                                            handleSelectChange('discount_type', value)
+                                        }
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select discount type" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="percentage">
+                                                Percentage (%)
+                                            </SelectItem>
+                                            <SelectItem value="fixed">
+                                                Fixed Amount (₹)
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {validationErrors.discount_type && (
+                                        <p className="text-red-500 text-xs mt-1">
+                                            {validationErrors.discount_type}
+                                        </p>
+                                    )}
+                                </div>
+                                <div>
+                                    <Label htmlFor="discountValue">
+                                        Discount Value
+                                    </Label>
+                                    <Input
+                                        id="discountValue"
+                                        name="discountValue"
+                                        type="number"
+                                        value={formData.discount_value}
+                                        onChange={(e) =>
+                                            handleInputChange(
+                                                'discount_value',
+                                                parseFloat(e.target.value) || 0
+                                            )
+                                        }
+                                        placeholder={
+                                            formData.discount_type === 'percentage'
+                                                ? 'Enter percentage'
+                                                : 'Enter amount'
+                                        }
+                                        min="0"
+                                        max={formData.discount_type === 'percentage' ? '100' : undefined}
+                                        step="0.01"
+                                    />
+                                    <p className="text-xs text-gray-500 mt-1">
+                                        {formData.discount_type === 'percentage'
+                                            ? 'Enter percentage (0-100)'
+                                            : 'Enter discount amount in ₹'}
+                                    </p>
+                                    {validationErrors.discount_value && (
+                                        <p className="text-red-500 text-xs mt-1">
+                                            {validationErrors.discount_value}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                {/* Trek CTAs & Badges */}
+                <div>
+                    <h4 className="text-md font-medium mb-4">Trek CTAs & Badges</h4>
+                    <p className="text-sm text-gray-600 mb-4">
+                        Select badges that apply to this trek to help users understand its characteristics:
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {!badgesLoading ? (
+                            badges.map((badge) => (
+                                <div
+                                    key={badge.id}
+                                    className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-gray-50 transition-colors"
+                                >
+                                    <Checkbox
+                                        id={`badge-${badge.id}`}
+                                        checked={formData.badge_id === badge.id}
+                                        onCheckedChange={(checked) =>
+                                            handleSelectChange(
+                                                'badge_id',
+                                                checked ? badge.id : null
+                                            )
+                                        }
+                                        className="data-[state=checked]:bg-green-600 data-[state=checked]:border-green-600"
+                                    />
+                                    <Label
+                                        htmlFor={`badge-${badge.id}`}
+                                        className="flex items-center space-x-2 cursor-pointer flex-1"
+                                    >
+                                        <span
+                                            className="text-lg"
+                                            style={{ color: badge.color }}
+                                        >
+                                            {badge.icon}
+                                        </span>
+                                        <div className="flex-1">
+                                            <div className="font-medium text-sm">
+                                                {badge.name}
+                                            </div>
+                                            <div className="text-xs text-gray-500">
+                                                {badge.description}
+                                            </div>
+                                        </div>
+                                    </Label>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="col-span-full text-center py-4">
+                                <div className="flex items-center justify-center gap-2 text-gray-500">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <span className="text-sm">Loading badges...</span>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    {badges.length === 0 && !badgesLoading && (
+                        <div className="text-center py-4 text-gray-500">
+                            <Crown className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                            <p className="text-sm">No badges available</p>
+                        </div>
+                    )}
+                </div>
+
+                {/* Service Days & Auto-Slot Reservation */}
+                <div>
+                    <h4 className="text-md font-medium mb-4">
+                        Service Days & Auto-Slot Reservation
+                    </h4>
+                    <div className="space-y-6">
+                        {!showCalendarView ? (
+                            <>
+                                <div>
+                            <Label className="text-sm font-semibold text-gray-700">
+                                Select Your Operating Days *
+                            </Label>
+                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 mt-3">
+                                {serviceDays.map((day) => (
+                                    <div key={day.id} className="relative">
+                                        <div className="flex items-center space-x-2">
+                                            <Checkbox
+                                                id={day.id}
+                                                checked={(formData.selectedServiceDays || []).includes(day.id)}
+                                                onCheckedChange={(checked) => 
+                                                    handleServiceDayChange(day.id, checked)
+                                                }
+                                            />
+                                            <Label
+                                                htmlFor={day.id}
+                                                className={`text-sm cursor-pointer ${
+                                                    day.popular ? 'font-semibold text-orange-700' : ''
+                                                }`}
+                                            >
+                                                {day.label}
+                                            </Label>
+                                        </div>
+                                        {day.popular && (
+                                            <Badge className="absolute -top-2 -right-2 bg-orange-100 text-orange-800 text-xs px-1 py-0">
+                                                Popular
+                                            </Badge>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Quick Select Buttons */}
+                            <div className="flex flex-wrap gap-2 mt-4">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => selectServiceDays(['thursday', 'friday', 'saturday'])}
+                                    className="text-orange-600 border-orange-300 hover:bg-orange-50"
+                                >
+                                    Weekend Package (Thu-Sat)
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => selectServiceDays(['friday', 'saturday', 'sunday'])}
+                                    className="text-orange-600 border-orange-300 hover:bg-orange-50"
+                                >
+                                    Weekend (Fri-Sun)
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => selectServiceDays(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])}
+                                    className="text-orange-600 border-orange-300 hover:bg-orange-50"
+                                >
+                                    All Days
+                                </Button>
+                            </div>
+                            {validationErrors.selectedServiceDays && (
+                                <div className="text-red-500 text-sm mt-2">
+                                    {Array.isArray(validationErrors.selectedServiceDays) 
+                                        ? validationErrors.selectedServiceDays.map((error, index) => (
+                                            <div key={index}>{error}</div>
+                                        ))
+                                        : validationErrors.selectedServiceDays
+                                    }
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Auto-Select Weekends Feature */}
+                        <div className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4">
+                            <div className="flex items-center gap-2 mb-3">
+                                <Zap className="h-4 w-4 text-blue-600" />
+                                <h5 className="text-base font-semibold">
+                                    Auto-Generate Year Schedule
+                                </h5>
+                            </div>
+                            <p className="text-sm text-blue-700 mb-4">
+                                Automatically generate trek schedules for the selected year based on your operating days and trek duration. 
+                                You can still manually override dates in the calendar view later.
+                            </p>
+                            
+                            {/* Preview what will be generated */}
+                            {formData.selectedServiceDays?.length > 0 && formData.duration_days && (
+                                <div className="bg-blue-100 border border-blue-300 rounded-md p-3 mb-4">
+                                    <h6 className="text-sm font-medium text-blue-800 mb-2">Generation Preview:</h6>
+                                    <ul className="text-xs text-blue-700 space-y-1">
+                                        <li>• <strong>Operating Days:</strong> {formData.selectedServiceDays.map(day => 
+                                            day.charAt(0).toUpperCase() + day.slice(1)).join(', ')}</li>
+                                        <li>• <strong>Trek Duration:</strong> {formData.duration_days} day{formData.duration_days > 1 ? 's' : ''}</li>
+                                        <li>• <strong>Year:</strong> {selectedYear}</li>
+                                        <li>• <strong>Group Size:</strong> {formData.max_participants || 'Not set'} participants</li>
+                                        <li>• <strong>Price:</strong> ₹{formData.base_price || 'Not set'} per person</li>
+                                    </ul>
+                                </div>
+                            )}
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-4">
+                                    <div>
+                                        <Label className="text-sm font-medium">
+                                            Select Year
+                                        </Label>
+                                        <Select
+                                            value={selectedYear.toString()}
+                                            onValueChange={(value) =>
+                                                setSelectedYear(parseInt(value))
+                                            }
+                                        >
+                                            <SelectTrigger className="w-32 mt-1 border-2 focus:border-blue-500">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {Array.from({ length: 3 }, (_, i) => 
+                                                    new Date().getFullYear() + i
+                                                ).map((year) => (
+                                                    <SelectItem key={year} value={year.toString()}>
+                                                        {year}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    
+                                    <div className="flex items-center space-x-3">
+                                        <Switch
+                                            id="auto-select-weekends"
+                                            checked={autoSelectWeekendsEnabled}
+                                            onCheckedChange={() => toggleAutoSelectWeekends()}
+                                            className="data-[state=checked]:bg-blue-600"
+                                        />
+                                        <Label
+                                            htmlFor="auto-select-weekends"
+                                            className="text-sm font-medium"
+                                        >
+                                            Auto-select all weekends for {selectedYear}
+                                        </Label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="bg-white p-3 rounded-lg border border-blue-200 mt-4">
+                                <p className="text-sm text-blue-700 font-medium mb-1">
+                                    What this does:
+                                </p>
+                                <ul className="text-xs text-blue-600 space-y-1">
+                                    <li>• Toggle ON to automatically select all Thursdays, Fridays & Saturdays for {selectedYear}</li>
+                                    <li>• Toggle OFF to clear all selected dates</li>
+                                    <li>• Calendar view opens for manual date override</li>
+                                    <li>• You can toggle OFF holidays or unavailable dates</li>
+                                    <li>• You can toggle ON additional custom dates</li>
+                                    <li>• Final selection will be saved to your trek schedule</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        {/* Available Service Slots (when toggle is OFF) */}
+                        {formData.selectedServiceDays?.length > 0 && 
+                         formData.duration_days > 0 && 
+                         !autoSelectWeekendsEnabled && (
+                            <div className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Calendar className="h-4 w-4 text-blue-600" />
+                                    <h5 className="text-base font-semibold">
+                                        Available Service Slots
+                                        {formData.selectedServiceDates?.length > 0 && (
+                                            <span className="ml-2 text-sm font-normal text-blue-600">
+                                                ({formData.selectedServiceDates.length} selected)
+                                            </span>
+                                        )}
+                                    </h5>
+                                    {duplicateChecking && (
+                                        <div className="flex items-center gap-1 text-xs text-blue-600">
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                            Checking...
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Duplicate Trek Warning */}
+                                {duplicateWarning && (
+                                    <Alert className="mb-4 border-red-200 bg-red-50">
+                                        <AlertTriangle className="h-4 w-4 text-red-600" />
+                                        <AlertDescription className="text-red-800">
+                                            <div className="space-y-2">
+                                                <p className="font-semibold">
+                                                    ⚠️ Duplicate Trek Warning: You already have a trek for this destination with overlapping dates!
+                                                </p>
+                                                <p className="text-sm">
+                                                    <strong>Existing Trek:</strong> {duplicateWarning.duplicateInfo?.trekTitle || 'Unknown'}
+                                                </p>
+                                                <p className="text-sm">
+                                                    <strong>Conflicting Dates:</strong> {duplicateWarning.duplicateInfo?.newStartDate} to {duplicateWarning.duplicateInfo?.newEndDate}
+                                                </p>
+                                                <p className="text-xs bg-red-100 p-2 rounded border border-red-200">
+                                                    <strong>Action Required:</strong> Choose different dates or modify your existing trek to avoid conflicts.
+                                                </p>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+
+                                {formData.selectedServiceDates?.length > 0 && (
+                                    <div className="mb-3 p-2 bg-blue-100 border border-blue-200 rounded-md">
+                                        <p className="text-xs text-blue-700">
+                                            ℹ️ <strong>Note:</strong> These {formData.selectedServiceDates.length} dates are automatically selected for your trek creation.
+                                        </p>
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {getNextOccurrences(formData.selectedServiceDays).map((date, index) => {
+                                        const startDate = format(date, 'dd MMM yyyy');
+                                        const endDate = format(
+                                            new Date(date.getTime() + (parseInt(formData.duration_days) - 1) * 24 * 60 * 60 * 1000),
+                                            'dd MMM yyyy'
+                                        );
+                                        const duration = `${parseInt(formData.duration_days)} day${parseInt(formData.duration_days) > 1 ? 's' : ''}`;
+
+                                        return (
+                                            <div
+                                                key={index}
+                                                className="bg-gradient-to-r from-blue-100 to-indigo-100 p-3 rounded-lg border border-blue-200"
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <div>
+                                                        <p className="font-medium text-gray-800">
+                                                            {startDate}
+                                                        </p>
+                                                        <p className="text-sm text-gray-600">
+                                                            to {endDate}
+                                                        </p>
+                                                        <p className="text-xs text-blue-700">
+                                                            {duration}
+                                                        </p>
+                                                    </div>
+                                                    <Badge className="bg-green-100 text-green-800 text-xs">
+                                                        Available
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                <p className="text-xs text-gray-500 mt-3">
+                                    * Next occurrences of your selected operating days. 
+                                    Toggle the auto-select switch to see more options.
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Auto-Reserved Upcoming Slots (when toggle is ON) */}
+                        {formData.selectedServiceDays?.length > 0 && 
+                         formData.duration_days > 0 && 
+                         autoSelectWeekendsEnabled && (
+                            <div className="border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-4">
+                                <div className="flex items-center gap-2 mb-3">
+                                    <Calendar className="h-4 w-4 text-orange-600" />
+                                    <h5 className="text-base font-semibold">
+                                        Auto-Reserved Upcoming Slots
+                                    </h5>
+                                    {duplicateChecking && (
+                                        <div className="flex items-center gap-1 text-xs text-orange-600">
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                            Checking...
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Duplicate Trek Warning */}
+                                {duplicateWarning && (
+                                    <Alert className="mb-4 border-red-200 bg-red-50">
+                                        <AlertTriangle className="h-4 w-4 text-red-600" />
+                                        <AlertDescription className="text-red-800">
+                                            <div className="space-y-2">
+                                                <p className="font-semibold">
+                                                    ⚠️ Duplicate Trek Warning: You already have a trek for this destination with overlapping dates!
+                                                </p>
+                                                <p className="text-sm">
+                                                    <strong>Existing Trek:</strong> {duplicateWarning.duplicateInfo?.trekTitle || 'Unknown'}
+                                                </p>
+                                                <p className="text-sm">
+                                                    <strong>Conflicting Dates:</strong> {duplicateWarning.duplicateInfo?.newStartDate} to {duplicateWarning.duplicateInfo?.newEndDate}
+                                                </p>
+                                                <p className="text-xs bg-red-100 p-2 rounded border border-red-200">
+                                                    <strong>Action Required:</strong> Choose different dates or modify your existing trek to avoid conflicts.
+                                                </p>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {getUpcomingSlots(
+                                        formData.selectedServiceDays,
+                                        parseInt(formData.duration_days) || 1
+                                    )
+                                        .slice(0, 6)
+                                        .map((slot, index) => (
+                                            <div
+                                                key={index}
+                                                className="bg-gradient-to-r from-orange-100 to-amber-100 p-3 rounded-lg border border-orange-200"
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <div>
+                                                        <p className="font-medium text-gray-800">
+                                                            {slot.startDate}
+                                                        </p>
+                                                        <p className="text-sm text-gray-600">
+                                                            to {slot.endDate}
+                                                        </p>
+                                                        <p className="text-xs text-orange-700">
+                                                            {slot.duration}
+                                                        </p>
+                                                    </div>
+                                                    <Badge className="bg-green-100 text-green-800 text-xs">
+                                                        Available
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                        ))}
+                                </div>
+                                <p className="text-xs text-gray-500 mt-3">
+                                    * Slots are automatically created for the next 8 weeks based on your selected service days
+                                </p>
+                            </div>
+                        )}
+                            </>
+                        ) : (
+                            /* Calendar View for Date Override */
+                            <div className="space-y-6">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-lg font-semibold text-gray-800">
+                                            Calendar Override - {selectedYear}
+                                        </h3>
+                                        <p className="text-sm text-gray-600">
+                                            {formData.selectedServiceDates?.length || 0} dates selected • Click dates to toggle on/off
+                                        </p>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => {
+                                                setShowCalendarView(false);
+                                                setAutoSelectWeekendsEnabled(false); // Toggle back to OFF
+                                                // The useEffect will handle clearing dates when switch is OFF
+                                                console.log('🚫 Calendar cancelled - toggle switched back to OFF');
+                                            }}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            className="bg-green-600 hover:bg-green-700"
+                                            onClick={() => {
+                                                setShowCalendarView(false);
+                                                console.log('🎉 Service dates saved successfully!');
+                                            }}
+                                        >
+                                            Save Selected Dates
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {/* Year Navigation */}
+                                <div className="flex items-center justify-center gap-4">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setSelectedYear(prev => prev - 1)}
+                                    >
+                                        ← {selectedYear - 1}
+                                    </Button>
+                                    <Badge className="bg-blue-100 text-blue-800 px-4 py-2 text-base font-semibold">
+                                        {selectedYear}
+                                    </Badge>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setSelectedYear(prev => prev + 1)}
+                                    >
+                                        {selectedYear + 1} →
+                                    </Button>
+                                </div>
+
+                                {/* Calendar Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                    {Array.from({ length: 12 }, (_, monthIndex) => (
+                                        <div
+                                            key={monthIndex}
+                                            className="bg-white border border-gray-200 rounded-lg p-3"
+                                        >
+                                            <h4 className="text-sm font-semibold text-gray-700 mb-2 text-center">
+                                                {format(new Date(selectedYear, monthIndex, 1), 'MMMM yyyy')}
+                                            </h4>
+                                            <div className="grid grid-cols-7 gap-1">
+                                                {/* Day headers */}
+                                                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, i) => (
+                                                    <div key={i} className="text-xs text-gray-500 text-center py-1 font-medium">
+                                                        {day}
+                                                    </div>
+                                                ))}
+                                                
+                                                {/* Calendar days */}
+                                                {(() => {
+                                                    const startOfMonth = new Date(selectedYear, monthIndex, 1);
+                                                    const endOfMonth = new Date(selectedYear, monthIndex + 1, 0);
+                                                    const startDay = getDay(startOfMonth);
+                                                    const daysInMonth = endOfMonth.getDate();
+                                                    
+                                                    const days = [];
+                                                    
+                                                    // Empty cells for days before month starts
+                                                    for (let i = 0; i < startDay; i++) {
+                                                        days.push(<div key={`empty-${i}`} className="h-6"></div>);
+                                                    }
+                                                    
+                                                    // Days of the month
+                                                    for (let day = 1; day <= daysInMonth; day++) {
+                                                        const date = new Date(selectedYear, monthIndex, day);
+                                                        const dayOfWeek = getDay(date);
+                                                        const isWeekend = [4, 5, 6].includes(dayOfWeek); // Thu, Fri, Sat
+                                                        const isPast = date < new Date();
+                                                        const isSelected = formData.selectedServiceDates?.some(d => 
+                                                            format(new Date(d), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd')
+                                                        );
+                                                        const isAutoGenerated = autoSelectWeekendsEnabled && isSelected;
+                                                        
+                                                        days.push(
+                                                            <button
+                                                                key={day}
+                                                                type="button"
+                                                                disabled={isPast}
+                                                                className={`h-6 w-6 text-xs rounded-full flex items-center justify-center transition-colors ${
+                                                                    isPast
+                                                                        ? 'text-gray-400 cursor-not-allowed'
+                                                                        : isSelected
+                                                                        ? 'bg-blue-500 text-white font-medium'
+                                                                        : isWeekend
+                                                                        ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                                                                        : 'hover:bg-gray-100 text-gray-700'
+                                                                } ${isAutoGenerated ? 'ring-2 ring-blue-300' : ''}`}
+                                                                onClick={() => {
+                                                                    if (isPast) return;
+                                                                    
+                                                                    const currentDates = formData.selectedServiceDates || [];
+                                                                    const dateStr = format(date, 'yyyy-MM-dd');
+                                                                    
+                                                                    if (isSelected) {
+                                                                        // Remove date
+                                                                        const updated = currentDates.filter(d => 
+                                                                            format(new Date(d), 'yyyy-MM-dd') !== dateStr
+                                                                        );
+                                                                        updateField('selectedServiceDates', updated);
+                                                                    } else {
+                                                                        // Add date
+                                                                        updateField('selectedServiceDates', [...currentDates, date]);
+                                                                    }
+                                                                }}
+                                                            >
+                                                                {day}
+                                                            </button>
+                                                        );
+                                                    }
+                                                    
+                                                    return days;
+                                                })()}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+};
+
+export default DatesPricingSection;

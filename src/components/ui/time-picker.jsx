@@ -29,6 +29,7 @@ export function TimePickerComponent({
     const [hourValue, setHourValue] = React.useState("");
     const [minuteValue, setMinuteValue] = React.useState("");
     const [ampmValue, setAmpmValue] = React.useState("AM");
+    const [isUserInteracting, setIsUserInteracting] = React.useState(false);
 
     // Generate hours (00-12 for 12-hour format)
     const hours = Array.from({ length: 13 }, (_, i) =>
@@ -41,7 +42,8 @@ export function TimePickerComponent({
     );
 
     React.useEffect(() => {
-        if (value) {
+        // Only sync with parent value if user is not currently interacting
+        if (!isUserInteracting && value) {
             if (value.time) {
                 const [hours, minutes] = value.time.split(":");
                 setHourValue(hours || "");
@@ -52,21 +54,33 @@ export function TimePickerComponent({
             }
             setAmpmValue(value.ampm || "AM");
         }
-    }, [value]);
+    }, [value, isUserInteracting]);
 
     const handleHourChange = (hour) => {
+        setIsUserInteracting(true);
         setHourValue(hour);
+        // Use the new hour with current minute and ampm
         updateTime(hour, minuteValue, ampmValue);
+        // Reset interaction flag after a short delay
+        setTimeout(() => setIsUserInteracting(false), 100);
     };
 
     const handleMinuteChange = (minute) => {
+        setIsUserInteracting(true);
         setMinuteValue(minute);
+        // Use current hour with new minute and ampm
         updateTime(hourValue, minute, ampmValue);
+        // Reset interaction flag after a short delay
+        setTimeout(() => setIsUserInteracting(false), 100);
     };
 
     const handleAmpmChange = (ampm) => {
+        setIsUserInteracting(true);
         setAmpmValue(ampm);
+        // Use current hour and minute with new ampm
         updateTime(hourValue, minuteValue, ampm);
+        // Reset interaction flag after a short delay
+        setTimeout(() => setIsUserInteracting(false), 100);
     };
 
     const updateTime = (hour, minute, ampm) => {

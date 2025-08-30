@@ -3012,11 +3012,16 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     policy.id === parseInt(formData.cancellation_policy_id)
             );
 
-            // Prepare inclusions array
+            // Prepare inclusions array - ensure at least one exists
             const inclusions = [
-                ...formData.selectedInclusions,
-                ...formData.customInclusions,
-            ].filter((item) => item.trim() !== "");
+                ...(formData.selectedInclusions || []),
+                ...(formData.customInclusions || []),
+            ].filter((item) => item && item.trim() !== "");
+            
+            // Ensure at least one inclusion exists
+            if (inclusions.length === 0) {
+                inclusions.push("Basic trekking support");
+            }
 
             // Prepare exclusions array
             const exclusions = formData.customExclusions.filter(
@@ -3152,8 +3157,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     ? parseFloat(formData.discount_value)
                     : null,
 
-                // Status - default to active as per database schema
-                status: "active",
+                // Status - ensure only valid values are sent (never pending_approval)
+                status: (formData.status === "pending_approval" || !formData.status) ? "deactive" : "active",
 
                 // Note: trek_stages, itinerary_items, and accommodations will be handled separately
                 // after trek creation through dedicated endpoints
@@ -3175,6 +3180,23 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 assignedCaptain: undefined,
                 selectedCities: undefined,
             };
+
+            // DEBUG: Complete form data inspection
+            console.group("🐛 TREK FORM DEBUG");
+            console.log("📋 Raw formData:", JSON.stringify(formData, null, 2));
+            console.log("🔧 Prepared inclusions:", inclusions);
+            console.log("🔧 Prepared exclusions:", exclusions);
+            console.log("🔧 Prepared activities:", activities);
+            console.log("📤 Complete submitData:", JSON.stringify(submitData, null, 2));
+            console.log("🎯 Key fields check:", {
+                "formData.selectedInclusions": formData.selectedInclusions,
+                "formData.customInclusions": formData.customInclusions,
+                "prepared inclusions": inclusions,
+                "submitData.inclusions": submitData.inclusions,
+                "submitData.status": submitData.status,
+                "formData.status": formData.status
+            });
+            console.groupEnd();
 
             let response;
             if (mode === "create") {
@@ -4440,8 +4462,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const getItineraryStatus = () => {
         const fields = [
             formData.itineraryDays?.length > 0,
-            formData.itineraryDays?.some((day) =>
-                day.activities?.some((activity) => activity.trim())
+            formData.itineraryDays?.every((day) =>
+                day.activities?.some((activity) => activity && activity.trim() !== "")
             ),
         ];
         const completed = fields.filter(Boolean).length;
@@ -11112,6 +11134,86 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                         </AccordionItem>
                     </Card>
                 </Accordion>
+
+                {/* DEBUG PANEL - Remove this after debugging */}
+                <Card className="mt-6 border-red-200 bg-red-50">
+                    <CardHeader>
+                        <CardTitle className="text-red-700">🐛 DEBUG: Form Data Inspection</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-4">
+                            <div>
+                                <h4 className="font-semibold text-red-600 mb-2">Key Form Fields:</h4>
+                                <div className="bg-white p-3 rounded border text-sm">
+                                    <p><strong>selectedInclusions:</strong> {JSON.stringify(formData.selectedInclusions)}</p>
+                                    <p><strong>customInclusions:</strong> {JSON.stringify(formData.customInclusions)}</p>
+                                    <p><strong>status:</strong> {JSON.stringify(formData.status)}</p>
+                                    <p><strong>has_discount:</strong> {JSON.stringify(formData.has_discount)}</p>
+                                </div>
+                            </div>
+                            
+                            {/* Button to show complete JSON */}
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                className="text-red-600 border-red-300"
+                                onClick={() => {
+                                    // Prepare the same data as handleSubmit would
+                                    const inclusions = [
+                                        ...formData.selectedInclusions,
+                                        ...formData.customInclusions,
+                                    ].filter((item) => item.trim() !== "");
+
+                                    if (inclusions.length === 0) {
+                                        inclusions.push("Basic trekking support");
+                                    }
+
+                                    const exclusions = formData.customExclusions.filter(
+                                        (item) => item.trim() !== ""
+                                    );
+
+                                    const activities = (formData.activities || []).map(
+                                        (activity) => activity.id
+                                    );
+
+                                    const debugPayload = {
+                                        title: formData.title,
+                                        description: formData.description || formData.short_description,
+                                        destination_id: parseInt(formData.destination_id),
+                                        captain_id: formData.captain_id && formData.captain_id !== "none"
+                                                ? parseInt(formData.captain_id) : null,
+                                        city_ids: formData.selectedCities.length > 0
+                                                ? formData.selectedCities : [],
+                                        duration: `${formData.duration_days} days, ${formData.duration_nights} nights`,
+                                        duration_days: parseInt(formData.duration_days) || 0,
+                                        duration_nights: parseInt(formData.duration_nights) || 0,
+                                        base_price: parseFloat(formData.base_price),
+                                        max_participants: parseInt(formData.max_participants),
+                                        trekking_rules: formData.trekking_rules || "",
+                                        emergency_protocols: formData.emergency_protocols || "",
+                                        organizer_notes: formData.organizer_notes || "",
+                                        inclusions: inclusions,
+                                        exclusions: exclusions,
+                                        activities: activities,
+                                        cancellation_policy_id: parseInt(formData.cancellation_policy_id),
+                                        badge_id: formData.badge_id || null,
+                                        has_discount: formData.has_discount || false,
+                                        discount_type: formData.discount_type || null,
+                                        discount_value: formData.discount_value ? parseFloat(formData.discount_value) : null,
+                                        status: (formData.status === "pending_approval" || !formData.status) ? "deactive" : "active",
+                                    };
+                                    
+                                    console.clear();
+                                    console.log("📋 COMPLETE DEBUG PAYLOAD:");
+                                    console.log(JSON.stringify(debugPayload, null, 2));
+                                    alert("Debug payload logged to console! Check developer tools -> Console");
+                                }}
+                            >
+                                📋 Log Complete Payload to Console
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
 
                 {/* Form Actions */}
                 <div className="flex justify-between items-center pt-6 border-t">

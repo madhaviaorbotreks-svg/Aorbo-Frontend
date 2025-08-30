@@ -1,0 +1,811 @@
+import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Loader2, MapPin, User, UserCheck, Search, ChevronDown, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useTrekForm } from '@/contexts/TrekFormContext';
+import { useTrekFormValidation } from '@/hooks/useTrekFormValidation';
+import { apiVendor } from '@/lib/api';
+
+const BasicInfoSection = () => {
+    const { formData, updateField, validationErrors } = useTrekForm();
+    const { validateTitle, validateDescription } = useTrekFormValidation();
+    
+    // Local state
+    const [destinationSuggestions, setDestinationSuggestions] = useState([]);
+    const [destinationLoading, setDestinationLoading] = useState(false);
+    const [captains, setCaptains] = useState([]);
+    const [citySearchTerm, setCitySearchTerm] = useState('');
+    const [showCityDropdown, setShowCityDropdown] = useState(false);
+    const [citySearchResults, setCitySearchResults] = useState([]);
+    const [selectedCitiesData, setSelectedCitiesData] = useState([]); // Store full city objects
+    const [cities, setCities] = useState([]); // All available cities
+    const [citiesLoading, setCitiesLoading] = useState(true);
+    // Pickup point functionality
+    const [showPickupPointModal, setShowPickupPointModal] = useState(false);
+    const [selectedCityForPickup, setSelectedCityForPickup] = useState(null);
+    const [newPickupPoint, setNewPickupPoint] = useState('');
+    const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState('');
+    const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
+    const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
+
+    // Fetch captains and cities on component mount
+    useEffect(() => {
+        const fetchCaptains = async () => {
+            try {
+                const response = await apiVendor.getTrekCaptains();
+                setCaptains(response.data || []);
+            } catch (error) {
+                console.error('Error fetching captains:', error);
+            }
+        };
+
+        const fetchCities = async () => {
+            try {
+                setCitiesLoading(true);
+                console.log('🏙️ Fetching all cities...');
+                const response = await apiVendor.getCities();
+                console.log('📊 All cities response:', response);
+                if (response.success && response.data) {
+                    setCities(response.data.cities || []);
+                }
+            } catch (error) {
+                console.error('❌ Error fetching cities:', error);
+            } finally {
+                setCitiesLoading(false);
+            }
+        };
+
+        fetchCaptains();
+        fetchCities();
+    }, []);
+
+    // City search functionality
+    useEffect(() => {
+        const searchCities = async () => {
+            if (!citySearchTerm.trim()) {
+                setCitySearchResults([]);
+                setShowCityDropdown(false);
+                return;
+            }
+
+            if (citySearchTerm.length >= 2) {
+                try {
+                    console.log('🔍 Searching cities for:', citySearchTerm);
+                    const response = await apiVendor.searchCities(citySearchTerm, 10);
+                    console.log('📊 Cities search response:', response);
+                    
+                    if (response.success && response.data) {
+                        // Filter out already selected cities
+                        const selectedCityIds = formData.selectedCities || [];
+                        const filteredCities = response.data.cities.filter(
+                            (city) => !selectedCityIds.includes(city.id)
+                        );
+                        
+                        setCitySearchResults(filteredCities.slice(0, 5)); // Limit to 5 results
+                        setShowCityDropdown(true);
+                    } else {
+                        setCitySearchResults([]);
+                        setShowCityDropdown(false);
+                    }
+                } catch (error) {
+                    console.error('❌ Error searching cities:', error);
+                    setCitySearchResults([]);
+                    setShowCityDropdown(false);
+                }
+            } else {
+                setCitySearchResults([]);
+            }
+        };
+
+        const debounceTimer = setTimeout(searchCities, 300);
+        return () => clearTimeout(debounceTimer);
+    }, [citySearchTerm, formData.selectedCities]);
+
+    // Handle click outside for city dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (!event.target.closest('.city-search-container')) {
+                setShowCityDropdown(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
+
+    // Handle pickup point search (debounced)
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            searchPickupPoints(pickupPointSearchTerm);
+        }, 300);
+
+        return () => clearTimeout(timeoutId);
+    }, [pickupPointSearchTerm, selectedCityForPickup]);
+
+    // Handle click outside for pickup point dropdown
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (showPickupPointDropdown && !event.target.closest('.pickup-point-search-container')) {
+                setShowPickupPointDropdown(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [showPickupPointDropdown]);
+
+    // Handle destination search
+    const searchDestinations = async (searchTerm) => {
+        if (!searchTerm || searchTerm.length < 2) {
+            setDestinationSuggestions([]);
+            return;
+        }
+
+        try {
+            setDestinationLoading(true);
+            const response = await apiVendor.searchDestinations(searchTerm, 10);
+            if (response.success) {
+                setDestinationSuggestions(response.data.destinations || []);
+            } else {
+                setDestinationSuggestions([]);
+            }
+        } catch (error) {
+            console.error('Error searching destinations:', error);
+            setDestinationSuggestions([]);
+        } finally {
+            setDestinationLoading(false);
+        }
+    };
+
+    // Handle destination selection
+    const handleDestinationSelect = (destination) => {
+        updateField('destination', destination.name);
+        updateField('destination_id', destination.id);
+        setDestinationSuggestions([]);
+    };
+
+    // Handle input changes with validation
+    const handleInputChange = (field, value) => {
+        let validatedValue = value;
+        
+        if (field === 'title') {
+            // Real-time title validation
+            if (value && !/^[a-zA-Z0-9\s\-_.,!?()]+$/.test(value)) {
+                validatedValue = value.replace(/[^a-zA-Z0-9\s\-_.,!?()]/g, '');
+            }
+        } else if (field === 'short_description') {
+            // Limit short description length
+            if (value && value.length > 200) {
+                validatedValue = value.substring(0, 200);
+            }
+        }
+
+        updateField(field, validatedValue);
+    };
+
+    // Handle destination input change
+    const handleDestinationChange = (value) => {
+        updateField('destination', value);
+        if (value !== formData.destination) {
+            updateField('destination_id', ''); // Clear ID when text changes
+            searchDestinations(value);
+        }
+    };
+
+    // Handle city checkbox change
+    const handleCityCheckboxChange = (city, checked) => {
+        if (checked) {
+            // Check if we can add more cities
+            if ((formData.selectedCities?.length || 0) >= 5) {
+                console.error('Maximum 5 cities can be selected (1 mandatory + 4 optional)');
+                return;
+            }
+            const updatedCityIds = [...(formData.selectedCities || []), city.id];
+            const updatedCitiesData = [...selectedCitiesData, city];
+            
+            updateField('selectedCities', updatedCityIds);
+            updateField('selectedCitiesData', updatedCitiesData);
+            updateField('city_ids', updatedCityIds);
+            setSelectedCitiesData(updatedCitiesData);
+            console.log(`✅ ${city.cityName} added to selected cities`);
+        } else {
+            // Check if we can remove cities (minimum 1 required)
+            if ((formData.selectedCities?.length || 0) <= 1) {
+                console.error('Cannot remove city. Minimum 1 city required.');
+                return;
+            }
+            const updatedCityIds = (formData.selectedCities || []).filter(id => id !== city.id);
+            const updatedCitiesData = selectedCitiesData.filter(c => c.id !== city.id);
+            
+            updateField('selectedCities', updatedCityIds);
+            updateField('selectedCitiesData', updatedCitiesData);
+            updateField('city_ids', updatedCityIds);
+            setSelectedCitiesData(updatedCitiesData);
+            console.log(`❌ ${city.cityName} removed from selected cities`);
+        }
+    };
+
+    // Handle city selection from search
+    const handleCitySelect = (city) => {
+        if ((formData.selectedCities?.length || 0) >= 5) {
+            console.error('Maximum 5 cities can be selected');
+            return;
+        }
+        const updatedCityIds = [...(formData.selectedCities || []), city.id];
+        const updatedCitiesData = [...selectedCitiesData, city];
+        
+        updateField('selectedCities', updatedCityIds);
+        updateField('selectedCitiesData', updatedCitiesData);
+        updateField('city_ids', updatedCityIds);
+        setSelectedCitiesData(updatedCitiesData);
+        setCitySearchTerm('');
+        setShowCityDropdown(false);
+        
+        console.log(`✅ ${city.cityName} added to selected cities`);
+    };
+
+    // Handle city removal from badges
+    const handleCityRemove = (cityId) => {
+        const updatedCityIds = (formData.selectedCities || []).filter(id => id !== cityId);
+        const updatedCitiesData = selectedCitiesData.filter(city => city.id !== cityId);
+        
+        updateField('selectedCities', updatedCityIds);
+        updateField('selectedCitiesData', updatedCitiesData);
+        updateField('city_ids', updatedCityIds);
+        setSelectedCitiesData(updatedCitiesData);
+    };
+
+    // Handle add new city
+    const handleAddNewCity = async () => {
+        if (!citySearchTerm.trim()) return;
+        
+        try {
+            const response = await apiVendor.createCity({ 
+                cityName: citySearchTerm.trim(),
+                stateId: 1, // Default state
+                isPopular: false
+            });
+            if (response.success && response.data) {
+                const newCity = response.data.city;
+                console.log(`✅ New city "${newCity.cityName}" created and added`);
+                handleCitySelect(newCity);
+            }
+        } catch (error) {
+            console.error('❌ Error creating new city:', error);
+        }
+    };
+
+    // Pickup point functionality
+    const handleAddPickupPoint = (city) => {
+        setSelectedCityForPickup(city);
+        setNewPickupPoint('');
+        setPickupPointSearchTerm('');
+        setPickupPointSearchResults([]);
+        setShowPickupPointDropdown(false);
+        setShowPickupPointModal(true);
+    };
+
+    const searchPickupPoints = async (searchTerm) => {
+        if (!searchTerm.trim() || !selectedCityForPickup) {
+            setPickupPointSearchResults([]);
+            setShowPickupPointDropdown(false);
+            return;
+        }
+
+        try {
+            const response = await apiVendor.getBoardingPointsByCity(selectedCityForPickup.id);
+
+            if (response.success && response.data) {
+                const matchingBoardingPoints = response.data.filter(bp =>
+                    bp.name.toLowerCase().includes(searchTerm.toLowerCase())
+                );
+
+                setPickupPointSearchResults(matchingBoardingPoints);
+                setShowPickupPointDropdown(matchingBoardingPoints.length > 0);
+            } else {
+                setPickupPointSearchResults([]);
+                setShowPickupPointDropdown(false);
+            }
+        } catch (error) {
+            console.error('Error searching pickup points:', error);
+            setPickupPointSearchResults([]);
+            setShowPickupPointDropdown(false);
+        }
+    };
+
+    const handlePickupPointSelect = (boardingPoint) => {
+        setNewPickupPoint(boardingPoint.name);
+        setPickupPointSearchTerm('');
+        setPickupPointSearchResults([]);
+        setShowPickupPointDropdown(false);
+        console.log(`Selected existing pickup point: ${boardingPoint.name}`);
+    };
+
+    const handleCreatePickupPoint = async () => {
+        if (!newPickupPoint.trim()) {
+            console.error('Please enter a pickup point name');
+            return;
+        }
+
+        // Check if pickup point already exists
+        const existingPickupPoint = pickupPointSearchResults.find(bp =>
+            bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
+        );
+
+        if (existingPickupPoint) {
+            console.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
+            return;
+        }
+
+        try {
+            const boardingPointData = {
+                cityId: selectedCityForPickup.id,
+                name: newPickupPoint.trim(),
+            };
+
+            const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
+
+            if (boardingPointResponse.success) {
+                setShowPickupPointModal(false);
+                setSelectedCityForPickup(null);
+                setNewPickupPoint('');
+                setPickupPointSearchTerm('');
+                setPickupPointSearchResults([]);
+                setShowPickupPointDropdown(false);
+                console.log(`✅ Pickup point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName}`);
+            } else {
+                console.error(boardingPointResponse.message || 'Failed to create pickup point');
+            }
+        } catch (error) {
+            console.error('Error creating pickup point:', error);
+        }
+    };
+
+    return (
+        <>
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <MapPin className="h-5 w-5" />
+                    Basic Information
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                {/* Trek Name */}
+                <div className="space-y-2">
+                    <Label htmlFor="title">
+                        Trek Name *
+                    </Label>
+                    <Input
+                        id="title"
+                        name="title"
+                        value={formData.title || ''}
+                        onChange={(e) => handleInputChange('title', e.target.value)}
+                        placeholder="Enter trek name"
+                        className={validationErrors.title ? 'border-red-500' : ''}
+                    />
+                    {validationErrors.title && (
+                        <p className="text-red-500 text-xs mt-1">{validationErrors.title}</p>
+                    )}
+                </div>
+
+                {/* Destination */}
+                <div className="space-y-2">
+                    <Label htmlFor="destination">
+                        Destination *
+                    </Label>
+                    <div className="relative">
+                        <Input
+                            id="destination"
+                            name="destination"
+                            value={formData.destination || ''}
+                            onChange={(e) => {
+                                const value = e.target.value;
+                                updateField('destination', value);
+                                if (formData.destination_id) {
+                                    updateField('destination_id', '');
+                                }
+                                if (value.length >= 2) {
+                                    searchDestinations(value);
+                                } else {
+                                    setDestinationSuggestions([]);
+                                }
+                            }}
+                            onFocus={() => {
+                                if (formData.destination?.length >= 2) {
+                                    searchDestinations(formData.destination);
+                                }
+                            }}
+                            placeholder="Start typing to search destinations..."
+                            className={validationErrors.destination ? 'border-red-500 pr-10' : 'pr-10'}
+                        />
+                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            {destinationLoading ? (
+                                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                            ) : (
+                                <ChevronDown className="h-4 w-4 text-gray-400" />
+                            )}
+                        </div>
+
+                        {/* Autocomplete Dropdown */}
+                        {destinationSuggestions.length > 0 && (
+                            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                                {destinationSuggestions.map((dest) => (
+                                    <div
+                                        key={dest.id}
+                                        className="px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                        onClick={() => {
+                                            updateField('destination', dest.name);
+                                            updateField('destination_id', dest.id);
+                                            setDestinationSuggestions([]);
+                                            document.getElementById('destination')?.blur();
+                                        }}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="font-medium text-gray-900">{dest.name}</p>
+                                                {dest.state && (
+                                                    <p className="text-sm text-gray-500">{dest.state}</p>
+                                                )}
+                                            </div>
+                                            {dest.isPopular && (
+                                                <Badge className="bg-orange-100 text-orange-800 text-xs">
+                                                    Popular
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    {validationErrors.destination && (
+                        <p className="text-red-500 text-xs mt-1">{validationErrors.destination}</p>
+                    )}
+                    {validationErrors.destination_id && (
+                        <p className="text-red-500 text-xs mt-1">{validationErrors.destination_id}</p>
+                    )}
+                </div>
+
+                {/* Description */}
+                <div className="space-y-2">
+                    <Label htmlFor="shortDescription">
+                        Description
+                    </Label>
+                    <Textarea
+                        id="shortDescription"
+                        name="shortDescription"
+                        value={formData.short_description || ''}
+                        onChange={(e) => handleInputChange('short_description', e.target.value)}
+                        placeholder="Provide a description of your trek (optional)"
+                        rows={3}
+                        className={validationErrors.shortDescription ? 'border-red-500' : ''}
+                    />
+                    {validationErrors.shortDescription && (
+                        <p className="text-red-500 text-xs mt-1">{validationErrors.shortDescription}</p>
+                    )}
+                </div>
+
+                {/* Assign Trek Captain */}
+                <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+                    <CardHeader>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                            <UserCheck className="h-5 w-5 text-blue-600" />
+                            Assign Trek Captain
+                        </CardTitle>
+                        <p className="text-sm text-gray-600">
+                            Select an experienced trek leader for this adventure. You can change this anytime.
+                        </p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div>
+                            <Label className="text-sm font-semibold text-gray-700">
+                                Select Trek Captain
+                            </Label>
+                            <Select
+                                value={formData.captain_id || 'none'}
+                                onValueChange={(value) => updateField('captain_id', value === 'none' ? '' : value)}
+                            >
+                                <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
+                                    <SelectValue placeholder="Choose a trek captain" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">No Captain Assigned</SelectItem>
+                                    {captains.map((captain) => (
+                                        <SelectItem key={captain.id} value={captain.id.toString()}>
+                                            <div className="flex items-center gap-2">
+                                                <User className="h-4 w-4" />
+                                                <span>{captain.name}</span>
+                                                <Badge variant="outline" className="text-xs">
+                                                    {captain.email}
+                                                </Badge>
+                                            </div>
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {validationErrors.captain_id && (
+                                <p className="text-red-500 text-xs mt-1">{validationErrors.captain_id}</p>
+                            )}
+                            <p className="text-xs text-gray-500 mt-1">
+                                Assign a trek captain to lead this expedition. Only active captains are shown.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Trek Location & Coverage */}
+                <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <MapPin className="h-5 w-5 text-green-600" />
+                                    Trek Location & Coverage
+                                </CardTitle>
+                                <p className="text-sm text-gray-600">
+                                    Select cities where this trek is available. Boarding points will auto-update based on selected locations.
+                                </p>
+                            </div>
+                            <div className="relative city-search-container">
+                                <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search cities..."
+                                    value={citySearchTerm}
+                                    onChange={(e) => setCitySearchTerm(e.target.value)}
+                                    className="pl-10 pr-4 h-8 w-48 text-sm"
+                                    onFocus={() => setShowCityDropdown(true)}
+                                />
+                                {showCityDropdown && (
+                                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                        {citySearchResults.length > 0 ? (
+                                            <>
+                                                {citySearchResults.map((city) => (
+                                                    <div
+                                                        key={city.id}
+                                                        className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                        onClick={() => handleCitySelect(city)}
+                                                    >
+                                                        {city.cityName}
+                                                        {city.isPopular && (
+                                                            <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
+                                                                Popular
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                                <div className="border-t border-gray-200">
+                                                    <div
+                                                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
+                                                        onClick={handleAddNewCity}
+                                                    >
+                                                        ➕ Add "{citySearchTerm}" as new city
+                                                    </div>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            citySearchTerm.trim() && (
+                                                <div className="px-3 py-2">
+                                                    <div className="text-sm text-gray-500 mb-2">
+                                                        No cities found for "{citySearchTerm}"
+                                                    </div>
+                                                    <div
+                                                        className="px-2 py-1 bg-blue-50 hover:bg-blue-100 cursor-pointer rounded text-sm text-blue-600 font-medium"
+                                                        onClick={handleAddNewCity}
+                                                    >
+                                                        ➕ Add "{citySearchTerm}" as new city
+                                                    </div>
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div>
+                            <Label className="text-sm font-semibold text-gray-700">
+                                Available Cities * (1 mandatory + 4 optional)
+                            </Label>
+                            <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
+                                <p className="text-xs text-blue-700 font-medium">
+                                    📋 City Selection Rules:
+                                </p>
+                                <ul className="text-xs text-blue-600 mt-1 space-y-1">
+                                    <li>• <strong>1 city is mandatory</strong> (minimum requirement)</li>
+                                    <li>• <strong>Up to 4 additional cities</strong> can be selected optionally</li>
+                                    <li>• <strong>Maximum 5 cities total</strong> (1 mandatory + 4 optional)</li>
+                                </ul>
+                            </div>
+
+                            {/* Popular Cities Checkboxes */}
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
+                                {!citiesLoading ? (
+                                    cities
+                                        .filter((city) => city.isPopular)
+                                        .slice(0, 10)
+                                        .map((city) => (
+                                            <div key={city.id} className="flex items-center space-x-2">
+                                                <Checkbox
+                                                    id={`city-${city.id}`}
+                                                    checked={(formData.selectedCities || []).includes(city.id)}
+                                                    disabled={
+                                                        !(formData.selectedCities || []).includes(city.id) &&
+                                                        (formData.selectedCities?.length || 0) >= 5
+                                                    }
+                                                    onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
+                                                />
+                                                <Label
+                                                    htmlFor={`city-${city.id}`}
+                                                    className={`text-sm ${
+                                                        !(formData.selectedCities || []).includes(city.id) &&
+                                                        (formData.selectedCities?.length || 0) >= 5
+                                                            ? "cursor-not-allowed text-gray-400"
+                                                            : "cursor-pointer"
+                                                    }`}
+                                                >
+                                                    {city.cityName}
+                                                    {city.isPopular && (
+                                                        <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                            Popular
+                                                        </Badge>
+                                                    )}
+                                                </Label>
+                                            </div>
+                                        ))
+                                ) : (
+                                    <div className="col-span-full text-center py-4">
+                                        <div className="flex items-center justify-center gap-2 text-gray-500">
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            <span className="text-sm">Loading cities...</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Selected Cities Display */}
+                            {selectedCitiesData.length > 0 && (
+                                <div className="mt-4">
+                                    <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                                        Selected Cities ({selectedCitiesData.length}/5):
+                                    </h4>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                                        {selectedCitiesData.map((city) => (
+                                            <div
+                                                key={city.id}
+                                                className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-md p-2"
+                                            >
+                                                <Checkbox
+                                                    checked={true}
+                                                    disabled={(formData.selectedCities?.length || 0) <= 1}
+                                                    onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
+                                                />
+                                                <Label className="text-sm cursor-pointer flex-1">
+                                                    {city.cityName}
+                                                    {city.isPopular && (
+                                                        <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                            Popular
+                                                        </Badge>
+                                                    )}
+                                                </Label>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="text-xs py-1 px-2 h-6"
+                                                    onClick={() => handleAddPickupPoint(city)}
+                                                >
+                                                    + Pickup
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+            </CardContent>
+        </Card>
+
+        {/* Pickup Point Modal */}
+        {showPickupPointModal && selectedCityForPickup && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                    <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-semibold">
+                            Add Pickup Point to {selectedCityForPickup.cityName}
+                        </h3>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowPickupPointModal(false)}
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="pickup-point" className="text-sm font-medium">
+                                Pickup Point Name *
+                            </Label>
+                            <div className="relative pickup-point-search-container">
+                                <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                <Input
+                                    id="pickup-point"
+                                    type="text"
+                                    placeholder="e.g., Central Station, Airport Terminal, Main Square"
+                                    value={newPickupPoint}
+                                    onChange={(e) => {
+                                        setNewPickupPoint(e.target.value);
+                                        setPickupPointSearchTerm(e.target.value);
+                                    }}
+                                    className="pl-10"
+                                    onFocus={() => setShowPickupPointDropdown(true)}
+                                />
+                                {showPickupPointDropdown && (
+                                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                        {pickupPointSearchResults.length > 0 ? (
+                                            pickupPointSearchResults.map((boardingPoint) => (
+                                                <div
+                                                    key={boardingPoint.id}
+                                                    className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                    onClick={() => handlePickupPointSelect(boardingPoint)}
+                                                >
+                                                    {boardingPoint.name}
+                                                </div>
+                                            ))
+                                        ) : (
+                                            pickupPointSearchTerm.trim() && (
+                                                <div className="px-3 py-2 text-sm text-gray-500">
+                                                    No matching pickup points found
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <p className="text-xs text-gray-500 mt-1">
+                                Type to search existing pickup points or enter a new one. This will be added as a boarding point.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end space-x-2 mt-6">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowPickupPointModal(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleCreatePickupPoint}
+                            disabled={!newPickupPoint.trim()}
+                        >
+                            Add Pickup Point
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        )}
+    </>
+    );
+};
+
+export default BasicInfoSection;

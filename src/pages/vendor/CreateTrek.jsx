@@ -1,8 +1,8 @@
 import React from "react";
-import TrekForm from "./TrekForm";
+import TrekFormContainer from "@/components/trek-form/TrekFormContainer";
 
 const CreateTrek = () => {
-    return <TrekForm mode="create" />;
+    return <TrekFormContainer />;
 };
 
 export default CreateTrek;
