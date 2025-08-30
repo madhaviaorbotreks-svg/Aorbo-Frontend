@@ -85,10 +85,14 @@ const ReviewPublishSection = () => {
             return { status: 'Not Started', percentage: 0 };
         }
         
-        const requiredFields = ['time', 'destination', 'transport'];
-        const completedStages = formData.trekStages.filter(stage => 
-            requiredFields.every(field => stage[field] && stage[field].trim() !== '')
-        ).length;
+        const completedStages = formData.trekStages.filter(stage => {
+            // Check if date_time has both date and time components
+            const hasDateTime = stage.date_time && stage.date_time.trim() !== '';
+            const hasDestination = stage.destination && stage.destination.trim() !== '';
+            const hasTransport = stage.transport && stage.transport.trim() !== '';
+            
+            return hasDateTime && hasDestination && hasTransport;
+        }).length;
         
         const percentage = Math.round((completedStages / formData.trekStages.length) * 100);
         

@@ -17,6 +17,8 @@ export function DateTimePicker({
     setDate,
     className,
     placeholder = "Pick date and time",
+    disabled,
+    minDate,
 }) {
     const [selectedDate, setSelectedDate] = React.useState(
         date ? new Date(date) : null
@@ -85,6 +87,8 @@ export function DateTimePicker({
                             mode="single"
                             selected={selectedDate}
                             onSelect={handleDateSelect}
+                            fromDate={minDate ? new Date(minDate) : undefined}
+                            disabled={disabled}
                             initialFocus
                         />
                         <div className="mt-3 pt-3 border-t">

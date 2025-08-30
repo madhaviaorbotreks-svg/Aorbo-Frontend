@@ -39,6 +39,11 @@ import ReviewPublishSection from './ReviewPublishSection';
 
 import { apiVendor } from '@/lib/api';
 import { toast } from 'sonner';
+import { 
+    extractStageTemplate, 
+    generateStagesFromTemplate,
+    hasTemplateData 
+} from '@/lib/trekDateUtils';
 
 const TrekFormContent = () => {
     const { formData, validationErrors } = useTrekForm();
@@ -115,7 +120,9 @@ const TrekFormContent = () => {
     const getStagesStatus = () => {
         const stages = formData.trekStages || [];
         const completedStages = stages.filter(stage => 
-            stage.time && stage.destination && stage.transport
+            stage.date_time && stage.date_time.trim() !== '' && 
+            stage.destination && stage.destination.trim() !== '' && 
+            stage.transport && stage.transport.trim() !== ''
         );
         const completionPercentage = stages.length > 0 ? Math.round((completedStages.length / stages.length) * 100) : 0;
 
@@ -294,9 +301,10 @@ const TrekFormContent = () => {
 
         setIsSubmitting(true);
         try {
-            // Generate batch data from frontend date selections
-            const generateBatchData = () => {
+            // Generate batch data and batch-specific trek stages
+            const generateBatchDataAndStages = () => {
                 const batches = [];
+                let batchSpecificTrekStages = [];
                 
                 // Simplified: Always use selectedServiceDates (managed by switch)
                 let datesToProcess = [];
@@ -307,26 +315,65 @@ const TrekFormContent = () => {
                 } else {
                     // Fallback: No dates available, return empty batches
                     console.log('⚠️ No selectedServiceDates available for batch generation');
-                    return [];
+                    return { batches: [], trekStages: [] };
                 }
 
-                // Convert dates to batch objects with start_date and end_date
-                datesToProcess.forEach(startDate => {
+                // Check if we have template data from trek stages
+                const hasTemplate = hasTemplateData(formData.trekStages);
+                let stageTemplate = null;
+                
+                if (hasTemplate) {
+                    // Extract template from the first batch (using first date as base)
+                    const baseDepartureDate = datesToProcess[0];
+                    stageTemplate = extractStageTemplate(formData.trekStages, baseDepartureDate);
+                    console.log('📋 Extracted stage template:', stageTemplate);
+                }
+
+                // Convert dates to batch objects and generate stages for each batch
+                datesToProcess.forEach((startDate, batchIndex) => {
                     const endDate = new Date(startDate);
                     endDate.setDate(startDate.getDate() + (formData.duration_days || 1) - 1);
                     
-                    batches.push({
+                    // Create batch with temporary ID (will be replaced by backend)
+                    const batchId = `temp_batch_${batchIndex + 1}`;
+                    
+                    const batch = {
+                        id: batchId, // Temporary ID for stage association
                         start_date: startDate.toISOString().split('T')[0], // YYYY-MM-DD format
                         end_date: endDate.toISOString().split('T')[0],
                         capacity: formData.max_participants || 20,
                         booked_slots: 0,
                         available_slots: formData.max_participants || 20
-                    });
+                    };
+                    
+                    batches.push(batch);
+
+                    // Generate trek stages for this batch
+                    if (stageTemplate && stageTemplate.length > 0) {
+                        // Use template to generate stages for this batch
+                        const batchStages = generateStagesFromTemplate(stageTemplate, startDate, batchId);
+                        batchSpecificTrekStages.push(...batchStages);
+                    } else if (formData.trekStages && formData.trekStages.length > 0) {
+                        // Create stages for all batches, not just the first one
+                        const batchStages = formData.trekStages.map(stage => ({
+                            ...stage,
+                            batch_id: batchId,
+                            // Ensure date_time is set (fallback to basic format if not present)
+                            date_time: stage.date_time || `${batch.start_date} ${stage.time || '12:00'} ${stage.ampm || 'PM'}`
+                        }));
+                        batchSpecificTrekStages.push(...batchStages);
+                    }
                 });
 
-                return batches.sort((a, b) => new Date(a.start_date) - new Date(b.start_date));
+                return { 
+                    batches: batches.sort((a, b) => new Date(a.start_date) - new Date(b.start_date)),
+                    trekStages: batchSpecificTrekStages
+                };
             };
 
+            // Generate batches and batch-specific trek stages
+            const { batches, trekStages } = generateBatchDataAndStages();
+            
             // Prepare clean, simplified trek data for API
             const trekData = {
                 // Core trek fields only
@@ -372,14 +419,14 @@ const TrekFormContent = () => {
                     typeof activity === 'object' ? activity.id : activity
                 ),
 
-                // Related data - simplified
-                trekStages: formData.trekStages || [],
+                // Related data with batch-specific trek stages
+                trekStages: trekStages, // Now includes batch_id and full date_time
                 accommodations: formData.accommodations || [],
                 itinerary: formData.itinerary || [],
                 media: formData.media || [],
                 
-                // Simplified batch data with clear start/end dates
-                batches: generateBatchData()
+                // Generated batches
+                batches: batches
             };
 
             // Debug logging with cleaned payload info
@@ -394,6 +441,25 @@ const TrekFormContent = () => {
                 "status": trekData.status,
                 "inclusions": trekData.inclusions?.length || 0
             });
+            
+            // Debug batch-specific trek stages
+            if (trekData.trekStages && trekData.trekStages.length > 0) {
+                console.log("📋 Batch-specific trek stages:", trekData.trekStages);
+                
+                // Group stages by batch for better visualization
+                const stagesByBatch = {};
+                trekData.trekStages.forEach(stage => {
+                    if (!stagesByBatch[stage.batch_id]) {
+                        stagesByBatch[stage.batch_id] = [];
+                    }
+                    stagesByBatch[stage.batch_id].push({
+                        type: stage.type || stage.stage_name,
+                        date_time: stage.date_time,
+                        destination: stage.destination
+                    });
+                });
+                console.log("📊 Stages grouped by batch:", stagesByBatch);
+            }
             console.groupEnd();
             
             // Single API call for complete trek creation
