@@ -22,16 +22,19 @@ export function DateTimePicker({
     maxDate,
 }) {
     const [selectedDate, setSelectedDate] = React.useState(
-        date ? new Date(date) : null
+        date && !isNaN(new Date(date)) ? new Date(date) : null
     );
     const [timeValue, setTimeValue] = React.useState(
-        date ? format(new Date(date), "HH:mm") : ""
+        date && !isNaN(new Date(date)) ? format(new Date(date), "HH:mm") : ""
     );
 
     React.useEffect(() => {
-        if (date) {
+        if (date && !isNaN(new Date(date))) {
             setSelectedDate(new Date(date));
             setTimeValue(format(new Date(date), "HH:mm"));
+        } else {
+            setSelectedDate(null);
+            setTimeValue("");
         }
     }, [date]);
 

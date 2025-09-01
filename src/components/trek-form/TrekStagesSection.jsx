@@ -243,22 +243,57 @@ const TrekStagesSection = () => {
     const dateTimeStringToDate = (dateTimeStr) => {
         if (!dateTimeStr) return null;
         
+        // Handle case where dateTimeStr is just a date (YYYY-MM-DD)
+        if (dateTimeStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            // Just a date string, create with default time
+            const date = new Date(dateTimeStr);
+            if (!isNaN(date.getTime())) {
+                date.setHours(6, 0, 0, 0); // Default to 6:00 AM
+                return date;
+            }
+            return null;
+        }
+        
         const parsed = parseDateTimeString(dateTimeStr);
-        if (!parsed.date || !parsed.time) return null;
+        if (!parsed.date) return null; // Only require date, time can be defaulted
         
         try {
-            // Convert 12-hour format to 24-hour for Date constructor
-            const [hours12, minutes] = parsed.time.split(':');
-            let hours24 = parseInt(hours12);
+            // Handle missing or invalid time - use defaults
+            let hours24 = 6; // Default to 6 AM
+            let minutes = 0;
             
-            if (parsed.ampm === 'PM' && hours24 !== 12) {
-                hours24 += 12;
-            } else if (parsed.ampm === 'AM' && hours24 === 12) {
-                hours24 = 0;
+            if (parsed.time && parsed.time.includes(':')) {
+                const timeParts = parsed.time.split(':');
+                const hours12 = parseInt(timeParts[0]);
+                const minutesPart = parseInt(timeParts[1]);
+                
+                // Validate parsed time components
+                if (!isNaN(hours12) && !isNaN(minutesPart)) {
+                    hours24 = hours12;
+                    minutes = minutesPart;
+                    
+                    // Convert 12-hour to 24-hour format
+                    if (parsed.ampm === 'PM' && hours24 !== 12) {
+                        hours24 += 12;
+                    } else if (parsed.ampm === 'AM' && hours24 === 12) {
+                        hours24 = 0;
+                    }
+                } else {
+                    console.warn('Invalid time components, using defaults:', parsed.time);
+                }
+            } else {
+                console.warn('Missing or invalid time format, using default 06:00 AM:', parsed.time);
             }
             
             const date = new Date(parsed.date);
-            date.setHours(hours24, parseInt(minutes), 0, 0);
+            date.setHours(hours24, minutes, 0, 0);
+            
+            // Validate that the date is valid
+            if (isNaN(date.getTime())) {
+                console.error('Invalid date created from:', parsed.date, hours24, minutes);
+                return null;
+            }
+            
             return date;
         } catch (error) {
             console.error('Error parsing date-time string:', dateTimeStr, error);
@@ -298,16 +333,27 @@ const TrekStagesSection = () => {
         if (formData.batches && formData.batches.length > 0) {
             const firstBatch = formData.batches[0];
             
-            // Add 1-day buffer before and after
-            const startDate = new Date(firstBatch.start_date);
-            startDate.setDate(startDate.getDate() - 1);
+            // Validate batch dates before processing
+            if (!firstBatch.start_date || !firstBatch.end_date) {
+                return { startDate: null, endDate: null };
+            }
             
-            const endDate = new Date(firstBatch.end_date);
-            endDate.setDate(endDate.getDate() + 1);
+            const startDateObj = new Date(firstBatch.start_date);
+            const endDateObj = new Date(firstBatch.end_date);
+            
+            // Validate that dates are valid
+            if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
+                console.error('Invalid batch dates:', firstBatch.start_date, firstBatch.end_date);
+                return { startDate: null, endDate: null };
+            }
+            
+            // Add 1-day buffer before and after
+            startDateObj.setDate(startDateObj.getDate() - 1);
+            endDateObj.setDate(endDateObj.getDate() + 1);
             
             return {
-                startDate: startDate.toISOString().split('T')[0],
-                endDate: endDate.toISOString().split('T')[0]
+                startDate: startDateObj.toISOString().split('T')[0],
+                endDate: endDateObj.toISOString().split('T')[0]
             };
         }
         
@@ -315,16 +361,22 @@ const TrekStagesSection = () => {
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
             const sortedDates = formData.selectedServiceDates.sort();
             
-            // Add 1-day buffer before and after
-            const startDate = new Date(sortedDates[0]);
-            startDate.setDate(startDate.getDate() - 1);
+            // Validate service dates
+            const startDateObj = new Date(sortedDates[0]);
+            const endDateObj = new Date(sortedDates[sortedDates.length - 1]);
             
-            const endDate = new Date(sortedDates[sortedDates.length - 1]);
-            endDate.setDate(endDate.getDate() + 1);
+            if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
+                console.error('Invalid service dates:', sortedDates[0], sortedDates[sortedDates.length - 1]);
+                return { startDate: null, endDate: null };
+            }
+            
+            // Add 1-day buffer before and after
+            startDateObj.setDate(startDateObj.getDate() - 1);
+            endDateObj.setDate(endDateObj.getDate() + 1);
             
             return {
-                startDate: startDate.toISOString().split('T')[0],
-                endDate: endDate.toISOString().split('T')[0]
+                startDate: startDateObj.toISOString().split('T')[0],
+                endDate: endDateObj.toISOString().split('T')[0]
             };
         }
         
@@ -336,13 +388,18 @@ const TrekStagesSection = () => {
         // Check if batches exist with proper start/end dates
         if (formData.batches && formData.batches.length > 0) {
             const firstBatch = formData.batches[0];
-            return firstBatch.start_date; // Return actual start date, not buffered
+            if (firstBatch.start_date && !isNaN(new Date(firstBatch.start_date))) {
+                return firstBatch.start_date; // Return actual start date, not buffered
+            }
         }
         
         // Fallback to selectedServiceDates if available
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
             const sortedDates = formData.selectedServiceDates.sort();
-            return sortedDates[0]; // Return actual first date, not buffered
+            const firstDate = sortedDates[0];
+            if (firstDate && !isNaN(new Date(firstDate))) {
+                return firstDate; // Return actual first date, not buffered
+            }
         }
         
         return null;
