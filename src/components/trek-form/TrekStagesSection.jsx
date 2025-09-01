@@ -338,6 +338,14 @@ const TrekStagesSection = () => {
         }
     };
 
+    // Helper function to format Date object to YYYY-MM-DD string without timezone issues
+    const formatDateToYYYYMMDD = (date) => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    };
+
     // Get the first batch date range for restricting stage dates (with 1-day buffer)
     const getFirstBatchDateRange = () => {
         // Check if batches exist with proper start/end dates
@@ -364,30 +372,34 @@ const TrekStagesSection = () => {
             endDateObj.setDate(endDateObj.getDate() + 1);
             
             const result = {
-                startDate: startDateObj.toISOString().split('T')[0],
-                endDate: endDateObj.toISOString().split('T')[0]
+                startDate: formatDateToYYYYMMDD(startDateObj),
+                endDate: formatDateToYYYYMMDD(endDateObj)
             };
             
             return result;
         }
         
-        // Fallback to selectedServiceDates if available (with buffer)
-        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
-            // Properly sort dates (handle both Date objects and strings)
-            const sortedDates = formData.selectedServiceDates
-                .map(date => new Date(date)) // Ensure all are Date objects
-                .sort((a, b) => a.getTime() - b.getTime()); // Sort by timestamp
+        // For auto-selected dates, calculate first batch with buffer based on duration
+        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0 && formData.duration_days) {
+            console.log('🔍 getFirstBatchDateRange - calculating buffered range from service dates and duration');
             
-            // Get first and last dates
-            const startDateObj = sortedDates[0];
-            const endDateObj = sortedDates[sortedDates.length - 1];
+            const sortedDates = formData.selectedServiceDates
+                .map(date => new Date(date))
+                .sort((a, b) => a.getTime() - b.getTime());
+            
+            const startDateObj = sortedDates[0]; // First date
+            const duration = parseInt(formData.duration_days) || 2;
+            
+            // Calculate end date based on duration
+            const endDateObj = new Date(startDateObj);
+            endDateObj.setDate(endDateObj.getDate() + duration - 1); // -1 because duration includes start day
             
             if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
-                console.error('Invalid service dates:', sortedDates[0], sortedDates[sortedDates.length - 1]);
+                console.error('Invalid calculated batch dates:', startDateObj, endDateObj);
                 return { startDate: null, endDate: null };
             }
             
-            // Add 1-day buffer before and after (create new Date objects to avoid mutation)
+            // Add 1-day buffer before and after
             const bufferedStartDate = new Date(startDateObj);
             bufferedStartDate.setDate(bufferedStartDate.getDate() - 1);
             
@@ -395,10 +407,11 @@ const TrekStagesSection = () => {
             bufferedEndDate.setDate(bufferedEndDate.getDate() + 1);
             
             const result = {
-                startDate: bufferedStartDate.toISOString().split('T')[0],
-                endDate: bufferedEndDate.toISOString().split('T')[0]
+                startDate: formatDateToYYYYMMDD(bufferedStartDate),
+                endDate: formatDateToYYYYMMDD(bufferedEndDate)
             };
             
+            console.log('🔍 getFirstBatchDateRange - calculated buffered result:', result);
             return result;
         }
         
@@ -410,8 +423,8 @@ const TrekStagesSection = () => {
         const yearEnd = new Date(currentYear, 11, 31); // Dec 31st
         
         return {
-            startDate: yearStart.toISOString().split('T')[0],
-            endDate: yearEnd.toISOString().split('T')[0]
+            startDate: formatDateToYYYYMMDD(yearStart),
+            endDate: formatDateToYYYYMMDD(yearEnd)
         };
     };
     
@@ -424,25 +437,83 @@ const TrekStagesSection = () => {
                 // Ensure we return a string in YYYY-MM-DD format
                 const dateObj = new Date(firstBatch.start_date);
                 if (!isNaN(dateObj.getTime())) {
-                    return dateObj.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+                    return formatDateToYYYYMMDD(dateObj); // Return YYYY-MM-DD format
                 }
             }
         }
         
         // Fallback to selectedServiceDates if available
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
-            const sortedDates = formData.selectedServiceDates.sort();
+            // Use the same proper sorting as in getFirstBatchDateRange
+            const sortedDates = formData.selectedServiceDates
+                .map(date => new Date(date)) // Ensure all are Date objects
+                .sort((a, b) => a.getTime() - b.getTime()); // Sort by timestamp
+            
             const firstDate = sortedDates[0];
             if (firstDate) {
-                // Ensure we return a string in YYYY-MM-DD format
-                const dateObj = new Date(firstDate);
-                if (!isNaN(dateObj.getTime())) {
-                    return dateObj.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+                // Ensure we return a string in YYYY-MM-DD format (fix timezone issue)
+                if (!isNaN(firstDate.getTime())) {
+                    return formatDateToYYYYMMDD(firstDate); // Return YYYY-MM-DD format
                 }
             }
         }
         
         return null;
+    };
+
+    // Get the exact first batch date range (without buffer) for DateTimePicker restrictions
+    const getExactFirstBatchDateRange = () => {
+        console.log('🔍 getExactFirstBatchDateRange - formData.batches:', formData.batches);
+        
+        // Check if batches exist with proper start/end dates
+        if (formData.batches && formData.batches.length > 0) {
+            const firstBatch = formData.batches[0];
+            console.log('🔍 getExactFirstBatchDateRange - using actual batch:', firstBatch);
+            if (firstBatch.start_date && firstBatch.end_date) {
+                const startDateObj = new Date(firstBatch.start_date);
+                const endDateObj = new Date(firstBatch.end_date);
+                
+                if (!isNaN(startDateObj.getTime()) && !isNaN(endDateObj.getTime())) {
+                    return {
+                        startDate: formatDateToYYYYMMDD(startDateObj),
+                        endDate: formatDateToYYYYMMDD(endDateObj)
+                    };
+                }
+            }
+        }
+        
+        // For auto-selected dates, calculate first batch based on duration
+        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0 && formData.duration_days) {
+            console.log('🔍 getExactFirstBatchDateRange - calculating from service dates and duration');
+            console.log('🔍 duration_days:', formData.duration_days);
+            console.log('🔍 selectedServiceDates length:', formData.selectedServiceDates.length);
+            
+            const sortedDates = formData.selectedServiceDates
+                .map(date => new Date(date))
+                .sort((a, b) => a.getTime() - b.getTime());
+            
+            const startDateObj = sortedDates[0]; // First date
+            const duration = parseInt(formData.duration_days) || 2;
+            
+            // Calculate end date based on duration
+            const endDateObj = new Date(startDateObj);
+            endDateObj.setDate(endDateObj.getDate() + duration - 1); // -1 because duration includes start day
+            
+            console.log('🔍 getExactFirstBatchDateRange - calculated batch:', {
+                start: startDateObj,
+                end: endDateObj,
+                duration: duration
+            });
+            
+            if (!isNaN(startDateObj.getTime()) && !isNaN(endDateObj.getTime())) {
+                return {
+                    startDate: formatDateToYYYYMMDD(startDateObj),
+                    endDate: formatDateToYYYYMMDD(endDateObj)
+                };
+            }
+        }
+        
+        return { startDate: null, endDate: null };
     };
 
     // Auto-set boarding point date based on first batch start_date
@@ -913,8 +984,15 @@ const TrekStagesSection = () => {
                                                             }}
                                                             placeholder="Auto-selected from first batch"
                                                             className="w-full"
-                                                            minDate={getFirstBatchDateRange().startDate}
-                                                            maxDate={getFirstBatchDateRange().endDate}
+                                                            minDate={(() => {
+                                                                const range = getExactFirstBatchDateRange();
+                                                                console.log('🔍 Boarding DateTimePicker - exact range:', range);
+                                                                return range.startDate;
+                                                            })()}
+                                                            maxDate={(() => {
+                                                                const range = getExactFirstBatchDateRange();
+                                                                return range.endDate;
+                                                            })()}
                                                         />
                                                     </div>
                                                     {/* Boarding Points */}
@@ -1090,8 +1168,15 @@ const TrekStagesSection = () => {
                                         date={dateTimeStringToDate(stage.date_time)}
                                         setDate={(newDate) => updateStageDateTime(stageIndex, newDate)}
                                         placeholder={`Select ${stage.type === "return" ? "return" : "meeting"} date and time`}
-                                        minDate={getFirstBatchDateRange().startDate}
-                                        maxDate={getFirstBatchDateRange().endDate}
+                                        minDate={(() => {
+                                            const range = getExactFirstBatchDateRange();
+                                            console.log(`🔍 ${stage.type} DateTimePicker - exact range:`, range);
+                                            return range.startDate;
+                                        })()}
+                                        maxDate={(() => {
+                                            const range = getExactFirstBatchDateRange();
+                                            return range.endDate;
+                                        })()}
                                         className="w-full"
                                     />
                                 </div>
