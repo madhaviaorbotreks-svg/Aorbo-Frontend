@@ -346,6 +346,7 @@ const TrekStagesSection = () => {
             
             // Validate batch dates before processing
             if (!firstBatch.start_date || !firstBatch.end_date) {
+                console.warn('Missing batch dates:', firstBatch);
                 return { startDate: null, endDate: null };
             }
             
@@ -362,36 +363,56 @@ const TrekStagesSection = () => {
             startDateObj.setDate(startDateObj.getDate() - 1);
             endDateObj.setDate(endDateObj.getDate() + 1);
             
-            return {
+            const result = {
                 startDate: startDateObj.toISOString().split('T')[0],
                 endDate: endDateObj.toISOString().split('T')[0]
             };
+            
+            return result;
         }
         
         // Fallback to selectedServiceDates if available (with buffer)
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
-            const sortedDates = formData.selectedServiceDates.sort();
+            // Properly sort dates (handle both Date objects and strings)
+            const sortedDates = formData.selectedServiceDates
+                .map(date => new Date(date)) // Ensure all are Date objects
+                .sort((a, b) => a.getTime() - b.getTime()); // Sort by timestamp
             
-            // Validate service dates
-            const startDateObj = new Date(sortedDates[0]);
-            const endDateObj = new Date(sortedDates[sortedDates.length - 1]);
+            // Get first and last dates
+            const startDateObj = sortedDates[0];
+            const endDateObj = sortedDates[sortedDates.length - 1];
             
             if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
                 console.error('Invalid service dates:', sortedDates[0], sortedDates[sortedDates.length - 1]);
                 return { startDate: null, endDate: null };
             }
             
-            // Add 1-day buffer before and after
-            startDateObj.setDate(startDateObj.getDate() - 1);
-            endDateObj.setDate(endDateObj.getDate() + 1);
+            // Add 1-day buffer before and after (create new Date objects to avoid mutation)
+            const bufferedStartDate = new Date(startDateObj);
+            bufferedStartDate.setDate(bufferedStartDate.getDate() - 1);
             
-            return {
-                startDate: startDateObj.toISOString().split('T')[0],
-                endDate: endDateObj.toISOString().split('T')[0]
+            const bufferedEndDate = new Date(endDateObj);
+            bufferedEndDate.setDate(bufferedEndDate.getDate() + 1);
+            
+            const result = {
+                startDate: bufferedStartDate.toISOString().split('T')[0],
+                endDate: bufferedEndDate.toISOString().split('T')[0]
             };
+            
+            return result;
         }
         
-        return { startDate: null, endDate: null };
+        console.warn('getFirstBatchDateRange - no batches or service dates available, using current year range');
+        
+        // Fallback to current year date range to ensure calendar is not disabled
+        const currentYear = new Date().getFullYear();
+        const yearStart = new Date(currentYear, 0, 1); // Jan 1st
+        const yearEnd = new Date(currentYear, 11, 31); // Dec 31st
+        
+        return {
+            startDate: yearStart.toISOString().split('T')[0],
+            endDate: yearEnd.toISOString().split('T')[0]
+        };
     };
     
     // Get the first batch start_date for auto-setting boarding point dates (actual date, not buffered)
