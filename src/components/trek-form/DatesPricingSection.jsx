@@ -20,7 +20,8 @@ const DatesPricingSection = () => {
     const [badges, setBadges] = useState([]);
     const [badgesLoading, setBadgesLoading] = useState(true);
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-    const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
+    // Remove local state - now using context state
+    // const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
     const [showCalendarView, setShowCalendarView] = useState(false);
     const [duplicateWarning, setDuplicateWarning] = useState(null);
     const [duplicateChecking, setDuplicateChecking] = useState(false);
@@ -145,9 +146,9 @@ const DatesPricingSection = () => {
     // Simplified date management - single variable controlled by switch
     useEffect(() => {
         if (formData.selectedServiceDays?.length > 0 && formData.duration_days) {
-            console.log('🔄 Managing dates based on auto-select switch:', autoSelectWeekendsEnabled ? 'ON' : 'OFF');
+            console.log('🔄 Managing dates based on auto-select switch:', formData.autoSelectWeekendsEnabled ? 'ON' : 'OFF');
             
-            if (autoSelectWeekendsEnabled) {
+            if (formData.autoSelectWeekendsEnabled) {
                 // Switch ON: Generate weekend dates for the year
                 console.log('📅 Generating weekend dates for year:', selectedYear);
                 const weekendSlots = generateWeekendsOfYear(selectedYear);
@@ -163,7 +164,7 @@ const DatesPricingSection = () => {
             // Clear dates when no service days selected
             updateField('selectedServiceDates', []);
         }
-    }, [formData.selectedServiceDays, autoSelectWeekendsEnabled, formData.duration_days, selectedYear]);
+    }, [formData.selectedServiceDays, formData.autoSelectWeekendsEnabled, formData.duration_days, selectedYear]);
 
     // Handle service day selection
     const handleServiceDayChange = (dayId, checked) => {
@@ -259,8 +260,8 @@ const DatesPricingSection = () => {
 
     // Simplified toggle handler - useEffect handles all date management
     const toggleAutoSelectWeekends = () => {
-        const newValue = !autoSelectWeekendsEnabled;
-        setAutoSelectWeekendsEnabled(newValue);
+        const newValue = !formData.autoSelectWeekendsEnabled;
+        updateField('autoSelectWeekendsEnabled', newValue);
         console.log(`🔄 Auto-select switch: ${newValue ? 'ON' : 'OFF'}`);
         
         // Show calendar view when enabled
@@ -721,7 +722,7 @@ const DatesPricingSection = () => {
                                     <div className="flex items-center space-x-3">
                                         <Switch
                                             id="auto-select-weekends"
-                                            checked={autoSelectWeekendsEnabled}
+                                            checked={formData.autoSelectWeekendsEnabled}
                                             onCheckedChange={() => toggleAutoSelectWeekends()}
                                             className="data-[state=checked]:bg-blue-600"
                                         />
@@ -752,7 +753,7 @@ const DatesPricingSection = () => {
                         {/* Available Service Slots (when toggle is OFF) */}
                         {formData.selectedServiceDays?.length > 0 && 
                          formData.duration_days > 0 && 
-                         !autoSelectWeekendsEnabled && (
+                         !formData.autoSelectWeekendsEnabled && (
                             <div className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg p-4">
                                 <div className="flex items-center gap-2 mb-3">
                                     <Calendar className="h-4 w-4 text-blue-600" />
@@ -847,7 +848,7 @@ const DatesPricingSection = () => {
                         {/* Auto-Reserved Upcoming Slots (when toggle is ON) */}
                         {formData.selectedServiceDays?.length > 0 && 
                          formData.duration_days > 0 && 
-                         autoSelectWeekendsEnabled && (
+                         formData.autoSelectWeekendsEnabled && (
                             <div className="border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-4">
                                 <div className="flex items-center gap-2 mb-3">
                                     <Calendar className="h-4 w-4 text-orange-600" />
@@ -939,7 +940,7 @@ const DatesPricingSection = () => {
                                             variant="outline"
                                             onClick={() => {
                                                 setShowCalendarView(false);
-                                                setAutoSelectWeekendsEnabled(false); // Toggle back to OFF
+                                                updateField('autoSelectWeekendsEnabled', false); // Toggle back to OFF
                                                 // The useEffect will handle clearing dates when switch is OFF
                                                 console.log('🚫 Calendar cancelled - toggle switched back to OFF');
                                             }}
@@ -1023,7 +1024,7 @@ const DatesPricingSection = () => {
                                                         const isSelected = formData.selectedServiceDates?.some(d => 
                                                             format(new Date(d), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd')
                                                         );
-                                                        const isAutoGenerated = autoSelectWeekendsEnabled && isSelected;
+                                                        const isAutoGenerated = formData.autoSelectWeekendsEnabled && isSelected;
                                                         
                                                         days.push(
                                                             <button

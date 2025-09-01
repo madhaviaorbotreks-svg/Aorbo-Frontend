@@ -254,6 +254,17 @@ const TrekStagesSection = () => {
             return null;
         }
         
+        // Try direct Date parsing first (handles various formats like "Fri Dec 06 2024")
+        const directDate = new Date(dateTimeStr);
+        if (!isNaN(directDate.getTime())) {
+            // If it's a valid date but doesn't have time, set default time
+            if (dateTimeStr.indexOf(':') === -1) {
+                directDate.setHours(6, 0, 0, 0); // Default to 6:00 AM
+            }
+            return directDate;
+        }
+        
+        // Fallback to custom parsing for "YYYY-MM-DD HH:MM AM/PM" format
         const parsed = parseDateTimeString(dateTimeStr);
         if (!parsed.date) return null; // Only require date, time can be defaulted
         
@@ -388,8 +399,12 @@ const TrekStagesSection = () => {
         // Check if batches exist with proper start/end dates
         if (formData.batches && formData.batches.length > 0) {
             const firstBatch = formData.batches[0];
-            if (firstBatch.start_date && !isNaN(new Date(firstBatch.start_date))) {
-                return firstBatch.start_date; // Return actual start date, not buffered
+            if (firstBatch.start_date) {
+                // Ensure we return a string in YYYY-MM-DD format
+                const dateObj = new Date(firstBatch.start_date);
+                if (!isNaN(dateObj.getTime())) {
+                    return dateObj.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+                }
             }
         }
         
@@ -397,8 +412,12 @@ const TrekStagesSection = () => {
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
             const sortedDates = formData.selectedServiceDates.sort();
             const firstDate = sortedDates[0];
-            if (firstDate && !isNaN(new Date(firstDate))) {
-                return firstDate; // Return actual first date, not buffered
+            if (firstDate) {
+                // Ensure we return a string in YYYY-MM-DD format
+                const dateObj = new Date(firstDate);
+                if (!isNaN(dateObj.getTime())) {
+                    return dateObj.toISOString().split('T')[0]; // Return YYYY-MM-DD format
+                }
             }
         }
         
@@ -410,10 +429,23 @@ const TrekStagesSection = () => {
         if (stage.type === 'boarding') {
             const firstBatchDate = getFirstBatchStartDate();
             if (firstBatchDate) {
-                // If the stage already has a time set, preserve it
-                const existingParsed = parseDateTimeString(stage.date_time);
-                const timeStr = existingParsed.time || defaultTime;
-                const ampmStr = existingParsed.ampm || defaultAmpm;
+                // Check if stage.date_time exists and is parseable
+                let timeStr = defaultTime;
+                let ampmStr = defaultAmpm;
+                
+                if (stage.date_time) {
+                    try {
+                        const existingParsed = parseDateTimeString(stage.date_time);
+                        if (existingParsed.time && existingParsed.time !== '') {
+                            timeStr = existingParsed.time;
+                        }
+                        if (existingParsed.ampm && existingParsed.ampm !== '') {
+                            ampmStr = existingParsed.ampm;
+                        }
+                    } catch (error) {
+                        console.warn('Error parsing existing stage date_time, using defaults:', stage.date_time, error);
+                    }
+                }
                 
                 const autoDateTime = combineDateTimeString(firstBatchDate, timeStr, ampmStr);
                 return autoDateTime;
@@ -836,7 +868,15 @@ const TrekStagesSection = () => {
                                                         </Label>
                                                         
                                                         <DateTimePicker
-                                                            date={dateTimeStringToDate(getAutoSelectedDateTime(stage))}
+                                                            date={(() => {
+                                                                try {
+                                                                    const autoDateTime = getAutoSelectedDateTime(stage);
+                                                                    return dateTimeStringToDate(autoDateTime);
+                                                                } catch (error) {
+                                                                    console.error('Error in DateTimePicker date parsing:', error);
+                                                                    return null;
+                                                                }
+                                                            })()}
                                                             setDate={(newDate) => {
                                                                 // Only allow time changes for boarding points
                                                                 const firstBatchDate = getFirstBatchStartDate();
