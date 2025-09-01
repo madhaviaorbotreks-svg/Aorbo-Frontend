@@ -40,11 +40,11 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 - **Description:** Get complete trek details including stages, accommodations, and images
 - **Query Parameters:**
   - `start_date` (optional): Get batch info for specific date
-  - `batch_id` (optional): Get specific batch details
+  - `batch_id` (optional): Get specific batch details and filter trek stages by batch
   - `city_id` (optional): Filter boarding point stages by city (only shows matching boarding point + all non-boarding points)
 - **Response:** Complete trek data with all related information
 
-**Note:** When `city_id` is provided, the `trek_stages` will be filtered as follows:
+**Note:** When `batch_id` is provided, the `trek_stages` will be filtered to show only stages belonging to that specific batch. When `city_id` is provided, the `trek_stages` will be filtered as follows:
 
 - Only the boarding point stage (`is_boarding_point: true`) matching the specified `city_id` will be included
 - All other non-boarding point stages (`is_boarding_point: false`) will be included regardless of city
@@ -53,9 +53,11 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 **Example:**
 
 - `GET /api/v1/treks/16?batch_id=27&city_id=1` will return:
-  - Only the boarding point stage for city_id=1
-  - All other trek stages (destinations, activities, etc.)
-- `GET /api/v1/treks/16?batch_id=27` (without city_id) will return all trek stages including all boarding points
+  - Only trek stages belonging to batch_id=27
+  - Only the boarding point stage for city_id=1 (if it belongs to batch_id=27)
+  - All other trek stages for batch_id=27 (destinations, activities, etc.)
+- `GET /api/v1/treks/16?batch_id=27` (without city_id) will return all trek stages for batch_id=27 including all boarding points
+- `GET /api/v1/treks/16` (without batch_id) will return all trek stages for all batches
 
 #### Get Trek Batches
 

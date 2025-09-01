@@ -70,7 +70,7 @@ const InclusionsSection = () => {
     };
 
     // Add custom inclusion
-    const handleAddCustomInclusion = () => {
+    const handleAddCustomInclusion = async () => {
         const input = customInclusionInput.trim();
         if (!input) {
             toast.error('Please enter a custom inclusion');
@@ -89,16 +89,39 @@ const InclusionsSection = () => {
 
         const currentCustomInclusions = formData.customInclusions || [];
         
-        // Check if already exists
+        // Check if already exists in local state
         if (currentCustomInclusions.includes(input)) {
             toast.error('This custom inclusion already exists');
             return;
         }
 
-        const updatedCustomInclusions = [...currentCustomInclusions, input];
-        updateField('customInclusions', updatedCustomInclusions);
-        setCustomInclusionInput('');
-        toast.success('Custom inclusion added');
+        try {
+            // Call backend API to create inclusion in database
+            const response = await apiVendor.createInclusion({
+                name: input,
+                description: null
+            });
+
+            if (response.success) {
+                // Add to local state
+                const updatedCustomInclusions = [...currentCustomInclusions, input];
+                updateField('customInclusions', updatedCustomInclusions);
+                setCustomInclusionInput('');
+                toast.success('Custom inclusion added and saved to database');
+                
+                // Refresh available inclusions to include the new one
+                fetchInclusions();
+            } else {
+                toast.error(response.message || 'Failed to save inclusion to database');
+            }
+        } catch (error) {
+            console.error('Error creating inclusion:', error);
+            if (error.message?.includes('already exists')) {
+                toast.error('This inclusion already exists in the database');
+            } else {
+                toast.error('Failed to save inclusion to database');
+            }
+        }
     };
 
     // Remove custom inclusion
@@ -142,30 +165,43 @@ const InclusionsSection = () => {
     };
 
     // Handle modal exclusion add  
-    const handleModalExclusionAdd = () => {
+    const handleModalExclusionAdd = async () => {
         if (!newExclusion.trim()) {
             toast.error('Please enter an exclusion');
             return;
         }
 
-        const currentExclusions = formData.customExclusions || [];
-        
-        // Check if already exists
-        if (currentExclusions.includes(newExclusion.trim())) {
-            toast.error('This exclusion already exists');
-            return;
-        }
+        try {
+            const response = await apiVendor.createExclusion({
+                name: newExclusion.trim(),
+                description: null
+            });
 
-        const updatedExclusions = [...currentExclusions, newExclusion.trim()];
-        updateField('customExclusions', updatedExclusions);
-        
-        toast.success('Exclusion added successfully');
-        setNewExclusion('');
-        setShowExclusionModal(false);
+            if (response.success) {
+                // Refresh exclusions list
+                const exclusionsResponse = await apiVendor.getExclusions();
+                if (exclusionsResponse.success) {
+                    setAvailableExclusions(exclusionsResponse.data || []);
+                }
+                
+                toast.success('Exclusion added successfully');
+                setNewExclusion('');
+                setShowExclusionModal(false);
+            } else {
+                toast.error(response.message || 'Failed to add exclusion');
+            }
+        } catch (error) {
+            console.error('Error adding exclusion:', error);
+            if (error.message?.includes('already exists')) {
+                toast.error('This exclusion already exists in the database');
+            } else {
+                toast.error('Failed to add exclusion');
+            }
+        }
     };
 
     // Add custom exclusion from search input
-    const handleAddCustomExclusion = () => {
+    const handleAddCustomExclusion = async () => {
         const input = customExclusionInput.trim();
         if (!input) {
             toast.error('Please enter a custom exclusion');
@@ -184,17 +220,59 @@ const InclusionsSection = () => {
 
         const currentCustomExclusions = formData.customExclusions || [];
         
-        // Check if already exists
+        // Check if already exists in local state
         if (currentCustomExclusions.includes(input)) {
             toast.error('This custom exclusion already exists');
             return;
         }
 
-        const updatedCustomExclusions = [...currentCustomExclusions, input];
-        updateField('customExclusions', updatedCustomExclusions);
-        setCustomExclusionInput('');
-        toast.success('Custom exclusion added');
+        try {
+            // Call backend API to create exclusion in database
+            const response = await apiVendor.createExclusion({
+                name: input,
+                description: null
+            });
+
+            if (response.success) {
+                // Add to local state
+                const updatedCustomExclusions = [...currentCustomExclusions, input];
+                updateField('customExclusions', updatedCustomExclusions);
+                setCustomExclusionInput('');
+                toast.success('Custom exclusion added and saved to database');
+                
+                // Refresh available exclusions to include the new one
+                const exclusionsResponse = await apiVendor.getExclusions();
+                if (exclusionsResponse.success) {
+                    setAvailableExclusions(exclusionsResponse.data || []);
+                }
+            } else {
+                toast.error(response.message || 'Failed to save exclusion to database');
+            }
+        } catch (error) {
+            console.error('Error creating exclusion:', error);
+            if (error.message?.includes('already exists')) {
+                toast.error('This exclusion already exists in the database');
+            } else {
+                toast.error('Failed to save exclusion to database');
+            }
+        }
     };
+
+    // Filter exclusions based on search input
+    const getFilteredExclusions = () => {
+        if (!customExclusionInput.trim()) {
+            return availableExclusions.slice(0, 5);
+        }
+        
+        const searchTerm = customExclusionInput.trim().toLowerCase();
+        return availableExclusions.filter(exclusion => 
+            exclusion.name.toLowerCase().includes(searchTerm)
+        );
+    };
+
+    const filteredExclusions = getFilteredExclusions();
+    const hasSearchResults = customExclusionInput.trim() && filteredExclusions.length > 0;
+    const shouldShowAddNew = customExclusionInput.trim() && filteredExclusions.length === 0;
 
     // Get inclusion status
     const getInclusionStatus = () => {
@@ -352,19 +430,20 @@ const InclusionsSection = () => {
                                 <Label className="text-sm font-medium text-green-800 mb-2 block">
                                     Selected Inclusions ({selectedInclusionDetails.length + (formData.customInclusions?.length || 0)})
                                 </Label>
-                                <div className="space-y-1 max-h-32 overflow-y-auto">
+                                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                                     {selectedInclusionDetails.length === 0 && (formData.customInclusions?.length || 0) === 0 && (
                                         <p className="text-sm text-gray-500 italic">
                                             No inclusions selected
                                         </p>
                                     )}
                                     {selectedInclusionDetails.map(inclusion => (
-                                        <div key={inclusion.id} className="flex items-center justify-between text-sm">
+                                        <div key={inclusion.id} className="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-green-100 text-green-800 flex items-center gap-1">
                                             <span>{inclusion.name}</span>
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="ghost"
+                                                className="h-4 w-4 p-0 hover:bg-transparent"
                                                 onClick={() => handleInclusionSelect(inclusion.id, false)}
                                             >
                                                 <X className="h-3 w-3" />
@@ -372,12 +451,13 @@ const InclusionsSection = () => {
                                         </div>
                                     ))}
                                     {(formData.customInclusions || []).map((custom, index) => (
-                                        <div key={`custom-${index}`} className="flex items-center justify-between text-sm">
+                                        <div key={`custom-${index}`} className="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-green-100 text-green-800 flex items-center gap-1">
                                             <span>{custom}</span>
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="ghost"
+                                                className="h-4 w-4 p-0 hover:bg-transparent"
                                                 onClick={() => handleRemoveCustomInclusion(index)}
                                             >
                                                 <X className="h-3 w-3" />
@@ -400,22 +480,13 @@ const InclusionsSection = () => {
                     <CardContent>
                         <div className="space-y-4">
                             <div>
-                                <div className="flex items-center justify-between mb-3">
+                                <div className="mb-3">
                                     <Label className="text-sm font-semibold text-red-800">
-                                        Popular Exclusions
+                                        {customExclusionInput.trim() ? 'Search Results' : 'Popular Exclusions'}
                                     </Label>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        className="bg-red-600 hover:bg-red-700"
-                                        onClick={() => setShowExclusionModal(true)}
-                                    >
-                                        <Plus className="h-4 w-4 mr-1" />
-                                        Add New
-                                    </Button>
                                 </div>
                                 <div className="grid grid-cols-1 gap-2">
-                                    {availableExclusions.length > 0 ? availableExclusions.slice(0, 5).map((exclusion) => (
+                                    {filteredExclusions.length > 0 ? filteredExclusions.map((exclusion) => (
                                         <div key={exclusion.id} className="flex items-center space-x-2">
                                             <Checkbox
                                                 id={`exc-${exclusion.id}`}
@@ -438,7 +509,7 @@ const InclusionsSection = () => {
                                         </div>
                                     )) : (
                                         <div className="text-sm text-gray-500">
-                                            No exclusions available
+                                            {customExclusionInput.trim() ? `No exclusions found for "${customExclusionInput}"` : 'No exclusions available'}
                                         </div>
                                     )}
                                 </div>
@@ -477,8 +548,8 @@ const InclusionsSection = () => {
                                         />
                                     </div>
                                     
-                                    {/* Add New Exclusion Button */}
-                                    {customExclusionInput && (
+                                    {/* Add New Exclusion Button - only show when no search results found */}
+                                    {shouldShowAddNew && (
                                         <div className="mt-2 p-3 border border-dashed border-red-300 rounded-md bg-red-50">
                                             <p className="text-sm text-red-700 mb-2">
                                                 No exclusion found for "{customExclusionInput}"
@@ -493,6 +564,15 @@ const InclusionsSection = () => {
                                             </Button>
                                         </div>
                                     )}
+                                    
+                                    {/* Show message when search results exist */}
+                                    {hasSearchResults && (
+                                        <div className="mt-2 p-2 border border-green-300 rounded-md bg-green-50">
+                                            <p className="text-sm text-green-700">
+                                                Found {filteredExclusions.length} exclusion{filteredExclusions.length !== 1 ? 's' : ''} matching "{customExclusionInput}"
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
@@ -501,19 +581,20 @@ const InclusionsSection = () => {
                                 <Label className="text-sm font-medium text-red-800 mb-2 block">
                                     Selected Exclusions ({formData.customExclusions?.length || 0})
                                 </Label>
-                                <div className="space-y-1 max-h-32 overflow-y-auto">
+                                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                                     {!formData.customExclusions?.length && (
                                         <p className="text-sm text-gray-500 italic">
                                             No exclusions selected
                                         </p>
                                     )}
                                     {(formData.customExclusions || []).map((exclusion, index) => (
-                                        <div key={index} className="flex items-center justify-between text-sm">
+                                        <div key={index} className="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent hover:bg-primary/80 bg-red-100 text-red-800 flex items-center gap-1">
                                             <span>{exclusion}</span>
                                             <Button
                                                 type="button"
                                                 size="sm"
                                                 variant="ghost"
+                                                className="h-4 w-4 p-0 hover:bg-transparent"
                                                 onClick={() => {
                                                     const currentExclusions = formData.customExclusions || [];
                                                     updateField('customExclusions', currentExclusions.filter((_, i) => i !== index));

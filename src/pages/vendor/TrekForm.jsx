@@ -63,6 +63,8 @@ import {
     ChevronUp,
     User,
     Star,
+    Home,
+    Building2,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 import ActivitySelector from "@/components/trek/ActivitySelector";
@@ -4126,13 +4128,13 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const getTransportLabel = (transport) => {
         switch (transport) {
             case "train":
-                return "Train";
+                return "🚂 Train";
             case "bus":
-                return "Bus";
+                return "🚌 Bus";
             case "minibus":
-                return "Mini bus/Car";
+                return "🚐 Mini bus/Car";
             case "car":
-                return "Car";
+                return "🚗 Car";
             default:
                 return "";
         }
@@ -5268,41 +5270,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                     Available Cities * (1
                                                     mandatory + 4 optional)
                                                 </Label>
-                                                <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
-                                                    <p className="text-xs text-blue-700 font-medium">
-                                                        📋 City Selection Rules:
-                                                    </p>
-                                                    <ul className="text-xs text-blue-600 mt-1 space-y-1">
-                                                        <li>
-                                                            •{" "}
-                                                            <strong>
-                                                                1 city is
-                                                                mandatory
-                                                            </strong>{" "}
-                                                            (minimum
-                                                            requirement)
-                                                        </li>
-                                                        <li>
-                                                            •{" "}
-                                                            <strong>
-                                                                Up to 4
-                                                                additional
-                                                                cities
-                                                            </strong>{" "}
-                                                            can be selected
-                                                            optionally
-                                                        </li>
-                                                        <li>
-                                                            •{" "}
-                                                            <strong>
-                                                                Maximum 5 cities
-                                                                total
-                                                            </strong>{" "}
-                                                            (1 mandatory + 4
-                                                            optional)
-                                                        </li>
-                                                    </ul>
-                                                </div>
+                                                
                                                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
                                                     {cities.length > 0 ? (
                                                         cities
@@ -8631,17 +8599,19 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             })}
                                     </div>
 
-                                    {/* Live Preview */}
+                                                                        {/* Live Preview */}
                                     {getCompletedStages().length > 0 && (
                                         <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
                                             <CardHeader>
                                                 <CardTitle className="text-lg flex items-center gap-2">
-                                                    <Route className="h-5 w-5 text-blue-600" />
+                                                    <div className="flex items-center justify-center w-8 h-8 bg-blue-100 rounded-full">
+                                                        <Route className="h-5 w-5 text-blue-600" />
+                                                    </div>
                                                     Trek Route Preview
                                                 </CardTitle>
                                             </CardHeader>
                                             <CardContent>
-                                                <div className="space-y-6">
+                                                <div className="space-y-8">
                                                     {/* Boarding Points Section */}
                                                     {(() => {
                                                         const boardingStages =
@@ -8656,11 +8626,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         ) {
                                                             return (
                                                                 <div>
-                                                                    <h3 className="font-semibold text-base text-gray-700 mb-3">
+                                                                    <h3 className="font-bold text-lg text-gray-900 mb-3">
                                                                         Boarding
                                                                         Points
                                                                     </h3>
-                                                                    <p className="text-xs text-gray-500 mb-3">
+                                                                    <p className="text-sm text-gray-600 mb-4">
                                                                         Showing
                                                                         all
                                                                         selected
@@ -8671,7 +8641,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                         boarding
                                                                         points
                                                                     </p>
-                                                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                                         {boardingStages.map(
                                                                             (
                                                                                 stage,
@@ -8681,147 +8651,58 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                                                     key={
                                                                                         index
                                                                                     }
-                                                                                    className="relative p-3 border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
+                                                                                    className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm"
                                                                                 >
-                                                                                    <div className="flex items-center gap-2 mb-2">
-                                                                                        <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                                                                                        <div className="flex flex-col">
-                                                                                            <span className="text-sm font-medium text-gray-900">
+                                                                                    <div className="flex items-start gap-3">
+                                                                                        <div className="w-3 h-3 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                                                                                        <div className="flex-1">
+                                                                                            <h4 className="font-bold text-gray-900 mb-1">
                                                                                                 {(() => {
                                                                                                     // Find the city name from selectedCities
                                                                                                     const cityId =
-                                                                                                        formData
-                                                                                                            .selectedCities[
-                                                                                                            index
-                                                                                                        ] ||
-                                                                                                        formData
-                                                                                                            .selectedCities[0];
+                                                                                        formData
+                                                                                            .selectedCities[
+                                                                                            index
+                                                                                        ] ||
+                                                                                        formData
+                                                                                            .selectedCities[0];
                                                                                                     const city =
-                                                                                                        cities.find(
-                                                                                                            (
-                                                                                                                c
-                                                                                                            ) =>
-                                                                                                                c.id ===
-                                                                                                                cityId
-                                                                                                        );
+                                                                                        cities.find(
+                                                                                            (
+                                                                                                c
+                                                                                            ) =>
+                                                                                                c.id ===
+                                                                                                cityId
+                                                                                        );
                                                                                                     return city
-                                                                                                        ? city.cityName
-                                                                                                        : "Unknown City";
+                                                                                        ? city.cityName
+                                                                                        : "Unknown City";
                                                                                                 })()}
-                                                                                            </span>
-                                                                                            <span className="text-xs text-gray-600">
-                                                                                                {stage.destination ||
-                                                                                                    "Railway Station"}
-                                                                                            </span>
+                                                                                            </h4>
+                                                                                            <div className="flex items-center gap-2 mb-2">
+                                                                                                <Building2 className="h-4 w-4 text-gray-500" />
+                                                                                                <span className="text-gray-700 font-medium">
+                                                                                                    {stage.destination ||
+                                                                                                        "Railway station"}
+                                                                                                </span>
+                                                                                            </div>
+                                                                                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                                                <Clock className="h-3 w-3" />
+                                                                                                <span className="font-medium">
+                                                                                                    {formatDateTime(
+                                                                                                        stage.time,
+                                                                                                        stage.ampm
+                                                                                                    )} • {getTransportLabel(
+                                                                                                        stage.transport
+                                                                                                    )}
+                                                                                                </span>
+                                                                                            </div>
                                                                                         </div>
                                                                                     </div>
-                                                                                    <div className="text-xs text-gray-600 mb-1 flex items-center gap-1">
-                                                                                        <Train className="h-3 w-3 text-gray-500" />
-                                                                                        {stage.destination ||
-                                                                                            "Railway Station"}
-                                                                                    </div>
-                                                                                    <div className="text-xs text-blue-600 font-medium">
-                                                                                        {formatDateTime(
-                                                                                            stage.time,
-                                                                                            stage.ampm
-                                                                                        )}{" "}
-                                                                                        •{" "}
-                                                                                        {getTransportLabel(
-                                                                                            stage.transport
-                                                                                        )}
-                                                                                    </div>
-                                                                                    {/* Connection lines for boarding points */}
-                                                                                    {index <
-                                                                                        boardingStages.length -
-                                                                                            1 && (
-                                                                                        <div className="absolute top-1/2 -right-3 w-6 h-0.5 bg-gray-300 transform -translate-y-1/2 z-10"></div>
-                                                                                    )}
-                                                                                    {/* Left connection line for non-first items */}
-                                                                                    {index >
-                                                                                        0 && (
-                                                                                        <div className="absolute top-1/2 -left-3 w-6 h-0.5 bg-gray-300 transform -translate-y-1/2 z-10"></div>
-                                                                                    )}
                                                                                 </div>
                                                                             )
                                                                         )}
                                                                     </div>
-                                                                </div>
-                                                            );
-                                                        }
-                                                        return null;
-                                                    })()}
-
-                                                    {/* Stage Sections */}
-                                                    {(() => {
-                                                        const stageStages =
-                                                            getCompletedStages().filter(
-                                                                (stage) =>
-                                                                    stage.type ===
-                                                                    "stage"
-                                                            );
-                                                        if (
-                                                            stageStages.length >
-                                                            0
-                                                        ) {
-                                                            return (
-                                                                <div className="space-y-4">
-                                                                    {stageStages.map(
-                                                                        (
-                                                                            stage,
-                                                                            index
-                                                                        ) => (
-                                                                            <div
-                                                                                key={
-                                                                                    index
-                                                                                }
-                                                                            >
-                                                                                <h3 className="font-semibold text-base text-gray-700 mb-3">
-                                                                                    Stage{" "}
-                                                                                    {index +
-                                                                                        2}
-                                                                                </h3>
-                                                                                <div className="p-3 border border-gray-200 rounded-lg bg-white shadow-sm">
-                                                                                    <div className="flex items-center justify-between">
-                                                                                        <div>
-                                                                                            <div className="text-sm font-medium text-gray-900 mb-1">
-                                                                                                {
-                                                                                                    stage.destination
-                                                                                                }
-                                                                                            </div>
-                                                                                            <div className="text-xs text-blue-600 font-medium">
-                                                                                                {formatDateTime(
-                                                                                                    stage.time,
-                                                                                                    stage.ampm
-                                                                                                )}{" "}
-                                                                                                •{" "}
-                                                                                                {getTransportLabel(
-                                                                                                    stage.transport
-                                                                                                )}
-                                                                                            </div>
-                                                                                        </div>
-                                                                                        <div className="flex items-center gap-2">
-                                                                                            {stage.transport ===
-                                                                                                "train" && (
-                                                                                                <Train className="h-4 w-4 text-gray-600" />
-                                                                                            )}
-                                                                                            {stage.transport ===
-                                                                                                "bus" && (
-                                                                                                <Bus className="h-4 w-4 text-gray-600" />
-                                                                                            )}
-                                                                                            {stage.transport ===
-                                                                                                "car" && (
-                                                                                                <Car className="h-4 w-4 text-gray-600" />
-                                                                                            )}
-                                                                                            {stage.transport ===
-                                                                                                "flight" && (
-                                                                                                <Plane className="h-4 w-4 text-gray-600" />
-                                                                                            )}
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            </div>
-                                                                        )
-                                                                    )}
                                                                 </div>
                                                             );
                                                         }
@@ -8839,26 +8720,29 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         if (meetingStage) {
                                                             return (
                                                                 <div>
-                                                                    <h3 className="font-semibold text-base text-gray-700 mb-3">
+                                                                    <h3 className="font-bold text-lg text-gray-900 mb-4">
                                                                         Meeting
                                                                         Point
                                                                     </h3>
-                                                                    <div className="p-3 border border-gray-200 rounded-lg bg-white shadow-sm">
+                                                                    <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
                                                                         <div className="flex items-center justify-between">
-                                                                            <div>
-                                                                                <div className="text-sm font-medium text-gray-900 mb-1">
-                                                                                    {
-                                                                                        meetingStage.destination
-                                                                                    }
-                                                                                </div>
-                                                                                <div className="text-xs text-blue-600 font-medium">
-                                                                                    {formatDateTime(
-                                                                                        meetingStage.time,
-                                                                                        meetingStage.ampm
-                                                                                    )}
+                                                                            <div className="flex-1">
+                                                                                <p className="text-gray-900 font-semibold text-lg mb-1">
+                                                                                    {meetingStage.destination || 'Meeting Location'}
+                                                                                </p>
+                                                                                <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                                    <Clock className="h-3 w-3" />
+                                                                                    <span className="font-medium">
+                                                                                        {formatDateTime(
+                                                                                            meetingStage.time,
+                                                                                            meetingStage.ampm
+                                                                                        )}
+                                                                                    </span>
                                                                                 </div>
                                                                             </div>
-                                                                            <MapPin className="h-4 w-4 text-gray-600" />
+                                                                            <div className="flex-shrink-0">
+                                                                                <MapPin className="h-5 w-5 text-blue-500" />
+                                                                            </div>
                                                                         </div>
                                                                     </div>
                                                                 </div>
@@ -8878,46 +8762,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                                         if (returnStage) {
                                                             return (
                                                                 <div>
-                                                                    <h3 className="font-semibold text-base text-gray-700 mb-3">
+                                                                    <h3 className="font-bold text-lg text-gray-900 mb-4">
                                                                         Return
                                                                         Journey
                                                                     </h3>
-                                                                    <div className="p-3 border border-gray-200 rounded-lg bg-white shadow-sm">
+                                                                    <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
                                                                         <div className="flex items-center justify-between">
-                                                                            <div>
-                                                                                <div className="text-sm font-medium text-gray-900 mb-1">
-                                                                                    {
-                                                                                        returnStage.destination
-                                                                                    }
-                                                                                </div>
-                                                                                <div className="text-xs text-blue-600 font-medium">
-                                                                                    {formatDateTime(
-                                                                                        returnStage.time,
-                                                                                        returnStage.ampm
-                                                                                    )}{" "}
-                                                                                    •{" "}
-                                                                                    {getTransportLabel(
-                                                                                        returnStage.transport
-                                                                                    )}
+                                                                            <div className="flex-1">
+                                                                                <p className="text-gray-900 font-semibold text-lg mb-1">
+                                                                                    {returnStage.destination || 'Home Location'}
+                                                                                </p>
+                                                                                <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                                    <Clock className="h-3 w-3" />
+                                                                                    <span className="font-medium">
+                                                                                        {formatDateTime(
+                                                                                            returnStage.time,
+                                                                                            returnStage.ampm
+                                                                                        )} • {getTransportLabel(
+                                                                                            returnStage.transport
+                                                                                        )}
+                                                                                    </span>
                                                                                 </div>
                                                                             </div>
-                                                                            <div className="flex items-center gap-2">
-                                                                                {returnStage.transport ===
-                                                                                    "train" && (
-                                                                                    <Train className="h-4 w-4 text-gray-600" />
-                                                                                )}
-                                                                                {returnStage.transport ===
-                                                                                    "bus" && (
-                                                                                    <Bus className="h-4 w-4 text-gray-600" />
-                                                                                )}
-                                                                                {returnStage.transport ===
-                                                                                    "car" && (
-                                                                                    <Car className="h-4 w-4 text-gray-600" />
-                                                                                )}
-                                                                                {returnStage.transport ===
-                                                                                    "flight" && (
-                                                                                    <Plane className="h-4 w-4 text-gray-600" />
-                                                                                )}
+                                                                            <div className="flex-shrink-0">
+                                                                                <Home className="h-5 w-5 text-green-500" />
                                                                             </div>
                                                                         </div>
                                                                     </div>
@@ -11725,3 +11593,4 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 };
 
 export default TrekForm;
+

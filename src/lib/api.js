@@ -701,8 +701,15 @@ export const apiVendor = {
             body: JSON.stringify(categoryData),
         }),
 
-    // State endpoints (read-only for vendors)
+    // State endpoints (vendors can now create states)
     getStates: () => apiCall("/api/vendor/states"),
+    createState: (stateData) =>
+        apiCall("/api/vendor/states", {
+            method: "POST",
+            body: JSON.stringify(stateData),
+        }),
+    validateStateName: (name) => 
+        apiCall(`/api/vendor/states/validate?name=${encodeURIComponent(name)}`),
     searchStates: (searchTerm, limit = 10) => {
         console.log("🌐 API searchStates called with:", {
             searchTerm,

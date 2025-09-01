@@ -19,6 +19,7 @@ export function DateTimePicker({
     placeholder = "Pick date and time",
     disabled,
     minDate,
+    maxDate,
 }) {
     const [selectedDate, setSelectedDate] = React.useState(
         date ? new Date(date) : null
@@ -88,6 +89,7 @@ export function DateTimePicker({
                             selected={selectedDate}
                             onSelect={handleDateSelect}
                             fromDate={minDate ? new Date(minDate) : undefined}
+                            toDate={maxDate ? new Date(maxDate) : undefined}
                             disabled={disabled}
                             initialFocus
                         />

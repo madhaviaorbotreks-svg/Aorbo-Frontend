@@ -55,6 +55,12 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
     Popover,
     PopoverContent,
     PopoverTrigger,
@@ -934,6 +940,40 @@ const Treks = () => {
         setIsViewDialogOpen(true);
     };
 
+    // View TBR details - reuse the same logic as trek details
+    const viewTBRDetails = async (record) => {
+        try {
+            // Create a trek structure from the booking record data
+            const trekFromRecord = {
+                id: record.trekId || record.id,
+                title: record.serviceName,
+                destination: record.destination,
+                duration: record.duration,
+                base_price: record.price || 0,
+                status: record.status?.toLowerCase() || 'active',
+                tbr_id: record.tbrId,
+                departure: record.departure,
+                arrival: record.arrival,
+                sourceCity: record.sourceCities,
+                bookedSlots: record.bookedSlots,
+                totalSlots: record.totalSlots,
+                // Set empty arrays for required fields
+                inclusions: [],
+                exclusions: [],
+                images: [],
+                // Add additional TBR-specific data
+                destinationData: { name: record.destination },
+                cityDetails: record.sourceCities ? [{ cityName: record.sourceCities }] : []
+            };
+            
+            setSelectedTrek(trekFromRecord);
+            setIsViewDialogOpen(true);
+        } catch (error) {
+            console.error("Error viewing TBR details:", error);
+            toast.error("Failed to load trek details");
+        }
+    };
+
     // Get a placeholder image for treks
     const getTrekImage = (imageName) => {
         return getTrekImageUrl(imageName);
@@ -1674,13 +1714,42 @@ const Treks = () => {
                                                         </Badge>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            className="h-8 w-8 p-0"
-                                                        >
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger asChild>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-8 w-8 p-0"
+                                                                >
+                                                                    <MoreHorizontal className="h-4 w-4" />
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem 
+                                                                    onClick={() => viewTBRDetails(record)}
+                                                                    className="flex items-center gap-2"
+                                                                >
+                                                                    <Eye className="h-4 w-4" />
+                                                                    View Details
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem 
+                                                                    disabled
+                                                                    className="flex items-center gap-2 opacity-50"
+                                                                >
+                                                                    <Edit className="h-4 w-4" />
+                                                                    Edit Record
+                                                                    <span className="text-xs text-muted-foreground ml-auto">Soon</span>
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem 
+                                                                    disabled
+                                                                    className="flex items-center gap-2 opacity-50"
+                                                                >
+                                                                    <Users className="h-4 w-4" />
+                                                                    Booking Details
+                                                                    <span className="text-xs text-muted-foreground ml-auto">Soon</span>
+                                                                </DropdownMenuItem>
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}

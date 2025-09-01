@@ -62,7 +62,7 @@ export const extractStageTemplate = (trekStages, baseDepartureDate) => {
             const parts = stageDateTimeStr.split(' ');
             if (parts.length >= 3) {
                 const dateStr = parts[0]; // "2024-08-26"
-                const timeStr = `${parts[1]} ${parts[2]}`; // "10:30 AM"
+                timeStr = `${parts[1]} ${parts[2]}`; // "10:30 AM"
                 stageDate = new Date(dateStr);
             }
         }

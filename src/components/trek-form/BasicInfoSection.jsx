@@ -11,6 +11,16 @@ import { Button } from '@/components/ui/button';
 import { useTrekForm } from '@/contexts/TrekFormContext';
 import { useTrekFormValidation } from '@/hooks/useTrekFormValidation';
 import { apiVendor } from '@/lib/api';
+import { toast } from 'sonner';
+
+// Simple debounce utility
+const debounce = (func, delay) => {
+    let timeoutId;
+    return (...args) => {
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => func.apply(null, args), delay);
+    };
+};
 
 const BasicInfoSection = () => {
     const { formData, updateField, validationErrors } = useTrekForm();
@@ -33,6 +43,16 @@ const BasicInfoSection = () => {
     const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState('');
     const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
     const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
+    
+    // Add new city modal states
+    const [showAddCityModal, setShowAddCityModal] = useState(false);
+    const [newCityName, setNewCityName] = useState('');
+    const [selectedStateId, setSelectedStateId] = useState('');
+    const [availableStates, setAvailableStates] = useState([]);
+    const [statesLoading, setStatesLoading] = useState(false);
+    const [newStateRequest, setNewStateRequest] = useState('');
+    const [showNewStateRequest, setShowNewStateRequest] = useState(false);
+    const [stateValidation, setStateValidation] = useState({ isValid: null, message: '', isChecking: false });
 
     // Fetch captains and cities on component mount
     useEffect(() => {
@@ -63,7 +83,24 @@ const BasicInfoSection = () => {
 
         fetchCaptains();
         fetchCities();
+        fetchStates();
     }, []);
+    
+    const fetchStates = async () => {
+        try {
+            setStatesLoading(true);
+            console.log('🌐 Fetching all states...');
+            const response = await apiVendor.getStates();
+            console.log('📊 States response:', response);
+            if (response.success && response.data) {
+                setAvailableStates(response.data || []);
+            }
+        } catch (error) {
+            console.error('❌ Error fetching states:', error);
+        } finally {
+            setStatesLoading(false);
+        }
+    };
 
     // City search functionality
     useEffect(() => {
@@ -265,23 +302,160 @@ const BasicInfoSection = () => {
         setSelectedCitiesData(updatedCitiesData);
     };
 
-    // Handle add new city
-    const handleAddNewCity = async () => {
+    // Handle add new city - open modal
+    const handleAddNewCity = () => {
         if (!citySearchTerm.trim()) return;
+        setNewCityName(citySearchTerm.trim());
+        setSelectedStateId('');
+        setNewStateRequest('');
+        setShowNewStateRequest(false);
+        setShowAddCityModal(true);
+        setShowCityDropdown(false);
+    };
+    
+    // Real-time state validation
+    const validateStateNameDebounced = React.useCallback(
+        debounce(async (name) => {
+            if (!name || name.trim().length < 2) {
+                setStateValidation({ isValid: null, message: '', isChecking: false });
+                return;
+            }
+            
+            setStateValidation(prev => ({ ...prev, isChecking: true }));
+            
+            try {
+                const response = await apiVendor.validateStateName(name.trim());
+                if (response.success) {
+                    setStateValidation({
+                        isValid: response.valid,
+                        message: response.message,
+                        isChecking: false
+                    });
+                } else {
+                    setStateValidation({
+                        isValid: false,
+                        message: 'Validation failed',
+                        isChecking: false
+                    });
+                }
+            } catch (error) {
+                console.error('Validation error:', error);
+                setStateValidation({
+                    isValid: false,
+                    message: 'Validation failed',
+                    isChecking: false
+                });
+            }
+        }, 500),
+        []
+    );
+    
+    // Handle state name input change
+    const handleStateNameChange = (value) => {
+        setNewStateRequest(value);
+        setStateValidation({ isValid: null, message: '', isChecking: false });
+        if (value.trim().length >= 2) {
+            validateStateNameDebounced(value);
+        }
+    };
+    
+    // Handle create new state
+    const handleCreateNewState = async () => {
+        if (!newStateRequest.trim()) {
+            toast.error('State name is required');
+            return;
+        }
+        
+        if (stateValidation.isValid === false) {
+            toast.error(stateValidation.message);
+            return;
+        }
+        
+        try {
+            const response = await apiVendor.createState({
+                name: newStateRequest.trim()
+            });
+            
+            if (response.success && response.data) {
+                const newState = response.data;
+                console.log(`✅ New state "${newState.name}" created`);
+                toast.success(`State '${newState.name}' created successfully!`);
+                
+                // Refresh states list and select the new state
+                const statesResponse = await apiVendor.getStates();
+                if (statesResponse.success && statesResponse.data) {
+                    setAvailableStates(statesResponse.data || []);
+                    setSelectedStateId(newState.id.toString());
+                    setShowNewStateRequest(false);
+                    setNewStateRequest('');
+                    setStateValidation({ isValid: null, message: '', isChecking: false });
+                }
+            } else {
+                console.error('Failed to create state:', response.message);
+                toast.error(`Failed to create state: ${response.message}`);
+            }
+        } catch (error) {
+            console.error('❌ Error creating new state:', error);
+            toast.error(`Error creating state: ${error.message}`);
+        }
+    };
+    
+    // Handle create new city from modal
+    const handleCreateNewCity = async () => {
+        if (!newCityName.trim() || !selectedStateId) {
+            console.error('City name and state are required');
+            return;
+        }
+        
+        // If user selected "request-new", they need to create the state first
+        if (selectedStateId === 'request-new') {
+            if (!newStateRequest.trim()) {
+                toast.error('Please enter the new state name first');
+                return;
+            }
+            if (stateValidation.isValid === false) {
+                toast.error(stateValidation.message);
+                return;
+            }
+            await handleCreateNewState();
+            return; // State creation will auto-select the new state
+        }
         
         try {
             const response = await apiVendor.createCity({ 
-                cityName: citySearchTerm.trim(),
-                stateId: 1, // Default state
+                cityName: newCityName.trim(),
+                stateId: parseInt(selectedStateId),
                 isPopular: false
             });
+            
             if (response.success && response.data) {
                 const newCity = response.data.city;
                 console.log(`✅ New city "${newCity.cityName}" created and added`);
                 handleCitySelect(newCity);
+                setShowAddCityModal(false);
+                setCitySearchTerm('');
+                // Refresh cities list
+                const citiesResponse = await apiVendor.getCities();
+                if (citiesResponse.success && citiesResponse.data) {
+                    setCities(citiesResponse.data.cities || []);
+                }
+            } else {
+                console.error('Failed to create city:', response.message);
+                toast.error(`Failed to create city: ${response.message}`);
             }
         } catch (error) {
             console.error('❌ Error creating new city:', error);
+            toast.error(`Error creating city: ${error.message}`);
+        }
+    };
+    
+    // Handle state selection change
+    const handleStateChange = (stateId) => {
+        setSelectedStateId(stateId);
+        if (stateId === 'request-new') {
+            setShowNewStateRequest(true);
+        } else {
+            setShowNewStateRequest(false);
         }
     };
 
@@ -619,16 +793,6 @@ const BasicInfoSection = () => {
                             <Label className="text-sm font-semibold text-gray-700">
                                 Available Cities * (1 mandatory + 4 optional)
                             </Label>
-                            <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md mb-3">
-                                <p className="text-xs text-blue-700 font-medium">
-                                    📋 City Selection Rules:
-                                </p>
-                                <ul className="text-xs text-blue-600 mt-1 space-y-1">
-                                    <li>• <strong>1 city is mandatory</strong> (minimum requirement)</li>
-                                    <li>• <strong>Up to 4 additional cities</strong> can be selected optionally</li>
-                                    <li>• <strong>Maximum 5 cities total</strong> (1 mandatory + 4 optional)</li>
-                                </ul>
-                            </div>
 
                             {/* Popular Cities Checkboxes */}
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
@@ -799,6 +963,171 @@ const BasicInfoSection = () => {
                             disabled={!newPickupPoint.trim()}
                         >
                             Add Pickup Point
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        )}
+        
+        {/* Add New City Modal */}
+        {showAddCityModal && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                    <div className="flex justify-between items-center mb-4">
+                        <h3 className="text-lg font-semibold">Add New City</h3>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                                setShowAddCityModal(false);
+                                setNewCityName('');
+                                setSelectedStateId('');
+                                setNewStateRequest('');
+                                setShowNewStateRequest(false);
+                            }}
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
+
+                    <div className="space-y-4">
+                        {/* City Name */}
+                        <div>
+                            <Label htmlFor="new-city-name" className="text-sm font-medium">
+                                City Name *
+                            </Label>
+                            <Input
+                                id="new-city-name"
+                                type="text"
+                                placeholder="e.g., Mumbai, Delhi, Bangalore"
+                                value={newCityName}
+                                onChange={(e) => setNewCityName(e.target.value)}
+                                className="mt-1"
+                            />
+                        </div>
+
+                        {/* State Selection */}
+                        <div>
+                            <Label htmlFor="state-select" className="text-sm font-medium">
+                                Select State *
+                            </Label>
+                            <Select
+                                value={selectedStateId}
+                                onValueChange={handleStateChange}
+                            >
+                                <SelectTrigger className="mt-1">
+                                    <SelectValue placeholder="Choose a state" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {statesLoading ? (
+                                        <SelectItem value="loading" disabled>
+                                            Loading states...
+                                        </SelectItem>
+                                    ) : (
+                                        <>
+                                            {availableStates.map((state) => (
+                                                <SelectItem key={state.id} value={state.id.toString()}>
+                                                    {state.name}
+                                                </SelectItem>
+                                            ))}
+                                            <SelectItem value="request-new" className="text-green-600 font-medium">
+                                                ➕ Create New State
+                                            </SelectItem>
+                                        </>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        {/* New State Creation */}
+                        {showNewStateRequest && (
+                            <div className="p-3 bg-green-50 border border-green-200 rounded-md">
+                                <Label htmlFor="new-state-request" className="text-sm font-medium text-green-800">
+                                    Create New State
+                                </Label>
+                                <Input
+                                    id="new-state-request"
+                                    type="text"
+                                    placeholder="Enter new state name (e.g., Goa, Kerala)"
+                                    value={newStateRequest}
+                                    onChange={(e) => handleStateNameChange(e.target.value)}
+                                    className={`mt-1 ${
+                                        stateValidation.isValid === false ? 'border-red-500' : 
+                                        stateValidation.isValid === true ? 'border-green-500' : ''
+                                    }`}
+                                />
+                                {/* Real-time validation feedback - only show errors or checking status */}
+                                {(stateValidation.isChecking || (stateValidation.message && stateValidation.isValid === false)) && (
+                                    <div className="mt-2 flex items-center gap-2">
+                                        {stateValidation.isChecking && (
+                                            <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
+                                        )}
+                                        <p className={`text-xs ${
+                                            stateValidation.isValid === false ? 'text-red-600' : 'text-gray-600'
+                                        }`}>
+                                            {stateValidation.isChecking ? 'Checking availability...' : stateValidation.message}
+                                        </p>
+                                    </div>
+                                )}
+                                <div className="flex justify-between items-center mt-2">
+                                    <p className="text-xs text-green-600">
+                                        ✅ The new state will be created and available immediately.
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={handleCreateNewState}
+                                        disabled={
+                                            !newStateRequest.trim() || 
+                                            stateValidation.isChecking || 
+                                            stateValidation.isValid === false
+                                        }
+                                        className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-xs px-2 py-1"
+                                    >
+                                        {stateValidation.isChecking ? 'Checking...' : 'Create State'}
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Info Message */}
+                        <div className="p-3 bg-gray-50 border border-gray-200 rounded-md">
+                            <p className="text-sm text-gray-600">
+                                <strong>Note:</strong> Both new cities and states will be available immediately for your trek locations. Make sure to check for duplicates before creating.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end space-x-2 mt-6">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setShowAddCityModal(false);
+                                setNewCityName('');
+                                setSelectedStateId('');
+                                setNewStateRequest('');
+                                setShowNewStateRequest(false);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleCreateNewCity}
+                            disabled={
+                                !newCityName.trim() || 
+                                !selectedStateId || 
+                                (selectedStateId === 'request-new' && (
+                                    !newStateRequest.trim() ||
+                                    stateValidation.isChecking ||
+                                    stateValidation.isValid === false
+                                ))
+                            }
+                            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
+                        >
+                            {selectedStateId === 'request-new' ? 'Create State & City' : 'Add City'}
                         </Button>
                     </div>
                 </div>

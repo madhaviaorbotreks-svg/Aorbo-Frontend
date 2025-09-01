@@ -13,7 +13,11 @@ import {
     Train,
     AlertCircle,
     Calendar,
-    Clock
+    Clock,
+    Bus,
+    Car,
+    Home,
+    Building2
 } from 'lucide-react';
 import { useTrekForm } from '@/contexts/TrekFormContext';
 import { apiVendor } from '@/lib/api';
@@ -166,6 +170,50 @@ const TrekStagesSection = () => {
         toast.success('Stages updated successfully');
     };
 
+    // Add a new meeting stage
+    const addNewMeetingStage = () => {
+        const currentStages = formData.trekStages || [];
+        
+        // Separate stages by type
+        const boardingStages = currentStages.filter(stage => stage.type === 'boarding');
+        const meetingStages = currentStages.filter(stage => stage.type === 'meeting');
+        const returnStages = currentStages.filter(stage => stage.type === 'return');
+        
+        // Create new meeting stage
+        const newMeetingStage = {
+            type: "meeting",
+            time: "",
+            ampm: "AM",
+            destination: "",
+            transport: "",
+            date_time: ""
+        };
+        
+        // Combine stages: boarding + meetings + new meeting + return
+        const newStages = [...boardingStages, ...meetingStages, newMeetingStage, ...returnStages];
+        updateField('trekStages', newStages);
+        
+        toast.success('Added new meeting stage');
+    };
+
+    // Remove a meeting stage
+    const removeMeetingStage = (stageIndexToRemove) => {
+        const currentStages = formData.trekStages || [];
+        
+        // Check if the stage to remove is a meeting stage
+        const stageToRemove = currentStages[stageIndexToRemove];
+        if (!stageToRemove || stageToRemove.type !== 'meeting') {
+            toast.error('Only meeting stages can be removed');
+            return;
+        }
+        
+        // Filter out the stage at the specified index
+        const newStages = currentStages.filter((_, index) => index !== stageIndexToRemove);
+        updateField('trekStages', newStages);
+        
+        toast.success('Meeting stage removed');
+    };
+
     // Fetch boarding points for a specific city
     const fetchBoardingPointsForCity = async (cityId) => {
         if (loadingBoardingPoints[cityId] || boardingPointsByCity[cityId]) {
@@ -244,14 +292,59 @@ const TrekStagesSection = () => {
         }
     };
 
-    // Get the first batch start_date for auto-setting boarding point dates
-    const getFirstBatchStartDate = () => {
-        // Check if selectedServiceDates exists (this contains the batch dates)
-        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
-            // Sort dates and get the earliest one
-            const sortedDates = formData.selectedServiceDates.sort();
-            return sortedDates[0]; // Returns YYYY-MM-DD format
+    // Get the first batch date range for restricting stage dates (with 1-day buffer)
+    const getFirstBatchDateRange = () => {
+        // Check if batches exist with proper start/end dates
+        if (formData.batches && formData.batches.length > 0) {
+            const firstBatch = formData.batches[0];
+            
+            // Add 1-day buffer before and after
+            const startDate = new Date(firstBatch.start_date);
+            startDate.setDate(startDate.getDate() - 1);
+            
+            const endDate = new Date(firstBatch.end_date);
+            endDate.setDate(endDate.getDate() + 1);
+            
+            return {
+                startDate: startDate.toISOString().split('T')[0],
+                endDate: endDate.toISOString().split('T')[0]
+            };
         }
+        
+        // Fallback to selectedServiceDates if available (with buffer)
+        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
+            const sortedDates = formData.selectedServiceDates.sort();
+            
+            // Add 1-day buffer before and after
+            const startDate = new Date(sortedDates[0]);
+            startDate.setDate(startDate.getDate() - 1);
+            
+            const endDate = new Date(sortedDates[sortedDates.length - 1]);
+            endDate.setDate(endDate.getDate() + 1);
+            
+            return {
+                startDate: startDate.toISOString().split('T')[0],
+                endDate: endDate.toISOString().split('T')[0]
+            };
+        }
+        
+        return { startDate: null, endDate: null };
+    };
+    
+    // Get the first batch start_date for auto-setting boarding point dates (actual date, not buffered)
+    const getFirstBatchStartDate = () => {
+        // Check if batches exist with proper start/end dates
+        if (formData.batches && formData.batches.length > 0) {
+            const firstBatch = formData.batches[0];
+            return firstBatch.start_date; // Return actual start date, not buffered
+        }
+        
+        // Fallback to selectedServiceDates if available
+        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
+            const sortedDates = formData.selectedServiceDates.sort();
+            return sortedDates[0]; // Return actual first date, not buffered
+        }
+        
         return null;
     };
 
@@ -489,19 +582,50 @@ const TrekStagesSection = () => {
         return `${formattedDate} at ${parsed.time} ${parsed.ampm}`;
     };
 
-    // Function to get transport type label
+    // Function to get transport type label with icon
     const getTransportLabel = (transport) => {
         switch (transport) {
             case "train":
-                return "Train";
+                return "🚂 Train";
             case "bus":
-                return "Bus";
+                return "🚌 Bus";
             case "minibus":
-                return "Minibus";
+                return "🚐 Mini bus/Car";
             case "car":
-                return "Car";
+                return "🚗 Car";
             default:
                 return "";
+        }
+    };
+
+    // Function to get transport icon
+    const getTransportIcon = (transport) => {
+        switch (transport) {
+            case "train":
+                return <Train className="h-4 w-4" />;
+            case "bus":
+                return <Bus className="h-4 w-4" />;
+            case "minibus":
+                return <Car className="h-4 w-4" />;
+            case "car":
+                return <Car className="h-4 w-4" />;
+            default:
+                return <Car className="h-4 w-4" />;
+        }
+    };
+
+    // Function to format time for display
+    const formatTimeForDisplay = (dateTime) => {
+        if (!dateTime) return "00:00 AM";
+        try {
+            const date = new Date(dateTime);
+            return date.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                hour12: true 
+            });
+        } catch (error) {
+            return "00:00 AM";
         }
     };
 
@@ -559,89 +683,42 @@ const TrekStagesSection = () => {
 
     return (
         <div className="space-y-8">
-            {/* Number of Stages */}
+            {/* Add New Stage */}
             <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-6 rounded-xl border border-purple-200">
-                <Label className="text-sm font-semibold text-gray-700">
-                    Number of Stages (
-                    {(() => {
-                        const boardingCount = formData.trekStages?.filter(
-                            (stage) => stage.type === "boarding"
-                        ).length || 0;
-                        const min = Math.max(3, boardingCount + 1);
-                        return `${min}-10`;
-                    })()}
-                    ) - Auto-updated based on selected cities
-                </Label>
-                <div className="flex items-center gap-4 mt-3">
-                    <div className="flex items-center gap-2">
-                        <Input
-                            type="number"
-                            min="1"
-                            max="10"
-                            value={formData.maxStages || ''}
-                            onChange={(e) => {
-                                const value = e.target.value;
-                                if (value === "") {
-                                    updateField('maxStages', "");
-                                } else {
-                                    const numValue = Number.parseInt(value);
-                                    if (!isNaN(numValue) && numValue >= 1 && numValue <= 10) {
-                                        updateField('maxStages', numValue);
-                                    }
-                                }
-                            }}
-                            onBlur={(e) => {
-                                const value = e.target.value;
-                                if (value === "" || isNaN(Number.parseInt(value))) {
-                                    const boardingCount = formData.trekStages?.filter(
-                                        (stage) => stage.type === "boarding"
-                                    ).length || 0;
-                                    const minStages = Math.max(3, boardingCount + 1);
-                                    updateField('maxStages', minStages);
-                                }
-                            }}
-                            className={`w-20 h-10 border-2 focus:border-purple-500 ${
-                                hasFieldErrors("maxStages") ? "border-red-500" : ""
-                            }`}
-                        />
+                <div className="flex items-center justify-between">
+                    <div>
+                        <Label className="text-sm font-semibold text-gray-700">
+                            Trek Stages Management
+                        </Label>
+                        <p className="text-xs text-gray-600 mt-1">
+                            Boarding and return stages are auto-managed. Add meeting points as needed.
+                        </p>
+                        {/* Stage Breakdown */}
+                        <div className="mt-3 text-xs text-gray-600">
+                            {(() => {
+                                const breakdown = getStageBreakdown();
+                                return (
+                                    <div className="flex gap-4">
+                                        <span>Boarding: {breakdown.boarding}</span>
+                                        <span>Meeting: {breakdown.meeting}</span>
+                                        <span>Return: {breakdown.return}</span>
+                                        <span className="font-semibold">Total: {breakdown.total}</span>
+                                    </div>
+                                );
+                            })()}
+                        </div>
                     </div>
                     <Button
                         type="button"
-                        onClick={() => updateStagesCount(formData.maxStages)}
-                        className="bg-purple-600 hover:bg-purple-700"
+                        onClick={addNewMeetingStage}
+                        className="bg-purple-600 hover:bg-purple-700 flex items-center gap-2"
                     >
-                        Update Stages
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                        Add New Stage
                     </Button>
                 </div>
-                {/* Stage Breakdown */}
-                <div className="mt-3 text-xs text-gray-600">
-                    {(() => {
-                        const breakdown = getStageBreakdown();
-                        const breakdownKey = formData.trekStages?.length + breakdown.total;
-                        return (
-                            <div key={breakdownKey} className="flex gap-4">
-                                <span>Boarding: {breakdown.boarding}</span>
-                                <span>Meeting: {breakdown.meeting}</span>
-                                <span>Return: {breakdown.return}</span>
-                                <span className="font-semibold">Total: {breakdown.total}</span>
-                            </div>
-                        );
-                    })()}
-                </div>
-                <div className="mt-2 text-xs text-gray-500">
-                    💡 Boarding points are automatically created for each selected city with
-                    Time and Transportation fields. Select one boarding point per city
-                    from the dropdown. Meeting and return stages are shown separately.
-                </div>
-                {hasFieldErrors("maxStages") && (
-                    <div className="mt-2">
-                        {getFieldErrors("maxStages").map((error, index) => (
-                            <p key={index} className="text-sm text-red-600">
-                                {error}
-                            </p>
-                        ))}
-                    </div>
-                )}
             </div>
 
             {/* Trek Stages */}
@@ -701,14 +778,6 @@ const TrekStagesSection = () => {
                                                             Date & Time
                                                         </Label>
                                                         
-                                                        {/* Auto-selected date info */}
-                                                        <div className="mb-2 p-2 bg-blue-50 border border-blue-200 rounded-md">
-                                                            <p className="text-xs text-blue-700 flex items-center gap-1">
-                                                                <AlertCircle className="h-3 w-3" />
-                                                                Date auto-selected from first batch. You can only change the time.
-                                                            </p>
-                                                        </div>
-                                                        
                                                         <DateTimePicker
                                                             date={dateTimeStringToDate(getAutoSelectedDateTime(stage))}
                                                             setDate={(newDate) => {
@@ -726,6 +795,8 @@ const TrekStagesSection = () => {
                                                             }}
                                                             placeholder="Auto-selected from first batch"
                                                             className="w-full"
+                                                            minDate={getFirstBatchDateRange().startDate}
+                                                            maxDate={getFirstBatchDateRange().endDate}
                                                         />
                                                     </div>
                                                     {/* Boarding Points */}
@@ -864,15 +935,30 @@ const TrekStagesSection = () => {
                             className="border-2 border-purple-200 bg-gradient-to-br from-white to-purple-50"
                         >
                             <CardHeader className="pb-4">
-                                <CardTitle className="text-lg flex items-center gap-2">
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        {stage.type === "meeting" && (
+                                            <MapPin className="h-5 w-5 text-green-600" />
+                                        )}
+                                        {stage.type === "return" && (
+                                            <ArrowLeft className="h-5 w-5 text-orange-600" />
+                                        )}
+                                        Stage {index + 2}: {stage.type === "meeting" ? "Next Stage" : "Return Journey"}
+                                    </CardTitle>
                                     {stage.type === "meeting" && (
-                                        <MapPin className="h-5 w-5 text-green-600" />
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => removeMeetingStage(stageIndex)}
+                                            className="text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </Button>
                                     )}
-                                    {stage.type === "return" && (
-                                        <ArrowLeft className="h-5 w-5 text-orange-600" />
-                                    )}
-                                    Stage {index + 2}: {stage.type === "meeting" ? "Next Stage" : "Return Journey"}
-                                </CardTitle>
+                                </div>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 {/* Date & Time Picker - Full Width */}
@@ -882,22 +968,12 @@ const TrekStagesSection = () => {
                                         Date & Time
                                     </Label>
                                     
-                                    {/* Future date constraint info */}
-                                    <div className="mb-2 p-2 bg-green-50 border border-green-200 rounded-md">
-                                        <p className="text-xs text-green-700 flex items-center gap-1">
-                                            <AlertCircle className="h-3 w-3" />
-                                            {stage.type === 'meeting' 
-                                                ? 'Meeting date must be after boarding point date'
-                                                : 'Return date should align with trek duration'
-                                            }
-                                        </p>
-                                    </div>
-                                    
                                     <DateTimePicker
                                         date={dateTimeStringToDate(stage.date_time)}
                                         setDate={(newDate) => updateStageDateTime(stageIndex, newDate)}
                                         placeholder={`Select ${stage.type === "return" ? "return" : "meeting"} date and time`}
-                                        minDate={getMinimumDateForStage(stageIndex)}
+                                        minDate={getFirstBatchDateRange().startDate}
+                                        maxDate={getFirstBatchDateRange().endDate}
                                         className="w-full"
                                     />
                                 </div>
@@ -971,12 +1047,14 @@ const TrekStagesSection = () => {
                 <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
                     <CardHeader>
                         <CardTitle className="text-lg flex items-center gap-2">
-                            <Route className="h-5 w-5 text-blue-600" />
+                            <div className="flex items-center justify-center w-8 h-8 bg-blue-100 rounded-full">
+                                <Route className="h-5 w-5 text-blue-600" />
+                            </div>
                             Trek Route Preview
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="space-y-6">
+                        <div className="space-y-8">
                             {/* Boarding Points Section */}
                             {(() => {
                                 const boardingStages = getCompletedStages().filter(stage => stage.type === 'boarding');
@@ -990,25 +1068,27 @@ const TrekStagesSection = () => {
                                         <p className="text-sm text-gray-600 mb-4">
                                             Showing all selected source cities with their boarding points
                                         </p>
-                                        <div className="space-y-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             {boardingStages.map((stage, index) => (
-                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200">
-                                                    <div className="flex justify-between items-start">
-                                                        <div>
-                                                            <h4 className="font-semibold text-gray-900">
+                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="w-3 h-3 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
+                                                        <div className="flex-1">
+                                                            <h4 className="font-bold text-gray-900 mb-1">
                                                                 {stage.cityName || 'City'}
                                                             </h4>
-                                                            <p className="text-gray-600 font-medium">
-                                                                {stage.destination}
-                                                            </p>
-                                                            <p className="text-sm text-gray-500">
-                                                                {stage.destination}
-                                                            </p>
-                                                        </div>
-                                                        <div className="text-right text-sm">
-                                                            <p className="text-gray-900 font-medium">
-                                                                {formatFullDateTime(stage.date_time)} • {getTransportLabel(stage.transport)}
-                                                            </p>
+                                                            <div className="flex items-center gap-2 mb-2">
+                                                                <Building2 className="h-4 w-4 text-gray-500" />
+                                                                <span className="text-gray-700 font-medium">
+                                                                    {stage.destination || 'Railway station'}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                <Clock className="h-3 w-3" />
+                                                                <span className="font-medium">
+                                                                    {formatTimeForDisplay(stage.date_time)} • {getTransportLabel(stage.transport)}
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1030,17 +1110,21 @@ const TrekStagesSection = () => {
                                         </h3>
                                         <div className="space-y-4">
                                             {meetingStages.map((stage, index) => (
-                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200">
-                                                    <div className="flex justify-between items-start">
-                                                        <div>
-                                                            <p className="text-gray-900 font-semibold">
-                                                                {stage.destination}
+                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex-1">
+                                                            <p className="text-gray-900 font-semibold text-lg mb-1">
+                                                                {stage.destination || 'Meeting Location'}
                                                             </p>
+                                                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                <Clock className="h-3 w-3" />
+                                                                <span className="font-medium">
+                                                                    {formatTimeForDisplay(stage.date_time)}
+                                                                </span>
+                                                            </div>
                                                         </div>
-                                                        <div className="text-right text-sm">
-                                                            <p className="text-gray-900 font-medium">
-                                                                {formatFullDateTime(stage.date_time)}
-                                                            </p>
+                                                        <div className="flex-shrink-0">
+                                                            <MapPin className="h-5 w-5 text-blue-500" />
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1062,17 +1146,21 @@ const TrekStagesSection = () => {
                                         </h3>
                                         <div className="space-y-4">
                                             {returnStages.map((stage, index) => (
-                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200">
-                                                    <div className="flex justify-between items-start">
-                                                        <div>
-                                                            <p className="text-gray-900 font-semibold">
-                                                                {stage.destination}
+                                                <div key={index} className="bg-white rounded-lg p-4 border border-gray-200 shadow-sm">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="flex-1">
+                                                            <p className="text-gray-900 font-semibold text-lg mb-1">
+                                                                {stage.destination || 'Home Location'}
                                                             </p>
+                                                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                                                                <Clock className="h-3 w-3" />
+                                                                <span className="font-medium">
+                                                                    {formatTimeForDisplay(stage.date_time)} • {getTransportLabel(stage.transport)}
+                                                                </span>
+                                                            </div>
                                                         </div>
-                                                        <div className="text-right text-sm">
-                                                            <p className="text-gray-900 font-medium">
-                                                                {formatFullDateTime(stage.date_time)} • {getTransportLabel(stage.transport)}
-                                                            </p>
+                                                        <div className="flex-shrink-0">
+                                                            <Home className="h-5 w-5 text-green-500" />
                                                         </div>
                                                     </div>
                                                 </div>

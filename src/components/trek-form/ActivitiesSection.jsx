@@ -144,6 +144,39 @@ const ActivitiesSection = () => {
         toast.success('Activity removed');
     };
 
+    // Handle creating new category
+    const handleCreateNewCategory = async (categoryName) => {
+        try {
+            const response = await apiVendor.createActivityCategory({
+                category_name: categoryName.trim()
+            });
+
+            if (response.success) {
+                // Add to categories list
+                const newCategory = categoryName.trim();
+                setActivityCategories(prev => [...prev, newCategory]);
+                
+                // Set it as selected category
+                setNewActivity(prev => ({
+                    ...prev,
+                    category_name: newCategory
+                }));
+                
+                // Close dropdown and clear search
+                setShowCategoryDropdown(false);
+                setCategorySearchTerm('');
+                setCategorySearchResults([]);
+                
+                toast.success(`Category '${newCategory}' created successfully!`);
+            } else {
+                toast.error(response.message || 'Failed to create category');
+            }
+        } catch (error) {
+            console.error('Error creating category:', error);
+            toast.error('Failed to create category');
+        }
+    };
+
     // Handle adding new activity
     const handleAddNewActivity = async () => {
         if (!newActivity.name.trim()) {
@@ -273,7 +306,12 @@ const ActivitiesSection = () => {
                                                 <div className="border-t border-gray-200">
                                                     <div
                                                         className="px-3 py-2 hover:bg-emerald-50 cursor-pointer text-sm text-emerald-600 font-medium"
-                                                        onClick={() => setShowActivityModal(true)}
+                                                        onClick={() => {
+                                                            setNewActivity({ name: activitySearchTerm, category_name: '' });
+                                                            setCategorySearchTerm('');
+                                                            setCategorySearchResults([]);
+                                                            setShowActivityModal(true);
+                                                        }}
                                                     >
                                                         ➕ Add "{activitySearchTerm}" as new activity
                                                     </div>
@@ -286,7 +324,12 @@ const ActivitiesSection = () => {
                                                 </div>
                                                 <div
                                                     className="text-sm text-emerald-600 cursor-pointer hover:underline"
-                                                    onClick={() => setShowActivityModal(true)}
+                                                    onClick={() => {
+                                                        setNewActivity({ name: activitySearchTerm, category_name: '' });
+                                                        setCategorySearchTerm('');
+                                                        setCategorySearchResults([]);
+                                                        setShowActivityModal(true);
+                                                    }}
                                                 >
                                                     ➕ Create new activity
                                                 </div>
@@ -317,7 +360,13 @@ const ActivitiesSection = () => {
                                                         <Checkbox
                                                             id={`pop-${activity.id}`}
                                                             checked={isSelected}
-                                                            onCheckedChange={(checked) => handleActivitySelect(activity)}
+                                                            onCheckedChange={(checked) => {
+                                                                if (checked) {
+                                                                    handleActivitySelect(activity);
+                                                                } else {
+                                                                    handleRemoveActivity(activity.id);
+                                                                }
+                                                            }}
                                                         />
                                                         <Label
                                                             htmlFor={`pop-${activity.id}`}
@@ -433,12 +482,19 @@ const ActivitiesSection = () => {
                                             setNewActivity(prev => ({ ...prev, category_name: e.target.value }));
                                             setCategorySearchTerm(e.target.value);
                                         }}
-                                        onFocus={() => setShowCategoryDropdown(true)}
+                                        onFocus={() => {
+                                            setShowCategoryDropdown(true);
+                                            // If no search term, show all categories
+                                            if (!categorySearchTerm) {
+                                                setCategorySearchResults([]);
+                                            }
+                                        }}
                                         className="mt-1"
                                     />
-                                    {showCategoryDropdown && categorySearchResults.length > 0 && (
+                                    {showCategoryDropdown && (
                                         <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-40 overflow-y-auto">
-                                            {categorySearchResults.map((category, index) => (
+                                            {/* Show filtered categories or all categories */}
+                                            {(categorySearchResults.length > 0 ? categorySearchResults : activityCategories).map((category, index) => (
                                                 <div
                                                     key={index}
                                                     className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
@@ -448,11 +504,25 @@ const ActivitiesSection = () => {
                                                             category_name: category
                                                         }));
                                                         setShowCategoryDropdown(false);
+                                                        setCategorySearchTerm('');
+                                                        setCategorySearchResults([]);
                                                     }}
                                                 >
                                                     {category}
                                                 </div>
                                             ))}
+                                            {/* Add New Category option - show if searching for non-existing category */}
+                                            {categorySearchTerm.trim() && 
+                                             !activityCategories.some(cat => cat.toLowerCase().includes(categorySearchTerm.toLowerCase())) && (
+                                                <div className="border-t border-gray-200">
+                                                    <div
+                                                        className="px-3 py-2 hover:bg-emerald-50 cursor-pointer text-sm text-emerald-600 font-medium"
+                                                        onClick={() => handleCreateNewCategory(categorySearchTerm)}
+                                                    >
+                                                        ➕ Add "{categorySearchTerm}" as new category
+                                                    </div>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
