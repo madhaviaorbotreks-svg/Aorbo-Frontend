@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,6 +48,53 @@ const TrekStagesSection = () => {
             updateField('maxStages', minStages);
         }
     }, [formData.maxStages, formData.trekStages, updateField]);
+
+    // Auto-update maxStages based on trek duration (only when user changes duration)
+    useEffect(() => {
+        if (formData.duration_days && formData.duration_days !== "") {
+            const duration = parseInt(formData.duration_days);
+            if (duration > 0 && duration > 3) { // Only increase if duration is more than default 3 days
+                const requiredStages = duration; // 1 stage per day
+                // Always 1 boarding + 1 return = 2 fixed stages, rest are meeting stages
+                const minStages = requiredStages; // Total stages = duration days
+                
+                console.log(`🔄 Auto-updating stages: ${duration} days → ${minStages} stages`);
+                
+                // Only update if current maxStages is different and duration warrants more stages
+                if (formData.maxStages !== minStages) {
+                    updateField('maxStages', minStages);
+                    updateStagesCount(minStages);
+                }
+            }
+        }
+    }, [formData.duration_days]);
+
+    // Auto-fill boarding stage with selected boarding points
+    useEffect(() => {
+        if (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0 && formData.trekStages) {
+            const boardingStage = formData.trekStages.find(stage => stage.type === 'boarding');
+            if (boardingStage) {
+                const boardingPointNames = formData.selectedBoardingPoints.map(bp => bp.name).join(', ');
+                const cityNames = [...new Set(formData.selectedBoardingPoints.map(bp => bp.cityName))].join(', ');
+                
+                // Update boarding stage destination with boarding points
+                const updatedStages = formData.trekStages.map(stage => {
+                    if (stage.type === 'boarding') {
+                        return {
+                            ...stage,
+                            destination: boardingPointNames,
+                            cityNames: cityNames,
+                            boardingPoints: formData.selectedBoardingPoints
+                        };
+                    }
+                    return stage;
+                });
+                
+                console.log(`🚌 Auto-filling boarding stage with: ${boardingPointNames}`);
+                updateField('trekStages', updatedStages);
+            }
+        }
+    }, [formData.selectedBoardingPoints?.length]);
 
     // Load cities from selected cities data
     useEffect(() => {
@@ -106,37 +153,24 @@ const TrekStagesSection = () => {
     const updateStagesCount = (maxStages) => {
         if (!maxStages || maxStages < 1) return;
         
-        const boardingCount = formData.selectedCities?.length || 0;
-        const minRequired = Math.max(3, boardingCount + 1);
-        
-        if (maxStages < minRequired) {
-            toast.error(`Minimum ${minRequired} stages required`);
+        // Minimum 3 stages required (1 boarding + 1 meeting + 1 return)
+        if (maxStages < 3) {
+            toast.error(`Minimum 3 stages required`);
             return;
         }
 
-        // Create boarding stages for each selected city
-        const boardingStages = (formData.selectedCities || []).map(cityId => {
-            const existingStage = formData.trekStages?.find(
-                stage => stage.type === "boarding" && stage.city_id === cityId
-            );
-            
-            // Find city name from selectedCitiesData
-            const cityData = (formData.selectedCitiesData || []).find(city => city.id === cityId);
-            const cityName = cityData?.cityName || `City ${cityId}`;
-            
-            return existingStage || {
-                type: "boarding",
-                time: "",
-                ampm: "AM",
-                destination: "",
-                transport: "",
-                city_id: cityId,
-                cityName: cityName
-            };
-        });
+        // Always create exactly 1 boarding stage (regardless of number of cities)
+        const existingBoardingStage = formData.trekStages?.find(stage => stage.type === "boarding");
+        const boardingStage = existingBoardingStage || {
+            type: "boarding",
+            time: "",
+            ampm: "AM",
+            destination: "",
+            transport: ""
+        };
 
-        // Calculate how many meeting stages we can have
-        const meetingStagesCount = maxStages - boardingStages.length - 1; // -1 for return stage
+        // Calculate how many meeting stages we need
+        const meetingStagesCount = maxStages - 2; // -1 for boarding, -1 for return
         
         // Preserve existing meeting stages or create new ones
         const existingMeetingStages = formData.trekStages?.filter(
@@ -144,7 +178,8 @@ const TrekStagesSection = () => {
         ) || [];
         
         const meetingStages = [];
-        for (let i = 0; i < meetingStagesCount && i < 5; i++) {
+        const maxMeetingStages = Math.min(meetingStagesCount, 20); // Allow up to 20 meeting stages for very long treks
+        for (let i = 0; i < maxMeetingStages; i++) {
             meetingStages.push(existingMeetingStages[i] || {
                 type: "meeting",
                 time: "",
@@ -165,7 +200,7 @@ const TrekStagesSection = () => {
             transport: ""
         };
 
-        const newStages = [...boardingStages, ...meetingStages, returnStage];
+        const newStages = [boardingStage, ...meetingStages, returnStage];
         updateField('trekStages', newStages);
         toast.success('Stages updated successfully');
     };
@@ -463,12 +498,9 @@ const TrekStagesSection = () => {
 
     // Get the exact first batch date range (without buffer) for DateTimePicker restrictions
     const getExactFirstBatchDateRange = () => {
-        console.log('🔍 getExactFirstBatchDateRange - formData.batches:', formData.batches);
-        
         // Check if batches exist with proper start/end dates
         if (formData.batches && formData.batches.length > 0) {
             const firstBatch = formData.batches[0];
-            console.log('🔍 getExactFirstBatchDateRange - using actual batch:', firstBatch);
             if (firstBatch.start_date && firstBatch.end_date) {
                 const startDateObj = new Date(firstBatch.start_date);
                 const endDateObj = new Date(firstBatch.end_date);
@@ -484,9 +516,6 @@ const TrekStagesSection = () => {
         
         // For auto-selected dates, calculate first batch based on duration
         if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0 && formData.duration_days) {
-            console.log('🔍 getExactFirstBatchDateRange - calculating from service dates and duration');
-            console.log('🔍 duration_days:', formData.duration_days);
-            console.log('🔍 selectedServiceDates length:', formData.selectedServiceDates.length);
             
             const sortedDates = formData.selectedServiceDates
                 .map(date => new Date(date))
@@ -499,11 +528,6 @@ const TrekStagesSection = () => {
             const endDateObj = new Date(startDateObj);
             endDateObj.setDate(endDateObj.getDate() + duration - 1); // -1 because duration includes start day
             
-            console.log('🔍 getExactFirstBatchDateRange - calculated batch:', {
-                start: startDateObj,
-                end: endDateObj,
-                duration: duration
-            });
             
             if (!isNaN(startDateObj.getTime()) && !isNaN(endDateObj.getTime())) {
                 return {
@@ -515,6 +539,11 @@ const TrekStagesSection = () => {
         
         return { startDate: null, endDate: null };
     };
+
+    // Memoized date range to prevent multiple calculations
+    const exactBatchDateRange = useMemo(() => {
+        return getExactFirstBatchDateRange();
+    }, [formData.batches, formData.selectedServiceDates, formData.duration_days]);
 
     // Auto-set boarding point date based on first batch start_date
     const getAutoSelectedDateTime = (stage, defaultTime = '06:00', defaultAmpm = 'AM') => {
@@ -984,15 +1013,8 @@ const TrekStagesSection = () => {
                                                             }}
                                                             placeholder="Auto-selected from first batch"
                                                             className="w-full"
-                                                            minDate={(() => {
-                                                                const range = getExactFirstBatchDateRange();
-                                                                console.log('🔍 Boarding DateTimePicker - exact range:', range);
-                                                                return range.startDate;
-                                                            })()}
-                                                            maxDate={(() => {
-                                                                const range = getExactFirstBatchDateRange();
-                                                                return range.endDate;
-                                                            })()}
+                                                            minDate={exactBatchDateRange?.startDate}
+                                                            maxDate={exactBatchDateRange?.endDate}
                                                         />
                                                     </div>
                                                     {/* Boarding Points */}
@@ -1038,46 +1060,43 @@ const TrekStagesSection = () => {
                                                                     );
                                                                 }
 
-                                                                return (
-                                                                    <Select
-                                                                        value={(() => {
-                                                                            // Find the boarding point that matches the current destination
-                                                                            const matchingBp = boardingPoints.find(bp => bp.name === stage.destination);
-                                                                            return matchingBp ? matchingBp.id.toString() : "";
-                                                                        })()}
-                                                                        onValueChange={(value) => {
-                                                                            // Find the boarding point by ID
-                                                                            const selectedBp = boardingPoints.find(bp => bp.id === parseInt(value));
-                                                                            if (selectedBp) {
-                                                                                // Store both the ID and name
-                                                                                updateStageField(stageIndex, "boarding_point_id", selectedBp.id);
-                                                                                updateStageField(stageIndex, "destination", selectedBp.name);
-                                                                            }
-                                                                        }}
-                                                                    >
-                                                                        <SelectTrigger className="mt-1 border-2 focus:border-blue-500">
-                                                                            <SelectValue placeholder={`Select boarding point for ${stage.cityName || city?.cityName || "this city"}`} />
-                                                                        </SelectTrigger>
-                                                                        <SelectContent>
-                                                                            {boardingPoints
-                                                                                .filter(
-                                                                                    (bp) =>
-                                                                                        bp.name &&
-                                                                                        bp.name.trim() !== ""
-                                                                                )
-                                                                                .map((bp, bpIndex) => (
-                                                                                    <SelectItem
-                                                                                        key={`${
-                                                                                            stage.city_id || "unknown"
-                                                                                        }-${bp.id}-${bpIndex}`}
-                                                                                        value={bp.id.toString()}
-                                                                                    >
-                                                                                        📍 {bp.name}
-                                                                                    </SelectItem>
-                                                                                ))}
-                                                                        </SelectContent>
-                                                                    </Select>
-                                                                );
+                                                                // Show auto-filled boarding points from Basic Information
+                                                                const selectedBoardingPoints = formData.selectedBoardingPoints || [];
+                                                                
+                                                                if (selectedBoardingPoints.length > 0) {
+                                                                    return (
+                                                                        <div className="space-y-2">
+                                                                            <div className="p-3 bg-blue-50 border-2 border-blue-200 rounded-lg">
+                                                                                <div className="text-sm text-blue-800 mb-2 flex items-center gap-2">
+                                                                                    <MapPin className="h-4 w-4" />
+                                                                                    Auto-filled from selected boarding points:
+                                                                                </div>
+                                                                                <div className="space-y-1">
+                                                                                    {selectedBoardingPoints.map((bp, bpIndex) => (
+                                                                                        <div key={`${bp.id}-${bp.cityId}`} className="text-sm text-gray-700 flex items-center gap-2">
+                                                                                            <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+                                                                                            <span className="font-medium">{bp.name}</span>
+                                                                                            <span className="text-gray-500">({bp.cityName})</span>
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            </div>
+                                                                            <p className="text-xs text-gray-500">
+                                                                                To modify boarding points, go to Basic Information section and select cities & boarding points.
+                                                                            </p>
+                                                                        </div>
+                                                                    );
+                                                                } else {
+                                                                    return (
+                                                                        <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg text-center">
+                                                                            <MapPin className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                                                                            <p className="text-sm text-gray-600 mb-2">No boarding points selected</p>
+                                                                            <p className="text-xs text-gray-500">
+                                                                                Go to Basic Information section to select cities and boarding points
+                                                                            </p>
+                                                                        </div>
+                                                                    );
+                                                                }
                                                             })()}
                                                         </div>
                                                     </div>
@@ -1168,15 +1187,8 @@ const TrekStagesSection = () => {
                                         date={dateTimeStringToDate(stage.date_time)}
                                         setDate={(newDate) => updateStageDateTime(stageIndex, newDate)}
                                         placeholder={`Select ${stage.type === "return" ? "return" : "meeting"} date and time`}
-                                        minDate={(() => {
-                                            const range = getExactFirstBatchDateRange();
-                                            console.log(`🔍 ${stage.type} DateTimePicker - exact range:`, range);
-                                            return range.startDate;
-                                        })()}
-                                        maxDate={(() => {
-                                            const range = getExactFirstBatchDateRange();
-                                            return range.endDate;
-                                        })()}
+                                        minDate={exactBatchDateRange?.startDate}
+                                        maxDate={exactBatchDateRange?.endDate}
                                         className="w-full"
                                     />
                                 </div>

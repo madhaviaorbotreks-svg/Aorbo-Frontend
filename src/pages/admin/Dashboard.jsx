@@ -7,7 +7,6 @@ import {
     BarChart,
     ArrowUp,
     ArrowDown,
-    DollarSign,
 } from "lucide-react";
 import {
     Card,
@@ -197,7 +196,7 @@ const AdminDashboard = () => {
                         <CardTitle className="text-sm font-medium">
                             Total Revenue
                         </CardTitle>
-                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-lg font-semibold text-muted-foreground">₹</span>
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">₹347,500</div>

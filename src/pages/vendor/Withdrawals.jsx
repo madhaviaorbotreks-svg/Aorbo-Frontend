@@ -41,7 +41,6 @@ import {
     CreditCard,
     Building2,
     Calendar,
-    DollarSign,
     AlertCircle,
     CheckCircle,
     Clock,
@@ -365,7 +364,7 @@ const Withdrawals = () => {
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Withdrawals</CardTitle>
-                        <DollarSign className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-lg font-semibold text-muted-foreground">₹</span>
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">

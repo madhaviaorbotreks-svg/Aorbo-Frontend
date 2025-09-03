@@ -40,7 +40,6 @@ import {
     Calendar,
     TrendingUp,
     TrendingDown,
-    DollarSign,
     Users,
     MapPin,
     Star,
@@ -322,7 +321,7 @@ const Reports = () => {
                 return {
                     title: "Earnings Report",
                     description: "Track your revenue and earnings over time",
-                    icon: <DollarSign className="h-5 w-5" />
+                    icon: <span className="text-lg font-semibold">₹</span>
                 };
             case "bookings":
                 return {

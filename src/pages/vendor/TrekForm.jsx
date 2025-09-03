@@ -31,7 +31,6 @@ import {
     Save,
     Info,
     Clock,
-    DollarSign,
     FileText,
     Loader2,
     Eye,
@@ -5583,7 +5582,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                             <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
                                 <div className="flex items-center justify-between w-full">
                                     <div className="flex items-center space-x-3 text-left">
-                                        <DollarSign className="w-5 h-5 text-orange-600" />
+                                        <span className="text-lg font-semibold text-orange-600">₹</span>
                                         <div>
                                             <div className="font-semibold">
                                                 Dates & Pricing

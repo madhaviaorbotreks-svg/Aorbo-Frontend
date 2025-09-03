@@ -81,6 +81,7 @@ const initialFormData = {
     coverImage: null,
     assignedCaptain: "",
     selectedCities: [],
+    selectedBoardingPoints: [], // Array of boarding point objects with city info
 };
 
 // Initial state

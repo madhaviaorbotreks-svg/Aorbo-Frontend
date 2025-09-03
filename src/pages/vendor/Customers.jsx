@@ -35,7 +35,6 @@ import {
     Calendar,
     TrendingUp,
     Users,
-    DollarSign,
     RefreshCw,
     MoreHorizontal,
     Star,
@@ -374,7 +373,7 @@ const VendorCustomers = () => {
                             <CardTitle className="text-sm font-medium">
                                 Avg. Customer Value
                             </CardTitle>
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-lg font-semibold text-muted-foreground">₹</span>
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">

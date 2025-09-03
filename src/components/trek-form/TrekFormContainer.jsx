@@ -12,7 +12,6 @@ import {
     Send, 
     ArrowLeft,
     MapPin,
-    DollarSign,
     CalendarDays,
     Package,
     Mountain,
@@ -591,7 +590,7 @@ const TrekFormContent = () => {
             key: 'dates-pricing',
             title: 'Dates & Pricing',
             description: 'Cities, schedule, cost, group size, and trek duration',
-            icon: DollarSign,
+            icon: () => <span className="text-lg font-semibold">₹</span>,
             component: DatesPricingSection,
             required: true
         },

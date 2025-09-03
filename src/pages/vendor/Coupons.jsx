@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import {
     Percent,
     Calendar,
-    DollarSign,
     Copy,
     CheckCircle,
     XCircle,
@@ -187,7 +186,7 @@ const VendorCoupons = () => {
                                     %
                                 </p>
                             </div>
-                            <DollarSign className="h-8 w-8 text-orange-500" />
+                            <span className="text-lg font-semibold text-orange-500">₹</span>
                         </div>
                     </CardContent>
                 </Card>

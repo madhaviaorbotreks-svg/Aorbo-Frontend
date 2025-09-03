@@ -10,7 +10,6 @@ import {
     Download,
     RefreshCw,
     Users,
-    DollarSign,
     CheckCircle,
     Clock,
     MoreHorizontal,
@@ -458,7 +457,7 @@ const Bookings = () => {
                         value={formatCurrency(
                             analytics.summary?.total_revenue || 0
                         )}
-                        icon={DollarSign}
+                        icon={() => <span className="text-lg font-semibold">₹</span>}
                         trend={analytics.summary?.revenue_growth || 0}
                         trendLabel="vs last month"
                     />

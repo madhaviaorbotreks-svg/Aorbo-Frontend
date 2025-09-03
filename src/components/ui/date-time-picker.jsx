@@ -91,16 +91,8 @@ export function DateTimePicker({
                             mode="single"
                             selected={selectedDate}
                             onSelect={handleDateSelect}
-                            fromDate={(() => {
-                                const from = minDate ? new Date(minDate) : undefined;
-                                console.log('🔍 DateTimePicker Calendar - fromDate:', minDate, '->', from);
-                                return from;
-                            })()}
-                            toDate={(() => {
-                                const to = maxDate ? new Date(maxDate) : undefined;
-                                console.log('🔍 DateTimePicker Calendar - toDate:', maxDate, '->', to);
-                                return to;
-                            })()}
+                            fromDate={minDate ? new Date(minDate) : undefined}
+                            toDate={maxDate ? new Date(maxDate) : undefined}
                             disabled={disabled}
                             initialFocus
                         />

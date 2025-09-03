@@ -7,7 +7,6 @@ import {
     Percent,
     Eye,
     Users,
-    DollarSign,
     Calendar,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +107,7 @@ const Performance = () => {
                         <CardTitle className="text-sm font-medium text-muted-foreground">
                             Total Revenue
                         </CardTitle>
-                        <DollarSign className="h-5 w-5 text-primary" />
+                        <span className="text-lg font-semibold text-primary">₹</span>
                     </CardHeader>
                     <CardContent>
                         <div className="text-3xl font-bold text-foreground">

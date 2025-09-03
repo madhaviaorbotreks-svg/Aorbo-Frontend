@@ -35,15 +35,26 @@ const AccommodationsSection = () => {
 
     // Auto-generate accommodations when duration changes
     useEffect(() => {
-        if (
-            formData.duration_nights !== undefined &&
-            formData.duration_nights >= 0 &&
-            (!formData.accommodations || formData.accommodations.length === 0)
-        ) {
-            const newAccommodations = generateAccommodations(formData.duration_nights);
-            updateField('accommodations', newAccommodations);
+        // Calculate nights from days if duration_nights is not set properly
+        let nights = formData.duration_nights;
+        if (formData.duration_days && (!nights || nights === "")) {
+            nights = Math.max(0, parseInt(formData.duration_days) - 1);
+            console.log(`🏨 Auto-calculating nights from days: ${formData.duration_days} days → ${nights} nights`);
         }
-    }, [formData.duration_nights]);
+        
+        if (nights !== undefined && nights >= 0) {
+            const currentAccommodations = formData.accommodations || [];
+            
+            // Generate new accommodations if:
+            // 1. No accommodations exist, OR
+            // 2. Number of accommodations doesn't match the calculated nights
+            if (currentAccommodations.length === 0 || currentAccommodations.length !== nights) {
+                const newAccommodations = generateAccommodations(nights);
+                console.log(`🏨 Generating ${nights} accommodation nights (was ${currentAccommodations.length}):`, newAccommodations);
+                updateField('accommodations', newAccommodations);
+            }
+        }
+    }, [formData.duration_nights, formData.duration_days]);
 
     // Add extra accommodation manually
     const addExtraAccommodation = () => {
@@ -109,7 +120,7 @@ const AccommodationsSection = () => {
                 </AlertDescription>
             </Alert>
 
-            {!formData.duration_nights || formData.duration_nights === 0 ? (
+            {(!formData.duration_nights || formData.duration_nights === 0) && (!formData.duration_days || formData.duration_days === 0) ? (
                 <Card>
                     <CardContent className="p-6 text-center">
                         <Bed className="h-12 w-12 mx-auto text-gray-400 mb-4" />

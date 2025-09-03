@@ -26,7 +26,6 @@ import {
     TrendingUp,
     BarChart,
     Calendar,
-    DollarSign,
     Star,
     AlertCircle,
     CheckCircle,

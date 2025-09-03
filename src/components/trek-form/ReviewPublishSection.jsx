@@ -11,7 +11,6 @@ import {
     Send, 
     Clock,
     MapPin,
-    DollarSign,
     Users,
     Calendar,
     Bed,
@@ -306,7 +305,7 @@ const ReviewPublishSection = () => {
         },
         {
             name: 'Dates & Pricing',
-            icon: DollarSign,
+            icon: () => <span className="text-lg font-semibold">₹</span>,
             fields: ['duration_days', 'base_price', 'max_participants'],
             status: getSectionStatus('pricing', ['duration_days', 'base_price', 'max_participants'])
         },

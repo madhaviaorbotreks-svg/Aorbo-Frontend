@@ -7,7 +7,6 @@ import {
     Filter,
     Calendar,
     MapPin,
-    DollarSign,
     Users,
     Edit,
     Eye,
@@ -327,6 +326,7 @@ const Treks = () => {
     const [bookingTimePeriod, setBookingTimePeriod] = useState("present");
     const [bookingFromDate, setBookingFromDate] = useState(null);
     const [bookingToDate, setBookingToDate] = useState(null);
+    const [isCustomDateRange, setIsCustomDateRange] = useState(false);
     const [bookingDestinationGroup, setBookingDestinationGroup] =
         useState("all");
     const [bookingSearchTerm, setBookingSearchTerm] = useState("");
@@ -364,6 +364,7 @@ const Treks = () => {
 
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
+        setIsCustomDateRange(false); // These are tab dates, not custom
     };
 
     // Set default dates for present period (current date to next 7 days)
@@ -379,6 +380,7 @@ const Treks = () => {
 
         setBookingFromDate(todayString);
         setBookingToDate(nextWeekString);
+        setIsCustomDateRange(false); // These are tab dates, not custom
     };
 
     // Set default dates for future period (8 days from today to December 31)
@@ -396,6 +398,7 @@ const Treks = () => {
 
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
+        setIsCustomDateRange(false); // These are tab dates, not custom
     };
 
     // Load treks from API
@@ -540,16 +543,22 @@ const Treks = () => {
         switch (filterType) {
             case "timePeriod":
                 setBookingTimePeriod(value);
-                // Clear visible date fields when switching time periods
-                // No default dates are set - backend will handle tab-based filtering
-                setBookingFromDate(null);
-                setBookingToDate(null);
+                // Set appropriate date ranges based on selected period
+                if (value === "past") {
+                    setDefaultPastDates();
+                } else if (value === "present") {
+                    setDefaultPresentDates();
+                } else if (value === "future") {
+                    setDefaultFutureDates();
+                }
                 break;
             case "fromDate":
                 setBookingFromDate(value);
+                setIsCustomDateRange(true); // User manually selected date
                 break;
             case "toDate":
                 setBookingToDate(value);
+                setIsCustomDateRange(true); // User manually selected date
                 break;
             case "destinationGroup":
                 setBookingDestinationGroup(value);
@@ -569,10 +578,10 @@ const Treks = () => {
         loadTreks();
     }, []);
 
-    // Component mount - no default dates set
+    // Component mount - no default dates set, tabs work with backend filtering
     useEffect(() => {
-        // No default dates are set on mount
-        // Backend will handle tab-based filtering automatically
+        // No dates are set on mount - tabs work with backend filtering
+        // Dates are only set when user clicks on specific tabs
     }, []);
 
     // Load booking records when main tab changes or filters change
@@ -585,7 +594,7 @@ const Treks = () => {
         );
         if (mainTab === "booking-records") {
             console.log("🔍 Loading booking records due to mainTab change");
-            // No default dates are set - backend handles tab-based filtering automatically
+            // Date ranges are set by tab selection logic in handleFilterChange
             // Reset view more state when filters change
             setHasMoreRecords(true);
             loadBookingRecords(1);
@@ -1041,20 +1050,13 @@ const Treks = () => {
 
             {/* Main Tabs */}
             <Tabs value={mainTab} onValueChange={setMainTab} className="w-full">
-                <TabsList className="grid w-full sm:w-auto grid-cols-2 h-12">
+                <TabsList className="grid w-full sm:w-auto grid-cols-1 h-12">
                     <TabsTrigger
                         value="booking-records"
                         className="flex items-center gap-2 text-base font-medium"
                     >
                         <Users className="h-5 w-5" />
                         Trek Booking Records
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value="listings"
-                        className="flex items-center gap-2 text-base font-medium"
-                    >
-                        <List className="h-5 w-5" />
-                        Trek Listings
                     </TabsTrigger>
                 </TabsList>
 
@@ -1077,12 +1079,9 @@ const Treks = () => {
                                 <div className="flex space-x-1">
                                     {["past", "present", "future"].map(
                                         (period) => {
-                                            // Only disable tabs when custom dates are selected AND search has been performed
-                                            const hasCustomDates =
-                                                bookingFromDate &&
-                                                bookingToDate;
+                                            // Only disable tabs when custom dates are manually selected by user
                                             const isDisabled =
-                                                hasCustomDates &&
+                                                isCustomDateRange &&
                                                 bookingTimePeriod !== period;
 
                                             return (
@@ -1125,7 +1124,7 @@ const Treks = () => {
                             </div>
 
                             {/* Custom Date Range Indicator */}
-                            {bookingFromDate && bookingToDate && (
+                            {bookingFromDate && bookingToDate && isCustomDateRange && (
                                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2 text-blue-800">
@@ -1138,10 +1137,10 @@ const Treks = () => {
                                             variant="outline"
                                             size="sm"
                                             onClick={() => {
-                                                setBookingFromDate(null);
-                                                setBookingToDate(null);
-                                                // Reset to present tab - no default dates set
+                                                // Reset to present tab and set appropriate dates
                                                 setBookingTimePeriod("present");
+                                                setDefaultPresentDates();
+                                                setIsCustomDateRange(false);
                                             }}
                                             className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-100"
                                         >
@@ -1303,9 +1302,9 @@ const Treks = () => {
                                         onClick={() => {
                                             // Reset all selections to defaults
                                             setBookingTimePeriod("present");
-                                            // Clear all custom dates - no default dates set
-                                            setBookingFromDate(null);
-                                            setBookingToDate(null);
+                                            // Set default present dates
+                                            setDefaultPresentDates();
+                                            setIsCustomDateRange(false);
                                             setBookingDestinationGroup("all");
                                             setBookingSearchTerm("");
                                             setBookingSlotStatus("all");
@@ -1787,313 +1786,6 @@ const Treks = () => {
                     </Card>
                 </TabsContent>
 
-                {/* Trek Listings Tab Content */}
-                <TabsContent value="listings" className="space-y-6">
-                    {/* Advanced Filters */}
-                    <Card>
-                        <CardHeader className="pb-4">
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                                <Filter className="h-5 w-5" />
-                                Advanced Filters
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-6">
-                            {/* First row of filters */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                                <div className="space-y-2">
-                                    <Label
-                                        htmlFor="search"
-                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                    >
-                                        Search
-                                    </Label>
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                        <Input
-                                            id="search"
-                                            placeholder="Search treks, destinations, or trek ID..."
-                                            value={searchTerm}
-                                            onChange={(e) =>
-                                                setSearchTerm(e.target.value)
-                                            }
-                                            className="pl-9 h-10"
-                                        />
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <Label
-                                        htmlFor="source-cities"
-                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                    >
-                                        Source Cities
-                                    </Label>
-                                    <MultiSelect
-                                        id="source-cities"
-                                        options={uniqueOptions.sourceCities}
-                                        selected={selectedSourceCities}
-                                        onSelect={setSelectedSourceCities}
-                                        placeholder="Select cities..."
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label
-                                        htmlFor="destinations"
-                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                    >
-                                        Destinations
-                                    </Label>
-                                    <MultiSelect
-                                        id="destinations"
-                                        options={uniqueOptions.destinations}
-                                        selected={selectedDestinations}
-                                        onSelect={setSelectedDestinations}
-                                        placeholder="Select destinations..."
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label
-                                        htmlFor="slot-status"
-                                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                    >
-                                        Status
-                                    </Label>
-                                    <Select
-                                        value={statusFilter}
-                                        onValueChange={setStatusFilter}
-                                    >
-                                        <SelectTrigger
-                                            id="slot-status"
-                                            className="h-10"
-                                        >
-                                            <SelectValue placeholder="Filter by status" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">
-                                                All Status
-                                            </SelectItem>
-                                            <SelectItem value="active">
-                                                Active Treks
-                                            </SelectItem>
-                                            <SelectItem value="deactive">
-                                                Inactive Treks
-                                            </SelectItem>
-                                            <SelectItem value="available">
-                                                Available Slots
-                                            </SelectItem>
-                                            <SelectItem value="full">
-                                                Full Slots
-                                            </SelectItem>
-                                            <SelectItem value="limited">
-                                                Limited Slots
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            {/* View Mode Toggle */}
-                            <div className="flex justify-end">
-                                <div className="flex items-center border rounded-md h-10">
-                                    <Button
-                                        variant={
-                                            viewMode === "grid"
-                                                ? "secondary"
-                                                : "ghost"
-                                        }
-                                        size="sm"
-                                        className="rounded-r-none h-10 px-3"
-                                        onClick={() => setViewMode("grid")}
-                                    >
-                                        <Grid className="h-4 w-4" />
-                                    </Button>
-                                    <Button
-                                        variant={
-                                            viewMode === "list"
-                                                ? "secondary"
-                                                : "ghost"
-                                        }
-                                        size="sm"
-                                        className="rounded-l-none h-10 px-3"
-                                        onClick={() => setViewMode("list")}
-                                    >
-                                        <List className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Date-based Tabs */}
-                    <div className="space-y-4">
-                        <Tabs
-                            value={activeTab}
-                            onValueChange={setActiveTab}
-                            className="w-full"
-                        >
-                            <TabsList className="grid w-full sm:w-auto grid-cols-3 h-10">
-                                <TabsTrigger
-                                    value="upcoming"
-                                    className="flex items-center gap-2 text-sm"
-                                >
-                                    <Clock className="h-4 w-4" />
-                                    Upcoming
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="present"
-                                    className="flex items-center gap-2 text-sm"
-                                >
-                                    <CheckCircle2 className="h-4 w-4 text-green-600" />
-                                    Present
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="past"
-                                    className="flex items-center gap-2 text-sm"
-                                >
-                                    <Archive className="h-4 w-4 text-muted-foreground" />
-                                    Past
-                                </TabsTrigger>
-                            </TabsList>
-                        </Tabs>
-
-                        {/* Results Summary */}
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                                <div>
-                                    <CardTitle className="text-lg">
-                                        Trek Listings
-                                    </CardTitle>
-                                    <p className="text-sm text-muted-foreground mt-1">
-                                        {bookingRecords.length} of{" "}
-                                        {bookingPagination.total} records
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                {/* Clear Filters Button */}
-                                {(bookingTimePeriod !== "present" ||
-                                    bookingFromDate ||
-                                    bookingToDate ||
-                                    bookingDestinationGroup !== "all" ||
-                                    bookingSearchTerm ||
-                                    bookingSlotStatus !== "all") && (
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => {
-                                            // Reset view more state
-                                            setHasMoreRecords(true);
-                                            handleFilterChange(
-                                                "timePeriod",
-                                                "present"
-                                            );
-                                            handleFilterChange(
-                                                "destinationGroup",
-                                                "all"
-                                            );
-                                            handleFilterChange(
-                                                "searchTerm",
-                                                ""
-                                            );
-                                            handleFilterChange(
-                                                "slotStatus",
-                                                "all"
-                                            );
-                                        }}
-                                        className="h-8"
-                                    >
-                                        Clear Filters
-                                    </Button>
-                                )}
-
-                                {/* Refresh Button */}
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => loadBookingRecords(1)}
-                                    disabled={bookingRecordsLoading}
-                                    className="h-8"
-                                >
-                                    <RefreshCw
-                                        className={`h-4 w-4 ${
-                                            bookingRecordsLoading
-                                                ? "animate-spin"
-                                                : ""
-                                        }`}
-                                    />
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Content */}
-                    {loading ? (
-                        <Card>
-                            <CardContent className="flex justify-center items-center h-64">
-                                <div className="text-center space-y-2">
-                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                                    <div className="text-lg text-muted-foreground">
-                                        Loading treks...
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ) : filteredTrekListings.length === 0 ? (
-                        <Card>
-                            <CardContent className="text-center py-16">
-                                <div className="space-y-4">
-                                    <div className="text-6xl">🏔️</div>
-                                    <div className="space-y-2">
-                                        <h3 className="text-lg font-semibold">
-                                            {getTrekListings().length === 0
-                                                ? "No treks found"
-                                                : "No matching treks"}
-                                        </h3>
-                                        <p className="text-muted-foreground">
-                                            {getTrekListings().length === 0
-                                                ? "Create your first trek to get started!"
-                                                : "Try adjusting your search criteria."}
-                                        </p>
-                                    </div>
-                                    {getTrekListings().length === 0 && (
-                                        <Link to="/vendor/create-trek">
-                                            <Button className="mt-4">
-                                                <Plus className="h-4 w-4 mr-2" />
-                                                Create Your First Trek
-                                            </Button>
-                                        </Link>
-                                    )}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        <div className="space-y-6">
-                            {viewMode === "grid" ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {filteredTrekListings.map((trek) => (
-                                        <TrekCard
-                                            key={trek.id}
-                                            trek={trek}
-                                            getTrekImage={getTrekImage}
-                                            onEdit={handleLimitedEdit}
-                                            onView={viewTrekDetails}
-                                            onToggleStatus={handleStatusToggle}
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <TrekTable
-                                    trekListings={filteredTrekListings}
-                                    loading={loading}
-                                    onEdit={handleLimitedEdit}
-                                    onView={viewTrekDetails}
-                                    onToggleStatus={handleStatusToggle}
-                                />
-                            )}
-                        </div>
-                    )}
-                </TabsContent>
             </Tabs>
 
             {/* Limited Edit Dialog */}
@@ -2139,7 +1831,7 @@ const Treks = () => {
                                             {selectedTrek.duration} days
                                         </div>
                                         <div className="flex items-center gap-1">
-                                            <DollarSign className="h-4 w-4" />₹
+                                            <span className="text-lg font-semibold">₹</span>
                                             {selectedTrek.base_price}
                                         </div>
                                     </div>
@@ -2415,17 +2107,18 @@ const Treks = () => {
                                 </div>
                                 <div className="text-center p-4 border rounded-lg">
                                     <div className="text-2xl font-bold text-orange-600">
-                                        {selectedTrek.batches?.reduce(
-                                            (sum, batch) =>
-                                                sum + (batch.capacity || 0),
-                                            0
-                                        ) -
-                                            selectedTrek.batches?.reduce(
-                                                (sum, batch) =>
-                                                    sum +
-                                                    (batch.booked_slots || 0),
+                                        {(() => {
+                                            const totalCapacity = selectedTrek.batches?.reduce(
+                                                (sum, batch) => sum + (batch.capacity || 0),
                                                 0
-                                            ) || 0}
+                                            ) || 0;
+                                            const totalBooked = selectedTrek.batches?.reduce(
+                                                (sum, batch) => sum + (batch.booked_slots || 0),
+                                                0
+                                            ) || 0;
+                                            const availableSlots = totalCapacity - totalBooked;
+                                            return availableSlots > 0 ? availableSlots : 0;
+                                        })()}
                                     </div>
                                     <div className="text-sm text-muted-foreground">
                                         Available Slots

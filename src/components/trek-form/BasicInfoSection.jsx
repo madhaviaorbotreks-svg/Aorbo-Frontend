@@ -264,11 +264,20 @@ const BasicInfoSection = () => {
             const updatedCityIds = (formData.selectedCities || []).filter(id => id !== city.id);
             const updatedCitiesData = selectedCitiesData.filter(c => c.id !== city.id);
             
+            // Also remove boarding points associated with this city
+            const updatedBoardingPoints = (formData.selectedBoardingPoints || []).filter(bp => bp.cityId !== city.id);
+            
             updateField('selectedCities', updatedCityIds);
             updateField('selectedCitiesData', updatedCitiesData);
             updateField('city_ids', updatedCityIds);
+            updateField('selectedBoardingPoints', updatedBoardingPoints);
             setSelectedCitiesData(updatedCitiesData);
+            
             console.log(`❌ ${city.cityName} removed from selected cities`);
+            
+            if (updatedBoardingPoints.length < (formData.selectedBoardingPoints || []).length) {
+                toast.info('Boarding points for removed city have been cleared');
+            }
         }
     };
 
@@ -498,16 +507,40 @@ const BasicInfoSection = () => {
     };
 
     const handlePickupPointSelect = (boardingPoint) => {
-        setNewPickupPoint(boardingPoint.name);
+        // Add the selected boarding point to selectedBoardingPoints
+        const newBoardingPoint = {
+            id: boardingPoint.id,
+            name: boardingPoint.name,
+            cityId: selectedCityForPickup.id,
+            cityName: selectedCityForPickup.cityName
+        };
+        
+        const currentBoardingPoints = formData.selectedBoardingPoints || [];
+        // Check if this boarding point is already selected
+        const isAlreadySelected = currentBoardingPoints.some(bp => 
+            bp.id === boardingPoint.id && bp.cityId === selectedCityForPickup.id
+        );
+        
+        if (!isAlreadySelected) {
+            updateField('selectedBoardingPoints', [...currentBoardingPoints, newBoardingPoint]);
+            toast.success(`Boarding point "${boardingPoint.name}" added`);
+        } else {
+            toast.info('This boarding point is already selected');
+        }
+        
+        setNewPickupPoint('');
         setPickupPointSearchTerm('');
         setPickupPointSearchResults([]);
         setShowPickupPointDropdown(false);
-        console.log(`Selected existing pickup point: ${boardingPoint.name}`);
+        setShowPickupPointModal(false);
+        setSelectedCityForPickup(null);
+        
+        console.log(`Selected existing boarding point:`, newBoardingPoint);
     };
 
     const handleCreatePickupPoint = async () => {
         if (!newPickupPoint.trim()) {
-            console.error('Please enter a pickup point name');
+            toast.error('Please enter a pickup point name');
             return;
         }
 
@@ -517,7 +550,7 @@ const BasicInfoSection = () => {
         );
 
         if (existingPickupPoint) {
-            console.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
+            toast.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
             return;
         }
 
@@ -530,19 +563,49 @@ const BasicInfoSection = () => {
             const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
 
             if (boardingPointResponse.success) {
+                // Add the new boarding point to selected boarding points
+                const newBoardingPoint = {
+                    id: boardingPointResponse.data.id,
+                    name: newPickupPoint.trim(),
+                    cityId: selectedCityForPickup.id,
+                    cityName: selectedCityForPickup.cityName
+                };
+                
+                const currentBoardingPoints = formData.selectedBoardingPoints || [];
+                updateField('selectedBoardingPoints', [...currentBoardingPoints, newBoardingPoint]);
+
                 setShowPickupPointModal(false);
                 setSelectedCityForPickup(null);
                 setNewPickupPoint('');
                 setPickupPointSearchTerm('');
                 setPickupPointSearchResults([]);
                 setShowPickupPointDropdown(false);
-                console.log(`✅ Pickup point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName}`);
+                
+                toast.success(`Boarding point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName}`);
+                console.log(`✅ Boarding point added:`, newBoardingPoint);
             } else {
-                console.error(boardingPointResponse.message || 'Failed to create pickup point');
+                toast.error(boardingPointResponse.message || 'Failed to create boarding point');
             }
         } catch (error) {
-            console.error('Error creating pickup point:', error);
+            console.error('Error creating boarding point:', error);
+            toast.error('Error creating boarding point');
         }
+    };
+
+    // Remove boarding point
+    const handleRemoveBoardingPoint = (boardingPointId, cityId) => {
+        const currentBoardingPoints = formData.selectedBoardingPoints || [];
+        const updatedBoardingPoints = currentBoardingPoints.filter(bp => 
+            !(bp.id === boardingPointId && bp.cityId === cityId)
+        );
+        updateField('selectedBoardingPoints', updatedBoardingPoints);
+        toast.success('Boarding point removed');
+    };
+
+    // Get boarding points for a specific city
+    const getBoardingPointsForCity = (cityId) => {
+        const boardingPoints = formData.selectedBoardingPoints || [];
+        return boardingPoints.filter(bp => bp.cityId === cityId);
     };
 
     return (
@@ -845,36 +908,70 @@ const BasicInfoSection = () => {
                                     <h4 className="text-sm font-semibold text-gray-700 mb-2">
                                         Selected Cities ({selectedCitiesData.length}/5):
                                     </h4>
-                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                                        {selectedCitiesData.map((city) => (
-                                            <div
-                                                key={city.id}
-                                                className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-md p-2"
-                                            >
-                                                <Checkbox
-                                                    checked={true}
-                                                    disabled={(formData.selectedCities?.length || 0) <= 1}
-                                                    onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
-                                                />
-                                                <Label className="text-sm cursor-pointer flex-1">
-                                                    {city.cityName}
-                                                    {city.isPopular && (
-                                                        <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
-                                                            Popular
-                                                        </Badge>
-                                                    )}
-                                                </Label>
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="text-xs py-1 px-2 h-6"
-                                                    onClick={() => handleAddPickupPoint(city)}
+                                    <div className="space-y-4">
+                                        {selectedCitiesData.map((city) => {
+                                            const cityBoardingPoints = getBoardingPointsForCity(city.id);
+                                            return (
+                                                <div
+                                                    key={city.id}
+                                                    className="bg-green-50 border border-green-200 rounded-lg p-3"
                                                 >
-                                                    + Pickup
-                                                </Button>
-                                            </div>
-                                        ))}
+                                                    {/* City Header */}
+                                                    <div className="flex items-center space-x-2 mb-2">
+                                                        <Checkbox
+                                                            checked={true}
+                                                            disabled={(formData.selectedCities?.length || 0) <= 1}
+                                                            onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
+                                                        />
+                                                        <Label className="text-sm cursor-pointer flex-1 font-semibold">
+                                                            {city.cityName}
+                                                            {city.isPopular && (
+                                                                <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                                    Popular
+                                                                </Badge>
+                                                            )}
+                                                        </Label>
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-xs py-1 px-2 h-6"
+                                                            onClick={() => handleAddPickupPoint(city)}
+                                                        >
+                                                            + Boarding Point
+                                                        </Button>
+                                                    </div>
+                                                    
+                                                    {/* Boarding Points Display */}
+                                                    {cityBoardingPoints.length > 0 ? (
+                                                        <div className="ml-6">
+                                                            <p className="text-xs text-gray-600 mb-2">Boarding Points:</p>
+                                                            <div className="flex flex-wrap gap-2">
+                                                                {cityBoardingPoints.map((bp) => (
+                                                                    <Badge
+                                                                        key={`${bp.id}-${bp.cityId}`}
+                                                                        className="bg-blue-100 text-blue-800 text-xs flex items-center gap-1"
+                                                                    >
+                                                                        {bp.name}
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => handleRemoveBoardingPoint(bp.id, bp.cityId)}
+                                                                            className="ml-1 hover:bg-blue-200 rounded-full p-0.5"
+                                                                        >
+                                                                            <X className="h-3 w-3" />
+                                                                        </button>
+                                                                    </Badge>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="ml-6 text-xs text-gray-500">
+                                                            No boarding points selected
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             )}
