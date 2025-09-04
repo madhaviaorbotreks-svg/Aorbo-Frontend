@@ -882,9 +882,9 @@ const DatesPricingSection = () => {
                                                 <Calendar className="h-4 w-4 text-orange-600" />
                                                 <h5 className="text-base font-semibold">
                                                     Auto-Reserved Upcoming Slots
-                                                    {upcomingSlots.length > 0 && (
+                                                    {formData.selectedServiceDates?.length > 0 && (
                                                         <span className="ml-2 text-sm font-normal text-orange-600">
-                                                            ({upcomingSlots.length} slots)
+                                                            ({formData.selectedServiceDates.length} slots)
                                                         </span>
                                                     )}
                                                 </h5>

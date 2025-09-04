@@ -103,12 +103,12 @@ const ReviewPublishSection = () => {
 
         // Get Itinerary Status
     const getItineraryStatus = () => {
-        if (!formData.itinerary || formData.itinerary.length === 0) {
+        if (!formData.itineraryDays || formData.itineraryDays.length === 0) {
             return { status: 'Not Started', percentage: 0 };
         }
         
         // Check if each day has at least one activity filled
-        const completedDays = formData.itinerary.filter(day => {
+        const completedDays = formData.itineraryDays.filter(day => {
             // Ensure day.activities exists and is an array
             if (!day.activities || !Array.isArray(day.activities)) {
                 return false;
@@ -122,7 +122,7 @@ const ReviewPublishSection = () => {
             return hasContent;
         }).length;
         
-        const percentage = Math.round((completedDays / formData.itinerary.length) * 100);
+        const percentage = Math.round((completedDays / formData.itineraryDays.length) * 100);
         
         return {
             status: percentage === 100 ? 'Completed' : percentage > 0 ? 'In Progress' : 'Not Started',
@@ -284,9 +284,9 @@ const ReviewPublishSection = () => {
     // Temporary test function to debug form data
     const testFormData = () => {
         console.log('Current formData:', formData);
-        console.log('Current itinerary:', formData.itinerary);
-        if (formData.itinerary && Array.isArray(formData.itinerary)) {
-            formData.itinerary.forEach((day, index) => {
+        console.log('Current itineraryDays:', formData.itineraryDays);
+        if (formData.itineraryDays && Array.isArray(formData.itineraryDays)) {
+            formData.itineraryDays.forEach((day, index) => {
                 console.log(`Day ${index}:`, day);
                 if (day.activities) {
                     console.log(`Day ${index} activities:`, day.activities);

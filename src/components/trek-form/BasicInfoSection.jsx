@@ -276,7 +276,7 @@ const BasicInfoSection = () => {
             console.log(`❌ ${city.cityName} removed from selected cities`);
             
             if (updatedBoardingPoints.length < (formData.selectedBoardingPoints || []).length) {
-                toast.info('Boarding points for removed city have been cleared');
+                toast.info('Stage 1 boarding point cleared (city removed)');
             }
         }
     };
@@ -563,7 +563,7 @@ const BasicInfoSection = () => {
             const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
 
             if (boardingPointResponse.success) {
-                // Add the new boarding point to selected boarding points
+                // Replace any existing boarding point for this city with the new one
                 const newBoardingPoint = {
                     id: boardingPointResponse.data.id,
                     name: newPickupPoint.trim(),
@@ -571,8 +571,12 @@ const BasicInfoSection = () => {
                     cityName: selectedCityForPickup.cityName
                 };
                 
+                // Remove existing boarding point for this city and add the new one
                 const currentBoardingPoints = formData.selectedBoardingPoints || [];
-                updateField('selectedBoardingPoints', [...currentBoardingPoints, newBoardingPoint]);
+                const updatedBoardingPoints = currentBoardingPoints.filter(bp => bp.cityId !== selectedCityForPickup.id);
+                updatedBoardingPoints.push(newBoardingPoint);
+                
+                updateField('selectedBoardingPoints', updatedBoardingPoints);
 
                 setShowPickupPointModal(false);
                 setSelectedCityForPickup(null);
@@ -581,8 +585,8 @@ const BasicInfoSection = () => {
                 setPickupPointSearchResults([]);
                 setShowPickupPointDropdown(false);
                 
-                toast.success(`Boarding point "${newPickupPoint.trim()}" added to ${selectedCityForPickup.cityName}`);
-                console.log(`✅ Boarding point added:`, newBoardingPoint);
+                toast.success(`Boarding point "${newPickupPoint.trim()}" created and selected for ${selectedCityForPickup.cityName}`);
+                console.log(`✅ Boarding point created for ${selectedCityForPickup.cityName}:`, newBoardingPoint);
             } else {
                 toast.error(boardingPointResponse.message || 'Failed to create boarding point');
             }
@@ -592,7 +596,7 @@ const BasicInfoSection = () => {
         }
     };
 
-    // Remove boarding point
+    // Remove boarding point for a specific city
     const handleRemoveBoardingPoint = (boardingPointId, cityId) => {
         const currentBoardingPoints = formData.selectedBoardingPoints || [];
         const updatedBoardingPoints = currentBoardingPoints.filter(bp => 
@@ -791,7 +795,7 @@ const BasicInfoSection = () => {
                                     Trek Location & Coverage
                                 </CardTitle>
                                 <p className="text-sm text-gray-600">
-                                    Select cities where this trek is available. Boarding points will auto-update based on selected locations.
+                                    Select cities where this trek is available. Choose one boarding point per city for Stage 1: Boarding.
                                 </p>
                             </div>
                             <div className="relative city-search-container">
@@ -937,26 +941,29 @@ const BasicInfoSection = () => {
                                                             size="sm"
                                                             className="text-xs py-1 px-2 h-6"
                                                             onClick={() => handleAddPickupPoint(city)}
+                                                            disabled={cityBoardingPoints.length > 0}
                                                         >
-                                                            + Boarding Point
+                                                            {cityBoardingPoints.length > 0 ? 
+                                                                '✓ Selected' : 
+                                                                '+ Boarding Point'
+                                                            }
                                                         </Button>
                                                     </div>
                                                     
                                                     {/* Boarding Points Display */}
                                                     {cityBoardingPoints.length > 0 ? (
                                                         <div className="ml-6">
-                                                            <p className="text-xs text-gray-600 mb-2">Boarding Points:</p>
                                                             <div className="flex flex-wrap gap-2">
                                                                 {cityBoardingPoints.map((bp) => (
                                                                     <Badge
                                                                         key={`${bp.id}-${bp.cityId}`}
-                                                                        className="bg-blue-100 text-blue-800 text-xs flex items-center gap-1"
+                                                                        className="bg-orange-100 text-orange-800 text-xs flex items-center gap-1 font-medium"
                                                                     >
                                                                         {bp.name}
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleRemoveBoardingPoint(bp.id, bp.cityId)}
-                                                                            className="ml-1 hover:bg-blue-200 rounded-full p-0.5"
+                                                                            className="ml-1 hover:bg-orange-200 rounded-full p-0.5"
                                                                         >
                                                                             <X className="h-3 w-3" />
                                                                         </button>
@@ -966,7 +973,7 @@ const BasicInfoSection = () => {
                                                         </div>
                                                     ) : (
                                                         <div className="ml-6 text-xs text-gray-500">
-                                                            No boarding points selected
+                                                            No boarding point selected for Stage 1
                                                         </div>
                                                     )}
                                                 </div>
@@ -987,7 +994,7 @@ const BasicInfoSection = () => {
                 <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
                     <div className="flex justify-between items-center mb-4">
                         <h3 className="text-lg font-semibold">
-                            Add Pickup Point to {selectedCityForPickup.cityName}
+                            Select Stage 1 Boarding Point - {selectedCityForPickup.cityName}
                         </h3>
                         <Button
                             type="button"
@@ -1002,7 +1009,7 @@ const BasicInfoSection = () => {
                     <div className="space-y-4">
                         <div className="space-y-2">
                             <Label htmlFor="pickup-point" className="text-sm font-medium">
-                                Pickup Point Name *
+                                Stage 1 Boarding Point Name *
                             </Label>
                             <div className="relative pickup-point-search-container">
                                 <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
@@ -1040,8 +1047,8 @@ const BasicInfoSection = () => {
                                     </div>
                                 )}
                             </div>
-                            <p className="text-xs text-gray-500 mt-1">
-                                Type to search existing pickup points or enter a new one. This will be added as a boarding point.
+                            <p className="text-xs text-orange-600 bg-orange-50 p-2 rounded mt-1">
+                                🎯 This boarding point will be used for <strong>Stage 1: Boarding</strong>. One boarding point can be selected per city.
                             </p>
                         </div>
                     </div>

@@ -15,20 +15,20 @@ const ItinerarySection = () => {
 
     // Initialize itinerary if empty
     React.useEffect(() => {
-        if (!formData.itinerary || formData.itinerary.length === 0) {
+        if (!formData.itineraryDays || formData.itineraryDays.length === 0) {
             const initialDays = parseInt(formData.duration_days) || 1;
             const initialItinerary = Array.from({ length: initialDays }, (_, index) => ({
                 day: index + 1,
                 activities: ['', '', '', '', ''], // Max 5 activities to match original
             }));
-            updateField('itinerary', initialItinerary);
+            updateField('itineraryDays', initialItinerary);
         }
-    }, [formData.duration_days, formData.itinerary, updateField]);
+    }, [formData.duration_days, formData.itineraryDays, updateField]);
 
     // Handle itinerary field change - simplified for activities-only format
     const handleActivityChange = (dayIndex, activityIndex, value) => {
         console.log(`handleActivityChange called: day ${dayIndex}, activity ${activityIndex}, value: "${value}"`);
-        const itinerary = [...(formData.itinerary || [])];
+        const itinerary = [...(formData.itineraryDays || [])];
         const activities = [...(itinerary[dayIndex]?.activities || ['', '', '', '', ''])];
         activities[activityIndex] = value;
         itinerary[dayIndex] = {
@@ -36,14 +36,14 @@ const ItinerarySection = () => {
             activities
         };
         console.log('Updated itinerary:', itinerary);
-        updateField('itinerary', itinerary);
+        updateField('itineraryDays', itinerary);
     };
 
 
     // Sync itinerary with duration changes
     React.useEffect(() => {
         const expectedDays = parseInt(formData.duration_days) || 1;
-        const currentItinerary = formData.itinerary || [];
+        const currentItinerary = formData.itineraryDays || [];
         
         if (currentItinerary.length !== expectedDays) {
             const newItinerary = [...currentItinerary];
@@ -61,25 +61,26 @@ const ItinerarySection = () => {
                 newItinerary.splice(expectedDays);
             }
             
-            updateField('itinerary', newItinerary);
+            updateField('itineraryDays', newItinerary);
         }
     }, [formData.duration_days]);
 
     // Add extra itinerary day function to match original
     const addExtraItineraryDay = () => {
-        const itinerary = [...(formData.itinerary || [])];
+        const itinerary = [...(formData.itineraryDays || [])];
         itinerary.push({
             day: itinerary.length + 1,
             activities: ['', '', '', '', ''],
         });
-        updateField('itinerary', itinerary);
+        updateField('itineraryDays', itinerary);
     };
 
     // Debug function to test itinerary status
     const testItineraryData = () => {
         console.log('=== ITINERARY DEBUG ===');
-        console.log('formData.itinerary:', formData.itinerary);
-        console.log('formData.itineraryDays (should not exist):', formData.itineraryDays);
+        console.log('formData.itineraryDays:', formData.itineraryDays);
+        console.log('formData.duration_days:', formData.duration_days);
+        console.log('Expected vs Actual length:', formData.duration_days, 'vs', formData.itineraryDays?.length);
         console.log('Full formData keys:', Object.keys(formData));
         console.log('=====================');
     };
@@ -119,7 +120,7 @@ const ItinerarySection = () => {
 
             {/* Itinerary Days */}
             <div className="space-y-6">
-                {(formData.itinerary || []).map((day, dayIndex) => (
+                {(formData.itineraryDays || []).map((day, dayIndex) => (
                     <Card key={dayIndex} className="border-2 border-indigo-200 bg-gradient-to-br from-white to-indigo-50">
                         <CardHeader>
                             <CardTitle className="text-lg flex items-center gap-2">
@@ -195,15 +196,15 @@ const ItinerarySection = () => {
             </Card>
 
             {/* Validation Errors */}
-            {validationErrors.itinerary && (
+            {(validationErrors.itinerary || validationErrors.itineraryDays) && (
                 <Alert className="border-red-200 bg-red-50">
                     <AlertCircle className="h-4 w-4 text-red-600" />
                     <AlertDescription className="text-red-800">
-                        {Array.isArray(validationErrors.itinerary) 
-                            ? validationErrors.itinerary.map((error, index) => (
+                        {Array.isArray(validationErrors.itinerary || validationErrors.itineraryDays) 
+                            ? (validationErrors.itinerary || validationErrors.itineraryDays).map((error, index) => (
                                 <p key={index}>{error}</p>
                             ))
-                            : <p>{validationErrors.itinerary}</p>
+                            : <p>{validationErrors.itinerary || validationErrors.itineraryDays}</p>
                         }
                     </AlertDescription>
                 </Alert>

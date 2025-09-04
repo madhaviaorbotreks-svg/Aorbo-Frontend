@@ -327,6 +327,8 @@ const Treks = () => {
     const [bookingFromDate, setBookingFromDate] = useState(null);
     const [bookingToDate, setBookingToDate] = useState(null);
     const [isCustomDateRange, setIsCustomDateRange] = useState(false);
+    const [tabsDisabled, setTabsDisabled] = useState(false);
+    const [isInitialized, setIsInitialized] = useState(false);
     const [bookingDestinationGroup, setBookingDestinationGroup] =
         useState("all");
     const [bookingSearchTerm, setBookingSearchTerm] = useState("");
@@ -365,9 +367,10 @@ const Treks = () => {
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
         setIsCustomDateRange(false); // These are tab dates, not custom
+        setTabsDisabled(false); // Re-enable tabs when using tab defaults
     };
 
-    // Set default dates for present period (current date to next 7 days)
+    // Set default dates for present period (today to next 7 days)
     const setDefaultPresentDates = () => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -381,6 +384,7 @@ const Treks = () => {
         setBookingFromDate(todayString);
         setBookingToDate(nextWeekString);
         setIsCustomDateRange(false); // These are tab dates, not custom
+        setTabsDisabled(false); // Re-enable tabs when using tab defaults
     };
 
     // Set default dates for future period (8 days from today to December 31)
@@ -399,6 +403,7 @@ const Treks = () => {
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
         setIsCustomDateRange(false); // These are tab dates, not custom
+        setTabsDisabled(false); // Re-enable tabs when using tab defaults
     };
 
     // Load treks from API
@@ -476,11 +481,14 @@ const Treks = () => {
             console.log("🔍 Making API call with params:", params);
             const response = await apiVendor.getVendorBatches(params);
             console.log("🔍 API response received:", response);
+            console.log("🔍 Response success:", response.success);
+            console.log("🔍 Response data:", response.data);
+            console.log("🔍 Batches count:", response.data?.batches?.length || 0);
 
             if (response.success && response.data) {
                 // Process batches to get city names from trek data instead of placeholder "City 22"
                 const processedBatches = await processBatchesWithCityNames(
-                    response.data.batches
+                    response.data.batches || []
                 );
 
                 if (append) {
@@ -491,14 +499,14 @@ const Treks = () => {
                     setBookingRecords(processedBatches);
                 }
 
-                setBookingPagination(response.data.pagination);
-                setBookingDestinations(response.data.filters.destinations);
+                setBookingPagination(response.data.pagination || { total: 0, page: 1, limit: 20 });
+                setBookingDestinations(response.data.filters?.destinations || []);
 
                 // Check if there are more records to load
                 const totalLoaded = append
                     ? bookingRecords.length + processedBatches.length
                     : processedBatches.length;
-                setHasMoreRecords(totalLoaded < response.data.pagination.total);
+                setHasMoreRecords(totalLoaded < (response.data.pagination?.total || 0));
 
                 console.log(
                     "🔍 Successfully set booking records:",
@@ -506,12 +514,13 @@ const Treks = () => {
                     "Total loaded:",
                     totalLoaded,
                     "Has more:",
-                    totalLoaded < response.data.pagination.total
+                    totalLoaded < (response.data.pagination?.total || 0)
                 );
+
             } else {
                 console.error(
                     "Failed to load booking records:",
-                    response.message
+                    response.message || "Unknown error"
                 );
                 toast.error("Failed to load booking records");
             }
@@ -543,22 +552,21 @@ const Treks = () => {
         switch (filterType) {
             case "timePeriod":
                 setBookingTimePeriod(value);
-                // Set appropriate date ranges based on selected period
-                if (value === "past") {
-                    setDefaultPastDates();
-                } else if (value === "present") {
-                    setDefaultPresentDates();
-                } else if (value === "future") {
-                    setDefaultFutureDates();
-                }
+                // Clear dates when tab changes - user will select them manually
+                setBookingFromDate(null);
+                setBookingToDate(null);
+                setIsCustomDateRange(false);
+                setTabsDisabled(false); // Re-enable tabs when switching tabs
                 break;
             case "fromDate":
                 setBookingFromDate(value);
                 setIsCustomDateRange(true); // User manually selected date
+                setTabsDisabled(true); // Disable tabs when custom date is selected
                 break;
             case "toDate":
                 setBookingToDate(value);
                 setIsCustomDateRange(true); // User manually selected date
+                setTabsDisabled(true); // Disable tabs when custom date is selected
                 break;
             case "destinationGroup":
                 setBookingDestinationGroup(value);
@@ -574,32 +582,106 @@ const Treks = () => {
         }
     };
 
+    // Reset all filters and re-enable tabs
+    const resetAllFilters = () => {
+        setBookingTimePeriod("present");
+        setBookingFromDate(null);
+        setBookingToDate(null);
+        setIsCustomDateRange(false);
+        setTabsDisabled(false);
+        setBookingDestinationGroup("all");
+        setBookingSearchTerm("");
+        setBookingSlotStatus("all");
+        setBookingPagination((prev) => ({ ...prev, page: 1 }));
+        setHasMoreRecords(true);
+        // Reset initialization flag to allow fresh data load
+        setIsInitialized(false);
+        // Set default dates and reload
+        setTimeout(() => {
+            setDefaultPresentDates();
+            setIsInitialized(true);
+        }, 100);
+    };
+
+    // Handle tab selection with automatic date range setting
+    const handleTabSelection = (period) => {
+        setBookingTimePeriod(period);
+        setTabsDisabled(false);
+        setIsCustomDateRange(false);
+        
+        // Automatically set date ranges based on tab selection
+        switch (period) {
+            case "past":
+                setDefaultPastDates();
+                break;
+            case "present":
+                setDefaultPresentDates();
+                break;
+            case "future":
+                setDefaultFutureDates();
+                break;
+            default:
+                setBookingFromDate(null);
+                setBookingToDate(null);
+        }
+        
+        // Reset pagination and load records
+        setBookingPagination((prev) => ({ ...prev, page: 1 }));
+        setHasMoreRecords(true);
+    };
+
     useEffect(() => {
         loadTreks();
     }, []);
 
-    // Component mount - no default dates set, tabs work with backend filtering
+    // Component mount - set up initial state and load data
     useEffect(() => {
-        // No dates are set on mount - tabs work with backend filtering
-        // Dates are only set when user clicks on specific tabs
-    }, []);
+        console.log("🔍 Component mount - setting up initial state");
+        // Set default to present tab and load data
+        setBookingTimePeriod("present");
+        setTabsDisabled(false);
+        setIsCustomDateRange(false);
+        
+        // Set default present dates and load data
+        setDefaultPresentDates();
+        
+        // Load initial data
+        if (mainTab === "booking-records") {
+            console.log("🔍 Loading initial booking records");
+            // Use a small delay to ensure state updates are processed
+            setTimeout(() => {
+                loadBookingRecords(1);
+                setIsInitialized(true); // Mark as initialized after first load
+            }, 200);
+        }
+    }, []); // Only run once on mount
 
     // Load booking records when main tab changes or filters change
     useEffect(() => {
+        // Only run after initial setup is complete
+        if (!isInitialized) {
+            console.log("🔍 Skipping filter change effect - not initialized yet");
+            return;
+        }
+        
         console.log(
             "🔍 useEffect triggered - mainTab:",
             mainTab,
             "timePeriod:",
-            bookingTimePeriod
+            bookingTimePeriod,
+            "fromDate:",
+            bookingFromDate,
+            "toDate:",
+            bookingToDate
         );
         if (mainTab === "booking-records") {
-            console.log("🔍 Loading booking records due to mainTab change");
-            // Date ranges are set by tab selection logic in handleFilterChange
+            console.log("🔍 Loading booking records due to filter change");
             // Reset view more state when filters change
             setHasMoreRecords(true);
             loadBookingRecords(1);
         }
     }, [
+        isInitialized,
         mainTab,
         bookingTimePeriod,
         bookingFromDate,
@@ -611,15 +693,18 @@ const Treks = () => {
 
     // Load booking records when search term changes (with debounce)
     useEffect(() => {
-        if (mainTab === "booking-records") {
-            const timer = setTimeout(() => {
-                // Reset view more state when search changes
-                setHasMoreRecords(true);
-                loadBookingRecords(1);
-            }, 500);
-            return () => clearTimeout(timer);
+        // Only run after initial setup is complete
+        if (!isInitialized || mainTab !== "booking-records") {
+            return;
         }
-    }, [bookingSearchTerm]);
+        
+        const timer = setTimeout(() => {
+            // Reset view more state when search changes
+            setHasMoreRecords(true);
+            loadBookingRecords(1);
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [isInitialized, mainTab, bookingSearchTerm]);
 
     // Update filter options when treks data changes
     useEffect(() => {
@@ -1079,10 +1164,9 @@ const Treks = () => {
                                 <div className="flex space-x-1">
                                     {["past", "present", "future"].map(
                                         (period) => {
-                                            // Only disable tabs when custom dates are manually selected by user
-                                            const isDisabled =
-                                                isCustomDateRange &&
-                                                bookingTimePeriod !== period;
+                                            // Disable tabs when custom dates are selected or tabs are disabled
+                                            const isDisabled = tabsDisabled || 
+                                                (isCustomDateRange && bookingTimePeriod !== period);
 
                                             return (
                                                 <Button
@@ -1095,10 +1179,7 @@ const Treks = () => {
                                                     }
                                                     size="sm"
                                                     onClick={() =>
-                                                        handleFilterChange(
-                                                            "timePeriod",
-                                                            period
-                                                        )
+                                                        handleTabSelection(period)
                                                     }
                                                     disabled={isDisabled}
                                                     className={`flex-1 ${
@@ -1108,14 +1189,17 @@ const Treks = () => {
                                                     }`}
                                                     title={
                                                         isDisabled
-                                                            ? "Custom date range is active. Clear dates to use time period tabs."
-                                                            : ""
+                                                            ? "Custom date range is active. Use 'Reset All' to re-enable tabs."
+                                                            : period === "past" 
+                                                                ? "January 1 to yesterday"
+                                                                : period === "present"
+                                                                    ? "Today to next 7 days"
+                                                                    : "8 days from today to December 31"
                                                     }
                                                 >
-                                                    {period
-                                                        .charAt(0)
-                                                        .toUpperCase() +
-                                                        period.slice(1)}
+                                                    {period === "past" ? "Past" : 
+                                                     period === "present" ? "Present" : 
+                                                     "Future"}
                                                 </Button>
                                             );
                                         }
@@ -1137,10 +1221,7 @@ const Treks = () => {
                                             variant="outline"
                                             size="sm"
                                             onClick={() => {
-                                                // Reset to present tab and set appropriate dates
-                                                setBookingTimePeriod("present");
-                                                setDefaultPresentDates();
-                                                setIsCustomDateRange(false);
+                                                resetAllFilters();
                                             }}
                                             className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-100"
                                         >
@@ -1148,9 +1229,8 @@ const Treks = () => {
                                         </Button>
                                     </div>
                                     <p className="text-xs text-blue-700 mt-1">
-                                        Time period tabs are disabled. Records
-                                        will be filtered by your custom date
-                                        selection.
+                                        Custom date range selected. Time period tabs are disabled. 
+                                        Use "Reset All" to re-enable tabs.
                                     </p>
                                     <div className="text-xs text-blue-600 mt-2">
                                         {formatDateDDMMYYYY(bookingFromDate)} -{" "}
@@ -1300,19 +1380,7 @@ const Treks = () => {
                                     <Button
                                         variant="outline"
                                         onClick={() => {
-                                            // Reset all selections to defaults
-                                            setBookingTimePeriod("present");
-                                            // Set default present dates
-                                            setDefaultPresentDates();
-                                            setIsCustomDateRange(false);
-                                            setBookingDestinationGroup("all");
-                                            setBookingSearchTerm("");
-                                            setBookingSlotStatus("all");
-                                            setBookingPagination((prev) => ({
-                                                ...prev,
-                                                page: 1,
-                                            }));
-                                            setHasMoreRecords(true);
+                                            resetAllFilters();
                                             // Load records with default settings
                                             loadBookingRecords(1);
                                         }}
@@ -1323,15 +1391,13 @@ const Treks = () => {
                                     </Button>
                                 </div>
                                 <div className="text-xs text-muted-foreground">
-                                    {bookingFromDate && bookingToDate ? (
+                                    {tabsDisabled ? (
                                         <span className="text-blue-600">
-                                            Custom date range selected - tabs
-                                            disabled
+                                            Custom date range selected - tabs disabled. Use "Reset All" to re-enable.
                                         </span>
                                     ) : (
                                         <span>
-                                            Using {bookingTimePeriod} tab
-                                            defaults - all tabs active
+                                            Using {bookingTimePeriod} tab - all tabs active
                                         </span>
                                     )}
                                 </div>

@@ -4460,14 +4460,57 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
         };
     };
 
+    // Watch for itinerary changes and log when they happen
+    useEffect(() => {
+        console.log('🔍 USEEFFECT: TrekForm itineraryDays changed:', formData.itineraryDays?.length, formData.itineraryDays);
+        console.log('🔍 USEEFFECT: Full formData keys in TrekForm:', Object.keys(formData));
+        // Force a status check whenever itinerary data changes
+        if (formData.itineraryDays && formData.itineraryDays.length > 0) {
+            console.log('🔍 USEEFFECT: Calling getItineraryStatus due to data change');
+            getItineraryStatus();
+        }
+    }, [formData.itineraryDays]);
+
+    // Debug: Watch all formData changes
+    useEffect(() => {
+        console.log('🔍 USEEFFECT: Any formData changed in TrekForm - itineraryDays length:', formData.itineraryDays?.length);
+    }, [formData]);
+
+    const debugItineraryStatus = () => {
+        console.log('🔍 DEBUG: Manually triggering itinerary status check');
+        const result = getItineraryStatus();
+        console.log('🔍 DEBUG: Manual result:', result);
+        return result;
+    };
+
     const getItineraryStatus = () => {
-        const fields = [
-            formData.itineraryDays?.length > 0,
-            formData.itineraryDays?.every((day) =>
-                day.activities?.some((activity) => activity && activity.trim() !== "")
-            ),
-        ];
+        console.log('🔍 getItineraryStatus CALLED - itineraryDays:', formData.itineraryDays);
+        console.log('🔍 getItineraryStatus - itineraryDays type:', typeof formData.itineraryDays);
+        console.log('🔍 getItineraryStatus - itineraryDays length:', formData.itineraryDays?.length);
+        
+        const hasItineraryDays = formData.itineraryDays?.length > 0;
+        
+        // Fix the activities validation - check if there are any empty arrays first
+        const hasActivities = hasItineraryDays && formData.itineraryDays?.every((day, dayIndex) => {
+            // Make sure activities array exists and has at least one non-empty activity
+            const dayHasActivities = day.activities && Array.isArray(day.activities) && 
+                day.activities.some((activity) => activity && activity.trim() !== "");
+            console.log(`🔍 Day ${dayIndex + 1} (day.day: ${day.day}) has activities:`, dayHasActivities);
+            console.log(`🔍 Day ${dayIndex + 1} activities:`, day.activities);
+            return dayHasActivities;
+        });
+        
+        const fields = [hasItineraryDays, hasActivities];
         const completed = fields.filter(Boolean).length;
+        
+        console.log('🔍 getItineraryStatus - validation result:', {
+            hasItineraryDays,
+            hasActivities,
+            completed,
+            total: 2,
+            percentage: Math.round((completed / 2) * 100)
+        });
+        
         return {
             completed,
             total: 2,
@@ -4477,7 +4520,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                     ? "Completed"
                     : completed > 0
                     ? "In Progress"
-                    : "Incomplete",
+                    : "Not Started",
         };
     };
 
@@ -8821,10 +8864,18 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                     </div>
                                     <span
                                         className={getStatusBadge(
-                                            getItineraryStatus().status
+                                            (() => {
+                                                // Force fresh status check each render
+                                                const status = getItineraryStatus();
+                                                return status.status;
+                                            })()
                                         )}
                                     >
-                                        {getItineraryStatus().status}
+                                        {(() => {
+                                            // Force fresh status check each render
+                                            const status = getItineraryStatus();
+                                            return status.status;
+                                        })()}
                                     </span>
                                 </div>
                             </AccordionTrigger>

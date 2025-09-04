@@ -37,6 +37,7 @@ const TrekStagesSection = () => {
     const [loadingBoardingPoints, setLoadingBoardingPoints] = useState({});
     const [cities, setCities] = useState([]);
     const requestedCities = useRef(new Set());
+    const lastAutoFillRef = useRef('');
 
     // Initialize maxStages if not set
     useEffect(() => {
@@ -72,29 +73,61 @@ const TrekStagesSection = () => {
     // Auto-fill boarding stage with selected boarding points
     useEffect(() => {
         if (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0 && formData.trekStages) {
-            const boardingStage = formData.trekStages.find(stage => stage.type === 'boarding');
-            if (boardingStage) {
-                const boardingPointNames = formData.selectedBoardingPoints.map(bp => bp.name).join(', ');
-                const cityNames = [...new Set(formData.selectedBoardingPoints.map(bp => bp.cityName))].join(', ');
+            const boardingStages = formData.trekStages.filter(stage => stage.type === 'boarding');
+            
+            // Create a signature of the current state to prevent infinite loops
+            const currentSignature = JSON.stringify({
+                boardingPoints: formData.selectedBoardingPoints.map(bp => ({ id: bp.id, name: bp.name, cityId: bp.cityId })),
+                boardingStageDestinations: boardingStages.map(s => ({ city_id: s.city_id, destination: s.destination }))
+            });
+            
+            // Only proceed if something has actually changed
+            if (lastAutoFillRef.current !== currentSignature) {
+                // Check if any boarding stage needs updating (has empty destination)
+                const needsAutoFill = boardingStages.some(stage => !stage.destination || stage.destination.trim() === '');
                 
-                // Update boarding stage destination with boarding points
-                const updatedStages = formData.trekStages.map(stage => {
-                    if (stage.type === 'boarding') {
-                        return {
-                            ...stage,
-                            destination: boardingPointNames,
-                            cityNames: cityNames,
-                            boardingPoints: formData.selectedBoardingPoints
-                        };
+                if (needsAutoFill && boardingStages.length > 0) {
+                    let needsUpdate = false;
+                    
+                    // Update boarding stages with boarding points
+                    const updatedStages = formData.trekStages.map(stage => {
+                        if (stage.type === 'boarding') {
+                            // Find boarding points for this specific city
+                            const cityBoardingPoints = formData.selectedBoardingPoints.filter(bp => 
+                                bp.cityId === stage.city_id || bp.city_id === stage.city_id
+                            );
+                            
+                            // If no city-specific boarding points found, use all boarding points for backward compatibility
+                            const relevantBoardingPoints = cityBoardingPoints.length > 0 
+                                ? cityBoardingPoints 
+                                : formData.selectedBoardingPoints;
+                            
+                            const boardingPointNames = relevantBoardingPoints.map(bp => bp.name).join(', ');
+                            const cityNames = [...new Set(relevantBoardingPoints.map(bp => bp.cityName))].join(', ');
+                            
+                            // Update if destination is empty or doesn't match boarding points
+                            if (!stage.destination || stage.destination !== boardingPointNames) {
+                                needsUpdate = true;
+                                return {
+                                    ...stage,
+                                    destination: boardingPointNames,
+                                    transport: stage.transport || 'Bus', // Default transport for boarding
+                                    cityNames: cityNames,
+                                    boardingPoints: relevantBoardingPoints
+                                };
+                            }
+                        }
+                        return stage;
+                    });
+                    
+                    if (needsUpdate) {
+                        lastAutoFillRef.current = currentSignature;
+                        updateField('trekStages', updatedStages);
                     }
-                    return stage;
-                });
-                
-                console.log(`🚌 Auto-filling boarding stage with: ${boardingPointNames}`);
-                updateField('trekStages', updatedStages);
+                }
             }
         }
-    }, [formData.selectedBoardingPoints?.length]);
+    }, [formData.selectedBoardingPoints, formData.trekStages]);
 
     // Load cities from selected cities data
     useEffect(() => {
@@ -159,18 +192,40 @@ const TrekStagesSection = () => {
             return;
         }
 
-        // Always create exactly 1 boarding stage (regardless of number of cities)
-        const existingBoardingStage = formData.trekStages?.find(stage => stage.type === "boarding");
-        const boardingStage = existingBoardingStage || {
-            type: "boarding",
-            time: "",
-            ampm: "AM",
-            destination: "",
-            transport: ""
-        };
+        // Create boarding stages based on selected cities if available, otherwise create 1 default
+        const existingBoardingStages = formData.trekStages?.filter(stage => stage.type === "boarding") || [];
+        let boardingStages = [];
+        
+        if (formData.selectedCities && formData.selectedCities.length > 0) {
+            // Create one boarding stage per selected city
+            boardingStages = formData.selectedCities.map(cityId => {
+                const existingStage = existingBoardingStages.find(stage => stage.city_id === cityId);
+                const cityData = (formData.selectedCitiesData || []).find(city => city.id === cityId);
+                const cityName = cityData?.cityName || `City ${cityId}`;
+                
+                return existingStage || {
+                    type: "boarding",
+                    time: "",
+                    ampm: "AM", 
+                    destination: "",
+                    transport: "",
+                    city_id: cityId,
+                    cityName: cityName
+                };
+            });
+        } else {
+            // Default single boarding stage if no cities selected
+            boardingStages = [existingBoardingStages[0] || {
+                type: "boarding",
+                time: "",
+                ampm: "AM",
+                destination: "",
+                transport: ""
+            }];
+        }
 
         // Calculate how many meeting stages we need
-        const meetingStagesCount = maxStages - 2; // -1 for boarding, -1 for return
+        const meetingStagesCount = maxStages - boardingStages.length - 1; // subtract boarding stages count and 1 for return
         
         // Preserve existing meeting stages or create new ones
         const existingMeetingStages = formData.trekStages?.filter(
@@ -200,7 +255,7 @@ const TrekStagesSection = () => {
             transport: ""
         };
 
-        const newStages = [boardingStage, ...meetingStages, returnStage];
+        const newStages = [...boardingStages, ...meetingStages, returnStage];
         updateField('trekStages', newStages);
         toast.success('Stages updated successfully');
     };
@@ -706,9 +761,22 @@ const TrekStagesSection = () => {
             const hasDestination = stage.destination && stage.destination.trim() !== '';
             const hasTransport = stage.transport && stage.transport.trim() !== '';
             
-            // For boarding points, destination and transport are sufficient
-            // Boarding points array is optional for basic completion
-            const isValid = hasDate && hasTime && hasDestination && hasTransport;
+            let isValid;
+            
+            // For boarding stages, be more lenient - check if boarding points are selected and basic fields are filled
+            if (stage.type === 'boarding') {
+                const hasBoardingPoints = formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0;
+                const cityBoardingPoints = formData.selectedBoardingPoints ? formData.selectedBoardingPoints.filter(bp => 
+                    bp.cityId === stage.city_id || bp.city_id === stage.city_id
+                ) : [];
+                const hasRelevantBoardingPoints = cityBoardingPoints.length > 0 || hasBoardingPoints;
+                
+                // Boarding stages are valid if they have destination, transport, and relevant boarding points
+                isValid = hasDestination && hasTransport && hasRelevantBoardingPoints;
+            } else {
+                // For meeting and return stages, require all fields including date/time
+                isValid = hasDate && hasTime && hasDestination && hasTransport;
+            }
             
             if (!isValid) {
                 invalidStages.push({
@@ -721,7 +789,8 @@ const TrekStagesSection = () => {
                         hasTransport,
                         dateTime: stage.date_time,
                         destination: stage.destination,
-                        transport: stage.transport
+                        transport: stage.transport,
+                        hasBoardingPoints: stage.type === 'boarding' ? (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0) : undefined
                     }
                 });
             }
@@ -765,7 +834,32 @@ const TrekStagesSection = () => {
     const getCompletedStages = () => {
         return (formData.trekStages || []).filter(stage => {
             const parsed = parseDateTimeString(stage.date_time);
-            return parsed.date && parsed.time && stage.destination && stage.transport;
+            const hasDate = parsed.date;
+            const hasTime = parsed.time;
+            const hasDestination = stage.destination && stage.destination.trim() !== '';
+            const hasTransport = stage.transport && stage.transport.trim() !== '';
+            
+            // For boarding stages, be more lenient - show in preview if boarding points are selected and basic info is filled
+            if (stage.type === 'boarding') {
+                const hasBoardingPoints = formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0;
+                // Show boarding stages if they have destination, transport, and boarding points selected
+                // Also check if this specific boarding stage has city-specific boarding points
+                const cityBoardingPoints = formData.selectedBoardingPoints ? formData.selectedBoardingPoints.filter(bp => 
+                    bp.cityId === stage.city_id || bp.city_id === stage.city_id
+                ) : [];
+                const hasRelevantBoardingPoints = cityBoardingPoints.length > 0 || hasBoardingPoints;
+                
+                // If boarding stage has empty destination but boarding points are selected, 
+                // consider it valid as auto-fill will handle it
+                if (!hasDestination && hasRelevantBoardingPoints) {
+                    return hasTransport && hasRelevantBoardingPoints;
+                }
+                
+                return hasDestination && hasTransport && hasRelevantBoardingPoints;
+            }
+            
+            // For other stages, require all basic fields
+            return hasDate && hasTime && hasDestination && hasTransport;
         });
     };
 
@@ -840,12 +934,12 @@ const TrekStagesSection = () => {
     };
 
 
-    // Initialize stages if needed
+    // Initialize stages if needed (only when no stages exist and no cities selected yet)
     useEffect(() => {
-        if (formData.selectedCities && formData.selectedCities.length > 0 && !formData.trekStages) {
+        if (!formData.trekStages && (!formData.selectedCities || formData.selectedCities.length === 0)) {
             updateStagesCount(formData.maxStages || 3);
         }
-    }, [formData.selectedCities]);
+    }, [formData.maxStages, formData.trekStages]);
 
     // Update boarding stages when cities change
     useEffect(() => {
@@ -1060,37 +1154,30 @@ const TrekStagesSection = () => {
                                                                     );
                                                                 }
 
-                                                                // Show auto-filled boarding points from Basic Information
+                                                                // Show boarding point for this specific city only
                                                                 const selectedBoardingPoints = formData.selectedBoardingPoints || [];
+                                                                const cityBoardingPoint = selectedBoardingPoints.find(bp => bp.cityId === stage.city_id);
                                                                 
-                                                                if (selectedBoardingPoints.length > 0) {
+                                                                if (cityBoardingPoint) {
                                                                     return (
                                                                         <div className="space-y-2">
-                                                                            <div className="p-3 bg-blue-50 border-2 border-blue-200 rounded-lg">
-                                                                                <div className="text-sm text-blue-800 mb-2 flex items-center gap-2">
-                                                                                    <MapPin className="h-4 w-4" />
-                                                                                    Auto-filled from selected boarding points:
-                                                                                </div>
-                                                                                <div className="space-y-1">
-                                                                                    {selectedBoardingPoints.map((bp, bpIndex) => (
-                                                                                        <div key={`${bp.id}-${bp.cityId}`} className="text-sm text-gray-700 flex items-center gap-2">
-                                                                                            <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
-                                                                                            <span className="font-medium">{bp.name}</span>
-                                                                                            <span className="text-gray-500">({bp.cityName})</span>
-                                                                                        </div>
-                                                                                    ))}
-                                                                                </div>
-                                                                            </div>
-                                                                            <p className="text-xs text-gray-500">
-                                                                                To modify boarding points, go to Basic Information section and select cities & boarding points.
-                                                                            </p>
+                                                                            <Input
+                                                                                value={cityBoardingPoint.name}
+                                                                                readOnly
+                                                                                className="bg-blue-50 border-2 border-blue-200 text-blue-800 font-medium cursor-default"
+                                                                                placeholder="No boarding point selected for this city"
+                                                                            />
                                                                         </div>
                                                                     );
                                                                 } else {
                                                                     return (
-                                                                        <div className="p-4 border-2 border-dashed border-gray-300 rounded-lg text-center">
-                                                                            <MapPin className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                                                                            <p className="text-sm text-gray-600 mb-2">No boarding points selected</p>
+                                                                        <div className="space-y-2">
+                                                                            <Input
+                                                                                value=""
+                                                                                readOnly
+                                                                                className="bg-gray-50 border-2 border-gray-300 text-gray-500 cursor-default"
+                                                                                placeholder="No boarding point selected for this city"
+                                                                            />
                                                                             <p className="text-xs text-gray-500">
                                                                                 Go to Basic Information section to select cities and boarding points
                                                                             </p>
@@ -1258,7 +1345,7 @@ const TrekStagesSection = () => {
             </div>
 
             {/* Live Preview */}
-            {getCompletedStages().length > 0 && (
+            {(getCompletedStages().length > 0 || (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0)) && (
                 <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
                     <CardHeader>
                         <CardTitle className="text-lg flex items-center gap-2">
@@ -1272,7 +1359,14 @@ const TrekStagesSection = () => {
                         <div className="space-y-8">
                             {/* Boarding Points Section */}
                             {(() => {
-                                const boardingStages = getCompletedStages().filter(stage => stage.type === 'boarding');
+                                // Show boarding points if either completed stages exist OR if boarding points are selected
+                                let boardingStages = getCompletedStages().filter(stage => stage.type === 'boarding');
+                                
+                                // Fallback: if no completed boarding stages but boarding points are selected, show those
+                                if (boardingStages.length === 0 && formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0) {
+                                    boardingStages = (formData.trekStages || []).filter(stage => stage.type === 'boarding');
+                                }
+                                
                                 if (boardingStages.length === 0) return null;
                                 
                                 return (
@@ -1290,18 +1384,39 @@ const TrekStagesSection = () => {
                                                         <div className="w-3 h-3 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
                                                         <div className="flex-1">
                                                             <h4 className="font-bold text-gray-900 mb-1">
-                                                                {stage.cityName || 'City'}
+                                                                {stage.cityName || stage.cityNames || 'City'}
                                                             </h4>
                                                             <div className="flex items-center gap-2 mb-2">
                                                                 <Building2 className="h-4 w-4 text-gray-500" />
                                                                 <span className="text-gray-700 font-medium">
-                                                                    {stage.destination || 'Railway station'}
+                                                                    {(() => {
+                                                                        // If destination is set, use it
+                                                                        if (stage.destination) {
+                                                                            return stage.destination;
+                                                                        }
+                                                                        
+                                                                        // If destination is empty but boarding points are selected, find the relevant ones
+                                                                        if (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0) {
+                                                                            const cityBoardingPoints = formData.selectedBoardingPoints.filter(bp => 
+                                                                                bp.cityId === stage.city_id || bp.city_id === stage.city_id
+                                                                            );
+                                                                            
+                                                                            if (cityBoardingPoints.length > 0) {
+                                                                                return cityBoardingPoints.map(bp => bp.name).join(', ');
+                                                                            }
+                                                                            
+                                                                            // Fallback: use all boarding points
+                                                                            return formData.selectedBoardingPoints.map(bp => bp.name).join(', ');
+                                                                        }
+                                                                        
+                                                                        return 'Boarding point not set';
+                                                                    })()}
                                                                 </span>
                                                             </div>
                                                             <div className="flex items-center gap-2 text-sm text-gray-600">
                                                                 <Clock className="h-3 w-3" />
                                                                 <span className="font-medium">
-                                                                    {formatTimeForDisplay(stage.date_time)} • {getTransportLabel(stage.transport)}
+                                                                    {stage.date_time ? formatTimeForDisplay(stage.date_time) : 'Auto-selected time'} • {stage.transport ? getTransportLabel(stage.transport) : '🚌 Bus (default)'}
                                                                 </span>
                                                             </div>
                                                         </div>

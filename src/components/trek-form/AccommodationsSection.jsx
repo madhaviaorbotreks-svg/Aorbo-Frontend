@@ -101,12 +101,11 @@ const AccommodationsSection = () => {
     };
 
     const accommodationTypes = [
-        { value: 'tent', label: '🏕️ Tent Stay' },
-        { value: 'hotel', label: '🏨 Hotel' },
-        { value: 'guesthouse', label: '🏠 Guesthouse' },
-        { value: 'homestay', label: '🏡 Homestay' },
-        { value: 'houseboat', label: '🛥️ Houseboat' },
-        { value: 'resort', label: '🏖️ Resort' }
+        { value: '1-star', label: '⭐ 1 Star' },
+        { value: '2-star', label: '⭐⭐ 2 Star' },
+        { value: '3-star', label: '⭐⭐⭐ 3 Star' },
+        { value: '4-star', label: '⭐⭐⭐⭐ 4 Star' },
+        { value: '5-star', label: '⭐⭐⭐⭐⭐ 5 Star' }
     ];
 
     return (
@@ -162,10 +161,10 @@ const AccommodationsSection = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <Label className="text-sm font-semibold text-gray-700">
-                                            Location *
+                                            Hotel Name *
                                         </Label>
                                         <Input
-                                            placeholder="e.g., Base Camp, Mountain Lodge, Hotel Name"
+                                            placeholder="e.g., Mountain View Hotel, Base Camp Lodge, Resort Name"
                                             className="mt-2 h-12 border-2 focus:border-teal-500"
                                             value={accommodation.location || ''}
                                             onChange={(e) =>
@@ -194,7 +193,7 @@ const AccommodationsSection = () => {
                                             }
                                         >
                                             <SelectTrigger className="mt-2 h-12 border-2 focus:border-teal-500">
-                                                <SelectValue placeholder="Select accommodation type" />
+                                                <SelectValue placeholder="Select star rating" />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {accommodationTypes.map((type) => (
@@ -247,7 +246,7 @@ const AccommodationsSection = () => {
                 </div>
                 <ul className="text-sm text-teal-700 space-y-1">
                     <li>• Provide accurate accommodation details for each night of the trek</li>
-                    <li>• Include location names and types to help participants prepare</li>
+                    <li>• Include hotel names and types to help participants prepare</li>
                     <li>• Be honest about accommodation standards and facilities</li>
                     <li>• Consider weather conditions and season when planning stays</li>
                 </ul>

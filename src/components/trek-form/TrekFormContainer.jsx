@@ -43,6 +43,7 @@ import {
     generateStagesFromTemplate,
     hasTemplateData 
 } from '@/lib/trekDateUtils';
+import { transformTrekFormToApiPayload, validateTrekPayload } from '@/lib/trekApiTransformer';
 
 const TrekFormContent = () => {
     const { formData, validationErrors } = useTrekForm();
@@ -118,11 +119,34 @@ const TrekFormContent = () => {
 
     const getStagesStatus = () => {
         const stages = formData.trekStages || [];
-        const completedStages = stages.filter(stage => 
-            stage.date_time && stage.date_time.trim() !== '' && 
-            stage.destination && stage.destination.trim() !== '' && 
-            stage.transport && stage.transport.trim() !== ''
-        );
+        const completedStages = stages.filter(stage => {
+            const hasDate = stage.date_time && stage.date_time.trim() !== '';
+            const hasDestination = stage.destination && stage.destination.trim() !== '';
+            const hasTransport = stage.transport && stage.transport.trim() !== '';
+            
+            // For boarding stages, be more lenient - check if boarding points are selected and basic fields are filled
+            if (stage.type === 'boarding') {
+                const hasBoardingPoints = formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0;
+                const cityBoardingPoints = formData.selectedBoardingPoints ? formData.selectedBoardingPoints.filter(bp => 
+                    bp.cityId === stage.city_id || bp.city_id === stage.city_id
+                ) : [];
+                const hasRelevantBoardingPoints = cityBoardingPoints.length > 0 || hasBoardingPoints;
+                
+                // If boarding stage has empty destination but boarding points are selected, 
+                // consider it valid as auto-fill will handle it
+                if (!hasDestination && hasRelevantBoardingPoints) {
+                    return hasTransport && hasRelevantBoardingPoints;
+                }
+                
+                // Boarding stages are complete if they have destination, transport, and relevant boarding points
+                // Don't require strict date validation since these are auto-generated
+                return hasDestination && hasTransport && hasRelevantBoardingPoints;
+            }
+            
+            // For other stages (meeting, return), require all fields including date
+            return hasDate && hasDestination && hasTransport;
+        });
+        
         const completionPercentage = stages.length > 0 ? Math.round((completedStages.length / stages.length) * 100) : 0;
 
         return {
@@ -262,9 +286,10 @@ const TrekFormContent = () => {
     const handleSaveAsDraft = async () => {
         setIsSaving(true);
         try {
-            // Prepare form data for API
+            // Use optimized payload transformation for draft as well
+            const optimizedPayload = transformTrekFormToApiPayload(formData);
             const trekData = {
-                ...formData,
+                ...optimizedPayload,
                 status: 'draft'
             };
             
@@ -291,73 +316,67 @@ const TrekFormContent = () => {
 
     // Handle submit for review
     const handleSubmitForReview = async () => {
-        // Validate form first
-        const isValid = validateForm(formData);
-        if (!isValid) {
-            toast.error('Please fill in all required fields before submitting');
+        // Use optimized payload transformation
+        const optimizedPayload = transformTrekFormToApiPayload(formData);
+        
+        // Validate the optimized payload
+        const validation = validateTrekPayload(optimizedPayload);
+        if (!validation.isValid) {
+            console.error('Payload validation failed:', validation.errors);
+            toast.error(`Validation failed: ${Object.values(validation.errors)[0]}`);
             return;
         }
 
         setIsSubmitting(true);
         try {
-            // Generate batch data and batch-specific trek stages
+            // Generate batch data for the optimized payload
             const generateBatchDataAndStages = () => {
                 const batches = [];
                 let batchSpecificTrekStages = [];
                 
-                // Simplified: Always use selectedServiceDates (managed by switch)
                 let datesToProcess = [];
                 
-                if (formData.selectedServiceDates?.length > 0) {
-                    // Use the dates managed by the switch (either next occurrences or weekend dates)
-                    datesToProcess = formData.selectedServiceDates.map(date => new Date(date));
+                if (optimizedPayload.selectedServiceDates?.length > 0) {
+                    datesToProcess = optimizedPayload.selectedServiceDates.map(date => new Date(date));
                 } else {
-                    // Fallback: No dates available, return empty batches
                     console.log('⚠️ No selectedServiceDates available for batch generation');
                     return { batches: [], trekStages: [] };
                 }
 
                 // Check if we have template data from trek stages
-                const hasTemplate = hasTemplateData(formData.trekStages);
+                const hasTemplate = hasTemplateData(optimizedPayload.trekStages);
                 let stageTemplate = null;
                 
                 if (hasTemplate) {
-                    // Extract template from the first batch (using first date as base)
                     const baseDepartureDate = datesToProcess[0];
-                    stageTemplate = extractStageTemplate(formData.trekStages, baseDepartureDate);
-                    console.log('📋 Extracted stage template:', stageTemplate);
+                    stageTemplate = extractStageTemplate(optimizedPayload.trekStages, baseDepartureDate);
                 }
 
-                // Convert dates to batch objects and generate stages for each batch
+                // Generate batches and stages
                 datesToProcess.forEach((startDate, batchIndex) => {
                     const endDate = new Date(startDate);
-                    endDate.setDate(startDate.getDate() + (formData.duration_days || 1) - 1);
+                    endDate.setDate(startDate.getDate() + (optimizedPayload.duration_days || 1) - 1);
                     
-                    // Create batch with temporary ID (will be replaced by backend)
                     const batchId = `temp_batch_${batchIndex + 1}`;
                     
                     const batch = {
-                        id: batchId, // Temporary ID for stage association
-                        start_date: startDate.toISOString().split('T')[0], // YYYY-MM-DD format
+                        id: batchId,
+                        start_date: startDate.toISOString().split('T')[0],
                         end_date: endDate.toISOString().split('T')[0],
-                        capacity: formData.max_participants || 20,
+                        capacity: optimizedPayload.max_participants || 20,
                         booked_slots: 0,
-                        available_slots: formData.max_participants || 20
+                        available_slots: optimizedPayload.max_participants || 20
                     };
                     
                     batches.push(batch);
 
-                    // Generate trek stages for this batch
                     if (stageTemplate && stageTemplate.length > 0) {
-                        // Use template to generate stages for this batch
                         const batchStages = generateStagesFromTemplate(stageTemplate, startDate, batchId);
                         batchSpecificTrekStages.push(...batchStages);
-                    } else if (formData.trekStages && formData.trekStages.length > 0) {
-                        // Create stages for all batches, not just the first one
-                        const batchStages = formData.trekStages.map(stage => ({
+                    } else if (optimizedPayload.trekStages && optimizedPayload.trekStages.length > 0) {
+                        const batchStages = optimizedPayload.trekStages.map(stage => ({
                             ...stage,
                             batch_id: batchId,
-                            // Ensure date_time is set (fallback to basic format if not present)
                             date_time: stage.date_time || `${batch.start_date} ${stage.time || '12:00'} ${stage.ampm || 'PM'}`
                         }));
                         batchSpecificTrekStages.push(...batchStages);
@@ -373,96 +392,26 @@ const TrekFormContent = () => {
             // Generate batches and batch-specific trek stages
             const { batches, trekStages } = generateBatchDataAndStages();
             
-            // Prepare clean, simplified trek data for API
-            const trekData = {
-                // Core trek fields only
-                title: formData.title,
-                description: formData.description || '',
-                destination_id: formData.destination_id,
-                captain_id: formData.captain_id || null,
-                city_ids: formData.city_ids || [],
-                duration: formData.duration || '',
-                duration_days: formData.duration_days,
-                duration_nights: formData.duration_nights,
-                base_price: formData.base_price,
-                max_participants: formData.max_participants,
-                trekking_rules: formData.trekking_rules || '',
-                emergency_protocols: formData.emergency_protocols || '',
-                organizer_notes: formData.organizer_notes || '',
-                cancellation_policy_id: formData.cancellation_policy_id,
-                badge_id: formData.badge_id || null,
-                has_discount: formData.has_discount || false,
-                discount_type: formData.discount_type || 'percentage',
-                discount_value: formData.discount_value || 0,
-                status: 'active',
-                
-                // Ensure inclusions is never empty
-                inclusions: (() => {
-                    const allInclusions = [
-                        ...(formData.selectedInclusions || []),
-                        ...(formData.customInclusions || []),
-                        ...(formData.inclusions || [])
-                    ].filter(item => item && typeof item === 'string' && item.trim() !== '');
-                    
-                    return allInclusions.length > 0 ? allInclusions : ['Basic trekking support'];
-                })(),
-                
-                // Ensure exclusions are clean
-                exclusions: [
-                    ...(formData.customExclusions || []),
-                    ...(formData.exclusions || [])
-                ].filter(item => item && typeof item === 'string' && item.trim() !== ''),
-                
-                // Activities as simple array of IDs
-                activities: (formData.activities || []).map(activity => 
-                    typeof activity === 'object' ? activity.id : activity
-                ),
-
-                // Related data with batch-specific trek stages
-                trekStages: trekStages, // Now includes batch_id and full date_time
-                accommodations: formData.accommodations || [],
-                itinerary: formData.itinerary || [],
-                media: formData.media || [],
-                
-                // Generated batches
-                batches: batches
+            // Final optimized payload with batches
+            const finalPayload = {
+                ...optimizedPayload,
+                trekStages: trekStages,
+                batches: batches,
+                status: 'active'
             };
 
-            // Debug logging with cleaned payload info
-            console.group("🚀 UNIFIED TREK CREATION - CLEAN PAYLOAD");
-            console.log("📤 Clean trekData payload:", trekData);
-            console.log("🎯 Data summary:", {
-                "trekStages": trekData.trekStages?.length || 0,
-                "accommodations": trekData.accommodations?.length || 0, 
-                "itinerary": trekData.itinerary?.length || 0,
-                "media": trekData.media?.length || 0,
-                "batches": trekData.batches?.length || 0,
-                "status": trekData.status,
-                "inclusions": trekData.inclusions?.length || 0
+            // Debug logging
+            console.group("🚀 OPTIMIZED TREK CREATION PAYLOAD");
+            console.log("📤 Optimized payload:", finalPayload);
+            console.log("🎯 Payload size reduction:", {
+                "originalFields": Object.keys(formData).length,
+                "optimizedFields": Object.keys(finalPayload).length,
+                "removedFields": Object.keys(formData).length - Object.keys(finalPayload).length
             });
-            
-            // Debug batch-specific trek stages
-            if (trekData.trekStages && trekData.trekStages.length > 0) {
-                console.log("📋 Batch-specific trek stages:", trekData.trekStages);
-                
-                // Group stages by batch for better visualization
-                const stagesByBatch = {};
-                trekData.trekStages.forEach(stage => {
-                    if (!stagesByBatch[stage.batch_id]) {
-                        stagesByBatch[stage.batch_id] = [];
-                    }
-                    stagesByBatch[stage.batch_id].push({
-                        type: stage.type || stage.stage_name,
-                        date_time: stage.date_time,
-                        destination: stage.destination
-                    });
-                });
-                console.log("📊 Stages grouped by batch:", stagesByBatch);
-            }
             console.groupEnd();
             
             // Single API call for complete trek creation
-            const response = await apiVendor.createTrek(trekData);
+            const response = await apiVendor.createTrek(finalPayload);
             
             if (response.success) {
                 // Show enhanced success message based on what was created
@@ -522,17 +471,17 @@ const TrekFormContent = () => {
             case 'activities':
                 return getActivitiesStatus();
             case 'itinerary':
-                const itinerary = formData.itinerary || [];
-                if (!itinerary || itinerary.length === 0) {
+                const itineraryDays = formData.itineraryDays || [];
+                if (!itineraryDays || itineraryDays.length === 0) {
                     return { status: 'Not Started', percentage: 0 };
                 }
                 
                 // Check if each day has at least one activity filled (one activity per day is sufficient)
-                const completedDays = itinerary.filter(day => 
+                const completedDays = itineraryDays.filter(day => 
                     day.activities && day.activities.some(act => act && act.trim() !== '')
                 ).length;
                 
-                const percentage = Math.round((completedDays / itinerary.length) * 100);
+                const percentage = Math.round((completedDays / itineraryDays.length) * 100);
                 
                 return { 
                     status: percentage === 100 ? 'Completed' : percentage > 0 ? 'In Progress' : 'Not Started', 
