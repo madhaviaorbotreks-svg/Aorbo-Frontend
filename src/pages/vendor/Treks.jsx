@@ -128,68 +128,7 @@ const getCityNames = (cityIds) => {
 };
 
 // Process batches to get actual city names from trek data
-const processBatchesWithCityNames = async (batches) => {
-    if (!batches || !Array.isArray(batches)) return [];
-
-    try {
-        // Get unique trek IDs from batches
-        const uniqueTrekIds = [
-            ...new Set(batches.map((batch) => batch.trekId)),
-        ];
-        console.log("🔍 Fetching city names for trek IDs:", uniqueTrekIds);
-
-        // Fetch trek details for each unique trek ID
-        const trekDetails = {};
-        for (const trekId of uniqueTrekIds) {
-            try {
-                const trekResponse = await apiVendor.getTrekById(trekId);
-                if (trekResponse.success && trekResponse.data) {
-                    trekDetails[trekId] = trekResponse.data;
-                    console.log(
-                        `🔍 Trek ${trekId} city details:`,
-                        trekResponse.data.cityDetails
-                    );
-                }
-            } catch (error) {
-                console.warn(`Failed to fetch trek ${trekId}:`, error);
-            }
-        }
-
-        // Process each batch with city names
-        return batches.map((batch) => {
-            const trekData = trekDetails[batch.trekId];
-            let cityNames = batch.sourceCities;
-
-            // If we have trek data with city details, use actual city names
-            if (
-                trekData &&
-                trekData.cityDetails &&
-                Array.isArray(trekData.cityDetails)
-            ) {
-                cityNames = trekData.cityDetails.map(
-                    (city) => city.cityName || city.name || city
-                );
-                console.log(
-                    `🔍 Batch ${batch.id}: Using actual city names:`,
-                    cityNames
-                );
-            } else {
-                console.log(
-                    `🔍 Batch ${batch.id}: No trek data or city details, using fallback`
-                );
-            }
-
-            return {
-                ...batch,
-                sourceCities: cityNames,
-                originalSourceCities: batch.sourceCities, // Keep original for debugging
-            };
-        });
-    } catch (error) {
-        console.error("Error processing batches with city names:", error);
-        return batches; // Return original batches if processing fails
-    }
-};
+// processBatchesWithCityNames function removed - backend now returns actual city names directly
 
 // MultiSelect Component
 const MultiSelect = ({
@@ -486,17 +425,15 @@ const Treks = () => {
             console.log("🔍 Batches count:", response.data?.batches?.length || 0);
 
             if (response.success && response.data) {
-                // Process batches to get city names from trek data instead of placeholder "City 22"
-                const processedBatches = await processBatchesWithCityNames(
-                    response.data.batches || []
-                );
+                // Backend now returns actual city names, no need for additional processing
+                const batches = response.data.batches || [];
 
                 if (append) {
                     // Append new records to existing ones
-                    setBookingRecords((prev) => [...prev, ...processedBatches]);
+                    setBookingRecords((prev) => [...prev, ...batches]);
                 } else {
                     // Replace all records (new search/filter)
-                    setBookingRecords(processedBatches);
+                    setBookingRecords(batches);
                 }
 
                 setBookingPagination(response.data.pagination || { total: 0, page: 1, limit: 20 });
@@ -504,13 +441,13 @@ const Treks = () => {
 
                 // Check if there are more records to load
                 const totalLoaded = append
-                    ? bookingRecords.length + processedBatches.length
-                    : processedBatches.length;
+                    ? bookingRecords.length + batches.length
+                    : batches.length;
                 setHasMoreRecords(totalLoaded < (response.data.pagination?.total || 0));
 
                 console.log(
                     "🔍 Successfully set booking records:",
-                    processedBatches.length,
+                    batches.length,
                     "Total loaded:",
                     totalLoaded,
                     "Has more:",
