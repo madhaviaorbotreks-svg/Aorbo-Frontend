@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -289,6 +289,8 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
     const [boardingPointsByCity, setBoardingPointsByCity] = useState({});
     const [loadingBoardingPoints, setLoadingBoardingPoints] = useState({});
     const requestedCities = useRef(new Set());
+    
+    // State for selected boarding points (city-specific selections)
 
     // Check authentication and role
     useEffect(() => {
@@ -4053,16 +4055,30 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                 (stage) => stage.city_id === cityId
             );
 
+            // Get the first available boarding point for this city
+            const cityBoardingPoints = boardingPointsByCity[cityId] || [];
+            const firstBoardingPoint = cityBoardingPoints.length > 0 ? cityBoardingPoints[0] : null;
+            
+            console.log(`City ${cityId} boarding points:`, cityBoardingPoints);
+            console.log(`First boarding point for city ${cityId}:`, firstBoardingPoint);
+
             if (existingStage) {
-                return existingStage; // Preserve existing data
+                // Update existing stage with destination from first boarding point
+                return {
+                    ...existingStage,
+                    destination: firstBoardingPoint?.name || existingStage.destination,
+                    city_id: cityId,
+                    cityName: cities.find((c) => c.id === cityId)?.cityName,
+                };
             } else {
-                // Create new boarding stage
+                // Create new boarding stage with destination from first boarding point
                 const city = cities.find((c) => c.id === cityId);
+                
                 return {
                     type: "boarding",
                     time: "",
                     ampm: "AM",
-                    destination: city?.cityName || `City ${cityId}`,
+                    destination: firstBoardingPoint?.name || "",
                     transport: "",
                     is_boarding_point: true,
                     city_id: cityId,
@@ -4104,6 +4120,7 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             maxStages: Math.max(prev.maxStages, newTotalStages),
         }));
     };
+
 
     const clearStageField = (stageIndex, field) => {
         updateStageField(stageIndex, field, "");
@@ -4673,7 +4690,95 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
             }
         }
         // eslint-disable-next-line
-    }, [formData.selectedCities, cities]);
+    }, [formData.selectedCities, cities, boardingPointsByCity]);
+
+    // Sync boarding stages whenever boarding points are loaded
+    useEffect(() => {
+        if (Object.keys(boardingPointsByCity).length > 0 && formData.selectedCities.length > 0) {
+            console.log('Syncing boarding stages due to boarding points update:', boardingPointsByCity);
+            console.log('Selected cities:', formData.selectedCities);
+            
+            // Call syncBoardingStages directly here to avoid dependency issues
+            const selectedCityIds = formData.selectedCities || [];
+            const currentBoardingStages = formData.trekStages.filter(
+                (stage) => stage.type === "boarding"
+            );
+
+            // Create new boarding stages for cities that don't have them
+            const newBoardingStages = selectedCityIds.map((cityId) => {
+                const existingStage = currentBoardingStages.find(
+                    (stage) => stage.city_id === cityId
+                );
+
+                // Get the first available boarding point for this city
+                const cityBoardingPoints = boardingPointsByCity[cityId] || [];
+                const firstBoardingPoint = cityBoardingPoints.length > 0 ? cityBoardingPoints[0] : null;
+                
+                console.log(`City ${cityId} boarding points:`, cityBoardingPoints);
+                console.log(`First boarding point for city ${cityId}:`, firstBoardingPoint);
+
+                if (existingStage) {
+                    // Update existing stage with destination from first boarding point
+                    return {
+                        ...existingStage,
+                        destination: firstBoardingPoint?.name || existingStage.destination,
+                        city_id: cityId,
+                        cityName: cities.find((c) => c.id === cityId)?.cityName,
+                    };
+                } else {
+                    // Create new boarding stage with destination from first boarding point
+                    const city = cities.find((c) => c.id === cityId);
+                    
+                    return {
+                        type: "boarding",
+                        time: "",
+                        ampm: "AM",
+                        destination: firstBoardingPoint?.name || "",
+                        transport: "",
+                        is_boarding_point: true,
+                        city_id: cityId,
+                        cityName: city?.cityName,
+                    };
+                }
+            });
+
+            // Get existing meeting and return stages
+            const currentMeetingStages = formData.trekStages.filter(
+                (stage) => stage.type === "meeting"
+            );
+            const currentReturnStage = formData.trekStages.find(
+                (stage) => stage.type === "return"
+            );
+
+            // Calculate new total stages
+            const newTotalStages =
+                newBoardingStages.length + currentMeetingStages.length + 1; // +1 for return
+
+            // Update stages
+            const newStages = [
+                ...newBoardingStages,
+                ...currentMeetingStages,
+                currentReturnStage || {
+                    type: "return",
+                    time: "",
+                    ampm: "PM",
+                    destination: "Home Location",
+                    transport: "",
+                    is_boarding_point: false,
+                    city_id: null,
+                },
+            ];
+
+            console.log('New stages with boarding points:', newStages);
+
+            setFormData((prev) => ({
+                ...prev,
+                trekStages: newStages,
+                maxStages: Math.max(prev.maxStages, newTotalStages),
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [boardingPointsByCity]);
 
     // State for duplicate warning
     const [duplicateWarning, setDuplicateWarning] = useState(null);
@@ -5611,6 +5716,15 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
                                             )}
                                         </CardContent>
                                     </Card>
+
+                                    {/* Info about automatic boarding point assignment */}
+                                    {formData.selectedCities.length > 0 && (
+                                        <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                                            <p className="text-xs text-blue-700">
+                                                💡 Boarding point destinations will be automatically populated in Trek Stages section using the first available boarding point for each selected city
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
                             </AccordionContent>
                         </AccordionItem>

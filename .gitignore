@@ -26,3 +26,16 @@ dist-ssr
 .env
 dist-admin
 dist-vendor
+
+# Backup files
+*.bak
+*.backup
+*_backup_*
+*_backup.*
+*_bak.*
+backup_*
+bak_*
+*.old
+*.fixed
+*.tmp
+*.temp

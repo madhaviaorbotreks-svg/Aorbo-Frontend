@@ -571,54 +571,58 @@ const Treks = () => {
         loadTreks();
     }, []);
 
-    // Component mount - set up initial state and load data
+    // Single consolidated useEffect for loading booking records
     useEffect(() => {
-        console.log("🔍 Component mount - setting up initial state");
-        // Set default to present tab and load data
-        setBookingTimePeriod("present");
-        setTabsDisabled(false);
-        setIsCustomDateRange(false);
-        
-        // Set default present dates and load data
-        setDefaultPresentDates();
-        
-        // Load initial data
-        if (mainTab === "booking-records") {
-            console.log("🔍 Loading initial booking records");
-            // Use a small delay to ensure state updates are processed
-            setTimeout(() => {
-                loadBookingRecords(1);
-                setIsInitialized(true); // Mark as initialized after first load
-            }, 200);
-        }
-    }, []); // Only run once on mount
-
-    // Load booking records when main tab changes or filters change
-    useEffect(() => {
-        // Only run after initial setup is complete
-        if (!isInitialized) {
-            console.log("🔍 Skipping filter change effect - not initialized yet");
+        // Skip if not on booking records tab
+        if (mainTab !== "booking-records") {
             return;
         }
+
+        // Initial load flag
+        let isInitialLoad = !isInitialized;
         
-        console.log(
-            "🔍 useEffect triggered - mainTab:",
-            mainTab,
-            "timePeriod:",
-            bookingTimePeriod,
-            "fromDate:",
-            bookingFromDate,
-            "toDate:",
-            bookingToDate
-        );
-        if (mainTab === "booking-records") {
-            console.log("🔍 Loading booking records due to filter change");
+        // For initial load, set up defaults
+        if (isInitialLoad) {
+            console.log("🔍 Initial setup for booking records");
+            setBookingTimePeriod("present");
+            setTabsDisabled(false);
+            setIsCustomDateRange(false);
+            setDefaultPresentDates();
+        }
+
+        // Create a debounced load function for search term changes
+        const loadWithDebounce = bookingSearchTerm && !isInitialLoad;
+        const delay = loadWithDebounce ? 500 : (isInitialLoad ? 200 : 0);
+
+        const timer = setTimeout(() => {
+            console.log(
+                "🔍 Loading booking records - Initial:",
+                isInitialLoad,
+                "Search debounced:",
+                loadWithDebounce,
+                "Filters:",
+                {
+                    timePeriod: bookingTimePeriod,
+                    fromDate: bookingFromDate,
+                    toDate: bookingToDate,
+                    destinationGroup: bookingDestinationGroup,
+                    slotStatus: bookingSlotStatus,
+                    searchTerm: bookingSearchTerm,
+                }
+            );
+
             // Reset view more state when filters change
             setHasMoreRecords(true);
             loadBookingRecords(1);
-        }
+
+            // Mark as initialized after first successful load
+            if (isInitialLoad) {
+                setIsInitialized(true);
+            }
+        }, delay);
+
+        return () => clearTimeout(timer);
     }, [
-        isInitialized,
         mainTab,
         bookingTimePeriod,
         bookingFromDate,
@@ -627,21 +631,6 @@ const Treks = () => {
         bookingSlotStatus,
         bookingSearchTerm,
     ]);
-
-    // Load booking records when search term changes (with debounce)
-    useEffect(() => {
-        // Only run after initial setup is complete
-        if (!isInitialized || mainTab !== "booking-records") {
-            return;
-        }
-        
-        const timer = setTimeout(() => {
-            // Reset view more state when search changes
-            setHasMoreRecords(true);
-            loadBookingRecords(1);
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [isInitialized, mainTab, bookingSearchTerm]);
 
     // Update filter options when treks data changes
     useEffect(() => {
