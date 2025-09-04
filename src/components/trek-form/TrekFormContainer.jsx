@@ -119,10 +119,22 @@ const TrekFormContent = () => {
 
     const getStagesStatus = () => {
         const stages = formData.trekStages || [];
-        const completedStages = stages.filter(stage => {
+        console.log("🔍 Trek Stages Debug - Total stages:", stages.length);
+        console.log("🔍 Trek Stages Debug - Stages data:", stages);
+        
+        const completedStages = stages.filter((stage, index) => {
             const hasDate = stage.date_time && stage.date_time.trim() !== '';
             const hasDestination = stage.destination && stage.destination.trim() !== '';
             const hasTransport = stage.transport && stage.transport.trim() !== '';
+            
+            console.log(`🔍 Stage ${index + 1} (${stage.type}):`, {
+                hasDate,
+                hasDestination,
+                hasTransport,
+                date_time: stage.date_time,
+                destination: stage.destination,
+                transport: stage.transport
+            });
             
             // For boarding stages, be more lenient - check if boarding points are selected and basic fields are filled
             if (stage.type === 'boarding') {
@@ -132,22 +144,35 @@ const TrekFormContent = () => {
                 ) : [];
                 const hasRelevantBoardingPoints = cityBoardingPoints.length > 0 || hasBoardingPoints;
                 
-                // If boarding stage has empty destination but boarding points are selected, 
-                // consider it valid as auto-fill will handle it
-                if (!hasDestination && hasRelevantBoardingPoints) {
-                    return hasTransport && hasRelevantBoardingPoints;
-                }
+                console.log(`🔍 Boarding stage ${index + 1} boarding points:`, {
+                    hasBoardingPoints,
+                    cityBoardingPoints: cityBoardingPoints.length,
+                    hasRelevantBoardingPoints,
+                    stageDestination: stage.destination
+                });
                 
                 // Boarding stages are complete if they have destination, transport, and relevant boarding points
                 // Don't require strict date validation since these are auto-generated
-                return hasDestination && hasTransport && hasRelevantBoardingPoints;
+                const isValid = hasDestination && hasTransport && hasRelevantBoardingPoints;
+                console.log(`🔍 Boarding stage ${index + 1} validation:`, {
+                    hasDestination,
+                    hasTransport,
+                    hasRelevantBoardingPoints,
+                    isValid
+                });
+                return isValid;
             }
             
             // For other stages (meeting, return), require all fields including date
-            return hasDate && hasDestination && hasTransport;
+            const isValid = hasDate && hasDestination && hasTransport;
+            console.log(`🔍 Stage ${index + 1} (${stage.type}):`, isValid);
+            return isValid;
         });
         
         const completionPercentage = stages.length > 0 ? Math.round((completedStages.length / stages.length) * 100) : 0;
+        
+        console.log("🔍 Trek Stages Debug - Completed stages:", completedStages.length);
+        console.log("🔍 Trek Stages Debug - Completion percentage:", completionPercentage);
 
         return {
             completed: completedStages.length,
@@ -516,12 +541,25 @@ const TrekFormContent = () => {
     // Calculate overall form completion (after getSectionStatus is defined)
     const calculateOverallCompletion = () => {
         const sectionsForCalculation = ['basic-info', 'dates-pricing', 'stages', 'itinerary', 'accommodations', 'inclusions', 'activities', 'media', 'policies'];
-        const completed = sectionsForCalculation.filter(section => {
+        
+        console.log("🔍 Overall Progress Debug - Checking sections:");
+        const sectionStatuses = sectionsForCalculation.map(section => {
             const status = getSectionStatus(section);
+            console.log(`🔍 ${section}:`, status);
+            return { section, status };
+        });
+        
+        const completed = sectionStatuses.filter(({ status }) => {
             return status.status === 'Completed';
         }).length;
         
-        return Math.round((completed / sectionsForCalculation.length) * 100);
+        const totalSections = sectionsForCalculation.length;
+        const percentage = Math.round((completed / totalSections) * 100);
+        
+        console.log("🔍 Overall Progress Debug - Completed sections:", completed, "out of", totalSections);
+        console.log("🔍 Overall Progress Debug - Percentage:", percentage + "%");
+        
+        return percentage;
     };
 
     const overallCompletion = calculateOverallCompletion();

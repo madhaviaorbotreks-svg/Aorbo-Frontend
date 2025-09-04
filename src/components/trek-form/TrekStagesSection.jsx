@@ -75,38 +75,55 @@ const TrekStagesSection = () => {
         if (formData.selectedBoardingPoints && formData.selectedBoardingPoints.length > 0 && formData.trekStages) {
             const boardingStages = formData.trekStages.filter(stage => stage.type === 'boarding');
             
+            console.log("🔍 Boarding Auto-fill Debug - selectedBoardingPoints:", formData.selectedBoardingPoints);
+            console.log("🔍 Boarding Auto-fill Debug - boardingStages:", boardingStages);
+            
             // Create a signature of the current state to prevent infinite loops
             const currentSignature = JSON.stringify({
                 boardingPoints: formData.selectedBoardingPoints.map(bp => ({ id: bp.id, name: bp.name, cityId: bp.cityId })),
                 boardingStageDestinations: boardingStages.map(s => ({ city_id: s.city_id, destination: s.destination }))
             });
             
+            console.log("🔍 Boarding Auto-fill Debug - currentSignature:", currentSignature);
+            console.log("🔍 Boarding Auto-fill Debug - lastAutoFillRef.current:", lastAutoFillRef.current);
+            
             // Only proceed if something has actually changed
             if (lastAutoFillRef.current !== currentSignature) {
                 // Check if any boarding stage needs updating (has empty destination)
                 const needsAutoFill = boardingStages.some(stage => !stage.destination || stage.destination.trim() === '');
                 
+                console.log("🔍 Boarding Auto-fill Debug - needsAutoFill:", needsAutoFill);
+                
                 if (needsAutoFill && boardingStages.length > 0) {
                     let needsUpdate = false;
                     
                     // Update boarding stages with boarding points
-                    const updatedStages = formData.trekStages.map(stage => {
+                    const updatedStages = formData.trekStages.map((stage, index) => {
                         if (stage.type === 'boarding') {
+                            console.log(`🔍 Boarding Auto-fill Debug - Processing stage ${index + 1}:`, stage);
+                            
                             // Find boarding points for this specific city
                             const cityBoardingPoints = formData.selectedBoardingPoints.filter(bp => 
                                 bp.cityId === stage.city_id || bp.city_id === stage.city_id
                             );
+                            
+                            console.log(`🔍 Boarding Auto-fill Debug - cityBoardingPoints for stage ${index + 1}:`, cityBoardingPoints);
                             
                             // If no city-specific boarding points found, use all boarding points for backward compatibility
                             const relevantBoardingPoints = cityBoardingPoints.length > 0 
                                 ? cityBoardingPoints 
                                 : formData.selectedBoardingPoints;
                             
+                            console.log(`🔍 Boarding Auto-fill Debug - relevantBoardingPoints for stage ${index + 1}:`, relevantBoardingPoints);
+                            
                             const boardingPointNames = relevantBoardingPoints.map(bp => bp.name).join(', ');
                             const cityNames = [...new Set(relevantBoardingPoints.map(bp => bp.cityName))].join(', ');
                             
+                            console.log(`🔍 Boarding Auto-fill Debug - boardingPointNames for stage ${index + 1}:`, boardingPointNames);
+                            
                             // Update if destination is empty or doesn't match boarding points
                             if (!stage.destination || stage.destination !== boardingPointNames) {
+                                console.log(`🔍 Boarding Auto-fill Debug - Updating stage ${index + 1} destination from "${stage.destination}" to "${boardingPointNames}"`);
                                 needsUpdate = true;
                                 return {
                                     ...stage,
@@ -115,6 +132,8 @@ const TrekStagesSection = () => {
                                     cityNames: cityNames,
                                     boardingPoints: relevantBoardingPoints
                                 };
+                            } else {
+                                console.log(`🔍 Boarding Auto-fill Debug - Stage ${index + 1} destination already matches: "${stage.destination}"`);
                             }
                         }
                         return stage;
