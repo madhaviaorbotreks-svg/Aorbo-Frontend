@@ -1028,11 +1028,31 @@ export const apiVendor = {
             return data;
         });
     },
-    saveBankDetailsStep: (data) =>
-        apiCall("/api/vendor/kyc/bank-details", {
+    saveBankDetailsStep: (formData) => {
+        const tempToken = localStorage.getItem("tempToken");
+        const token = localStorage.getItem("aorboToken");
+        
+        const headers = {
+            "Content-Type": "application/json"
+        };
+        if (token && token !== "null" && token !== "undefined") {
+            headers["Authorization"] = `Bearer ${token}`;
+        } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+            headers["Authorization"] = `Bearer ${tempToken}`;
+        }
+        
+        return fetch(`${API_BASE_URL}/api/vendor/kyc/bank-details`, {
             method: "POST",
-            body: JSON.stringify(data),
-        }),
+            body: JSON.stringify(formData),
+            headers: headers,
+        }).then(async (response) => {
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+            }
+            return data;
+        });
+    },
     submitKYC: () =>
         apiCall("/api/vendor/kyc/submit", {
             method: "POST",

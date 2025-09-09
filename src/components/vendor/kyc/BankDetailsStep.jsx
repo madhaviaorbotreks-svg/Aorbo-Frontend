@@ -128,7 +128,7 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
                                 )}
                             </div>
                             {ifscValid && (
-                                <p className="text-sm text-emerald-300 mt-2">Sample Bank Branch, Mumbai</p>
+                                <p className="text-sm text-emerald-300 mt-2">Ensure IFSC is correct!</p>
                             )}
                         </div>
 
