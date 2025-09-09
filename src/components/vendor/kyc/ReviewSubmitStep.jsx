@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { apiVendor } from "@/lib/api";
 
-const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete }) => {
+const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete, updateData }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isSubmitted, setIsSubmitted] = useState(false);
     
@@ -193,8 +193,12 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete }) => {
 
             if (response.success) {
                 toast.success("Registration completed successfully! Your KYC is under review.");
-                setIsSubmitted(true);
-                // Don't call onComplete to avoid redirect - just show success message
+                // Update the kycData to mark as completed
+                if (updateData) {
+                    updateData('kyc_status', 'completed');
+                }
+                // Call onComplete to go to step 5
+                onComplete();
             } else {
                 toast.error(response.message || "Failed to submit KYC application");
             }
@@ -206,23 +210,8 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete }) => {
         }
     };
 
-    if (isSubmitted) {
-        return (
-            <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-800 flex items-center justify-center p-2 sm:p-4">
-                <Card className="max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl w-full p-4 sm:p-6 md:p-8 lg:p-12 bg-gradient-to-br from-green-800/95 to-emerald-700/95 backdrop-blur-sm border border-green-600/30 shadow-2xl shadow-green-900/50 rounded-2xl sm:rounded-3xl text-center">
-                    <CheckCircle className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 text-emerald-400 mx-auto mb-4 sm:mb-6" />
-                    <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2 sm:mb-3">KYC Submitted</h1>
-                    <p className="text-sm sm:text-base md:text-lg text-green-100 mb-6 sm:mb-8">You will receive  an email notification once approved</p>
-                    <Button 
-                        onClick={() => window.location.href = '/vendor/login'}
-                        className="bg-white text-green-800 hover:bg-green-100 font-semibold px-4 sm:px-6 md:px-8 py-2 sm:py-3 rounded-lg transition-colors text-sm sm:text-base"
-                    >
-                        Go to Login
-                    </Button>
-                </Card>
-            </div>
-        );
-    }
+    // Success message is now handled in case 5 of KycOnboarding
+    // This component only handles the review and submission
 
     return (
         <div className="space-y-4 sm:space-y-6 md:space-y-8 lg:space-y-10">
@@ -287,7 +276,7 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete }) => {
                                         <span className="text-sm sm:text-base md:text-lg lg:text-xl font-bold text-white">Document Uploads</span>
                                         <Badge variant="secondary" className="bg-green-600 text-green-100 text-xs sm:text-sm">
                                             {getUploadedDocumentsCount()} files
-                                        </Badge>
+                                    </Badge>
                                     </div>
                                 </div>
                                 {expandedSections.documents ? (

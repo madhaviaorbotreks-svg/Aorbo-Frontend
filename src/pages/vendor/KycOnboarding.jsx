@@ -18,7 +18,8 @@ const KycOnboarding = () => {
         personal: {},
         business: {},
         documents: {},
-        bank: {}
+        bank: {},
+        kyc_status: 'pending'
     });
 
     const steps = [
@@ -26,6 +27,7 @@ const KycOnboarding = () => {
         { id: 2, title: "Document Uploads", description: "Identity and business verification documents" },
         { id: 3, title: "Bank Details", description: "Account information for payments" },
         { id: 4, title: "Review & Submit", description: "Final review before submission" },
+        { id: 5, title: "KYC Submitted", description: "Your application has been submitted" },
     ];
 
     // Load existing KYC data when component mounts
@@ -53,7 +55,7 @@ const KycOnboarding = () => {
                     // Check if KYC is completed
                     if (response.kyc_status === 'completed') {
                         console.log("KYC is already completed, showing success message");
-                        setCurrentStep(5); // Step 5 will show the success message
+                        setCurrentStep(5); // Show step 5 with success message
                         return;
                     }
                     
@@ -65,7 +67,8 @@ const KycOnboarding = () => {
                         personal: response.personal_data || {},
                         business: response.business_data || {},
                         documents: documents,
-                        bank: response.bank_data || {}
+                        bank: response.bank_data || {},
+                        kyc_status: response.kyc_status || 'pending'
                     });
                     // Set current step based on saved progress
                     setCurrentStep(response.kyc_step || 1);
@@ -247,14 +250,21 @@ const KycOnboarding = () => {
             case 3:
                 return <BankDetailsStep data={kycData} updateData={updateData} onNext={handleNext} onPrev={handlePrev} />
             case 4:
-                return <ReviewSubmitStep data={kycData} onEdit={goToStep} onPrev={handlePrev} onComplete={handleKYCComplete} />
+                return <ReviewSubmitStep data={kycData} onEdit={goToStep} onPrev={handlePrev} onComplete={() => setCurrentStep(5)} updateData={updateData} />
             case 5:
-                // KYC Completed Success Message
+                // KYC Submitted Success Message
                 return (
-                    <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-800 flex items-center justify-center p-4">
-                        <Card className="max-w-2xl w-full p-12 bg-gradient-to-br from-green-800/95 to-emerald-700/95 backdrop-blur-sm border border-green-600/30 shadow-2xl shadow-green-900/50 rounded-3xl text-center">
-                            <CheckCircle className="w-16 h-16 text-emerald-400 mx-auto mb-6" />
-                            <h1 className="text-3xl font-bold text-white mb-3">KYC Submitted</h1>
+                    <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-800 flex items-center justify-center p-2 sm:p-4">
+                        <Card className="max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl w-full p-4 sm:p-6 md:p-8 lg:p-12 bg-gradient-to-br from-green-800/95 to-emerald-700/95 backdrop-blur-sm border border-green-600/30 shadow-2xl shadow-green-900/50 rounded-2xl sm:rounded-3xl text-center">
+                            <CheckCircle className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 text-emerald-400 mx-auto mb-4 sm:mb-6" />
+                            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2 sm:mb-3">KYC Submitted</h1>
+                            <p className="text-sm sm:text-base md:text-lg text-green-100 mb-6 sm:mb-8">You will receive an email notification once approved</p>
+                            <Button
+                                onClick={() => window.location.href = '/vendor/login'}
+                                className="bg-white text-green-800 hover:bg-green-100 font-semibold px-4 sm:px-6 md:px-8 py-2 sm:py-3 rounded-lg transition-colors text-sm sm:text-base"
+                            >
+                                Go to Login
+                            </Button>
                         </Card>
                     </div>
                 )
@@ -277,32 +287,32 @@ const KycOnboarding = () => {
                     <Card className="p-4 sm:p-6 md:p-8 lg:p-12 bg-gradient-to-br from-green-800/95 to-emerald-700/95 backdrop-blur-sm border border-green-600/30 shadow-2xl shadow-green-900/50">
                         <div className="space-y-4 sm:space-y-6 md:space-y-8">
                             {/* Mobile: Vertical layout, Desktop: Horizontal layout */}
-                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-0">
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-2 md:gap-4 lg:gap-6">
                                 {steps.map((step, index) => (
                                     <div key={step.id} className="flex items-center flex-1 w-full sm:w-auto">
                                         <div className="flex flex-col items-center w-full">
                                             <div
-                                                className={`w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center font-bold text-sm sm:text-base transition-all duration-300 ${
-                                                    currentStep > step.id
+                                                className={`w-14 h-14 sm:w-16 sm:h-16 md:w-18 md:h-18 lg:w-20 lg:h-20 rounded-full flex items-center justify-center font-bold text-sm sm:text-base md:text-lg transition-all duration-300 ${
+                                                    (currentStep > step.id || (kycData.kyc_status === 'completed' && step.id <= 4))
                                                         ? "bg-green-500 text-white shadow-lg shadow-green-500/25"
                                                         : currentStep === step.id
                                                             ? "bg-blue-600 text-white shadow-lg shadow-blue-500/25"
                                                             : "bg-gray-400 text-white"
                                                 }`}
                                             >
-                                                {currentStep > step.id ? <Check className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" /> : step.id}
+                                                {(currentStep > step.id || (kycData.kyc_status === 'completed' && step.id <= 4)) ? <Check className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7" /> : step.id}
                                             </div>
-                                            <div className="mt-2 sm:mt-3 md:mt-4 text-center px-1">
+                                            <div className="mt-3 sm:mt-4 md:mt-5 text-center px-2">
                                                 <div
-                                                    className={`font-bold text-xs sm:text-sm md:text-base lg:text-lg ${currentStep >= step.id ? "text-white" : "text-green-200"}`}
+                                                    className={`font-bold text-sm sm:text-base md:text-lg lg:text-xl ${(currentStep >= step.id || (kycData.kyc_status === 'completed' && step.id <= 4)) ? "text-white" : "text-green-200"}`}
                                                 >
                                                     {step.title}
                                                 </div>
-                                                <div className="text-xs sm:text-sm text-green-200 mt-1 leading-relaxed hidden sm:block">{step.description}</div>
+                                                <div className="text-xs sm:text-sm md:text-base text-green-200 mt-2 leading-relaxed hidden sm:block">{step.description}</div>
                                             </div>
                                         </div>
                                         {index < steps.length - 1 && (
-                                            <div className={`hidden sm:block flex-1 h-1 mx-2 sm:mx-4 md:mx-6 ${currentStep > step.id ? "bg-green-500" : "bg-green-600"}`} />
+                                            <div className={`hidden sm:block flex-1 h-1 mx-2 sm:mx-4 md:mx-6 lg:mx-8 ${(currentStep > step.id || (kycData.kyc_status === 'completed' && step.id <= 4)) ? "bg-green-500" : "bg-green-600"}`} />
                                         )}
                                     </div>
                                 ))}
@@ -310,7 +320,7 @@ const KycOnboarding = () => {
                             <div className="w-full bg-green-700 rounded-full h-1.5 sm:h-2 md:h-3">
                                 <div 
                                     className="bg-green-500 h-1.5 sm:h-2 md:h-3 rounded-full transition-all duration-300" 
-                                    style={{ width: `${(currentStep / 4) * 100}%` }}
+                                    style={{ width: `${kycData.kyc_status === 'completed' ? '100%' : (currentStep / 5) * 100}%` }}
                                 />
                             </div>
                         </div>
