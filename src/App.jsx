@@ -51,6 +51,10 @@ import Profile from "@/pages/vendor/Profile";
 import EditDetails from "@/pages/vendor/EditDetails";
 import Kyc from "@/pages/vendor/Kyc";
 import TrekCaptains from "@/pages/vendor/TrekCaptains";
+import Registration from "@/pages/vendor/Registration";
+import KycOnboarding from "@/pages/vendor/KycOnboarding";
+import VendorRegistration from "@/pages/auth/VendorRegistration";
+import VendorOTPVerification from "@/pages/auth/VendorOTPVerification";
 
 // Import new admin pages
 import AdminUsers from "./pages/admin/Users";
@@ -159,6 +163,18 @@ function App() {
                             <Route
                                 path="/registration-success"
                                 element={<RegistrationSuccess />}
+                            />
+                            <Route
+                                path="/vendor/registration"
+                                element={<VendorRegistration />}
+                            />
+                            <Route
+                                path="/vendor/otp-verification"
+                                element={<VendorOTPVerification />}
+                            />
+                            <Route
+                                path="/vendor/kyc-onboarding"
+                                element={<KycOnboarding />}
                             />
                             <Route
                                 path="/admin"
@@ -470,6 +486,10 @@ function App() {
                                 <Route
                                     path="trek-captains"
                                     element={<TrekCaptains />}
+                                />
+                                <Route
+                                    path="registration"
+                                    element={<Registration />}
                                 />
                             </Route>
                             <Route path="*" element={<NotFound />} />

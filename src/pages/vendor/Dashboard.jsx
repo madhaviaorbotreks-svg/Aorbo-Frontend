@@ -33,6 +33,7 @@ import {
     Eye,
     Loader2,
     RefreshCw,
+    User,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 
@@ -165,6 +166,12 @@ const VendorDashboard = () => {
                         <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
                         Refresh
                     </Button>
+                    <Link to="/vendor/registration">
+                        <Button variant="outline" className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200">
+                            <User className="mr-2 h-4 w-4" />
+                            Register as Vendor
+                        </Button>
+                    </Link>
                     <Link to="/vendor/create-trek">
                         <Button className="bg-aorbo-teal hover:bg-aorbo-teal/90">
                             <Plus className="mr-2 h-4 w-4" />

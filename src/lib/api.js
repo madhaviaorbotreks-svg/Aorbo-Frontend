@@ -6,7 +6,7 @@ console.log("🔍 Environment variables:", {
 });
 
 // Temporarily hardcode the correct URL for testing
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
 
 console.log("🔍 Final API_BASE_URL:", API_BASE_URL);
 
@@ -22,17 +22,21 @@ export const apiCall = async (endpoint, options = {}) => {
 
     // Add authorization header if token exists
     const token = localStorage.getItem("aorboToken");
+    const tempToken = localStorage.getItem("tempToken");
+    
     if (token && token !== "null" && token !== "undefined") {
         defaultOptions.headers["Authorization"] = `Bearer ${token}`;
+    } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+        defaultOptions.headers["Authorization"] = `Bearer ${tempToken}`;
     }
 
     const config = {
         ...defaultOptions,
         ...options,
-        headers: {
+        headers: options.headers ? {
             ...defaultOptions.headers,
             ...options.headers,
-        },
+        } : defaultOptions.headers,
     };
 
     try {
@@ -979,6 +983,74 @@ export const apiVendor = {
         );
     },
     getRealTimeAnalytics: () => apiCall("/api/vendor/analytics/realtime"),
+
+    // KYC endpoints
+    sendOTP: (data) =>
+        apiCall("/api/vendor/kyc/send-otp", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    verifyOTP: (data) =>
+        apiCall("/api/vendor/kyc/verify-otp", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    createVendorAccount: (data) =>
+        apiCall("/api/vendor/kyc/create-account", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    savePersonalBusinessStep: (data) =>
+        apiCall("/api/vendor/kyc/personal-business", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    saveDocumentsStep: (formData) => {
+        const tempToken = localStorage.getItem("tempToken");
+        const token = localStorage.getItem("aorboToken");
+        
+        const headers = {};
+        if (token && token !== "null" && token !== "undefined") {
+            headers["Authorization"] = `Bearer ${token}`;
+        } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+            headers["Authorization"] = `Bearer ${tempToken}`;
+        }
+        
+        return fetch(`${API_BASE_URL}/api/vendor/kyc/documents`, {
+            method: "POST",
+            body: formData,
+            headers: headers,
+        }).then(async (response) => {
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+            }
+            return data;
+        });
+    },
+    saveBankDetailsStep: (data) =>
+        apiCall("/api/vendor/kyc/bank-details", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    submitKYC: () =>
+        apiCall("/api/vendor/kyc/submit", {
+            method: "POST",
+        }),
+    removeDocument: (data) =>
+        apiCall("/api/vendor/kyc/remove-document", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    removeBankDocument: (data) =>
+        apiCall("/api/vendor/kyc/remove-bank-document", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    getKYCStatus: (data) => {
+        const params = data ? `?phone=${encodeURIComponent(data.phone)}` : '';
+        return apiCall(`/api/vendor/kyc/status${params}`);
+    },
 };
 
 // Legacy API methods (for backward compatibility)
@@ -1494,6 +1566,48 @@ export const apiV1 = {
             method: "POST",
             body: JSON.stringify(passwordData),
         }),
+
+    // Registration endpoints
+    sendOTP: (phone) =>
+        apiCall("/api/vendor/registration/send-otp", {
+            method: "POST",
+            body: JSON.stringify({ phone }),
+        }),
+    verifyOTP: (phone, otp) =>
+        apiCall("/api/vendor/registration/verify-otp", {
+            method: "POST",
+            body: JSON.stringify({ phone, otp }),
+        }),
+    savePersonalBusinessDetails: (tempToken, personalData, businessData) =>
+        apiCall("/api/vendor/registration/save-personal-business", {
+            method: "POST",
+            body: JSON.stringify({ tempToken, personalData, businessData }),
+        }),
+    saveBankDetails: (tempToken, bankData) =>
+        apiCall("/api/vendor/registration/save-bank-details", {
+            method: "POST",
+            body: JSON.stringify({ tempToken, bankData }),
+        }),
+    uploadDocument: (formData) =>
+        apiCall("/api/vendor/registration/upload-document", {
+            method: "POST",
+            body: formData,
+            headers: {
+                // Don't set Content-Type, let browser set it with boundary
+            },
+        }),
+    saveDocumentsStep: (tempToken) =>
+        apiCall("/api/vendor/registration/save-documents-step", {
+            method: "POST",
+            body: JSON.stringify({ tempToken }),
+        }),
+    completeKYC: (tempToken) =>
+        apiCall("/api/vendor/registration/complete-kyc", {
+            method: "POST",
+            body: JSON.stringify({ tempToken }),
+        }),
+    getKYCStatus: (userId) =>
+        apiCall(`/api/vendor/registration/kyc-status/${userId}`),
 };
 
 export default apiVendor;

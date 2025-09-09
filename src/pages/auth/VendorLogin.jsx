@@ -203,6 +203,29 @@ const VendorLogin = () => {
                                 </div>
                                 <div className="relative flex justify-center text-sm">
                                     <span className="bg-green-800 px-2 text-green-200">
+                                        New Vendor?
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="mt-6 text-center">
+                                <p className="text-sm text-green-200 mb-4">
+                                    Don't have a vendor account yet?
+                                </p>
+                                <Link
+                                    to="/vendor/registration"
+                                    className="inline-flex items-center px-4 py-2 border border-green-600 text-sm font-medium rounded-md text-green-100 bg-green-700 hover:bg-green-600 hover:text-white transition-colors"
+                                >
+                                    Register as Vendor
+                                </Link>
+                            </div>
+                        </div>
+                        <div className="mt-6">
+                            <div className="relative">
+                                <div className="absolute inset-0 flex items-center">
+                                    <div className="w-full border-t border-green-600" />
+                                </div>
+                                <div className="relative flex justify-center text-sm">
+                                    <span className="bg-green-800 px-2 text-green-200">
                                         Demo Account
                                     </span>
                                 </div>
