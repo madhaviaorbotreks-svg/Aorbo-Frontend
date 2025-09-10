@@ -68,18 +68,6 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete, updateData }) => {
                         <span className="font-bold text-green-200 min-w-16 sm:min-w-20 md:min-w-24 text-xs sm:text-sm md:text-base">Address:</span>
                         <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.personal?.address || "Not provided"}</span>
                     </div>
-                    <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                        <span className="font-bold text-green-200 min-w-16 sm:min-w-20 md:min-w-24 text-xs sm:text-sm md:text-base">City:</span>
-                        <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.personal?.city || "Not provided"}</span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                        <span className="font-bold text-green-200 min-w-16 sm:min-w-20 md:min-w-24 text-xs sm:text-sm md:text-base">State:</span>
-                        <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.personal?.state || "Not provided"}</span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                        <span className="font-bold text-green-200 min-w-16 sm:min-w-20 md:min-w-24 text-xs sm:text-sm md:text-base">Pincode:</span>
-                        <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.personal?.pincode || "Not provided"}</span>
-                    </div>
                 </div>
             </div>
             <div>
@@ -104,14 +92,6 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete, updateData }) => {
                     <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
                         <span className="font-bold text-green-200 min-w-20 sm:min-w-24 md:min-w-32 text-xs sm:text-sm md:text-base">GSTIN:</span>
                         <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.business?.gstin || "Not provided"}</span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                        <span className="font-bold text-green-200 min-w-20 sm:min-w-24 md:min-w-32 text-xs sm:text-sm md:text-base">City:</span>
-                        <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.business?.businessCity || "Not provided"}</span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                        <span className="font-bold text-green-200 min-w-20 sm:min-w-24 md:min-w-32 text-xs sm:text-sm md:text-base">State:</span>
-                        <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.business?.businessState || "Not provided"}</span>
                     </div>
                 </div>
             </div>
@@ -170,14 +150,6 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete, updateData }) => {
                         <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
                             <span className="font-bold text-green-200 min-w-12 sm:min-w-16 md:min-w-20 text-xs sm:text-sm md:text-base">Account:</span>
                             <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.bank?.accountNumber ? "****" + data.bank.accountNumber.slice(-4) : "Not provided"}</span>
-                        </div>
-                        <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                            <span className="font-bold text-green-200 min-w-12 sm:min-w-16 md:min-w-20 text-xs sm:text-sm md:text-base">Branch:</span>
-                            <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.bank?.branchName || "Not provided"}</span>
-                        </div>
-                        <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-2 md:gap-4">
-                            <span className="font-bold text-green-200 min-w-12 sm:min-w-16 md:min-w-20 text-xs sm:text-sm md:text-base">Type:</span>
-                            <span className="text-white font-medium text-xs sm:text-sm md:text-base">{data.bank?.accountType || "Not provided"}</span>
                         </div>
                     </div>
                 </div>

@@ -15,15 +15,7 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
         bankName: data.bank?.bankName || "",
         ifscCode: data.bank?.ifscCode || "",
         accountNumber: data.bank?.accountNumber || "",
-        branchName: data.bank?.branchName || "",
-        accountType: data.bank?.accountType || "",
-        micrCode: data.bank?.micrCode || "",
-        bankAddress: data.bank?.bankAddress || "",
-        nomineeName: data.bank?.nomineeName || "",
-        nomineeRelation: data.bank?.nomineeRelation || "",
-        nomineeContact: data.bank?.nomineeContact || "",
-        upiId: data.bank?.upiId || "",
-        walletNumber: data.bank?.walletNumber || "",
+        confirmAccountNumber: data.bank?.confirmAccountNumber || "",
     });
 
 
@@ -66,8 +58,8 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
         bankData.bankName &&
         bankData.ifscCode &&
         bankData.accountNumber &&
-        bankData.branchName &&
-        bankData.accountType;
+        bankData.confirmAccountNumber &&
+        bankData.accountNumber === bankData.confirmAccountNumber;
 
     return (
         <div className="space-y-6 sm:space-y-8 md:space-y-10">
@@ -79,221 +71,87 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
                     <h3 className="text-xl sm:text-2xl md:text-3xl font-bold text-white">Bank Account Details</h3>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 md:gap-16">
-                    {/* Left Column */}
-                    <div className="space-y-8">
-                        <div>
-                            <Label htmlFor="accountHolderName" className="text-lg font-bold text-green-100 mb-3 block">
-                                Account Holder Name *
-                            </Label>
-                            <Input
-                                id="accountHolderName"
-                                value={bankData.accountHolderName}
-                                onChange={(e) => handleBankChange("accountHolderName", e.target.value)}
-                                placeholder="Enter account holder name"
-                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="bankName" className="text-lg font-bold text-green-100 mb-3 block">
-                                Bank Name *
-                            </Label>
-                            <Input
-                                id="bankName"
-                                value={bankData.bankName}
-                                onChange={(e) => handleBankChange("bankName", e.target.value)}
-                                placeholder="Enter bank name"
-                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="ifscCode" className="text-lg font-bold text-green-100 mb-3 block">
-                                IFSC Code *
-                            </Label>
-                            <div className="relative">
-                                <Input
-                                    id="ifscCode"
-                                    value={bankData.ifscCode}
-                                    onChange={(e) => handleBankChange("ifscCode", e.target.value.toUpperCase())}
-                                    placeholder="ABCD0123456"
-                                    className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 pr-12 text-lg"
-                                    maxLength={11}
-                                />
-                                {ifscValid && (
-                                    <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
-                                        <Check className="w-6 h-6 text-emerald-400" />
-                                    </div>
-                                )}
-                            </div>
-                            {ifscValid && (
-                                <p className="text-sm text-emerald-300 mt-2">Ensure IFSC is correct!</p>
-                            )}
-                        </div>
-
-                        <div>
-                            <Label htmlFor="branchName" className="text-lg font-bold text-green-100 mb-3 block">
-                                Branch Name *
-                            </Label>
-                            <Input
-                                id="branchName"
-                                value={bankData.branchName}
-                                onChange={(e) => handleBankChange("branchName", e.target.value)}
-                                placeholder="Enter branch name"
-                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="accountType" className="text-lg font-bold text-green-100 mb-3 block">
-                                Account Type *
-                            </Label>
-                            <Select
-                                value={bankData.accountType}
-                                onValueChange={(value) => handleBankChange("accountType", value)}
-                            >
-                                <SelectTrigger className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white">
-                                    <SelectValue placeholder="Select account type" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-green-800 border-green-600">
-                                    <SelectItem value="savings" className="text-white hover:bg-green-700">Savings Account</SelectItem>
-                                    <SelectItem value="current" className="text-white hover:bg-green-700">Current Account</SelectItem>
-                                    <SelectItem value="business" className="text-white hover:bg-green-700">Business Account</SelectItem>
-                                    <SelectItem value="joint" className="text-white hover:bg-green-700">Joint Account</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div>
-                            <Label htmlFor="micrCode" className="text-lg font-bold text-green-100 mb-3 block">
-                                MICR Code
-                            </Label>
-                            <Input
-                                id="micrCode"
-                                value={bankData.micrCode}
-                                onChange={(e) => handleBankChange("micrCode", e.target.value.replace(/\D/g, '').slice(0, 9))}
-                                placeholder="123456789"
-                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                                maxLength={9}
-                            />
-                        </div>
-
-                        <div>
-                            <Label htmlFor="bankAddress" className="text-lg font-bold text-green-100 mb-3 block">
-                                Bank Address
-                            </Label>
-                            <Textarea
-                                id="bankAddress"
-                                value={bankData.bankAddress}
-                                onChange={(e) => handleBankChange("bankAddress", e.target.value)}
-                                placeholder="Enter bank branch address"
-                                className="min-h-32 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 resize-none text-lg"
-                            />
-                        </div>
+                <div className="space-y-8">
+                    <div>
+                        <Label htmlFor="accountHolderName" className="text-lg font-bold text-green-100 mb-3 block">
+                            Account Holder Name *
+                        </Label>
+                        <Input
+                            id="accountHolderName"
+                            value={bankData.accountHolderName}
+                            onChange={(e) => handleBankChange("accountHolderName", e.target.value)}
+                            placeholder="Enter account holder name"
+                            className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
+                        />
                     </div>
 
-                    {/* Right Column */}
-                    <div className="space-y-8">
-                        <div>
-                            <Label htmlFor="accountNumber" className="text-lg font-bold text-green-100 mb-3 block">
-                                Account Number *
-                            </Label>
+                    <div>
+                        <Label htmlFor="bankName" className="text-lg font-bold text-green-100 mb-3 block">
+                            Bank Name *
+                        </Label>
+                        <Input
+                            id="bankName"
+                            value={bankData.bankName}
+                            onChange={(e) => handleBankChange("bankName", e.target.value)}
+                            placeholder="Enter bank name"
+                            className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
+                        />
+                    </div>
+
+                    <div>
+                        <Label htmlFor="ifscCode" className="text-lg font-bold text-green-100 mb-3 block">
+                            IFSC Code *
+                        </Label>
+                        <div className="relative">
                             <Input
-                                id="accountNumber"
-                                value={bankData.accountNumber}
-                                onChange={(e) => handleBankChange("accountNumber", e.target.value.replace(/\D/g, ''))}
-                                placeholder="Enter account number"
-                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
+                                id="ifscCode"
+                                value={bankData.ifscCode}
+                                onChange={(e) => handleBankChange("ifscCode", e.target.value.toUpperCase())}
+                                placeholder="ABCD0123456"
+                                className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 pr-12 text-lg"
+                                maxLength={11}
                             />
+                            {ifscValid && (
+                                <div className="absolute right-4 top-1/2 transform -translate-y-1/2">
+                                    <Check className="w-6 h-6 text-emerald-400" />
+                                </div>
+                            )}
                         </div>
+                        {ifscValid && (
+                            <p className="text-sm text-emerald-300 mt-2">Ensure IFSC is correct!</p>
+                        )}
+                    </div>
 
+                    <div>
+                        <Label htmlFor="accountNumber" className="text-lg font-bold text-green-100 mb-3 block">
+                            Account Number *
+                        </Label>
+                        <Input
+                            id="accountNumber"
+                            value={bankData.accountNumber}
+                            onChange={(e) => handleBankChange("accountNumber", e.target.value.replace(/\D/g, ''))}
+                            placeholder="Enter account number"
+                            className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
+                        />
+                    </div>
 
-                        <div>
-                            <h4 className="text-xl font-bold text-green-100 mb-6">Nominee Details</h4>
-                            <div className="space-y-6">
-                                <div>
-                                    <Label htmlFor="nomineeName" className="text-lg font-bold text-green-100 mb-3 block">
-                                        Nominee Name
-                                    </Label>
-                                    <Input
-                                        id="nomineeName"
-                                        value={bankData.nomineeName}
-                                        onChange={(e) => handleBankChange("nomineeName", e.target.value)}
-                                        placeholder="Enter nominee name"
-                                        className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <div>
-                                        <Label htmlFor="nomineeRelation" className="text-lg font-bold text-green-100 mb-3 block">
-                                            Relation
-                                        </Label>
-                                        <Select
-                                            value={bankData.nomineeRelation}
-                                            onValueChange={(value) => handleBankChange("nomineeRelation", value)}
-                                        >
-                                            <SelectTrigger className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white">
-                                                <SelectValue placeholder="Select relation" />
-                                            </SelectTrigger>
-                                            <SelectContent className="bg-green-800 border-green-600">
-                                                <SelectItem value="spouse" className="text-white hover:bg-green-700">Spouse</SelectItem>
-                                                <SelectItem value="parent" className="text-white hover:bg-green-700">Parent</SelectItem>
-                                                <SelectItem value="sibling" className="text-white hover:bg-green-700">Sibling</SelectItem>
-                                                <SelectItem value="child" className="text-white hover:bg-green-700">Child</SelectItem>
-                                                <SelectItem value="other" className="text-white hover:bg-green-700">Other</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                    <div>
-                                        <Label htmlFor="nomineeContact" className="text-lg font-bold text-green-100 mb-3 block">
-                                            Contact Number
-                                        </Label>
-                                        <Input
-                                            id="nomineeContact"
-                                            value={bankData.nomineeContact}
-                                            onChange={(e) => handleBankChange("nomineeContact", e.target.value.replace(/\D/g, '').slice(0, 10))}
-                                            placeholder="9876543210"
-                                            className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                                            maxLength={10}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <h4 className="text-xl font-bold text-green-100 mb-6">Payment Preferences</h4>
-                            <div className="space-y-6">
-                                <div>
-                                    <Label htmlFor="upiId" className="text-lg font-bold text-green-100 mb-3 block">
-                                        UPI ID
-                                    </Label>
-                                    <Input
-                                        id="upiId"
-                                        value={bankData.upiId}
-                                        onChange={(e) => handleBankChange("upiId", e.target.value)}
-                                        placeholder="yourname@paytm or yourname@phonepe"
-                                        className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                                    />
-                                </div>
-
-                                <div>
-                                    <Label htmlFor="walletNumber" className="text-lg font-bold text-green-100 mb-3 block">
-                                        Digital Wallet Number
-                                    </Label>
-                                    <Input
-                                        id="walletNumber"
-                                        value={bankData.walletNumber}
-                                        onChange={(e) => handleBankChange("walletNumber", e.target.value)}
-                                        placeholder="Enter wallet number (Paytm, PhonePe, etc.)"
-                                        className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
+                    <div>
+                        <Label htmlFor="confirmAccountNumber" className="text-lg font-bold text-green-100 mb-3 block">
+                            Confirm Account Number *
+                        </Label>
+                        <Input
+                            id="confirmAccountNumber"
+                            value={bankData.confirmAccountNumber}
+                            onChange={(e) => handleBankChange("confirmAccountNumber", e.target.value.replace(/\D/g, ''))}
+                            placeholder="Re-enter account number"
+                            className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
+                        />
+                        {bankData.confirmAccountNumber && bankData.accountNumber !== bankData.confirmAccountNumber && (
+                            <p className="text-sm text-red-300 mt-2">Account numbers do not match!</p>
+                        )}
+                        {bankData.confirmAccountNumber && bankData.accountNumber === bankData.confirmAccountNumber && (
+                            <p className="text-sm text-emerald-300 mt-2">Account numbers match!</p>
+                        )}
                     </div>
                 </div>
 
