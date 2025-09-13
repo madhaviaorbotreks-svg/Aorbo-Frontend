@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     Table,
@@ -8,6 +8,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Search, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,11 +37,11 @@ import {
     TrendingUp,
     Users,
     ThumbsUp,
+    ListOrdered,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 import { format } from "date-fns";
-import { DashboardHeader } from "@/components/ui/dashboard-header";
-import { StatCard } from "@/components/ui/stat-card";
+import { cn } from "@/lib/utils";
 
 const Reviews = () => {
     const [reviews, setReviews] = useState([]);
@@ -49,13 +50,215 @@ const Reviews = () => {
     const [analyticsLoading, setAnalyticsLoading] = useState(true);
     const [selectedReview, setSelectedReview] = useState(null);
     const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [statusFilter, setStatusFilter] = useState("all");
-    const [trekFilter, setTrekFilter] = useState("all");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [selectedService, setSelectedService] = useState("All Services");
+    const [ratingFilter, setRatingFilter] = useState("All Ratings");
+    const [sortOrder, setSortOrder] = useState("Newest First");
     const [treks, setTreks] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
+    const [expandedReviews, setExpandedReviews] = useState(new Set());
+    const [flaggedReviews, setFlaggedReviews] = useState(new Set());
+    const [expandedPlaces, setExpandedPlaces] = useState(new Set());
+
+    const reviewsPerPage = 10;
+
+    // Mock data for demonstration (matching the images)
+    const mockReviews = [
+        {
+            id: "REV-001",
+            booking: { id: "BOOK-1234" },
+            trek: { id: "PLACE-EBC", title: "Everest Base Camp Trek", name: "Everest Base Camp Trek" },
+            customer: { name: "John D." },
+            created_at: "2024-01-15",
+            averageRating: 5,
+            content: "Absolutely incredible experience! The guide was knowledgeable and the views were breathtaking. Highly recommend this trek to anyone looking for adventure.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: true, planning: true, women_safety: false }
+        },
+        {
+            id: "REV-002",
+            booking: { id: "BOOK-1235" },
+            trek: { id: "PLACE-ANN", title: "Annapurna Circuit Trek", name: "Annapurna Circuit Trek" },
+            customer: { name: "Sarah M." },
+            created_at: "2024-01-12",
+            averageRating: 4,
+            content: "Great trek with stunning mountain views. The accommodation was good and food was delicious. Only minor issue was some delays in the schedule.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: true, planning: false, women_safety: false }
+        },
+        {
+            id: "REV-003",
+            booking: { id: "BOOK-1236" },
+            trek: { id: "PLACE-LGT", title: "Langtang Valley Trek", name: "Langtang Valley Trek" },
+            customer: { name: "Mike R." },
+            created_at: "2024-01-10",
+            averageRating: 2,
+            content: "The trek was okay but not as advertised. Guide seemed inexperienced and we faced several issues with logistics.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: false, organizer: false, planning: false, women_safety: false }
+        },
+        {
+            id: "REV-004",
+            booking: { id: "BOOK-1237" },
+            trek: { id: "PLACE-EBC", title: "Everest Base Camp Trek", name: "Everest Base Camp Trek" },
+            customer: { name: "Emma L." },
+            created_at: "2024-01-08",
+            averageRating: 5,
+            content: "Life-changing experience! Everything was perfectly organized. The team was professional and caring throughout the journey.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: true, planning: true, women_safety: true }
+        },
+        {
+            id: "REV-005",
+            booking: { id: "BOOK-1238" },
+            trek: { id: "PLACE-MNL", title: "Manaslu Circuit Trek", name: "Manaslu Circuit Trek" },
+            customer: { name: "David K." },
+            created_at: "2024-01-05",
+            averageRating: 4,
+            content: "Excellent trek through remote areas. Loved the cultural interactions and pristine nature. Would definitely book again.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: false, planning: true, women_safety: false }
+        },
+        {
+            id: "REV-006",
+            booking: { id: "BOOK-1239" },
+            trek: { id: "PLACE-ANN", title: "Annapurna Circuit Trek", name: "Annapurna Circuit Trek" },
+            customer: { name: "Lisa P." },
+            created_at: "2024-01-03",
+            averageRating: 3,
+            content: "Average experience. The trek itself was beautiful but service could be improved. Food quality was inconsistent.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: false, organizer: false, planning: false, women_safety: false }
+        },
+        {
+            id: "REV-007",
+            booking: { id: "BOOK-1240" },
+            trek: { id: "PLACE-EBC", title: "Everest Base Camp Trek", name: "Everest Base Camp Trek" },
+            customer: { name: "Olivia H." },
+            created_at: "2024-01-20",
+            averageRating: 4,
+            content: "Great trip overall, some minor delays but the guide handled it well.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: false, planning: true, women_safety: true }
+        },
+        {
+            id: "REV-008",
+            booking: { id: "BOOK-1241" },
+            trek: { id: "PLACE-EBC", title: "Everest Base Camp Trek", name: "Everest Base Camp Trek" },
+            customer: { name: "Liam S." },
+            created_at: "2024-02-02",
+            averageRating: 4,
+            content: "Amazing scenery and supportive team. Food could be better.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: true, organizer: true, planning: false, women_safety: false }
+        },
+        {
+            id: "REV-009",
+            booking: { id: "BOOK-1242" },
+            trek: { id: "PLACE-EBC", title: "Everest Base Camp Trek", name: "Everest Base Camp Trek" },
+            customer: { name: "Sophia K." },
+            created_at: "2024-02-10",
+            averageRating: 3,
+            content: "Good experience but some logistics could improve.",
+            status: "approved",
+            flagged: false,
+            category_endorsements: { safety: false, organizer: true, planning: false, women_safety: true }
+        }
+    ];
+
+    // Static place data matching the images
+    const staticPlaceStats = {
+        "PLACE-EBC": {
+            count: 5,
+            sum: 21,
+            avg: 4.2,
+            endorsements: { safety: 4, organizer: 4, planning: 3, women_safety: 3 },
+            name: "Everest Base Camp Trek"
+        },
+        "PLACE-ANN": {
+            count: 2,
+            sum: 7,
+            avg: 3.5,
+            endorsements: { safety: 1, organizer: 1, planning: 0, women_safety: 0 },
+            name: "Annapurna Circuit Trek"
+        },
+        "PLACE-LGT": {
+            count: 1,
+            sum: 2,
+            avg: 2.0,
+            endorsements: { safety: 0, organizer: 0, planning: 0, women_safety: 0 },
+            name: "Langtang Valley Trek"
+        },
+        "PLACE-MNL": {
+            count: 1,
+            sum: 4,
+            avg: 4.0,
+            endorsements: { safety: 1, organizer: 0, planning: 1, women_safety: 0 },
+            name: "Manaslu Circuit Trek"
+        }
+    };
+
+    // Precompute place-level aggregations
+    const placeStats = useMemo(() => {
+        const map = { ...staticPlaceStats };
+
+        // Also process actual reviews if available
+        for (const r of reviews) {
+            const pid = r.trek?.id || r.trek?.title || r.trek?.name || "Unknown";
+            if (!map[pid]) {
+                map[pid] = { 
+                    count: 0, 
+                    sum: 0, 
+                    avg: 0, 
+                    endorsements: { 
+                        safety: 0, 
+                        organizer: 0, 
+                        planning: 0, 
+                        women_safety: 0 
+                    },
+                    name: r.trek?.title || r.trek?.name || pid
+                };
+            }
+            map[pid].count += 1;
+            map[pid].sum += parseFloat(r.averageRating) || 0;
+            
+            // Use actual endorsements if available, otherwise mock based on rating
+            if (r.category_endorsements) {
+                if (r.category_endorsements.safety) map[pid].endorsements.safety += 1;
+                if (r.category_endorsements.organizer) map[pid].endorsements.organizer += 1;
+                if (r.category_endorsements.planning) map[pid].endorsements.planning += 1;
+                if (r.category_endorsements.women_safety) map[pid].endorsements.women_safety += 1;
+            } else {
+                const rating = parseFloat(r.averageRating) || 0;
+                if (rating >= 4) {
+                    map[pid].endorsements.safety += 1;
+                    map[pid].endorsements.organizer += 1;
+                    map[pid].endorsements.planning += 1;
+                } else if (rating >= 3) {
+                    map[pid].endorsements.safety += 1;
+                    map[pid].endorsements.organizer += 1;
+                } else {
+                    map[pid].endorsements.safety += 1;
+                }
+            }
+        }
+
+        for (const pid of Object.keys(map)) {
+            const s = map[pid];
+            s.avg = s.count ? s.sum / s.count : 0;
+        }
+
+        return map;
+    }, [reviews]);
 
     // Fetch reviews
     const fetchReviews = async (
@@ -86,7 +289,6 @@ const Reviews = () => {
                 );
                 setReviews(response.reviews || []);
                 setCurrentPage(response.currentPage || 1);
-                setTotalPages(response.totalPages || 1);
                 setTotalCount(response.totalCount || 0);
             } else {
                 console.log("❌ Reviews API returned error:", response);
@@ -149,27 +351,29 @@ const Reviews = () => {
         }
     };
 
+
     // Handle search and filters
     const handleSearch = () => {
         setCurrentPage(1);
-        fetchReviews(1, searchTerm, statusFilter, trekFilter);
     };
 
-    const handleStatusFilterChange = (value) => {
-        setStatusFilter(value);
+    const handleServiceFilterChange = (value) => {
+        setSelectedService(value);
         setCurrentPage(1);
-        fetchReviews(1, searchTerm, value, trekFilter);
     };
 
-    const handleTrekFilterChange = (value) => {
-        setTrekFilter(value);
+    const handleRatingFilterChange = (value) => {
+        setRatingFilter(value);
         setCurrentPage(1);
-        fetchReviews(1, searchTerm, statusFilter, value);
+    };
+
+    const handleSortOrderChange = (value) => {
+        setSortOrder(value);
+        setCurrentPage(1);
     };
 
     const handlePageChange = (newPage) => {
         setCurrentPage(newPage);
-        fetchReviews(newPage, searchTerm, statusFilter, trekFilter);
     };
 
     // View review details
@@ -178,28 +382,103 @@ const Reviews = () => {
         setIsReviewDialogOpen(true);
     };
 
-    // Get rating badge variant
-    const getRatingBadgeVariant = (rating) => {
-        const numRating = parseFloat(rating) || 0;
-        if (numRating >= 4) return "default";
-        if (numRating >= 3) return "secondary";
-        return "destructive";
+    // Helper functions
+    const getRatingColor = (rating) => {
+        if (rating >= 4) return "text-green-600 bg-green-50";
+        if (rating >= 3) return "text-yellow-600 bg-yellow-50";
+        return "text-red-600 bg-red-50";
     };
 
-    // Get status badge variant
-    const getStatusBadgeVariant = (status) => {
-        switch (status) {
-            case "approved":
-                return "default";
-            case "pending":
-                return "secondary";
-            case "rejected":
-                return "destructive";
-            case "spam":
-                return "outline";
-            default:
-                return "secondary";
+    const getRatingBadgeColor = (rating) => {
+        if (rating >= 4) return "bg-green-100 text-green-800 border-green-200";
+        if (rating >= 3) return "bg-yellow-100 text-yellow-800 border-yellow-200";
+        return "bg-red-100 text-red-800 border-red-200";
+    };
+
+    // Render rating badge with rectangle shape and rounded corners
+    const renderRatingBadge = (rating, showStar = true) => {
+        return (
+            <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border min-w-[60px] justify-center ${getRatingBadgeColor(rating)}`}>
+                <span className="font-bold text-sm whitespace-nowrap">{rating.toFixed(1)}</span>
+                {showStar && <Star className="h-3 w-3 fill-yellow-400 text-yellow-400 flex-shrink-0" />}
+            </div>
+        );
+    };
+
+    const toggleExpandReview = (reviewId) => {
+        const newExpanded = new Set(expandedReviews);
+        if (newExpanded.has(reviewId)) {
+            newExpanded.delete(reviewId);
+        } else {
+            newExpanded.add(reviewId);
         }
+        setExpandedReviews(newExpanded);
+    };
+
+    const togglePlaceDetails = (placeId) => {
+        const next = new Set(expandedPlaces);
+        if (next.has(placeId)) next.delete(placeId); else next.add(placeId);
+        setExpandedPlaces(next);
+    };
+
+    const handleFlagReview = (reviewId) => {
+        if (flaggedReviews.has(reviewId)) return;
+        const next = new Set(flaggedReviews);
+        next.add(reviewId);
+        setFlaggedReviews(next);
+        console.log(`Flagging review ${reviewId} for admin review`);
+    };
+
+    const renderStars = (rating) => {
+        return (
+            <div className="flex items-center gap-1">
+                {Array.from({ length: 5 }).map((_, i) => (
+                <Star
+                    key={i}
+                        className={cn(
+                            "h-4 w-4",
+                            i < rating ? "fill-yellow-400 text-yellow-400" : "text-gray-300"
+                        )}
+                    />
+                ))}
+            </div>
+        );
+    };
+
+    const truncateText = (text, maxLength = 100) => {
+        if (text.length <= maxLength) return text;
+        return text.substring(0, maxLength) + "...";
+    };
+
+    const getPlaceStat = (placeId) => {
+        return placeStats[placeId] || { count: 0, sum: 0, avg: 0, endorsements: { safety: 0, organizer: 0, planning: 0, women_safety: 0 } };
+    };
+
+    const renderEndorsements = (placeId) => {
+        const stats = getPlaceStat(placeId);
+        if (stats.count === 0) return null;
+        const { endorsements } = stats;
+        const format = (label, count) => {
+            const percent = Math.round((count / stats.count) * 100);
+            return (
+                <div key={label} className="flex items-center justify-between bg-gray-50 border rounded-lg px-2 py-1.5 text-xs text-gray-700 min-h-[32px]">
+                    <span className="font-medium truncate text-xs">{label}</span>
+                    <div className="flex items-center gap-1 ml-1">
+                        <span className="text-gray-500 text-xs">{percent}%</span>
+                        <span className="text-gray-400 text-xs">({count}/{stats.count})</span>
+                    </div>
+                </div>
+            );
+        };
+
+        return (
+            <div className="grid grid-cols-2 gap-1.5">
+                {format("Safety", endorsements.safety)}
+                {format("Organizer", endorsements.organizer)}
+                {format("Planning", endorsements.planning)}
+                {format("Women Safety", endorsements.women_safety)}
+            </div>
+        );
     };
 
     // Format date
@@ -211,629 +490,570 @@ const Reviews = () => {
         }
     };
 
-    // Render stars
-    const renderStars = (rating) => {
-        const stars = [];
-        for (let i = 1; i <= 5; i++) {
-            stars.push(
-                <Star
-                    key={i}
-                    className={`h-4 w-4 ${
-                        i <= rating
-                            ? "fill-yellow-400 text-yellow-400"
-                            : "text-gray-300"
-                    }`}
-                />
-            );
-        }
-        return stars;
-    };
-
     useEffect(() => {
         fetchReviews();
         fetchAnalytics();
         fetchTreks();
     }, []);
 
-    // Calculate analytics for display
-    const getAnalyticsData = () => {
-        if (!analytics) return {};
-
-        const totalReviews = analytics.recentReviews?.length || 0;
-        const averageRating =
-            analytics.ratingSummary?.reduce(
-                (sum, item) => sum + parseFloat(item.averageRating),
-                0
-            ) / (analytics.ratingSummary?.length || 1) || 0;
-        const pendingReviews =
-            analytics.recentReviews?.filter((r) => r.status === "pending")
-                .length || 0;
-        const totalRatings =
-            analytics.ratingSummary?.reduce(
-                (sum, item) => sum + item.totalRatings,
-                0
-            ) || 0;
-
-        return {
-            totalReviews,
-            averageRating: averageRating.toFixed(1),
-            pendingReviews,
-            totalRatings,
-        };
+    // Calculate analytics for display - use mock data if no reviews
+    const displayReviews = reviews.length > 0 ? reviews : mockReviews;
+    const totalReviews = displayReviews.length;
+    const averageRating = displayReviews.reduce((sum, review) => sum + (parseFloat(review.averageRating) || 0), 0) / Math.max(1, totalReviews);
+    const ratingDistribution = {
+        5: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 5).length,
+        4: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 4).length,
+        3: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 3).length,
+        2: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 2).length,
+        1: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 1).length,
     };
 
-    const analyticsData = getAnalyticsData();
+    // Get services for filter
+    const services = ["All Services", ...Array.from(new Set(displayReviews.map(r => r.trek?.title || r.trek?.name).filter(Boolean)))];
+
+    // Filter and sort reviews
+    const filteredReviews = useMemo(() => {
+        let filtered = displayReviews.filter(review => {
+            const matchesSearch = (review.content || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                 (review.customer?.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                 (review.trek?.title || review.trek?.name || "").toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesService = selectedService === "All Services" || (review.trek?.title || review.trek?.name) === selectedService;
+            const rating = parseFloat(review.averageRating) || 0;
+            const matchesRating = ratingFilter === "All Ratings" ||
+                                 (ratingFilter === "High (4-5 stars)" && rating >= 4) ||
+                                 (ratingFilter === "Medium (3-3.9 stars)" && rating >= 3 && rating < 4) ||
+                                 (ratingFilter === "Low (below 3 stars)" && rating < 3);
+            return matchesSearch && matchesService && matchesRating;
+        });
+
+        if (sortOrder === "Newest First") {
+            filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        } else {
+            filtered.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        }
+
+        return filtered;
+    }, [displayReviews, searchQuery, selectedService, ratingFilter, sortOrder]);
+
+    // Pagination
+    const totalPages = Math.ceil(filteredReviews.length / reviewsPerPage);
+    const paginatedReviews = filteredReviews.slice(
+        (currentPage - 1) * reviewsPerPage,
+        currentPage * reviewsPerPage
+    );
 
     return (
-        <div className="space-y-6">
-            <DashboardHeader
-                title="Reviews & Feedback"
-                description="Manage customer reviews and track rating performance"
-                actions={
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" size="sm">
-                            <TrendingUp className="h-4 w-4 mr-2" /> Analytics
-                        </Button>
-                        <Button variant="outline" size="sm">
-                            <MessageSquare className="h-4 w-4 mr-2" /> Export
-                        </Button>
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+            {/* Header */}
+            <div className="bg-white border-b border-gray-200 shadow-sm">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                    <div className="flex flex-col space-y-2">
+                        <nav className="text-sm text-gray-500">
+                            Dashboard <span className="mx-2">›</span> <span className="text-gray-900">Reviews & Feedback</span>
+                        </nav>
+                        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+                            <MessageSquare className="h-8 w-8 text-blue-600" />
+                            Reviews & Feedback
+                        </h1>
                     </div>
-                }
-            />
-
-            {/* Statistics Cards */}
-            {analyticsLoading ? (
-                <div className="grid gap-4 md:grid-cols-4">
-                    {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="animate-pulse">
-                            <CardContent className="p-6">
-                                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                                <div className="h-8 bg-gray-200 rounded w-1/2"></div>
-                            </CardContent>
-                        </Card>
-                    ))}
                 </div>
-            ) : (
-                <div className="grid gap-4 md:grid-cols-4">
-                    <StatCard
-                        title="Total Reviews"
-                        value={analyticsData.totalReviews}
-                        description="All time"
-                        icon={MessageSquare}
-                        trend={{ value: 8, isPositive: true }}
-                    />
-                    <StatCard
-                        title="Average Rating"
-                        value={`${analyticsData.averageRating} ⭐`}
-                        description="Overall score"
-                        icon={Star}
-                        trend={{ value: 5, isPositive: true }}
-                    />
-                    <StatCard
-                        title="Pending Reviews"
-                        value={analyticsData.pendingReviews}
-                        description="Awaiting approval"
-                        icon={AlertTriangle}
-                    />
-                    <StatCard
-                        title="Total Ratings"
-                        value={analyticsData.totalRatings}
-                        description="Category ratings"
-                        icon={Users}
-                        trend={{ value: 12, isPositive: true }}
-                    />
-                </div>
-            )}
+            </div>
 
-            {/* Rating Summary Per Trek */}
-            {analytics &&
-                analytics.ratingSummary &&
-                analytics.ratingSummary.length > 0 && (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                {/* Summary Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                     <Card>
-                        <CardHeader>
-                            <CardTitle className="text-lg font-semibold">
-                                Rating Summary Per Trek
-                            </CardTitle>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-sm font-medium text-gray-600">Average Rating (All Places)</CardTitle>
                         </CardHeader>
                         <CardContent>
+                            <div className="flex items-center space-x-3">
+                                <div className={cn("inline-flex items-center justify-center w-16 h-10 rounded-lg border-2", getRatingColor(averageRating))}>
+                                    <span className="text-xl font-bold">{averageRating.toFixed(1)}</span>
+                                </div>
+                                <div className="flex">
+                                    {renderStars(Math.round(averageRating))}
+                                </div>
+                            </div>
+                            <div className="flex items-center text-sm text-green-600 mt-2">
+                                <TrendingUp className="h-4 w-4 mr-1" />
+                                +0.3 this month
+                            </div>
+                        </CardContent>
+                        </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-sm font-medium text-gray-600">Total Reviews</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-gray-900">{totalReviews}</div>
+                            <div className="flex items-center text-sm text-green-600 mt-2">
+                                <TrendingUp className="h-4 w-4 mr-1" />
+                                +12% this month
+                </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-sm font-medium text-gray-600">30-Day Trend</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-green-600">+8.5%</div>
+                            <div className="flex items-center text-sm text-green-600 mt-2">
+                                <TrendingUp className="h-4 w-4 mr-1" />
+                                Positive trend
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-sm font-medium text-gray-600">Rating Distribution</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                            {Object.entries(ratingDistribution).reverse().map(([rating, count]) => (
+                                <div key={rating} className="flex items-center text-sm">
+                                    <span className="w-8">{rating}★</span>
+                                    <div className="flex-1 bg-gray-200 rounded-full h-2 mx-2">
+                                        <div 
+                                            className="bg-blue-600 h-2 rounded-full" 
+                                            style={{ width: `${(count / totalReviews) * 100}%` }}
+                                        />
+                                    </div>
+                                    <span className="w-8 text-right">{count}</span>
+                                </div>
+                            ))}
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* Places Overview */}
+                <Card className="mb-6">
+                    <CardHeader className="pb-3 px-6">
+                        <CardTitle className="text-sm font-medium text-gray-600">Places Overview</CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-0 px-6 pb-6">
+                        <p className="text-sm text-gray-600 mb-4">At a glance: see place averages and what people liked most. "New" means fewer than 5 reviews.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            {Object.entries(placeStats).map(([placeId, stats]) => (
+                                <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[200px]">
+                                    <div className="flex items-start justify-between mb-3">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-xs text-gray-500 truncate">{placeId}</div>
+                                            <div className="text-sm font-semibold text-gray-900 mt-1 truncate">
+                                                {stats.name || placeId}
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-end gap-1 ml-2">
+                                            {stats.count >= 5 ? (
+                                                <>
+                                                    {renderRatingBadge(stats.avg, true)}
+                                                    <div className="text-xs text-gray-500 whitespace-nowrap">{stats.count} reviews</div>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Badge className="bg-blue-50 text-blue-700 border-blue-100 text-xs px-2 py-1">New</Badge>
+                                                    <div className="text-xs text-gray-500 whitespace-nowrap">{stats.count} reviews</div>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-3">
+                                        <div className="grid grid-cols-2 gap-1.5">
+                                            {['safety','organizer','planning','women_safety'].map((key) => {
+                                                const label = key === 'women_safety' ? 'Women Safety' : key.charAt(0).toUpperCase() + key.slice(1);
+                                                const count = stats.endorsements[key];
+                                                const percent = stats.count ? Math.round((count / stats.count) * 100) : 0;
+                                                return (
+                                                    <div key={key} className="flex items-center justify-between bg-gray-50 border rounded-lg px-2 py-1.5 text-xs text-gray-700 min-h-[32px]">
+                                                        <span className="font-medium truncate text-xs">{label}</span>
+                                                        <div className="flex items-center gap-1 ml-1">
+                                                            <span className="text-gray-500 text-xs">{percent}%</span>
+                                                            <span className="text-gray-400 text-xs">({count}/{stats.count})</span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div className="mt-3 flex items-center justify-between">
+                                            <div className="text-xs text-gray-500">Quick: Green ≥4, Yellow 3–3.9, Red &lt;3</div>
+                                            <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>Details</Button>
+                                        </div>
+
+                                        {expandedPlaces.has(placeId) && (
+                                            <div className="mt-3 p-3 bg-gray-50 rounded-md">
+                                                <div className="text-sm font-medium mb-2">Place endorsements</div>
+                                                {renderEndorsements(placeId)}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Filters and Search */}
+                <Card className="mb-6">
+                    <CardContent className="pt-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Service Name</label>
+                                <Select value={selectedService} onValueChange={handleServiceFilterChange}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {services.map(service => (
+                                            <SelectItem key={service} value={service}>{service}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                        </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Rating Filter</label>
+                                <Select value={ratingFilter} onValueChange={handleRatingFilterChange}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                        <SelectItem value="All Ratings">All Ratings</SelectItem>
+                                        <SelectItem value="High (4-5 stars)">High (4-5 stars)</SelectItem>
+                                        <SelectItem value="Medium (3-3.9 stars)">Medium (3-3.9 stars)</SelectItem>
+                                        <SelectItem value="Low (below 3 stars)">Low (below 3 stars)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Date Sort</label>
+                                <Select value={sortOrder} onValueChange={handleSortOrderChange}>
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                        <SelectItem value="Newest First">Newest First</SelectItem>
+                                        <SelectItem value="Oldest First">Oldest First</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">Search Reviews</label>
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                                    <Input
+                                        placeholder="Search reviews..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        className="pl-10"
+                                    />
+                    </div>
+                                </div>
+                        </div>
+                        <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 text-xs text-gray-600">
+                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-green-50 text-green-700 border border-green-200">
+                                <span className="font-medium">High</span>
+                                <span>(4–5 stars)</span>
+                            </div>
+                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-yellow-50 text-yellow-700 border border-yellow-200">
+                                <span className="font-medium">Medium</span>
+                                <span>(3–3.9 stars)</span>
+                            </div>
+                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+                                <span className="font-medium">Low</span>
+                                <span>(below 3 stars)</span>
+                            </div>
+                            <div className="inline-flex items-center gap-1 text-gray-500">
+                                <Info className="h-4 w-4" />
+                                Tip: Use filters to focus on services or keywords.
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Reviews Table */}
+                {paginatedReviews.length === 0 ? (
+                    <Card className="p-8 text-center">
+                        <div className="max-w-md mx-auto space-y-2">
+                            <h3 className="text-lg font-semibold">No reviews match your filters</h3>
+                            <p className="text-sm text-gray-600">Try adjusting filters or clearing the search to see more reviews.</p>
+                        </div>
+                    </Card>
+                ) : (
+                    <Card className="hidden md:block">
+                        <CardContent className="p-0">
                             <Table>
                                 <TableHeader>
-                                    <TableRow className="bg-muted/50">
-                                        <TableHead className="font-semibold">
-                                            Trek Name
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Average Rating
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Total Reviews
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Unique Customers
-                                        </TableHead>
+                                    <TableRow>
+                                        <TableHead className="bg-white sticky top-0 z-10">Review</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Booking</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Service</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Customer</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Date</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Place Rating</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10 min-w-[300px]">Feedback</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Status</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {analytics.ratingSummary.map((trek) => (
+                                    {paginatedReviews.map((review) => {
+                                        const placeId = review.trek?.id || review.trek?.title || review.trek?.name || "Unknown";
+                                        const stats = getPlaceStat(placeId);
+                                        const showPlaceRating = stats.count >= 5;
+
+                                        return (
                                         <TableRow
-                                            key={trek.trekId}
-                                            className="hover:bg-muted/30 transition-colors"
-                                        >
-                                            <TableCell className="font-medium">
-                                                {trek.trekName}
+                                            key={review.id}
+                                                className={cn(
+                                                    (flaggedReviews.has(review.id) || review.flagged) &&
+                                                        "bg-red-50/70 hover:bg-red-50 border-l-4 border-red-300"
+                                                )}
+                                            >
+                                                <TableCell className="font-mono text-sm">{review.id}</TableCell>
+                                                <TableCell className="font-mono text-sm">{review.booking?.id || "N/A"}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                        <span className="font-medium">{review.trek?.title || review.trek?.name || "Unknown Trek"}</span>
+                                                        <Button variant="ghost" size="sm" className="p-0" onClick={() => togglePlaceDetails(placeId)}>
+                                                            <Info className="h-4 w-4 text-gray-400" />
+                                                        </Button>
+                                                </div>
                                             </TableCell>
-                                            <TableCell className="flex items-center gap-1">
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="font-medium"
-                                                >
-                                                    {trek.averageRating}{" "}
-                                                    <Star className="h-3 w-3 fill-yellow-400 text-yellow-400 ml-1" />
-                                                </Badge>
+                                                <TableCell>{review.customer?.name || "Anonymous"}</TableCell>
+                                                <TableCell>{formatDate(review.created_at)}</TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-3">
+                                                        {showPlaceRating ? (
+                                                            <>
+                                                                {renderRatingBadge(stats.avg, true)}
+                                                                <div className="text-sm text-gray-500">{stats.count} reviews</div>
+                                                            </>
+                                                        ) : (
+                                                            <div className="flex items-center gap-2">
+                                                                <Badge className="bg-blue-50 text-blue-700 border-blue-100">New</Badge>
+                                                                <div className="text-sm text-gray-500">{stats.count} reviews</div>
+                                                    </div>
+                                                )}
+                                                </div>
                                             </TableCell>
                                             <TableCell>
-                                                {trek.totalRatings}
+                                                    <div className="max-w-xs">
+                                                        <p className="text-sm">
+                                                            {expandedReviews.has(review.id)
+                                                                ? review.content
+                                                                : truncateText(review.content)
+                                                            }
+                                                        </p>
+                                                        {review.content && review.content.length > 100 && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => toggleExpandReview(review.id)}
+                                                                className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
+                                                            >
+                                                                {expandedReviews.has(review.id) ? "Show less" : "Read more"}
+                                                            </Button>
+                                                        )}
+
+                                                        {expandedPlaces.has(placeId) && (
+                                                            <div className="mt-3 p-3 bg-gray-50 rounded-md">
+                                                                <div className="text-sm font-medium mb-2">Place endorsements</div>
+                                                                {renderEndorsements(placeId)}
+                                                    </div>
+                                                        )}
+                                                </div>
                                             </TableCell>
                                             <TableCell>
-                                                {trek.uniqueCustomers}
+                                                    {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                        <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
+                                                    ) : (
+                                                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
+                                                    )}
+                                            </TableCell>
+                                            <TableCell>
+                                                    {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                    <Button
+                                                            variant="destructive"
+                                                            size="sm"
+                                                            disabled
+                                                            className="cursor-default"
+                                                        >
+                                                            <Flag className="h-4 w-4 mr-1" />
+                                                            Flagged
+                                                    </Button>
+                                                    ) : (
+                                                            <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => handleFlagReview(review.id)}
+                                                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                                                        >
+                                                            <Flag className="h-4 w-4 mr-1" />
+                                                            Report to Admin
+                                                            </Button>
+                                                    )}
                                             </TableCell>
                                         </TableRow>
-                                    ))}
+                                        );
+                                    })}
                                 </TableBody>
                             </Table>
                         </CardContent>
                     </Card>
                 )}
 
-            {/* Rating Drop Alert */}
-            {analytics &&
-                analytics.ratingSummary &&
-                analytics.ratingSummary.some(
-                    (trek) => parseFloat(trek.averageRating) < 3.5
-                ) && (
-                    <Alert variant="destructive">
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>Rating Drop Alert!</AlertTitle>
-                        <AlertDescription>
-                            Some treks have average ratings below 3.5. Please
-                            investigate recent feedback and take action to
-                            improve customer satisfaction.
-                        </AlertDescription>
-                    </Alert>
-                )}
+                {/* Reviews Cards - Mobile */}
+                <div className="md:hidden space-y-4">
+                    {paginatedReviews.map((review) => {
+                        const placeId = review.trek?.id || review.trek?.title || review.trek?.name || "Unknown";
+                        const stats = getPlaceStat(placeId);
+                        const showPlaceRating = stats.count >= 5;
 
-            {/* Reviews Table */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg font-semibold">
-                        Customer Reviews
-                    </CardTitle>
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="flex-1">
-                            <Input
-                                placeholder="Search reviews..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                onKeyPress={(e) =>
-                                    e.key === "Enter" && handleSearch()
-                                }
-                            />
-                        </div>
-                        <div className="flex gap-2">
-                            <Select
-                                value={statusFilter}
-                                onValueChange={handleStatusFilterChange}
-                            >
-                                <SelectTrigger className="w-[140px]">
-                                    <SelectValue placeholder="Status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Status
-                                    </SelectItem>
-                                    <SelectItem value="approved">
-                                        Approved
-                                    </SelectItem>
-                                    <SelectItem value="pending">
-                                        Pending
-                                    </SelectItem>
-                                    <SelectItem value="rejected">
-                                        Rejected
-                                    </SelectItem>
-                                    <SelectItem value="spam">Spam</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Select
-                                value={trekFilter}
-                                onValueChange={handleTrekFilterChange}
-                            >
-                                <SelectTrigger className="w-[140px]">
-                                    <SelectValue placeholder="Trek" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Treks
-                                    </SelectItem>
-                                    {treks.map((trek) => (
-                                        <SelectItem
-                                            key={trek.id}
-                                            value={trek.id.toString()}
-                                        >
-                                            {trek.title || trek.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button onClick={handleSearch} size="sm">
-                                Search
-                            </Button>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    {loading ? (
-                        <div className="space-y-3">
-                            {[1, 2, 3].map((i) => (
-                                <div key={i} className="animate-pulse">
-                                    <div className="h-16 bg-gray-200 rounded"></div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="bg-muted/50">
-                                        <TableHead className="font-semibold">
-                                            Trek Name
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Rating
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Comment
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Customer
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Status
-                                        </TableHead>
-                                        <TableHead className="font-semibold">
-                                            Date
-                                        </TableHead>
-                                        <TableHead className="w-[100px] text-right font-semibold">
-                                            Actions
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {reviews.map((review) => (
-                                        <TableRow
-                                            key={review.id}
-                                            className="hover:bg-muted/30 transition-colors"
-                                        >
-                                            <TableCell className="font-medium">
-                                                {review.trek?.title ||
-                                                    review.trek?.name ||
-                                                    "Unknown Trek"}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <div className="flex items-center gap-1">
-                                                        {renderStars(
-                                                            parseFloat(
-                                                                review.averageRating
-                                                            ) || 0
-                                                        )}
-                                                    </div>
-                                                    <Badge
-                                                        variant={getRatingBadgeVariant(
-                                                            parseFloat(
-                                                                review.averageRating
-                                                            ) || 0
-                                                        )}
-                                                        className="font-medium"
-                                                    >
-                                                        {parseFloat(
-                                                            review.averageRating ||
-                                                                0
-                                                        ).toFixed(1)}
-                                                    </Badge>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="max-w-[300px] truncate">
-                                                {review.title && (
-                                                    <div className="font-medium mb-1">
-                                                        {review.title}
-                                                    </div>
-                                                )}
-                                                <div className="text-sm text-muted-foreground">
-                                                    {review.content}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div>
-                                                    <div className="font-medium">
-                                                        {review.customer
-                                                            ?.name ||
-                                                            "Anonymous"}
-                                                    </div>
-                                                    <div className="text-sm text-muted-foreground">
-                                                        {review.customer?.email}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={getStatusBadgeVariant(
-                                                        review.status
-                                                    )}
-                                                >
-                                                    {review.status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                {formatDate(review.created_at)}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex items-center gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() =>
-                                                            viewReview(review)
-                                                        }
-                                                        title="View Review"
-                                                        className="h-8 w-8"
-                                                    >
-                                                        <Eye className="h-4 w-4" />
-                                                    </Button>
-                                                    {review.status ===
-                                                        "pending" && (
-                                                        <>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                onClick={() =>
-                                                                    updateReviewStatus(
-                                                                        review.id,
-                                                                        "approved"
-                                                                    )
-                                                                }
-                                                                title="Approve Review"
-                                                                className="h-8 w-8 text-green-600"
-                                                            >
-                                                                <ThumbsUp className="h-4 w-4" />
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                onClick={() =>
-                                                                    updateReviewStatus(
-                                                                        review.id,
-                                                                        "rejected"
-                                                                    )
-                                                                }
-                                                                title="Reject Review"
-                                                                className="h-8 w-8 text-red-600"
-                                                            >
-                                                                <Flag className="h-4 w-4" />
-                                                            </Button>
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-
-                            {/* Pagination */}
-                            {totalPages > 1 && (
-                                <div className="flex items-center justify-between mt-4">
-                                    <div className="text-sm text-muted-foreground">
-                                        Showing {(currentPage - 1) * 10 + 1} to{" "}
-                                        {Math.min(currentPage * 10, totalCount)}{" "}
-                                        of {totalCount} reviews
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                handlePageChange(
-                                                    currentPage - 1
-                                                )
-                                            }
-                                            disabled={currentPage === 1}
-                                        >
-                                            Previous
-                                        </Button>
-                                        <span className="text-sm">
-                                            Page {currentPage} of {totalPages}
-                                        </span>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                handlePageChange(
-                                                    currentPage + 1
-                                                )
-                                            }
-                                            disabled={
-                                                currentPage === totalPages
-                                            }
-                                        >
-                                            Next
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
-                        </>
-                    )}
-                </CardContent>
-            </Card>
-
-            {/* Review Details Dialog */}
-            <Dialog
-                open={isReviewDialogOpen}
-                onOpenChange={setIsReviewDialogOpen}
-            >
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Review Details</DialogTitle>
-                        <DialogDescription>
-                            Detailed information about this customer review
-                        </DialogDescription>
-                    </DialogHeader>
-                    {selectedReview && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Trek
-                                    </label>
-                                    <p className="font-medium">
-                                        {selectedReview.trek?.title ||
-                                            selectedReview.trek?.name ||
-                                            "Unknown Trek"}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Customer
-                                    </label>
-                                    <p className="font-medium">
-                                        {selectedReview.customer?.name ||
-                                            "Anonymous"}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Email
-                                    </label>
-                                    <p className="text-sm">
-                                        {selectedReview.customer?.email ||
-                                            "Not provided"}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Date
-                                    </label>
-                                    <p className="text-sm">
-                                        {formatDate(selectedReview.created_at)}
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Status
-                                    </label>
-                                    <Badge
-                                        variant={getStatusBadgeVariant(
-                                            selectedReview.status
-                                        )}
-                                    >
-                                        {selectedReview.status}
-                                    </Badge>
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Verified
-                                    </label>
-                                    <p className="text-sm">
-                                        {selectedReview.is_verified
-                                            ? "Yes"
-                                            : "No"}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {selectedReview.title && (
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Title
-                                    </label>
-                                    <p className="font-medium">
-                                        {selectedReview.title}
-                                    </p>
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="text-sm font-medium text-muted-foreground">
-                                    Review Content
-                                </label>
-                                <p className="mt-1 text-sm leading-relaxed">
-                                    {selectedReview.content}
-                                </p>
-                            </div>
-
-                            {selectedReview.booking && (
-                                <div>
-                                    <label className="text-sm font-medium text-muted-foreground">
-                                        Booking Reference
-                                    </label>
-                                    <p className="text-sm">
-                                        #{selectedReview.booking.id} -{" "}
-                                        {formatDate(
-                                            selectedReview.booking.booking_date
-                                        )}
-                                    </p>
-                                </div>
-                            )}
-
-                            <div className="flex items-center justify-between pt-4 border-t">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-medium">
-                                        Helpful:
-                                    </span>
-                                    <span className="text-sm text-muted-foreground">
-                                        {selectedReview.is_helpful || 0} people
-                                    </span>
-                                </div>
-                                {selectedReview.status === "pending" && (
-                                    <div className="flex items-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                updateReviewStatus(
-                                                    selectedReview.id,
-                                                    "approved"
-                                                );
-                                                setIsReviewDialogOpen(false);
-                                            }}
-                                            className="text-green-600"
-                                        >
-                                            <ThumbsUp className="h-4 w-4 mr-1" />
-                                            Approve
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                updateReviewStatus(
-                                                    selectedReview.id,
-                                                    "rejected"
-                                                );
-                                                setIsReviewDialogOpen(false);
-                                            }}
-                                            className="text-red-600"
-                                        >
-                                            <Flag className="h-4 w-4 mr-1" />
-                                            Reject
-                                        </Button>
-                                    </div>
+                        return (
+                            <Card
+                                key={review.id}
+                                className={cn(
+                                    (flaggedReviews.has(review.id) || review.flagged) &&
+                                        "border-red-300 bg-red-50 ring-1 ring-red-200"
                                 )}
+                            >
+                                <CardContent className="p-4">
+                                    <div className="flex justify-between items-start mb-3">
+                                        <div>
+                                    <div className="flex items-center gap-2">
+                                                {showPlaceRating ? (
+                                                    renderRatingBadge(stats.avg, true)
+                                                ) : (
+                                                    <Badge className="bg-blue-50 text-blue-700 border-blue-100">New</Badge>
+                                                )}
+
+                                                {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                    <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
+                                                ) : (
+                                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
+                                                )}
+                                            </div>
+                                            <p className="text-sm text-gray-500 mt-1">{formatDate(review.created_at)}</p>
+                                        </div>
+                                        {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                        <Button
+                                                variant="destructive"
+                                            size="sm"
+                                                disabled
+                                                className="cursor-default"
+                                            >
+                                                <Flag className="h-4 w-4" />
+                                                <span className="ml-1">Flagged</span>
+                                        </Button>
+                                        ) : (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                                onClick={() => handleFlagReview(review.id)}
+                                                className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                                            >
+                                                <Flag className="h-4 w-4" />
+                                        </Button>
+                                        )}
+                                </div>
+
+                                    <div className="space-y-2">
+                                        <p className="font-medium">{review.trek?.title || review.trek?.name || "Unknown Trek"}</p>
+                                        <p className="text-sm text-gray-600">Customer: {review.customer?.name || "Anonymous"}</p>
+                                        <p className="text-sm text-gray-600">Booking: {review.booking?.id || "N/A"}</p>
+                                        <div className="pt-2">
+                                    <p className="text-sm">
+                                                {expandedReviews.has(review.id)
+                                                    ? review.content
+                                                    : truncateText(review.content)
+                                                }
+                                            </p>
+                                            {review.content && review.content.length > 100 && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => toggleExpandReview(review.id)}
+                                                    className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
+                                                >
+                                                    {expandedReviews.has(review.id) ? "Show less" : "Read more"}
+                                                </Button>
+                                            )}
+
+                                            <div className="mt-3">
+                                                <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>
+                                                    Place details
+                                                </Button>
+                                                {expandedPlaces.has(placeId) && (
+                                                    <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                                                        <div className="text-sm font-medium mb-2">Place endorsements</div>
+                                                        {renderEndorsements(placeId)}
+                                </div>
+                                                )}
+                                </div>
+                                </div>
+                            </div>
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between mt-6">
+                        <p className="text-sm text-gray-600">
+                            Showing {((currentPage - 1) * reviewsPerPage) + 1} to {Math.min(currentPage * reviewsPerPage, filteredReviews.length)} of {filteredReviews.length} reviews
+                        </p>
+
+                        <div className="flex items-center space-x-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                disabled={currentPage === 1}
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                                Previous
+                                        </Button>
+
+                            <div className="flex space-x-1">
+                                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                                    <Button
+                                        key={page}
+                                        variant={currentPage === page ? "default" : "outline"}
+                                        size="sm"
+                                        onClick={() => setCurrentPage(page)}
+                                        className="w-8 h-8"
+                                    >
+                                        {page}
+                                    </Button>
+                                ))}
+                            </div>
+
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                disabled={currentPage === totalPages}
+                            >
+                                Next
+                                <ChevronRight className="h-4 w-4" />
+                                        </Button>
                             </div>
                         </div>
                     )}
-                </DialogContent>
-            </Dialog>
+            </div>
         </div>
     );
 };
 
 export default Reviews;
+
+

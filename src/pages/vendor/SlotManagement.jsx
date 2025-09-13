@@ -15,6 +15,7 @@ import {
     Check,
     ChevronDown,
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,13 @@ import {
     CardDescription,
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import {
     Table,
     TableBody,
@@ -62,6 +70,7 @@ import {
     exportSlotPreferences,
     importSlotPreferences,
     getStorageInfo,
+    clearSlotPreferences,
 } from "@/lib/slotPreferences";
 
 // Import date utilities for proper timezone handling
@@ -70,6 +79,7 @@ import {
     formatDateRangeAsIST,
     isBatchEditable,
     parseISODateAsIST,
+    getCurrentDateIST,
 } from "@/lib/dateUtils";
 
 // Helper function to format dates in dd-mm-yyyy format (legacy, kept for compatibility)
