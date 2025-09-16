@@ -401,10 +401,24 @@ const AdminLayout = () => {
     ];
 
     const isMenuActive = (item) => {
-        return (
-            location.pathname === item.path ||
-            location.pathname.startsWith(`${item.path}/`)
-        );
+        // For exact matches
+        if (location.pathname === item.path) {
+            return true;
+        }
+        
+        // For sub-paths, make sure it's not just a prefix match
+        // e.g., /admin/coupons should not match /admin
+        // Only match if the path starts with item.path followed by a slash
+        if (location.pathname.startsWith(`${item.path}/`)) {
+            return true;
+        }
+        
+        // Special case for dashboard - only match exact /admin path
+        if (item.id === "dashboard") {
+            return location.pathname === "/admin";
+        }
+        
+        return false;
     };
 
     const isSubItemActive = (path) => {

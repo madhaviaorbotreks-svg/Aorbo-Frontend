@@ -50,7 +50,6 @@ const VendorLayout = () => {
             isActive("/vendor/profile") ||
             isActive("/vendor/edit-details") ||
             isActive("/vendor/kyc") ||
-            isActive("/vendor/coupons") ||
             isActive("/vendor/withdrawals")
         );
     };
@@ -89,6 +88,7 @@ const VendorLayout = () => {
                             !isActive("/vendor/treks") &&
                             !isActive("/vendor/bookings-customers") &&
                             !isActive("/vendor/reviews") &&
+                            !isActive("/vendor/coupons") &&
                             !isActive("/vendor/service-locations") &&
                             !isActive("/vendor/performance") &&
                             !isActive("/vendor/support")
@@ -151,6 +151,19 @@ const VendorLayout = () => {
                     >
                         <Star className="mr-3 h-5 w-5" />
                         <span>Reviews & Feedback</span>
+                    </Link>
+
+                    {/* Coupons Management */}
+                    <Link
+                        to="/vendor/coupons"
+                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
+                            isActive("/vendor/coupons")
+                                ? "bg-white bg-opacity-20 text-white"
+                                : "text-white hover:bg-white hover:bg-opacity-10"
+                        }`}
+                    >
+                        <Gift className="mr-3 h-5 w-5" />
+                        <span>Coupons Management</span>
                     </Link>
 
                     {/* Service Locations */}

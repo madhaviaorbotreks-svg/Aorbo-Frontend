@@ -1,6 +1,5 @@
 import React from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import "./lib/clear-storage.js";
 import { AuthProvider } from "./contexts/AuthContext";
 import Protected from "./components/auth/Protected";
 import AuthRedirect from "./components/auth/AuthRedirect";
