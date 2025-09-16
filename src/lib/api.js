@@ -840,6 +840,27 @@ export const apiVendor = {
             body: JSON.stringify(trekData),
         }),
     getTrekById: (id) => apiCall(`/api/vendor/treks/${id}`),
+    updateBatch: (batchId, batchData) =>
+        apiCall(`/api/vendor/treks/batches/${batchId}`, {
+            method: "PUT",
+            body: JSON.stringify(batchData),
+        }),
+    getBookingDetailsByTBR: (tbrId) =>
+        apiCall(`/api/vendor/treks/tbr/${tbrId}/bookings`),
+
+    // Pending Balance Collection APIs
+    getPendingBalanceCollection: (params) =>
+        apiCall(`/api/vendor/treks/pending-balance?${new URLSearchParams(params).toString()}`),
+    markPaymentCompleted: (bookingId) =>
+        apiCall(`/api/vendor/treks/bookings/${bookingId}/mark-completed`, {
+            method: "PATCH",
+        }),
+    addCustomerRemark: (bookingId, remark) =>
+        apiCall(`/api/vendor/treks/bookings/${bookingId}/remark`, {
+            method: "POST",
+            body: JSON.stringify({ remark }),
+        }),
+
     deleteTrek: (id) =>
         apiCall(`/api/vendor/treks/${id}`, {
             method: "DELETE",
@@ -904,6 +925,13 @@ export const apiVendor = {
     // Duplicate trek check endpoint
     checkDuplicateTrek: (data) =>
         apiCall("/api/vendor/treks/check-duplicate", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+
+    // Batch cancellation request endpoint
+    requestBatchCancellation: (batchId, data) =>
+        apiCall(`/api/vendor/treks/batch/${batchId}/request-cancellation`, {
             method: "POST",
             body: JSON.stringify(data),
         }),

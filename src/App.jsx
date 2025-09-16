@@ -18,8 +18,7 @@ import VendorDashboard from "./pages/vendor/Dashboard";
 import VendorTreks from "./pages/vendor/Treks";
 import CreateTrek from "./pages/vendor/CreateTrek";
 
-import VendorBookings from "./pages/vendor/Bookings";
-import Customers from "./pages/vendor/Customers";
+import BookingsCustomers from "./pages/vendor/BookingsCustomers";
 import ManageLocations from "./pages/vendor/ManageLocations";
 import Payments from "./pages/vendor/Payments";
 import Reviews from "./pages/vendor/Reviews";
@@ -43,7 +42,6 @@ import AdminActivities from "@/pages/admin/Activities";
 import AdminCancellationPolicies from "@/pages/admin/CancellationPolicies";
 
 // Import new vendor pages
-import SlotManagement from "@/pages/vendor/SlotManagement";
 import Performance from "@/pages/vendor/Performance";
 import Support from "@/pages/vendor/Support";
 import ServiceLocations from "@/pages/vendor/ServiceLocations";
@@ -433,12 +431,8 @@ function App() {
                                 />
 
                                 <Route
-                                    path="bookings"
-                                    element={<VendorBookings />}
-                                />
-                                <Route
-                                    path="customers"
-                                    element={<Customers />}
+                                    path="bookings-customers"
+                                    element={<BookingsCustomers />}
                                 />
                                 <Route
                                     path="manage-locations"
@@ -463,10 +457,6 @@ function App() {
                                 <Route
                                     path="destinations"
                                     element={<Destinations />}
-                                />
-                                <Route
-                                    path="slot-management"
-                                    element={<SlotManagement />}
                                 />
                                 <Route
                                     path="performance"

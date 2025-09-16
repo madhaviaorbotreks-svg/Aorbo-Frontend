@@ -301,11 +301,11 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                                                 <div>
                                                                     <Label className="text-sm font-semibold text-gray-700">
-                                                                        Location
+                                                                        Hotel Name
                                                                         *
                                                                     </Label>
                                                                     <Input
-                                                                        placeholder="e.g., Base Camp, Mountain Lodge, Hotel Name"
+                                                                        placeholder="e.g., Mountain View Hotel, Base Camp Lodge, Resort Name"
                                                                         className="mt-2 h-12 border-2 focus:border-teal-500"
                                                                         value={
                                                                             accommodation.location ||
@@ -344,36 +344,23 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                                                         }
                                                                     >
                                                                         <SelectTrigger className="mt-2 h-12 border-2 focus:border-teal-500">
-                                                                            <SelectValue placeholder="Select accommodation type" />
+                                                                            <SelectValue placeholder="Select star rating" />
                                                                         </SelectTrigger>
                                                                         <SelectContent>
-                                                                            <SelectItem value="none">
-                                                                                None
+                                                                            <SelectItem value="1-star">
+                                                                                ⭐ 1 Star
                                                                             </SelectItem>
-                                                                            <SelectItem value="tent">
-                                                                                🏕️
-                                                                                Tent
-                                                                                Stay
+                                                                            <SelectItem value="2-star">
+                                                                                ⭐⭐ 2 Star
                                                                             </SelectItem>
-                                                                            <SelectItem value="hotel">
-                                                                                🏨
-                                                                                Hotel
+                                                                            <SelectItem value="3-star">
+                                                                                ⭐⭐⭐ 3 Star
                                                                             </SelectItem>
-                                                                            <SelectItem value="guesthouse">
-                                                                                🏠
-                                                                                Guesthouse
+                                                                            <SelectItem value="4-star">
+                                                                                ⭐⭐⭐⭐ 4 Star
                                                                             </SelectItem>
-                                                                            <SelectItem value="homestay">
-                                                                                🏡
-                                                                                Homestay
-                                                                            </SelectItem>
-                                                                            <SelectItem value="houseboat">
-                                                                                🛥️
-                                                                                Houseboat
-                                                                            </SelectItem>
-                                                                            <SelectItem value="resort">
-                                                                                🏖️
-                                                                                Resort
+                                                                            <SelectItem value="5-star">
+                                                                                ⭐⭐⭐⭐⭐ 5 Star
                                                                             </SelectItem>
                                                                         </SelectContent>
                                                                     </Select>

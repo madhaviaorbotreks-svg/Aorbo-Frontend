@@ -15,7 +15,6 @@ import {
     LogOut,
     MapPin,
     Mountain,
-    Clock,
     CreditCard,
     HelpCircle,
     User,
@@ -88,8 +87,7 @@ const VendorLayout = () => {
                             isActive("/vendor") &&
                             !isSettingsActive() &&
                             !isActive("/vendor/treks") &&
-                            !isActive("/vendor/slot-management") &&
-                            !isActive("/vendor/bookings") &&
+                            !isActive("/vendor/bookings-customers") &&
                             !isActive("/vendor/reviews") &&
                             !isActive("/vendor/service-locations") &&
                             !isActive("/vendor/performance") &&
@@ -128,25 +126,12 @@ const VendorLayout = () => {
                         <span>Trek Captains</span>
                     </Link>
 
-                    {/* Slot & Date Management */}
-                    <Link
-                        to="/vendor/slot-management"
-                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/slot-management")
-                                ? "bg-white bg-opacity-20 text-white"
-                                : "text-white hover:bg-white hover:bg-opacity-10"
-                        }`}
-                    >
-                        <Clock className="mr-3 h-5 w-5" />
-                        <span>Slot & Date Management</span>
-                    </Link>
 
                     {/* Bookings & Customers */}
                     <Link
-                        to="/vendor/bookings"
+                        to="/vendor/bookings-customers"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
-                            isActive("/vendor/bookings") ||
-                            isActive("/vendor/customers")
+                            isActive("/vendor/bookings-customers")
                                 ? "bg-white bg-opacity-20 text-white"
                                 : "text-white hover:bg-white hover:bg-opacity-10"
                         }`}

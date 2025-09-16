@@ -57,6 +57,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -78,6 +79,9 @@ import { apiVendor } from "@/lib/api";
 import { getTrekImageUrl } from "@/lib/trekUtils";
 import { cn } from "@/lib/utils";
 import LimitedTrekEdit from "@/components/trek/LimitedTrekEdit";
+import BookingDetailsPopup from "@/components/trek/BookingDetailsPopup";
+import BatchCancellationRequestModal from "@/components/trek/BatchCancellationRequestModal";
+import PendingBalanceCollection from "@/components/trek/PendingBalanceCollection";
 import { DatePicker } from "@/components/ui/date-picker";
 
 // Helper function to format dates in dd-mm-yyyy format
@@ -246,19 +250,10 @@ const MultiSelect = ({
 
 const Treks = () => {
     const navigate = useNavigate();
-    const [treks, setTreks] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [statusFilter, setStatusFilter] = useState("all");
-    const [viewMode, setViewMode] = useState("grid");
     const [selectedTrek, setSelectedTrek] = useState(null);
     const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
-    // Advanced filter states
-    const [selectedSourceCities, setSelectedSourceCities] = useState([]);
-    const [selectedDestinations, setSelectedDestinations] = useState([]);
-
-    const [activeTab, setActiveTab] = useState("upcoming"); // upcoming, present, past
     const [mainTab, setMainTab] = useState("booking-records"); // booking-records, listings
 
     // Trek Booking Records filter states
@@ -289,6 +284,12 @@ const Treks = () => {
     // Limited edit popup state
     const [isLimitedEditOpen, setIsLimitedEditOpen] = useState(false);
     const [selectedTrekForEdit, setSelectedTrekForEdit] = useState(null);
+
+    // Booking details popup state
+    const [isBookingDetailsOpen, setIsBookingDetailsOpen] = useState(false);
+    const [selectedTbrForBookings, setSelectedTbrForBookings] = useState(null);
+    const [isBatchCancellationOpen, setIsBatchCancellationOpen] = useState(false);
+    const [selectedRecordForCancellation, setSelectedRecordForCancellation] = useState(null);
 
     // Set default dates for past period (January 1 to yesterday)
     const setDefaultPastDates = () => {
@@ -345,42 +346,6 @@ const Treks = () => {
         setTabsDisabled(false); // Re-enable tabs when using tab defaults
     };
 
-    // Load treks from API
-    const loadTreks = async () => {
-        try {
-            setLoading(true);
-            const response = await apiVendor.getTreks();
-            console.log("Raw trek data from backend:", response.data[0]); // Debug log
-            console.log("Images in first trek:", response.data[0]?.images); // Debug images
-
-            // Log image details for debugging
-            if (response.data && response.data.length > 0) {
-                response.data.forEach((trek, index) => {
-                    console.log(`Trek ${index + 1} (${trek.title}):`, {
-                        hasImages: !!trek.images,
-                        imageCount: trek.images?.length || 0,
-                        firstImage: trek.images?.[0],
-                        imageUrls: trek.images?.map((img) => img.url),
-                        cityDetails: trek.cityDetails,
-                        destinationData: trek.destinationData,
-                        city_ids: trek.city_ids,
-                        destination_id: trek.destination_id,
-                    });
-                });
-            }
-
-            setTreks(response.data);
-        } catch (error) {
-            console.error("Error loading treks:", error);
-            toast({
-                title: "Error",
-                description: "Failed to load treks. Please try again.",
-                variant: "destructive",
-            });
-        } finally {
-            setLoading(false);
-        }
-    };
 
     // Load booking records from API
     const loadBookingRecords = async (page = 1, append = false) => {
@@ -436,7 +401,15 @@ const Treks = () => {
                     setBookingRecords(batches);
                 }
 
-                setBookingPagination(response.data.pagination || { total: 0, page: 1, limit: 20 });
+                // Update pagination - preserve current page when appending
+                if (append) {
+                    setBookingPagination(prev => ({
+                        ...response.data.pagination,
+                        page: page // Use the page that was requested
+                    }));
+                } else {
+                    setBookingPagination(response.data.pagination || { total: 0, page: 1, limit: 20 });
+                }
                 setBookingDestinations(response.data.filters?.destinations || []);
 
                 // Check if there are more records to load
@@ -469,13 +442,15 @@ const Treks = () => {
                 setIsLoadingMore(false);
             } else {
                 setBookingRecordsLoading(false);
+                setLoading(false); // Set main loading to false after first data load
             }
         }
     };
 
     // Load more records (View More functionality)
     const loadMoreRecords = async () => {
-        const nextPage = Math.ceil(bookingRecords.length / 20) + 1;
+        const nextPage = bookingPagination.page + 1;
+        console.log("🔍 Loading more records - Current page:", bookingPagination.page, "Next page:", nextPage);
         await loadBookingRecords(nextPage, true);
     };
 
@@ -567,9 +542,6 @@ const Treks = () => {
         setHasMoreRecords(true);
     };
 
-    useEffect(() => {
-        loadTreks();
-    }, []);
 
     // Single consolidated useEffect for loading booking records
     useEffect(() => {
@@ -632,115 +604,7 @@ const Treks = () => {
         bookingSearchTerm,
     ]);
 
-    // Update filter options when treks data changes
-    useEffect(() => {
-        console.log("🔄 Treks data updated, recalculating filter options");
-    }, [treks]);
 
-    // Transform treks into trek-wise listing with batch summary
-    const getTrekListings = () => {
-        return treks.map((trek) => {
-            const batchCount = trek.batches?.length || 0;
-            const totalCapacity =
-                trek.batches?.reduce(
-                    (sum, batch) => sum + (batch.capacity || 0),
-                    0
-                ) || 0;
-            const totalBooked =
-                trek.batches?.reduce(
-                    (sum, batch) => sum + (batch.booked_slots || 0),
-                    0
-                ) || 0;
-            const availableSlots = totalCapacity - totalBooked;
-
-            // Get upcoming batches (future dates)
-            const upcomingBatches =
-                trek.batches?.filter((batch) => {
-                    if (!batch.start_date) return false;
-                    const batchStartDate = new Date(batch.start_date);
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    return batchStartDate > today;
-                }) || [];
-
-            return {
-                ...trek,
-                batchCount,
-                totalCapacity,
-                totalBooked,
-                availableSlots,
-                upcomingBatches,
-                hasBatches: batchCount > 0,
-            };
-        });
-    };
-
-    // Get unique filter options from trek listings
-    const getUniqueOptions = () => {
-        const trekListings = getTrekListings();
-
-        // Return empty options if no data
-        if (!trekListings || trekListings.length === 0) {
-            return {
-                sourceCities: [],
-                destinations: [],
-            };
-        }
-
-        // Extract source cities with better error handling
-        const sourceCities = [
-            ...new Set(
-                trekListings.flatMap((trek) => {
-                    // Handle different possible data structures
-                    if (trek.cityDetails && Array.isArray(trek.cityDetails)) {
-                        return trek.cityDetails
-                            .map((city) => city.cityName || city.name || city)
-                            .filter(Boolean);
-                    } else if (trek.cities && Array.isArray(trek.cities)) {
-                        return trek.cities
-                            .map((city) => city.cityName || city.name || city)
-                            .filter(Boolean);
-                    } else if (trek.city_ids && Array.isArray(trek.city_ids)) {
-                        // If we have city IDs, we might need to fetch city names
-                        return [];
-                    }
-                    return [];
-                })
-            ),
-        ].filter(Boolean);
-
-        // Extract destinations with better error handling
-        const destinations = [
-            ...new Set(
-                trekListings
-                    .map((trek) => {
-                        if (trek.destinationData?.name) {
-                            return trek.destinationData.name;
-                        } else if (trek.destination?.name) {
-                            return trek.destination.name;
-                        } else if (trek.destination_name) {
-                            return trek.destination_name;
-                        } else if (trek.destination_id) {
-                            // If we have destination ID, we might need to fetch destination name
-                            return null;
-                        }
-                        return null;
-                    })
-                    .filter(Boolean)
-            ),
-        ];
-
-        return {
-            sourceCities: sourceCities.map((city) => ({
-                value: city,
-                label: city,
-            })),
-            destinations: destinations.map((dest) => ({
-                value: dest,
-                label: dest,
-            })),
-        };
-    };
 
     // Handle limited trek editing
     const handleLimitedEdit = (trek) => {
@@ -759,239 +623,201 @@ const Treks = () => {
         setIsLimitedEditOpen(true);
     };
 
-    // Enhanced filtering logic for trek listings
-    const filteredTrekListings = getTrekListings().filter((trek) => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
 
-        // Date-based filtering based on batches
-        let matchesDateFilter = true;
-        if (trek.batches && trek.batches.length > 0) {
-            if (activeTab === "upcoming") {
-                // Show treks with future batches
-                matchesDateFilter = trek.batches.some((batch) => {
-                    if (!batch.start_date) return false;
-                    const batchStartDate = new Date(batch.start_date);
-                    return batchStartDate > today;
-                });
-            } else if (activeTab === "present") {
-                // Check if any batch is today
-                matchesDateFilter = trek.batches.some((batch) => {
-                    if (!batch.start_date) return false;
-                    const batchStartDate = new Date(batch.start_date);
-                    return (
-                        batchStartDate.toDateString() === today.toDateString()
-                    );
-                });
-            } else if (activeTab === "past") {
-                // Check if any batch is in the past
-                matchesDateFilter = trek.batches.some((batch) => {
-                    if (!batch.start_date) return false;
-                    const batchStartDate = new Date(batch.start_date);
-                    return batchStartDate < today;
-                });
-            }
-        } else {
-            // For treks without batches, show in upcoming
-            matchesDateFilter = activeTab === "upcoming";
-        }
-
-        // Search filtering
-        const matchesSearch =
-            searchTerm === "" ||
-            (trek.title?.toLowerCase() || "").includes(
-                searchTerm.toLowerCase()
-            ) ||
-            (trek.destinationData?.name?.toLowerCase() || "").includes(
-                searchTerm.toLowerCase()
-            ) ||
-            (trek.description?.toLowerCase() || "").includes(
-                searchTerm.toLowerCase()
-            ) ||
-            (
-                trek.cityDetails
-                    ?.map((city) => city.cityName)
-                    .join(" ")
-                    .toLowerCase() || ""
-            ).includes(searchTerm.toLowerCase()) ||
-            (trek.id?.toString() || "").includes(searchTerm);
-
-        // Status filtering - Fixed to handle both trek status and slot status
-        let matchesStatus = true;
-        if (statusFilter === "all") {
-            matchesStatus = true;
-        } else if (["available", "full", "limited"].includes(statusFilter)) {
-            // Slot status filtering
-            if (statusFilter === "available") {
-                matchesStatus = trek.availableSlots > 0;
-            } else if (statusFilter === "full") {
-                matchesStatus =
-                    trek.availableSlots === 0 && trek.totalCapacity > 0;
-            } else if (statusFilter === "limited") {
-                matchesStatus =
-                    trek.availableSlots > 0 &&
-                    trek.availableSlots <= Math.ceil(trek.totalCapacity * 0.2);
-            }
-        } else {
-            // Trek status filtering
-            matchesStatus = trek.status === statusFilter;
-        }
-
-        // Source cities filtering
-        const matchesSourceCities =
-            selectedSourceCities.length === 0 ||
-            trek.cityDetails?.some((city) =>
-                selectedSourceCities.includes(city.cityName)
-            );
-
-        // Destinations filtering
-        const matchesDestinations =
-            selectedDestinations.length === 0 ||
-            (trek.destinationData?.name &&
-                selectedDestinations.includes(trek.destinationData.name));
-
-        return (
-            matchesDateFilter &&
-            matchesSearch &&
-            matchesStatus &&
-            matchesSourceCities &&
-            matchesDestinations
-        );
-    });
-
-    // Export functionality
-    const handleExportCsv = () => {
-        const headers = [
-            "Trek ID",
-            "Trek Title",
-            "Destination",
-            "Cities",
-            "Duration",
-
-            "Base Price",
-            "Status",
-            "Total Capacity",
-            "Total Booked",
-            "Available Slots",
-            "Batch Count",
-            "Upcoming Batches",
-            "Created Date",
-        ];
-
-        const escapeCsvField = (field) => {
-            const str = String(field || "");
-            if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-                return `"${str.replace(/"/g, '""')}"`;
-            }
-            return str;
-        };
-
-        const rows = filteredTrekListings.map((trek) => {
-            return [
-                trek.id,
-                trek.title,
-                trek.destinationData?.name || "",
-                trek.cityDetails?.map((city) => city.cityName).join(", ") || "",
-                trek.duration,
-
-                trek.base_price,
-                trek.status,
-                trek.totalCapacity,
-                trek.totalBooked,
-                trek.availableSlots,
-                trek.batchCount,
-                trek.upcomingBatches?.length || 0,
-                formatDateDDMMYYYY(trek.created_at),
-            ];
-        });
-
-        const csvContent = [
-            headers.map(escapeCsvField).join(","),
-            ...rows.map((row) => row.map(escapeCsvField).join(",")),
-        ].join("\n");
-
-        const encodedUri = encodeURIComponent(csvContent);
-        const link = document.createElement("a");
-        link.setAttribute("href", `data:text/csv;charset=utf-8,${encodedUri}`);
-        link.setAttribute("download", "trek_listings_export.csv");
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        toast.success("Trek listings exported successfully!");
-    };
-
-    // Handle status toggle
-    const handleStatusToggle = async (trek) => {
-        try {
-            const response = await apiVendor.toggleTrekStatus(trek.id);
-            if (response.success) {
-                const newStatus =
-                    response.data.status === "published" ? "active" : "draft";
-                setTreks(
-                    treks.map((t) =>
-                        t.id === trek.id ? { ...t, status: newStatus } : t
-                    )
-                );
-                toast.success(
-                    `Trek ${
-                        newStatus === "active" ? "activated" : "deactivated"
-                    } successfully!`
-                );
-            } else {
-                toast.error("Failed to update trek status");
-            }
-        } catch (error) {
-            console.error("Error toggling trek status:", error);
-            toast.error("Failed to update trek status: " + error.message);
-        }
-    };
-
-    // View trek details
-    const viewTrekDetails = (trek) => {
-        // Ensure inclusions and exclusions are always arrays
-        const processedTrek = {
-            ...trek,
-            inclusions: Array.isArray(trek.inclusions) ? trek.inclusions : [],
-            exclusions: Array.isArray(trek.exclusions) ? trek.exclusions : [],
-        };
-
-        setSelectedTrek(processedTrek);
-        setIsViewDialogOpen(true);
-    };
-
-    // View TBR details - reuse the same logic as trek details
+    // View TBR details - fetch complete trek details from backend
     const viewTBRDetails = async (record) => {
         try {
-            // Create a trek structure from the booking record data
-            const trekFromRecord = {
-                id: record.trekId || record.id,
-                title: record.serviceName,
-                destination: record.destination,
-                duration: record.duration,
-                base_price: record.price || 0,
-                status: record.status?.toLowerCase() || 'active',
-                tbr_id: record.tbrId,
-                departure: record.departure,
-                arrival: record.arrival,
-                sourceCity: record.sourceCities,
-                bookedSlots: record.bookedSlots,
-                totalSlots: record.totalSlots,
-                // Set empty arrays for required fields
-                inclusions: [],
-                exclusions: [],
-                images: [],
-                // Add additional TBR-specific data
-                destinationData: { name: record.destination },
-                cityDetails: record.sourceCities ? [{ cityName: record.sourceCities }] : []
-            };
-            
-            setSelectedTrek(trekFromRecord);
-            setIsViewDialogOpen(true);
+            setLoading(true);
+
+            // Fetch complete trek details using the trekId
+            const trekId = record.trekId;
+            if (!trekId) {
+                throw new Error("Trek ID not found in record");
+            }
+
+            console.log("🔍 Fetching trek details for trekId:", trekId);
+            console.log("🔍 Record data:", record);
+            const response = await apiVendor.getTrekById(trekId);
+
+            if (response.success && response.data) {
+                const trek = response.data;
+
+                // Filter trek_stages and accommodations to show only batch-specific data
+                // We'll match based on the batch dates or tbr_id
+                const batchStartDate = record.departure;
+                const batchEndDate = record.arrival;
+                const batchTbrId = record.tbrId;
+
+                console.log("🔍 Filtering data for batch:", {
+                    tbrId: batchTbrId,
+                    startDate: batchStartDate,
+                    endDate: batchEndDate
+                });
+
+                // Filter trek stages for this specific batch
+                let filteredTrekStages = [];
+                if (trek.trek_stages && trek.trek_stages.length > 0) {
+                    filteredTrekStages = trek.trek_stages.filter(stage => {
+                        // Match by date range or batch association
+                        if (stage.batch_id) {
+                            // If there's a direct batch_id reference
+                            return stage.batch_id === record.id;
+                        } else if (stage.date_time) {
+                            // Match by date range - stage date should be within batch dates
+                            const stageDate = new Date(stage.date_time);
+                            const startDate = new Date(batchStartDate);
+                            const endDate = new Date(batchEndDate);
+                            return stageDate >= startDate && stageDate <= endDate;
+                        }
+                        return false;
+                    });
+                }
+
+                // Filter accommodations for this specific batch
+                let filteredAccommodations = [];
+                if (trek.accommodations && trek.accommodations.length > 0) {
+                    filteredAccommodations = trek.accommodations.filter(accommodation => {
+                        // Match by batch_id if available
+                        if (accommodation.batch_id) {
+                            return accommodation.batch_id === record.id;
+                        }
+                        // If no batch_id, include all accommodations (fallback)
+                        return true;
+                    });
+                }
+
+                console.log("🔍 Filtered results:", {
+                    originalStages: trek.trek_stages?.length || 0,
+                    filteredStages: filteredTrekStages.length,
+                    originalAccommodations: trek.accommodations?.length || 0,
+                    filteredAccommodations: filteredAccommodations.length
+                });
+
+                // Process the trek data with batch-specific filtered data
+                const processedTrek = {
+                    ...trek,
+                    inclusions: Array.isArray(trek.inclusions) ? trek.inclusions : [],
+                    exclusions: Array.isArray(trek.exclusions) ? trek.exclusions : [],
+                    // Override with batch-specific data
+                    trek_stages: filteredTrekStages,
+                    accommodations: filteredAccommodations,
+                    // Add batch-specific information from the record
+                    selectedBatch: {
+                        tbr_id: record.tbrId,
+                        departure: record.departure,
+                        arrival: record.arrival,
+                        bookedSlots: record.bookedSlots,
+                        totalSlots: record.totalSlots,
+                        availableSlots: record.availableSlots,
+                        sourceCities: record.sourceCities
+                    }
+                };
+
+                setSelectedTrek(processedTrek);
+                setIsViewDialogOpen(true);
+            } else {
+                throw new Error(response.message || "Failed to fetch trek details");
+            }
         } catch (error) {
             console.error("Error viewing TBR details:", error);
             toast.error("Failed to load trek details");
+        } finally {
+            setLoading(false);
         }
+    };
+
+    // Check if a record can be edited (3 days before departure, only once)
+    const canEditRecord = (record) => {
+        // Check if departure date is at least 3 days in the future
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const departureDate = new Date(record.departure);
+        departureDate.setHours(0, 0, 0, 0);
+
+        const daysDifference = Math.ceil((departureDate - today) / (1000 * 60 * 60 * 24));
+
+        // Must be at least 3 days before departure
+        if (daysDifference < 3) {
+            return false;
+        }
+
+        // Check if already edited (has_been_edited flag)
+        if (record.has_been_edited) {
+            return false;
+        }
+
+        return true;
+    };
+
+    // Get reason why edit is disabled
+    const getEditDisabledReason = (record) => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const departureDate = new Date(record.departure);
+        departureDate.setHours(0, 0, 0, 0);
+
+        const daysDifference = Math.ceil((departureDate - today) / (1000 * 60 * 60 * 24));
+
+        if (daysDifference < 3) {
+            return "< 3 days";
+        }
+
+        if (record.has_been_edited) {
+            return "Already edited";
+        }
+
+        return "Not allowed";
+    };
+
+    // Handle edit record click
+    const handleEditRecord = async (record) => {
+        try {
+            // Fetch complete trek details
+            const trekId = record.trekId;
+            if (!trekId) {
+                throw new Error("Trek ID not found in record");
+            }
+
+            const response = await apiVendor.getTrekById(trekId);
+
+            if (response.success && response.data) {
+                setSelectedTrekForEdit({
+                    ...response.data,
+                    batchInfo: {
+                        tbrId: record.tbrId,
+                        departure: record.departure,
+                        arrival: record.arrival
+                    }
+                });
+                setIsLimitedEditOpen(true);
+            } else {
+                throw new Error(response.message || "Failed to fetch trek details");
+            }
+        } catch (error) {
+            console.error("Error opening edit dialog:", error);
+            toast.error("Failed to load trek data for editing");
+        }
+    };
+
+    // Handle booking details click
+    const handleBookingDetails = (record) => {
+        console.log("🔍 Opening booking details for TBR:", record.tbrId);
+        setSelectedTbrForBookings(record.tbrId);
+        setIsBookingDetailsOpen(true);
+    };
+
+    // Handle batch cancellation request
+    const handleRequestBatchCancellation = (record) => {
+        console.log("🚫 Requesting batch cancellation for batch ID:", record.id);
+        // Ensure the record has both tbrId (for display) and batchId (for API)
+        const recordWithBatchId = {
+            ...record,
+            batchId: record.id // The batch ID is record.id
+        };
+        setSelectedRecordForCancellation(recordWithBatchId);
+        setIsBatchCancellationOpen(true);
     };
 
     // Get a placeholder image for treks
@@ -1013,7 +839,6 @@ const Treks = () => {
         return images[0].url;
     };
 
-    const uniqueOptions = getUniqueOptions();
 
     // Don't render filters if no data is loaded
     if (loading) {
@@ -1027,7 +852,7 @@ const Treks = () => {
                 <div className="flex items-center justify-center h-64">
                     <div className="flex items-center gap-2">
                         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-                        <span>Loading treks...</span>
+                        <span>Loading...</span>
                     </div>
                 </div>
             </div>
@@ -1042,14 +867,6 @@ const Treks = () => {
                     Trek Management
                 </h1>
                 <div className="flex items-center gap-3">
-                    <Button
-                        variant="outline"
-                        onClick={handleExportCsv}
-                        className="h-9"
-                    >
-                        <Download className="h-4 w-4 mr-2" />
-                        Export CSV
-                    </Button>
                     <Link to="/vendor/create-trek">
                         <Button className="h-9">
                             <Plus className="h-4 w-4 mr-2" />
@@ -1723,21 +1540,33 @@ const Treks = () => {
                                                                     <Eye className="h-4 w-4" />
                                                                     View Details
                                                                 </DropdownMenuItem>
-                                                                <DropdownMenuItem 
-                                                                    disabled
-                                                                    className="flex items-center gap-2 opacity-50"
+                                                                <DropdownMenuItem
+                                                                    onClick={() => handleEditRecord(record)}
+                                                                    disabled={!canEditRecord(record)}
+                                                                    className="flex items-center gap-2"
                                                                 >
                                                                     <Edit className="h-4 w-4" />
                                                                     Edit Record
-                                                                    <span className="text-xs text-muted-foreground ml-auto">Soon</span>
+                                                                    {!canEditRecord(record) && (
+                                                                        <span className="text-xs text-muted-foreground ml-auto">
+                                                                            {getEditDisabledReason(record)}
+                                                                        </span>
+                                                                    )}
                                                                 </DropdownMenuItem>
-                                                                <DropdownMenuItem 
-                                                                    disabled
-                                                                    className="flex items-center gap-2 opacity-50"
+                                                                <DropdownMenuItem
+                                                                    onClick={() => handleBookingDetails(record)}
+                                                                    className="flex items-center gap-2"
                                                                 >
                                                                     <Users className="h-4 w-4" />
                                                                     Booking Details
-                                                                    <span className="text-xs text-muted-foreground ml-auto">Soon</span>
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuSeparator />
+                                                                <DropdownMenuItem
+                                                                    onClick={() => handleRequestBatchCancellation(record)}
+                                                                    className="flex items-center gap-2 text-red-600"
+                                                                >
+                                                                    <XCircle className="h-4 w-4" />
+                                                                    Request Batch Cancellation
                                                                 </DropdownMenuItem>
                                                             </DropdownMenuContent>
                                                         </DropdownMenu>
@@ -1776,6 +1605,8 @@ const Treks = () => {
                             </div>
                         </CardContent>
                     </Card>
+                    {/* Pending Balance Collection Section */}
+                    <PendingBalanceCollection />
                 </TabsContent>
 
             </Tabs>
@@ -1791,7 +1622,29 @@ const Treks = () => {
                 onSuccess={() => {
                     setIsLimitedEditOpen(false);
                     setSelectedTrekForEdit(null);
-                    loadTreks();
+                    // Reload booking records to reflect any changes
+                    loadBookingRecords(1);
+                }}
+            />
+
+            {/* Booking Details Dialog */}
+            <BookingDetailsPopup
+                tbrId={selectedTbrForBookings}
+                isOpen={isBookingDetailsOpen}
+                onClose={() => {
+                    setIsBookingDetailsOpen(false);
+                    setSelectedTbrForBookings(null);
+                }}
+            />
+
+            {/* Batch Cancellation Request Modal */}
+            <BatchCancellationRequestModal
+                isOpen={isBatchCancellationOpen}
+                onOpenChange={setIsBatchCancellationOpen}
+                record={selectedRecordForCancellation}
+                onSuccess={() => {
+                    // Optionally refresh the booking records
+                    handleFilterChange("refresh", true);
                 }}
             />
 
@@ -1842,6 +1695,63 @@ const Treks = () => {
                                     </Badge>
                                 </div>
                             </div>
+
+                            {/* Batch-specific Information (when viewed from TBR) */}
+                            {selectedTrek.selectedBatch && (
+                                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                                    <h3 className="text-lg font-semibold mb-3 text-blue-800">
+                                        Batch Information
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-700">TBR ID</p>
+                                            <p className="font-mono text-sm bg-white px-2 py-1 rounded border">
+                                                {selectedTrek.selectedBatch.tbr_id}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-700">Departure</p>
+                                            <p className="text-sm">
+                                                {new Date(selectedTrek.selectedBatch.departure).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-700">Return</p>
+                                            <p className="text-sm">
+                                                {new Date(selectedTrek.selectedBatch.arrival).toLocaleDateString('en-US', {
+                                                    year: 'numeric',
+                                                    month: 'long',
+                                                    day: 'numeric'
+                                                })}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-700">Slots Status</p>
+                                            <p className="text-sm">
+                                                <span className="font-semibold">{selectedTrek.selectedBatch.bookedSlots}</span> booked /
+                                                <span className="font-semibold"> {selectedTrek.selectedBatch.totalSlots}</span> total
+                                                <span className="text-green-600 ml-2">
+                                                    ({selectedTrek.selectedBatch.availableSlots} available)
+                                                </span>
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-700">Source Cities</p>
+                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                {selectedTrek.selectedBatch.sourceCities && selectedTrek.selectedBatch.sourceCities.map((city, index) => (
+                                                    <Badge key={index} variant="outline" className="text-xs">
+                                                        {city}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Trek Image */}
                             {selectedTrek.images &&
@@ -1951,172 +1861,120 @@ const Treks = () => {
                                     </div>
                                 )}
 
-                            {/* Batches Summary */}
-                            {selectedTrek.batches &&
-                                selectedTrek.batches.length > 0 && (
-                                    <div>
-                                        <h3 className="text-lg font-semibold mb-2">
-                                            All Batches (
-                                            {selectedTrek.batches.length})
-                                        </h3>
-                                        <div className="max-h-96 overflow-y-auto">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                {selectedTrek.batches.map(
-                                                    (batch, index) => (
-                                                        <div
-                                                            key={
-                                                                batch.id ||
-                                                                index
-                                                            }
-                                                            className="p-3 border rounded-lg space-y-2"
-                                                        >
-                                                            <div className="flex items-center justify-between">
+                            {/* Batch-Specific Trek Stages */}
+                            {selectedTrek.trek_stages && selectedTrek.trek_stages.length > 0 && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                                        <MapPin className="h-5 w-5 text-blue-600" />
+                                        Trek Stages
+                                    </h3>
+                                    <div className="space-y-4">
+                                        {/* Group stages by type */}
+                                        {(() => {
+                                            const groupedStages = selectedTrek.trek_stages.reduce((acc, stage) => {
+                                                const type = stage.stage_name || 'other';
+                                                if (!acc[type]) acc[type] = [];
+                                                acc[type].push(stage);
+                                                return acc;
+                                            }, {});
+
+                                            return Object.entries(groupedStages).map(([stageType, stages]) => (
+                                                <div key={stageType} className="border rounded-lg p-4">
+                                                    <h4 className="font-semibold mb-2 text-sm uppercase tracking-wide text-muted-foreground">
+                                                        {stageType.replace('_', ' ')}
+                                                        <span className="ml-2 text-xs normal-case">({stages.length})</span>
+                                                    </h4>
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                        {stages.map((stage, index) => (
+                                                            <div key={index} className="bg-gray-50 rounded p-3 space-y-1">
                                                                 <div className="flex items-center gap-2">
-                                                                    <span className="font-medium">
-                                                                        Batch{" "}
-                                                                        {index +
-                                                                            1}
-                                                                    </span>
-                                                                    {batch.tbr_id && (
-                                                                        <Badge
-                                                                            variant="outline"
-                                                                            className="text-xs font-mono bg-purple-100 text-purple-700"
-                                                                        >
-                                                                            {
-                                                                                batch.tbr_id
-                                                                            }
+                                                                    {stage.is_boarding_point && (
+                                                                        <div className="font-medium text-sm">
+                                                                            {typeof stage.city === 'object' ? stage.city?.cityName || stage.city?.name : stage.city}
+                                                                        </div>
+                                                                    )}
+                                                                    {stage.destination && (
+                                                                        <Badge variant="outline" className="text-xs">
+                                                                            {typeof stage.destination === 'object' ? stage.destination?.name || 'Unknown Destination' : stage.destination}
                                                                         </Badge>
                                                                     )}
                                                                 </div>
-                                                                <Badge
-                                                                    variant={
-                                                                        batch.booked_slots >=
-                                                                        batch.capacity
-                                                                            ? "destructive"
-                                                                            : batch.booked_slots >
-                                                                              0
-                                                                            ? "default"
-                                                                            : "secondary"
-                                                                    }
-                                                                >
-                                                                    {batch.booked_slots ||
-                                                                        0}
-                                                                    /
-                                                                    {batch.capacity ||
-                                                                        0}
-                                                                </Badge>
-                                                            </div>
-                                                            <div className="text-sm text-muted-foreground space-y-1">
-                                                                <div className="flex items-center gap-1">
-                                                                    <Calendar className="h-3 w-3 text-green-600" />
-                                                                    <span className="text-xs text-muted-foreground">
-                                                                        Start:
-                                                                    </span>
-                                                                    <span className="font-medium">
-                                                                        {formatDateDDMMYYYY(
-                                                                            batch.start_date
-                                                                        )}
-                                                                    </span>
-                                                                </div>
-                                                                <div className="flex items-center gap-1">
-                                                                    <Calendar className="h-3 w-3 text-red-600" />
-                                                                    <span className="text-xs text-muted-foreground">
-                                                                        End:
-                                                                    </span>
-                                                                    <span className="font-medium">
-                                                                        {formatDateDDMMYYYY(
-                                                                            batch.end_date
-                                                                        )}
-                                                                    </span>
-                                                                </div>
-                                                                {batch.status && (
-                                                                    <div className="flex items-center gap-1">
-                                                                        <div
-                                                                            className={`h-2 w-2 rounded-full ${
-                                                                                batch.status ===
-                                                                                "active"
-                                                                                    ? "bg-green-500"
-                                                                                    : "bg-gray-400"
-                                                                            }`}
-                                                                        />
-                                                                        <span className="text-xs capitalize">
-                                                                            {
-                                                                                batch.status
-                                                                            }
-                                                                        </span>
+                                                                {stage.date_time && (
+                                                                    <div className="text-xs text-muted-foreground">
+                                                                        {new Date(stage.date_time).toLocaleString('en-US', {
+                                                                            year: 'numeric',
+                                                                            month: 'short',
+                                                                            day: 'numeric',
+                                                                            hour: '2-digit',
+                                                                            minute: '2-digit'
+                                                                        })}
                                                                     </div>
                                                                 )}
-                                                                <div className="text-xs text-blue-600 font-medium">
-                                                                    {(batch.capacity ||
-                                                                        0) -
-                                                                        (batch.booked_slots ||
-                                                                            0)}{" "}
-                                                                    slots
-                                                                    available
-                                                                </div>
+                                                                {stage.means_of_transport && (
+                                                                    <div className="text-xs text-blue-600 flex items-center gap-1">
+                                                                        <span>🚌</span>
+                                                                        {stage.means_of_transport}
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                        </div>
-                                                    )
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                            {/* Trek Statistics */}
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                                <div className="text-center p-4 border rounded-lg">
-                                    <div className="text-2xl font-bold text-primary">
-                                        {selectedTrek.batches?.length || 0}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Total Batches
-                                    </div>
-                                </div>
-                                <div className="text-center p-4 border rounded-lg">
-                                    <div className="text-2xl font-bold text-green-600">
-                                        {selectedTrek.batches?.reduce(
-                                            (sum, batch) =>
-                                                sum + (batch.capacity || 0),
-                                            0
-                                        ) || 0}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Total Capacity
-                                    </div>
-                                </div>
-                                <div className="text-center p-4 border rounded-lg">
-                                    <div className="text-2xl font-bold text-blue-600">
-                                        {selectedTrek.batches?.reduce(
-                                            (sum, batch) =>
-                                                sum + (batch.booked_slots || 0),
-                                            0
-                                        ) || 0}
-                                    </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Total Booked
-                                    </div>
-                                </div>
-                                <div className="text-center p-4 border rounded-lg">
-                                    <div className="text-2xl font-bold text-orange-600">
-                                        {(() => {
-                                            const totalCapacity = selectedTrek.batches?.reduce(
-                                                (sum, batch) => sum + (batch.capacity || 0),
-                                                0
-                                            ) || 0;
-                                            const totalBooked = selectedTrek.batches?.reduce(
-                                                (sum, batch) => sum + (batch.booked_slots || 0),
-                                                0
-                                            ) || 0;
-                                            const availableSlots = totalCapacity - totalBooked;
-                                            return availableSlots > 0 ? availableSlots : 0;
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ));
                                         })()}
                                     </div>
-                                    <div className="text-sm text-muted-foreground">
-                                        Available Slots
+                                </div>
+                            )}
+
+                            {/* Batch-Specific Accommodations */}
+                            {selectedTrek.accommodations && selectedTrek.accommodations.length > 0 && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                                        <span className="text-orange-600">🏨</span>
+                                        Accommodations
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        {selectedTrek.accommodations
+                                            .sort((a, b) => {
+                                                const nightA = a.details?.night || 0;
+                                                const nightB = b.details?.night || 0;
+                                                return nightA - nightB;
+                                            })
+                                            .map((accommodation, index) => (
+                                                <div key={index} className="border rounded-lg p-4 space-y-2">
+                                                    <div className="flex items-center justify-between">
+                                                        <div className="font-medium text-sm">
+                                                            {accommodation.details?.night ?
+                                                                `Night ${accommodation.details.night}` :
+                                                                `Accommodation ${index + 1}`
+                                                            }
+                                                        </div>
+                                                        <Badge variant="secondary" className="text-xs">
+                                                            {accommodation.type}
+                                                        </Badge>
+                                                    </div>
+                                                    {accommodation.details?.location && (
+                                                        <div className="text-sm text-muted-foreground flex items-center gap-1">
+                                                            <MapPin className="h-3 w-3" />
+                                                            {accommodation.details.location}
+                                                        </div>
+                                                    )}
+                                                    {accommodation.details && Object.keys(accommodation.details).length > 2 && (
+                                                        <div className="text-xs text-muted-foreground">
+                                                            {Object.entries(accommodation.details)
+                                                                .filter(([key]) => !['night', 'location'].includes(key))
+                                                                .map(([key, value]) => `${key}: ${value}`)
+                                                                .join(', ')
+                                                            }
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
                                     </div>
                                 </div>
-                            </div>
+                            )}
+
+
                         </div>
                     )}
                 </DialogContent>
@@ -2451,7 +2309,7 @@ const TrekTable = ({
                     <div className="text-center space-y-2">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
                         <div className="text-lg text-muted-foreground">
-                            Loading treks...
+                            Loading...
                         </div>
                     </div>
                 </CardContent>
