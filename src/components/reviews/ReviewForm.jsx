@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
+import { apiCall } from "@/lib/api";
 
 const ReviewForm = ({ trekId, onSubmit, onCancel }) => {
     const [formData, setFormData] = useState({
@@ -35,20 +36,14 @@ const ReviewForm = ({ trekId, onSubmit, onCancel }) => {
 
         setLoading(true);
         try {
-            const response = await fetch("/api/v1/reviews", {
+            const data = await apiCall("/api/v1/reviews", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${localStorage.getItem("aorboToken")}`,
-                },
                 body: JSON.stringify({
                     trek_id: trekId,
                     title: formData.title,
                     content: formData.content,
                 }),
             });
-
-            const data = await response.json();
 
             if (data.success) {
                 toast({

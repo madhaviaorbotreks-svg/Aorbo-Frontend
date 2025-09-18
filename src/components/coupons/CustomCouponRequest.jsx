@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2 } from "lucide-react";
+import { apiVendor } from "@/lib/api";
 
 export function CustomCouponRequest({ vendorId, onSuccess }) {
   const [open, setOpen] = useState(false);
@@ -130,26 +131,8 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
         terms_and_conditions: JSON.stringify(validTerms),
       };
 
-      // Make API call to create coupon
-      const response = await fetch(`/api/vendor/coupons`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${localStorage.getItem("aorboToken") || localStorage.getItem("tempToken")}`,
-        },
-        body: JSON.stringify(couponData),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        // Handle validation errors
-        if (data.details && Array.isArray(data.details)) {
-          const errorMessages = data.details.map(detail => detail.msg).join(', ');
-          throw new Error(errorMessages);
-        }
-        throw new Error(data.error || data.message || "Failed to create coupon");
-      }
+      // Use centralized API configuration
+      const data = await apiVendor.post("/api/vendor/coupons", couponData);
 
       toast({
         title: "Coupon Created Successfully",

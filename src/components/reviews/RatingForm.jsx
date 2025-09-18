@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Star, StarFilled } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { apiCall } from "@/lib/api";
 
 const RatingForm = ({ trekId, onSubmit, onCancel }) => {
     const [ratingCategories, setRatingCategories] = useState([]);
@@ -17,8 +18,7 @@ const RatingForm = ({ trekId, onSubmit, onCancel }) => {
 
     const fetchRatingCategories = async () => {
         try {
-            const response = await fetch("/api/v1/reviews/categories");
-            const data = await response.json();
+            const data = await apiCall("/api/v1/reviews/categories");
 
             if (data.success) {
                 setRatingCategories(data.data);
@@ -74,19 +74,13 @@ const RatingForm = ({ trekId, onSubmit, onCancel }) => {
 
         setLoading(true);
         try {
-            const response = await fetch("/api/v1/reviews/ratings", {
+            const data = await apiCall("/api/v1/reviews/ratings", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${localStorage.getItem("aorboToken")}`,
-                },
                 body: JSON.stringify({
                     trek_id: trekId,
                     ratings: submittedRatings,
                 }),
             });
-
-            const data = await response.json();
 
             if (data.success) {
                 toast({

@@ -10,6 +10,7 @@ import { AuditLogViewer } from "./AuditLogViewer";
 import { SecuritySafeguards } from "./SecuritySafeguards";
 import { BarChart3, TrendingUp, Clock, CheckCircle, AlertCircle, Crown } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiVendor } from "@/lib/api";
 
 // Mock vendor data - in production, this would come from authentication
 const MOCK_VENDOR = {
@@ -37,23 +38,8 @@ export function CouponDashboard() {
     try {
       setLoading(true);
       
-      // Fetch real stats from API
-      const token = localStorage.getItem("aorboToken");
-      console.log("Dashboard - Token being sent:", token ? `${token.substring(0, 20)}...` : "No token found");
-      
-      const response = await fetch(`/api/vendor/coupons/vendor/${user.vendorId}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      // Use centralized API configuration
+      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${user.vendorId}`);
       const coupons = data.data || data;
       
       // Calculate stats from actual coupon data

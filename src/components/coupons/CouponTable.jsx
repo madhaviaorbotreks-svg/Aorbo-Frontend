@@ -8,6 +8,7 @@ import { Lock, Calendar, Percent, DollarSign, Users, Zap, MoreHorizontal } from 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AssignCouponModal } from "./AssignCouponModal";
 import { ConfirmationModal } from "./ConfirmationModal";
+import { apiVendor } from "@/lib/api";
 
 export function CouponTable({
   vendorId,
@@ -33,23 +34,8 @@ export function CouponTable({
     try {
       setLoading(true);
       
-      // Make actual API call to fetch vendor coupons
-      const token = localStorage.getItem("aorboToken");
-      console.log("Token being sent:", token ? `${token.substring(0, 20)}...` : "No token found");
-      
-      const response = await fetch(`/api/vendor/coupons/vendor/${vendorId}`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
+      // Use centralized API configuration
+      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
       console.log("Fetched coupons:", data);
       
       let couponsData = data.data || data; // Handle both response formats
