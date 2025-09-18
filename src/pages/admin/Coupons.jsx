@@ -337,7 +337,14 @@ const AdminCoupons = () => {
                             <TableBody>
                                 {coupons.map((coupon) => (
                                     <TableRow key={coupon.id}>
-                                        <TableCell className="font-medium">{coupon.code}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <div className="flex flex-col">
+                                                <span className="font-mono text-sm font-medium">{coupon.code}</span>
+                                                {coupon.title && coupon.title !== coupon.code && (
+                                                    <span className="text-xs text-muted-foreground">{coupon.title}</span>
+                                                )}
+                                            </div>
+                                        </TableCell>
                                         <TableCell className="max-w-xs truncate">{coupon.description}</TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
@@ -456,7 +463,12 @@ const AdminCoupons = () => {
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
                                             <Label>Coupon Code</Label>
-                                            <p className="font-medium">{actionModal.coupon.code}</p>
+                                            <div className="flex flex-col">
+                                                <span className="font-mono text-sm font-medium">{actionModal.coupon.code}</span>
+                                                {actionModal.coupon.title && actionModal.coupon.title !== actionModal.coupon.code && (
+                                                    <span className="text-xs text-muted-foreground">{actionModal.coupon.title}</span>
+                                                )}
+                                            </div>
                                         </div>
                                         <div>
                                             <Label>Status</Label>

@@ -22,6 +22,7 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [formData, setFormData] = useState({
+    title: "",
     coupon_code: "",
     discount_type: "",
     discount_value: "",
@@ -34,6 +35,12 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
 
   const validateForm = () => {
     const newErrors = {};
+    
+    if (!formData.title.trim()) {
+      newErrors.title = "Coupon title is required";
+    } else if (formData.title.length < 3 || formData.title.length > 100) {
+      newErrors.title = "Coupon title must be between 3 and 100 characters";
+    }
     
     if (!formData.coupon_code.trim()) {
       newErrors.coupon_code = "Coupon code is required";
@@ -116,12 +123,13 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
     }
     
     setLoading(true);
-    setErrors({});
+    // Don't clear errors here - let them persist until form is successfully submitted
 
     try {
       // Prepare the data for the API
       const validTerms = formData.terms_and_conditions.filter(term => term.trim() !== "");
       const couponData = {
+        title: formData.title,
         code: formData.coupon_code,
         description: formData.reason || "Custom coupon request",
         discount_type: formData.discount_type,
@@ -142,6 +150,7 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
       setOpen(false);
       setErrors({});
       setFormData({
+        title: "",
         coupon_code: "",
         discount_type: "",
         discount_value: "",
@@ -153,9 +162,66 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
       onSuccess?.();
     } catch (error) {
       console.error("Error creating coupon:", error);
+      
+      // Handle different types of errors
+      let errorMessage = "Failed to create coupon";
+      let fieldErrors = {};
+      
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        
+        // Handle validation errors with field-specific messages
+        if (errorData.details && Array.isArray(errorData.details)) {
+          errorData.details.forEach(detail => {
+            if (detail.path) {
+              // Map backend field names to frontend field names
+              const fieldMap = {
+                'title': 'title',
+                'code': 'coupon_code',
+                'description': 'reason',
+                'discount_type': 'discount_type',
+                'discount_value': 'discount_value',
+                'valid_from': 'valid_from',
+                'valid_until': 'valid_until',
+                'terms_and_conditions': 'terms_and_conditions'
+              };
+              
+              const frontendField = fieldMap[detail.path] || detail.path;
+              fieldErrors[frontendField] = detail.msg || detail.message;
+            }
+          });
+          errorMessage = "Please fix the validation errors below";
+        } else if (errorData.error) {
+          // Handle business logic errors
+          errorMessage = errorData.error;
+          
+          // Map specific error messages to form fields
+          if (errorData.error.includes("Coupon code already exists")) {
+            fieldErrors.coupon_code = "This coupon code is already in use";
+          } else if (errorData.error.includes("Valid from date cannot be in the past")) {
+            fieldErrors.valid_from = "Valid from date cannot be in the past";
+          } else if (errorData.error.includes("Valid until date must be after valid from date")) {
+            fieldErrors.valid_until = "Valid until date must be after valid from date";
+          } else if (errorData.error.includes("Invalid discount type")) {
+            fieldErrors.discount_type = "Please select a valid discount type";
+          } else if (errorData.error.includes("Percentage discount must be between 0 and 100")) {
+            fieldErrors.discount_value = "Percentage discount must be between 0 and 100";
+          } else if (errorData.error.includes("Fixed discount must be greater than 0")) {
+            fieldErrors.discount_value = "Fixed discount must be greater than 0";
+          }
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      // Set field-specific errors
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrors(fieldErrors);
+      }
+      
       toast({
         title: "Error",
-        description: error.message || "Failed to create coupon",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -166,7 +232,8 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
   return (
     <Dialog open={open} onOpenChange={(open) => {
       setOpen(open);
-      if (open) {
+      if (!open) {
+        // Only clear errors when closing the dialog
         setErrors({});
       }
     }}>
@@ -181,9 +248,29 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
           <DialogTitle>Request Custom Coupon</DialogTitle>
           <DialogDescription>
             Submit a request for a custom coupon. This will be reviewed by our team.
+            {Object.keys(errors).length > 0 && (
+              <span className="text-red-500 text-sm mt-1 block">
+                Please fix {Object.keys(errors).length} error{Object.keys(errors).length > 1 ? 's' : ''} below.
+              </span>
+            )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="title">Coupon Title</Label>
+            <Input
+              id="title"
+              type="text"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="Enter a descriptive title for your coupon"
+              className={errors.title ? "border-red-500" : ""}
+              required
+            />
+            {errors.title && (
+              <p className="text-sm text-red-500">{errors.title}</p>
+            )}
+          </div>
           <div className="space-y-2">
             <Label htmlFor="coupon_code">Enter coupon code</Label>
             <Input

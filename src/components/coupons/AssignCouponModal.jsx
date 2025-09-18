@@ -142,7 +142,7 @@ export function AssignCouponModal({
 
       toast({
         title: "Success",
-        description: `Coupon ${coupon.coupon_code} ${coupon.status === "assigned" ? "reassigned" : "assigned"} successfully`,
+        description: `Coupon ${coupon.title || coupon.coupon_code} ${coupon.status === "assigned" ? "reassigned" : "assigned"} successfully`,
       });
       setConfirmationOpen(false);
       onSuccess();
@@ -227,6 +227,10 @@ export function AssignCouponModal({
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Title:</span>
+                  <div className="font-medium">{coupon.title || coupon.coupon_code}</div>
+                </div>
                 <div>
                   <span className="text-muted-foreground">Code:</span>
                   <div className="font-mono font-medium">{coupon.coupon_code}</div>

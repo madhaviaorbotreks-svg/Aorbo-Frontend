@@ -35,7 +35,7 @@ export function CouponTable({
       setLoading(true);
       
       // Use centralized API configuration
-      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+      const data = await apiVendor.get(`/api/v1/coupons/vendor/${vendorId}`);
       console.log("Fetched coupons:", data);
       
       let couponsData = data.data || data; // Handle both response formats
@@ -317,7 +317,12 @@ export function CouponTable({
                 <TableCell className="font-medium text-card-foreground">
                   <div className="flex items-center gap-2">
                     {getDiscountIcon(coupon.discount_type)}
-                    <span className="font-mono text-sm">{coupon.code}</span>
+                    <div className="flex flex-col">
+                      <span className="font-mono text-sm font-medium">{coupon.code}</span>
+                      {coupon.title && coupon.title !== coupon.code && (
+                        <span className="text-xs text-muted-foreground">{coupon.title}</span>
+                      )}
+                    </div>
                     {coupon.coupon_category === "premium" && (
                       <Badge
                         variant="outline"

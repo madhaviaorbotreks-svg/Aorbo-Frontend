@@ -91,6 +91,10 @@ export function ConfirmationModal({
             </div>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
+                <span className="text-muted-foreground">Title:</span>
+                <div className="font-medium">{coupon.title || coupon.coupon_code}</div>
+              </div>
+              <div>
                 <span className="text-muted-foreground">Code:</span>
                 <div className="font-mono font-medium">{coupon.coupon_code}</div>
               </div>

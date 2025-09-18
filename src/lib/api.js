@@ -44,9 +44,12 @@ export const apiCall = async (endpoint, options = {}) => {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                data.message || `HTTP error! status: ${response.status}`
+            const error = new Error(
+                data.message || data.error || `HTTP error! status: ${response.status}`
             );
+            // Preserve the full response data for better error handling
+            error.response = { data, status: response.status };
+            throw error;
         }
 
         return data;

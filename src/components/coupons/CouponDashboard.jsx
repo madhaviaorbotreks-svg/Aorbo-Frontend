@@ -39,7 +39,7 @@ export function CouponDashboard() {
       setLoading(true);
       
       // Use centralized API configuration
-      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${user.vendorId}`);
+      const data = await apiVendor.get(`/api/v1/coupons/vendor/${user.vendorId}`);
       const coupons = data.data || data;
       
       // Calculate stats from actual coupon data
