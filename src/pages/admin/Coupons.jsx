@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiAdmin } from "@/lib/api";
 import { Search, Filter, CheckCircle, XCircle, Eye, MoreHorizontal, Calendar, Percent, DollarSign, Building2, User, FileText } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { TermsAndConditionsDisplay } from "@/components/coupons/TermsAndConditionsDisplay";
 
 const AdminCoupons = () => {
     const [coupons, setCoupons] = useState([]);
@@ -504,11 +505,11 @@ const AdminCoupons = () => {
                                         <Label>Description</Label>
                                         <p>{actionModal.coupon.description}</p>
                                     </div>
-                                    {actionModal.coupon.terms_and_conditions && (
+                                    {actionModal.coupon.terms_and_conditions && actionModal.coupon.terms_and_conditions.length > 0 && (
                                         <div>
                                             <Label>Terms and Conditions</Label>
                                             <div className="bg-gray-50 p-3 rounded border">
-                                                <p className="text-sm whitespace-pre-wrap">{actionModal.coupon.terms_and_conditions}</p>
+                                                <TermsAndConditionsDisplay terms={actionModal.coupon.terms_and_conditions} />
                                             </div>
                                         </div>
                                     )}

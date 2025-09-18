@@ -240,7 +240,7 @@ export function AssignCouponModal({
                   <div className="flex items-center gap-1 mt-1">
                     <Calendar className="h-3 w-3 text-muted-foreground" />
                     <span className="text-sm">
-                      {formatDate(coupon.valid_from)} - {formatDate(coupon.valid_to)}
+                      {formatDate(coupon.valid_from)} - {formatDate(coupon.valid_until)}
                     </span>
                   </div>
                 </div>

@@ -105,7 +105,7 @@ export function CustomCouponRequestList({ vendorId, requests, loading, onUpdate 
                   <Calendar className="h-3 w-3 text-muted-foreground" />
                   <span>{formatDate(request.valid_from)}</span>
                   <span className="text-muted-foreground">to</span>
-                  <span>{formatDate(request.valid_to)}</span>
+                  <span>{formatDate(request.valid_until)}</span>
                 </div>
               </TableCell>
               <TableCell>

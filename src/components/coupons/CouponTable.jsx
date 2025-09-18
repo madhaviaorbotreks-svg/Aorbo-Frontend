@@ -37,7 +37,7 @@ export function CouponTable({
       const token = localStorage.getItem("aorboToken");
       console.log("Token being sent:", token ? `${token.substring(0, 20)}...` : "No token found");
       
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:3001"}/api/vendor/coupons`, {
+      const response = await fetch(`/api/vendor/coupons/vendor/${vendorId}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -327,7 +327,7 @@ export function CouponTable({
           </TableHeader>
           <TableBody>
             {coupons.map((coupon) => (
-              <TableRow key={coupon.id} className={`border-border ${isExpired(coupon.valid_to) ? "opacity-60" : ""}`}>
+              <TableRow key={coupon.id} className={`border-border ${isExpired(coupon.valid_until) ? "opacity-60" : ""}`}>
                 <TableCell className="font-medium text-card-foreground">
                   <div className="flex items-center gap-2">
                     {getDiscountIcon(coupon.discount_type)}
@@ -355,8 +355,8 @@ export function CouponTable({
                     <Calendar className="h-3 w-3 text-muted-foreground" />
                     <span>{formatDate(coupon.valid_from)}</span>
                     <span className="text-muted-foreground">to</span>
-                    <span className={isExpired(coupon.valid_to) ? "text-destructive" : ""}>
-                      {formatDate(coupon.valid_to)}
+                    <span className={isExpired(coupon.valid_until) ? "text-destructive" : ""}>
+                      {formatDate(coupon.valid_until)}
                     </span>
                   </div>
                 </TableCell>

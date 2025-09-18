@@ -41,7 +41,7 @@ export function CouponDashboard() {
       const token = localStorage.getItem("aorboToken");
       console.log("Dashboard - Token being sent:", token ? `${token.substring(0, 20)}...` : "No token found");
       
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:3001"}/api/vendor/coupons`, {
+      const response = await fetch(`/api/vendor/coupons/vendor/${user.vendorId}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",

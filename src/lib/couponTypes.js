@@ -30,7 +30,7 @@ export const Coupon = {
   discount_type: String, // "flat" | "percentage" | "conditional" | "group"
   discount_value: Number,
   valid_from: String,
-  valid_to: String,
+  valid_until: String,
   status: String, // "available" | "assigned" | "expired"
   coupon_category: String, // "normal" | "premium"
   created_at: String,
@@ -58,7 +58,7 @@ export const CustomCouponRequest = {
   discount_type: String, // "flat" | "percentage" | "conditional" | "group"
   discount_value: Number,
   valid_from: String,
-  valid_to: String,
+  valid_until: String,
   reason: String,
   status: String, // "submitted" | "processed" | "rejected"
   processed_at: String,
@@ -105,6 +105,6 @@ export const CreateCustomCouponRequest = {
   discount_type: String, // "flat" | "percentage" | "conditional" | "group"
   discount_value: Number,
   valid_from: String,
-  valid_to: String,
+  valid_until: String,
   reason: String,
 };

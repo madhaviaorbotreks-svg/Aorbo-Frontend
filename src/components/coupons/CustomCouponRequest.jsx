@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 export function CustomCouponRequest({ vendorId, onSuccess }) {
   const [open, setOpen] = useState(false);
@@ -25,9 +25,9 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
     discount_type: "",
     discount_value: "",
     valid_from: "",
-    valid_to: "",
+    valid_until: "",
     reason: "",
-    terms_and_conditions: "",
+    terms_and_conditions: [""], // Array of terms and conditions
   });
   const { toast } = useToast();
 
@@ -56,10 +56,10 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
       newErrors.valid_from = "Valid from date is required";
     }
     
-    if (!formData.valid_to) {
-      newErrors.valid_to = "Valid to date is required";
-    } else if (formData.valid_from && formData.valid_to && new Date(formData.valid_to) <= new Date(formData.valid_from)) {
-      newErrors.valid_to = "Valid to date must be after valid from date";
+    if (!formData.valid_until) {
+      newErrors.valid_until = "Valid until date is required";
+    } else if (formData.valid_from && formData.valid_until && new Date(formData.valid_until) <= new Date(formData.valid_from)) {
+      newErrors.valid_until = "Valid until date must be after valid from date";
     }
     
     if (!formData.reason.trim()) {
@@ -68,14 +68,43 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
       newErrors.reason = "Reason must be at least 5 characters long";
     }
     
-    if (!formData.terms_and_conditions.trim()) {
-      newErrors.terms_and_conditions = "Terms and conditions are required";
-    } else if (formData.terms_and_conditions.length < 10) {
-      newErrors.terms_and_conditions = "Terms and conditions must be at least 10 characters long";
+    // Validate terms and conditions
+    const validTerms = formData.terms_and_conditions.filter(term => term.trim() !== "");
+    if (validTerms.length === 0) {
+      newErrors.terms_and_conditions = "At least one term and condition is required";
     }
     
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
+  };
+
+  // Add new term and condition field
+  const addTermAndCondition = () => {
+    setFormData({
+      ...formData,
+      terms_and_conditions: [...formData.terms_and_conditions, ""]
+    });
+  };
+
+  // Remove term and condition field
+  const removeTermAndCondition = (index) => {
+    if (formData.terms_and_conditions.length > 1) {
+      const newTerms = formData.terms_and_conditions.filter((_, i) => i !== index);
+      setFormData({
+        ...formData,
+        terms_and_conditions: newTerms
+      });
+    }
+  };
+
+  // Update specific term and condition
+  const updateTermAndCondition = (index, value) => {
+    const newTerms = [...formData.terms_and_conditions];
+    newTerms[index] = value;
+    setFormData({
+      ...formData,
+      terms_and_conditions: newTerms
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -90,18 +119,19 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
 
     try {
       // Prepare the data for the API
+      const validTerms = formData.terms_and_conditions.filter(term => term.trim() !== "");
       const couponData = {
         code: formData.coupon_code,
         description: formData.reason || "Custom coupon request",
         discount_type: formData.discount_type,
         discount_value: parseFloat(formData.discount_value),
         valid_from: formData.valid_from,
-        valid_until: formData.valid_to,
-        terms_and_conditions: formData.terms_and_conditions,
+        valid_until: formData.valid_until,
+        terms_and_conditions: JSON.stringify(validTerms),
       };
 
       // Make API call to create coupon
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || "http://localhost:3001"}/api/vendor/coupons`, {
+      const response = await fetch(`/api/vendor/coupons`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -133,9 +163,9 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
         discount_type: "",
         discount_value: "",
         valid_from: "",
-        valid_to: "",
+        valid_until: "",
         reason: "",
-        terms_and_conditions: "",
+        terms_and_conditions: [""],
       });
       onSuccess?.();
     } catch (error) {
@@ -249,17 +279,17 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="valid_to">Valid To</Label>
+              <Label htmlFor="valid_until">Valid Until</Label>
               <Input
-                id="valid_to"
+                id="valid_until"
                 type="date"
-                value={formData.valid_to}
-                onChange={(e) => setFormData({ ...formData, valid_to: e.target.value })}
-                className={errors.valid_to ? "border-red-500" : ""}
+                value={formData.valid_until}
+                onChange={(e) => setFormData({ ...formData, valid_until: e.target.value })}
+                className={errors.valid_until ? "border-red-500" : ""}
                 required
               />
-              {errors.valid_to && (
-                <p className="text-sm text-red-500">{errors.valid_to}</p>
+              {errors.valid_until && (
+                <p className="text-sm text-red-500">{errors.valid_until}</p>
               )}
             </div>
           </div>
@@ -277,18 +307,49 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
               <p className="text-sm text-red-500">{errors.reason}</p>
             )}
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="terms_and_conditions">Terms and Conditions</Label>
-            <Textarea
-              id="terms_and_conditions"
-              value={formData.terms_and_conditions}
-              onChange={(e) => setFormData({ ...formData, terms_and_conditions: e.target.value })}
-              placeholder="Enter terms and conditions for this coupon (e.g., minimum purchase amount, exclusions, validity period, etc.)"
-              className={`min-h-[100px] ${errors.terms_and_conditions ? "border-red-500" : ""}`}
-              required
-            />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Terms and Conditions</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addTermAndCondition}
+                className="flex items-center gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                Add Point
+              </Button>
+            </div>
+            
+            <div className="space-y-2">
+              {formData.terms_and_conditions.map((term, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <Input
+                      value={term}
+                      onChange={(e) => updateTermAndCondition(index, e.target.value)}
+                      placeholder={`Enter term and condition ${index + 1}...`}
+                      className={errors.terms_and_conditions ? "border-red-500" : ""}
+                    />
+                  </div>
+                  {formData.terms_and_conditions.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeTermAndCondition(index)}
+                      className="text-red-500 hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+            
             <p className="text-sm text-gray-500">
-              Specify any restrictions, limitations, or special conditions that apply to this coupon.
+              Add specific restrictions, limitations, or special conditions that apply to this coupon. Each point will be displayed as a bullet point.
             </p>
             {errors.terms_and_conditions && (
               <p className="text-sm text-red-500">{errors.terms_and_conditions}</p>
