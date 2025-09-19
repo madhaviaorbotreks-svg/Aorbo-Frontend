@@ -1,52 +1,55 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, forwardRef, useImperativeHandle } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Calendar, Percent, DollarSign, Users, Zap, MoreHorizontal } from "lucide-react";
+import { Lock, Calendar, Percent, DollarSign, Users, Zap, MoreHorizontal, Edit, Trash2, Eye } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AssignCouponModal } from "./AssignCouponModal";
+import { EditCouponModal } from "./EditCouponModal";
+import { ViewCouponModal } from "./ViewCouponModal";
 import { ConfirmationModal } from "./ConfirmationModal";
 import { apiVendor } from "@/lib/api";
 
-export function CouponTable({
+export const CouponTable = forwardRef(({
   vendorId,
   vendorType,
   category,
   status,
   readonly = false,
   onDataChange,
-}) {
+}, ref) => {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedCoupon, setSelectedCoupon] = useState(null);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [unassignLoading, setUnassignLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
   const { toast } = useToast();
 
   useEffect(() => {
     fetchCoupons();
-  }, [vendorId, category, status]);
+  }, [vendorId, category, status, refreshTrigger]);
+
+  // Expose refresh method to parent component
+  useImperativeHandle(ref, () => ({
+    refresh: () => {
+      setRefreshTrigger(prev => prev + 1);
+    }
+  }));
 
   const fetchCoupons = async () => {
     try {
       setLoading(true);
       
       // Use centralized API configuration
-      const data = await apiVendor.get(`/api/v1/coupons/vendor/${vendorId}`);
-      console.log("Fetched coupons:", data);
-      
+      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
       let couponsData = data.data || data; // Handle both response formats
-      console.log("Coupons data:", couponsData);
-      if (couponsData.length > 0) {
-        console.log("First coupon sample:", couponsData[0]);
-        console.log("First coupon valid_from:", couponsData[0].valid_from, "Type:", typeof couponsData[0].valid_from);
-        console.log("First coupon valid_until:", couponsData[0].valid_until, "Type:", typeof couponsData[0].valid_until);
-        console.log("First coupon discount_value:", couponsData[0].discount_value, "Type:", typeof couponsData[0].discount_value);
-        console.log("First coupon discount_type:", couponsData[0].discount_type, "Type:", typeof couponsData[0].discount_type);
-      }
       
       // Filter based on category and status
       let filteredCoupons = couponsData;
@@ -60,7 +63,14 @@ export function CouponTable({
             // Show all premium coupons regardless of approval status
             return true;
           } else if (category === "expired") {
-            return new Date(coupon.valid_until) < new Date();
+            if (!coupon.valid_until) return false;
+            const validUntil = new Date(coupon.valid_until);
+            const now = new Date();
+            // Set time to start of day for accurate comparison
+            now.setHours(0, 0, 0, 0);
+            validUntil.setHours(0, 0, 0, 0);
+            const isExpired = validUntil < now;
+            return isExpired;
           }
           return true;
         });
@@ -76,6 +86,15 @@ export function CouponTable({
             return coupon.approval_status === "pending";
           } else if (status === "rejected") {
             return coupon.approval_status === "rejected";
+          } else if (status === "expired") {
+            if (!coupon.valid_until) return false;
+            const validUntil = new Date(coupon.valid_until);
+            const now = new Date();
+            // Set time to start of day for accurate comparison
+            now.setHours(0, 0, 0, 0);
+            validUntil.setHours(0, 0, 0, 0);
+            const isExpired = validUntil < now;
+            return isExpired;
           }
           return true;
         });
@@ -151,6 +170,58 @@ export function CouponTable({
     setSelectedCoupon(null);
     fetchCoupons();
     onDataChange?.();
+  };
+
+  const handleEdit = (coupon) => {
+    setSelectedCoupon(coupon);
+    setEditModalOpen(true);
+  };
+
+  const handleEditSuccess = () => {
+    setEditModalOpen(false);
+    setSelectedCoupon(null);
+    fetchCoupons();
+    onDataChange?.();
+  };
+
+  const handleView = (coupon) => {
+    setSelectedCoupon(coupon);
+    setViewModalOpen(true);
+  };
+
+  const handleDelete = (couponId) => {
+    const coupon = coupons.find((c) => c.id === couponId);
+    if (coupon) {
+      setSelectedCoupon({ ...coupon, action: "delete" });
+      setConfirmationOpen(true);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!selectedCoupon) return;
+
+    setDeleteLoading(true);
+    try {
+      await apiVendor.delete(`/api/vendor/coupons/${selectedCoupon.id}`);
+      
+      toast({
+        title: "Success",
+        description: "Coupon deleted successfully",
+      });
+      setConfirmationOpen(false);
+      setSelectedCoupon(null);
+      fetchCoupons();
+      onDataChange?.();
+    } catch (error) {
+      console.error("Error deleting coupon:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete coupon",
+        variant: "destructive",
+      });
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   const getDiscountIcon = (type) => {
@@ -229,11 +300,9 @@ export function CouponTable({
   };
 
   const formatDate = (dateString) => {
-    console.log("Formatting date:", dateString, "Type:", typeof dateString);
     if (!dateString) return "No date";
     
     const date = new Date(dateString);
-    console.log("Parsed date:", date, "Is valid:", !isNaN(date.getTime()));
     
     if (isNaN(date.getTime())) {
       return "Invalid Date";
@@ -262,7 +331,13 @@ export function CouponTable({
   };
 
   const isExpired = (validTo) => {
-    return new Date(validTo) < new Date();
+    if (!validTo) return false;
+    const validUntil = new Date(validTo);
+    const now = new Date();
+    // Set time to start of day for accurate comparison
+    now.setHours(0, 0, 0, 0);
+    validUntil.setHours(0, 0, 0, 0);
+    return validUntil < now;
   };
 
   if (loading) {
@@ -308,7 +383,7 @@ export function CouponTable({
               <TableHead className="text-card-foreground">Status</TableHead>
               <TableHead className="text-card-foreground">Approval</TableHead>
               <TableHead className="text-card-foreground">Assignment</TableHead>
-              {!readonly && <TableHead className="text-card-foreground">Actions</TableHead>}
+              <TableHead className="text-card-foreground">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -365,33 +440,58 @@ export function CouponTable({
                     <span className="text-muted-foreground text-sm">Not assigned</span>
                   )}
                 </TableCell>
-                {!readonly && (
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {coupon.status === "available" && (
-                          <DropdownMenuItem onClick={() => handleAssign(coupon)}>Assign to Trek</DropdownMenuItem>
-                        )}
-                        {coupon.status === "assigned" && (
-                          <>
-                            <DropdownMenuItem onClick={() => handleAssign(coupon)}>Reassign to Trek</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleUnassign(coupon.id)}>
-                              Unassign Coupon
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="h-8 w-8 p-0">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleView(coupon)}>
+                        <Eye className="mr-2 h-4 w-4" />
+                        View Details
+                      </DropdownMenuItem>
+                      {!readonly && (
+                        <>
+                          {coupon.status === "available" && (
+                            <DropdownMenuItem onClick={() => handleAssign(coupon)}>Assign to Trek</DropdownMenuItem>
+                          )}
+                          {coupon.status === "assigned" && (
+                            <>
+                              <DropdownMenuItem onClick={() => handleAssign(coupon)}>Reassign to Trek</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleUnassign(coupon.id)}>
+                                Unassign Coupon
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                          {coupon.approval_status === "pending" && (
+                            <DropdownMenuItem onClick={() => handleEdit(coupon)}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit Coupon
                             </DropdownMenuItem>
-                          </>
-                        )}
-                        {coupon.status === "expired" && (
-                          <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                )}
+                          )}
+                          {coupon.approval_status === "approved" && (
+                            <DropdownMenuItem onClick={() => handleEdit(coupon)}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit Coupon
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem 
+                            onClick={() => handleDelete(coupon.id)}
+                            className="text-red-600 focus:text-red-600"
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Coupon
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                      {coupon.status === "expired" && (
+                        <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -409,16 +509,33 @@ export function CouponTable({
         />
       )}
 
+      {selectedCoupon && editModalOpen && (
+        <EditCouponModal
+          open={editModalOpen}
+          onOpenChange={setEditModalOpen}
+          coupon={selectedCoupon}
+          onSuccess={handleEditSuccess}
+        />
+      )}
+
+      {selectedCoupon && viewModalOpen && (
+        <ViewCouponModal
+          open={viewModalOpen}
+          onOpenChange={setViewModalOpen}
+          coupon={selectedCoupon}
+        />
+      )}
+
       {selectedCoupon && (
         <ConfirmationModal
           open={confirmationOpen}
           onOpenChange={setConfirmationOpen}
-          action="unassign"
+          action={selectedCoupon.action || "unassign"}
           coupon={selectedCoupon}
-          onConfirm={handleConfirmUnassign}
-          loading={unassignLoading}
+          onConfirm={selectedCoupon.action === "delete" ? handleConfirmDelete : handleConfirmUnassign}
+          loading={selectedCoupon.action === "delete" ? deleteLoading : unassignLoading}
         />
       )}
     </>
   );
-}
+});

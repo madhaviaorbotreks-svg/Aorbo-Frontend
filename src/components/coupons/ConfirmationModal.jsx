@@ -10,7 +10,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Lock, AlertTriangle, Calendar, MapPin } from "lucide-react";
+import { Lock, AlertTriangle, Calendar, MapPin, Trash2 } from "lucide-react";
 
 export function ConfirmationModal({
   open,
@@ -30,10 +30,18 @@ export function ConfirmationModal({
   };
 
   const formatDiscountValue = (type, value) => {
-    if (type === "percentage") {
-      return `${value}% off`;
+    // Convert value to number if it's a string
+    const numericValue = typeof value === 'string' ? parseFloat(value) : value;
+    
+    // Check if the value is a valid number
+    if (isNaN(numericValue) || numericValue === null || numericValue === undefined) {
+      return type === "percentage" ? "0% off" : "$0.00 off";
     }
-    return `$${value.toFixed(2)} off`;
+    
+    if (type === "percentage") {
+      return `${numericValue}% off`;
+    }
+    return `$${numericValue.toFixed(2)} off`;
   };
 
   const getActionDetails = () => {
@@ -59,6 +67,22 @@ export function ConfirmationModal({
           title: "Confirm Coupon Unassignment",
           description: "This will remove the coupon from its current trek and make it available for reassignment.",
           confirmText: "Unassign Coupon",
+          icon: <AlertTriangle className="h-5 w-5 text-destructive" />,
+          variant: "destructive",
+        };
+      case "delete":
+        return {
+          title: "Confirm Coupon Deletion",
+          description: "This will permanently delete the coupon. This action cannot be undone.",
+          confirmText: "Delete Coupon",
+          icon: <Trash2 className="h-5 w-5 text-destructive" />,
+          variant: "destructive",
+        };
+      default:
+        return {
+          title: "Confirm Action",
+          description: "Are you sure you want to proceed?",
+          confirmText: "Confirm",
           icon: <AlertTriangle className="h-5 w-5 text-destructive" />,
           variant: "destructive",
         };
@@ -92,11 +116,11 @@ export function ConfirmationModal({
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <span className="text-muted-foreground">Title:</span>
-                <div className="font-medium">{coupon.title || coupon.coupon_code}</div>
+                <div className="font-medium">{coupon.title || coupon.code}</div>
               </div>
               <div>
                 <span className="text-muted-foreground">Code:</span>
-                <div className="font-mono font-medium">{coupon.coupon_code}</div>
+                <div className="font-mono font-medium">{coupon.code}</div>
               </div>
               <div>
                 <span className="text-muted-foreground">Discount:</span>
@@ -177,6 +201,20 @@ export function ConfirmationModal({
               <p className="text-sm text-destructive/80">
                 Once unassigned, this coupon will become available for assignment to any trek. This action cannot be
                 undone automatically.
+              </p>
+            </div>
+          )}
+
+          {/* Warning for delete */}
+          {action === "delete" && (
+            <div className="bg-destructive/10 border border-destructive/20 p-4 rounded-lg">
+              <div className="flex items-center gap-2 mb-2">
+                <Trash2 className="h-4 w-4 text-destructive" />
+                <h4 className="font-medium text-sm text-destructive">Permanent Deletion</h4>
+              </div>
+              <p className="text-sm text-destructive/80">
+                This will permanently delete the coupon and all its data. This action cannot be undone. 
+                Only pending coupons can be deleted.
               </p>
             </div>
           )}

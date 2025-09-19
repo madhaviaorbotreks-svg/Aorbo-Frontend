@@ -5,7 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Shield, Search, Calendar, Activity, AlertTriangle, CheckCircle, XCircle } from "lucide-react";
+import { Shield, Search, Calendar, Activity, AlertTriangle, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { apiVendor } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 export function AuditLogViewer({ vendorId }) {
   const [auditLogs, setAuditLogs] = useState([]);
@@ -13,75 +15,58 @@ export function AuditLogViewer({ vendorId }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [actionFilter, setActionFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all");
+  const [totalCount, setTotalCount] = useState(0);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchAuditLogs();
-  }, [vendorId]);
+  }, [vendorId, actionFilter, dateFilter]);
 
   const fetchAuditLogs = async () => {
     try {
       setLoading(true);
-      // Mock data - replace with actual API call
-      const mockLogs = [
-        {
-          id: 1,
-          vendor_id: vendorId,
-          coupon_id: 1,
-          trek_id: 1,
-          action: "assign",
-          details: { coupon_code: "MOUNTAIN50", trek_name: "Himalayan Base Camp Trek" },
-          performed_at: "2025-01-15T10:30:00Z",
-          ip_address: "192.168.1.1",
-          user_agent: "Mozilla/5.0...",
-        },
-        {
-          id: 2,
-          vendor_id: vendorId,
-          coupon_id: 2,
-          trek_id: null,
-          action: "unassign",
-          details: { coupon_code: "ALPINE30", previous_trek: "Annapurna Circuit Trek" },
-          performed_at: "2025-01-14T14:15:00Z",
-          ip_address: "192.168.1.1",
-          user_agent: "Mozilla/5.0...",
-        },
-        {
-          id: 3,
-          vendor_id: vendorId,
-          coupon_id: 3,
-          trek_id: 2,
-          action: "reassign",
-          details: { coupon_code: "SUMMER20", from_trek: "Everest Base Camp", to_trek: "Annapurna Circuit" },
-          performed_at: "2025-01-13T09:45:00Z",
-          ip_address: "192.168.1.1",
-          user_agent: "Mozilla/5.0...",
-        },
-        {
-          id: 4,
-          vendor_id: vendorId,
-          coupon_id: 4,
-          trek_id: null,
-          action: "create",
-          details: { coupon_code: "WINTER15", discount_type: "percentage", discount_value: 15 },
-          performed_at: "2025-01-12T16:20:00Z",
-          ip_address: "192.168.1.1",
-          user_agent: "Mozilla/5.0...",
-        },
-        {
-          id: 5,
-          vendor_id: vendorId,
-          coupon_id: 5,
-          trek_id: null,
-          action: "expire",
-          details: { coupon_code: "SPRING25", expired_at: "2025-01-10T23:59:59Z" },
-          performed_at: "2025-01-10T23:59:59Z",
-          ip_address: "192.168.1.1",
-          user_agent: "Mozilla/5.0...",
-        },
-      ];
-      setAuditLogs(mockLogs);
+      
+      const params = new URLSearchParams({
+        action: actionFilter,
+        limit: 50,
+        offset: 0,
+        _t: Date.now() // Cache busting parameter
+      });
+
+      if (dateFilter !== "all") {
+        const now = new Date();
+        let startDate;
+        
+        switch (dateFilter) {
+          case "today":
+            startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            break;
+          case "week":
+            startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            break;
+          case "month":
+            startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+            break;
+          default:
+            startDate = null;
+        }
+        
+        if (startDate) {
+          params.append('startDate', startDate.toISOString());
+        }
+      }
+
+      const response = await apiVendor.get(`/api/vendor/coupons/audit?${params.toString()}`);
+      
+      setAuditLogs(response.data.data || []);
+      setTotalCount(response.data.total || 0);
     } catch (error) {
       console.error("Error fetching audit logs:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch audit logs",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -99,6 +84,8 @@ export function AuditLogViewer({ vendorId }) {
         return <CheckCircle className="h-4 w-4 text-secondary" />;
       case "expire":
         return <AlertTriangle className="h-4 w-4 text-amber-500" />;
+      case "applied":
+        return <CheckCircle className="h-4 w-4 text-green-500" />;
       default:
         return <Activity className="h-4 w-4 text-muted-foreground" />;
     }
@@ -111,6 +98,7 @@ export function AuditLogViewer({ vendorId }) {
       reassign: "default",
       create: "secondary",
       expire: "outline",
+      applied: "default",
     };
 
     return (
@@ -132,7 +120,13 @@ export function AuditLogViewer({ vendorId }) {
 
   const formatDetails = (details) => {
     if (!details) return "No additional details";
+    
+    // If details is already a string (from backend), return it
+    if (typeof details === 'string') {
+      return details;
+    }
 
+    // If details is an object, format it
     const entries = Object.entries(details);
     return (
       entries
@@ -148,28 +142,9 @@ export function AuditLogViewer({ vendorId }) {
       log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
       formatDetails(log.details).toLowerCase().includes(searchTerm.toLowerCase());
 
-    const matchesAction = actionFilter === "all" || log.action === actionFilter;
-
-    const matchesDate = (() => {
-      if (dateFilter === "all") return true;
-      const logDate = new Date(log.performed_at);
-      const now = new Date();
-      const daysDiff = Math.floor((now.getTime() - logDate.getTime()) / (1000 * 60 * 60 * 24));
-
-      switch (dateFilter) {
-        case "today":
-          return daysDiff === 0;
-        case "week":
-          return daysDiff <= 7;
-        case "month":
-          return daysDiff <= 30;
-        default:
-          return true;
-      }
-    })();
-
-    return matchesSearch && matchesAction && matchesDate;
+    return matchesSearch;
   });
+
 
   if (loading) {
     return (
@@ -238,9 +213,10 @@ export function AuditLogViewer({ vendorId }) {
         {/* Results Summary */}
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            Showing {filteredLogs.length} of {auditLogs.length} entries
+            Showing {filteredLogs.length} of {totalCount} entries
           </span>
-          <Button variant="outline" size="sm" onClick={fetchAuditLogs}>
+          <Button variant="outline" size="sm" onClick={fetchAuditLogs} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
@@ -258,7 +234,6 @@ export function AuditLogViewer({ vendorId }) {
                   <TableHead className="text-card-foreground">Action</TableHead>
                   <TableHead className="text-card-foreground">Details</TableHead>
                   <TableHead className="text-card-foreground">Timestamp</TableHead>
-                  <TableHead className="text-card-foreground">Coupon ID</TableHead>
                   <TableHead className="text-card-foreground">Trek ID</TableHead>
                 </TableRow>
               </TableHeader>
@@ -281,17 +256,8 @@ export function AuditLogViewer({ vendorId }) {
                     <TableCell className="text-card-foreground">
                       <div className="flex items-center gap-1 text-sm">
                         <Calendar className="h-3 w-3 text-muted-foreground" />
-                        <span>{formatDate(log.performed_at)}</span>
+                        <span>{formatDate(log.timestamp)}</span>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-card-foreground">
-                      {log.coupon_id ? (
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {log.coupon_id}
-                        </Badge>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">-</span>
-                      )}
                     </TableCell>
                     <TableCell className="text-card-foreground">
                       {log.trek_id ? (

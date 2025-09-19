@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,9 @@ const MOCK_VENDOR = {
 
 export function CouponDashboard() {
   const { user } = useAuth();
+  const normalCouponTableRef = useRef();
+  const premiumCouponTableRef = useRef();
+  const expiredCouponTableRef = useRef();
   const [stats, setStats] = useState({
     available_coupons: 0,
     assigned_coupons: 0,
@@ -39,7 +42,7 @@ export function CouponDashboard() {
       setLoading(true);
       
       // Use centralized API configuration
-      const data = await apiVendor.get(`/api/v1/coupons/vendor/${user.vendorId}`);
+      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${user.vendorId}`);
       const coupons = data.data || data;
       
       // Calculate stats from actual coupon data
@@ -86,6 +89,10 @@ export function CouponDashboard() {
 
   const refreshData = () => {
     fetchStats();
+    // Trigger refresh for all coupon tables
+    normalCouponTableRef.current?.refresh();
+    premiumCouponTableRef.current?.refresh();
+    expiredCouponTableRef.current?.refresh();
   };
 
   return (
@@ -182,6 +189,7 @@ export function CouponDashboard() {
                   </CardHeader>
                   <CardContent>
                     <CouponTable
+                      ref={normalCouponTableRef}
                       vendorId={MOCK_VENDOR.id}
                       vendorType={MOCK_VENDOR.vendor_type}
                       category="normal"
@@ -201,6 +209,7 @@ export function CouponDashboard() {
                   </CardHeader>
                   <CardContent>
                     <CouponTable
+                      ref={premiumCouponTableRef}
                       vendorId={MOCK_VENDOR.id}
                       vendorType={MOCK_VENDOR.vendor_type}
                       category="premium"
@@ -220,6 +229,7 @@ export function CouponDashboard() {
                   </CardHeader>
                   <CardContent>
                     <CouponTable
+                      ref={expiredCouponTableRef}
                       vendorId={MOCK_VENDOR.id}
                       vendorType={MOCK_VENDOR.vendor_type}
                       category="all"

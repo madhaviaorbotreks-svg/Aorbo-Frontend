@@ -30,8 +30,37 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
     valid_until: "",
     reason: "",
     terms_and_conditions: [""], // Array of terms and conditions
+    assigned_trek_id: "", // Trek assignment
   });
+  const [treks, setTreks] = useState([]);
+  const [loadingTreks, setLoadingTreks] = useState(false);
   const { toast } = useToast();
+
+  // Fetch vendor's treks
+  const fetchTreks = async () => {
+    try {
+      setLoadingTreks(true);
+      const response = await apiVendor.get('/api/vendor/treks');
+      const data = response.data || response;
+      setTreks(data.data || data || []);
+    } catch (error) {
+      console.error('Error fetching treks:', error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch treks",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingTreks(false);
+    }
+  };
+
+  // Fetch treks when modal opens
+  React.useEffect(() => {
+    if (open) {
+      fetchTreks();
+    }
+  }, [open]);
 
   const validateForm = () => {
     const newErrors = {};
@@ -137,6 +166,7 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
         valid_from: formData.valid_from,
         valid_until: formData.valid_until,
         terms_and_conditions: JSON.stringify(validTerms),
+        assigned_trek_id: formData.assigned_trek_id === "none" ? null : formData.assigned_trek_id || null,
       };
 
       // Use centralized API configuration
@@ -158,6 +188,7 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
         valid_until: "",
         reason: "",
         terms_and_conditions: [""],
+        assigned_trek_id: "none",
       });
       onSuccess?.();
     } catch (error) {
@@ -362,6 +393,31 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
                 <p className="text-sm text-red-500">{errors.valid_until}</p>
               )}
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="assigned_trek_id">Assign to Trek (Optional)</Label>
+            <Select
+              value={formData.assigned_trek_id}
+              onValueChange={(value) => setFormData({ ...formData, assigned_trek_id: value })}
+            >
+              <SelectTrigger className={errors.assigned_trek_id ? "border-red-500" : ""}>
+                <SelectValue placeholder={loadingTreks ? "Loading treks..." : "Select a trek (optional)"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No specific trek (General coupon)</SelectItem>
+                {treks.map((trek) => (
+                  <SelectItem key={trek.id} value={trek.id.toString()}>
+                    {trek.title} - {trek.destinationData?.name || 'Unknown Destination'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.assigned_trek_id && (
+              <p className="text-sm text-red-500">{errors.assigned_trek_id}</p>
+            )}
+            <p className="text-xs text-gray-500">
+              Leave empty to create a general coupon that can be used on any trek
+            </p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="reason">Reason for Request</Label>
