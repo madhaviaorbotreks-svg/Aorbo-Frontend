@@ -20,6 +20,7 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
     });
 
     const [isUploading, setIsUploading] = useState({});
+    const [isUserSelectingFiles, setIsUserSelectingFiles] = useState(false);
 
     // Load existing documents when component mounts
     useEffect(() => {
@@ -27,6 +28,13 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         console.log("DocumentsStep - data.documents:", data.documents);
         console.log("DocumentsStep - data.documents type:", typeof data.documents);
         console.log("DocumentsStep - data.documents keys:", data.documents ? Object.keys(data.documents) : "No documents");
+        console.log("isUserSelectingFiles:", isUserSelectingFiles);
+        
+        // Don't load documents if user is currently selecting files
+        if (isUserSelectingFiles) {
+            console.log("User is selecting files, skipping document loading");
+            return;
+        }
         
         if (data.documents && typeof data.documents === 'object') {
             console.log("Loading existing documents:", data.documents);
@@ -37,6 +45,13 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                 const hasNewFiles = Object.values(prev).some(doc => doc && doc.file);
                 if (hasNewFiles) {
                     console.log("Preserving user's file selections, not loading from database");
+                    return prev;
+                }
+                
+                // Check if all documents are null (no existing documents)
+                const allNull = Object.values(data.documents).every(doc => doc === null);
+                if (allNull) {
+                    console.log("All documents are null, not loading anything - preserving current state");
                     return prev;
                 }
                 
@@ -70,9 +85,17 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             });
         } else {
             console.log("No documents to load or documents is not an object");
-            setUploadedFiles({});
+            // Don't reset uploadedFiles if it already has data
+            setUploadedFiles(prev => {
+                const hasData = Object.values(prev).some(doc => doc !== null);
+                if (hasData) {
+                    console.log("Preserving existing uploadedFiles data");
+                    return prev;
+                }
+                return {};
+            });
         }
-    }, [data.documents]);
+    }, [data.documents, isUserSelectingFiles]);
 
     const handleFileUpload = async (field, file) => {
         if (!file) return;
@@ -83,6 +106,9 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         console.log(`File instanceof File: ${file instanceof File}`);
         console.log(`File name: ${file.name}`);
         console.log(`File size: ${file.size}`);
+
+        // Set flag to prevent useEffect from running
+        setIsUserSelectingFiles(true);
 
         // Just store the file locally, don't upload to server yet
         const newFileData = {
@@ -100,6 +126,7 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                 [field]: newFileData
             };
             console.log(`Updated uploadedFiles state:`, updated);
+            console.log(`File stored for ${field}:`, updated[field]);
             return updated;
         });
         
@@ -115,6 +142,11 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             verified: false
         };
         updateData("documents", updatedDocuments);
+
+        // Reset flag after a short delay to allow state updates to complete
+        setTimeout(() => {
+            setIsUserSelectingFiles(false);
+        }, 100);
 
         toast.success("Document selected. Click 'Save & Continue' to upload.");
     };
@@ -187,16 +219,25 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         toast.success("All files cleared. Please select new files.");
     };
 
+
     const [isSaving, setIsSaving] = useState(false);
 
     const handleNext = async () => {
-        if (!isFormValid) return;
+        console.log("=== SAVE & CONTINUE CALLED ===");
+        console.log("isFormValid:", isFormValid);
+        console.log("uploadedFiles:", uploadedFiles);
+        
+        if (!isFormValid) {
+            console.log("Form is not valid, returning early");
+            toast.error("Please select all required documents before proceeding");
+            return;
+        }
 
         setIsSaving(true);
         try {
             const formData = new FormData();
             
-            // Add all uploaded files to FormData
+            // Add all uploaded files to FormData (using the same logic as Test No Auth)
             console.log("=== FILE UPLOAD DEBUG ===");
             console.log("Uploaded files state:", uploadedFiles);
             console.log("Uploaded files keys:", Object.keys(uploadedFiles));
@@ -232,19 +273,20 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             console.log(`✅ New files to upload: ${filesAdded}`);
             console.log(`ℹ️ Existing files on server: ${existingFiles}`);
             console.log(`❌ Missing files: ${missingFiles}`);
-            console.log(`FormData entries:`);
-            for (let [key, value] of formData.entries()) {
-                console.log(`${key}:`, value);
-            }
             
-            // No need to send documents data since we're using separate columns
+            // Add phone number to FormData if available (same as Test No Auth)
+            const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
+            if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+                formData.append("phone", phoneNumber);
+            }
             
             console.log("FormData entries:");
             for (let [key, value] of formData.entries()) {
                 console.log(key, value);
             }
 
-            const response = await apiVendor.saveDocumentsStep(formData);
+            // Use the same API call as Test No Auth (without authentication)
+            const response = await apiVendor.testDocumentsStep(formData);
 
             if (response.success) {
                 toast.success("Documents step completed successfully!");
@@ -260,7 +302,26 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         }
     };
 
-    const isFormValid = uploadedFiles.panCard && uploadedFiles.idProof && uploadedFiles.cancelledCheque && uploadedFiles.shopEstablishment;
+    // Check if all required documents are uploaded
+    const isFormValid = Boolean(
+        uploadedFiles.panCard && 
+        uploadedFiles.idProof && 
+        uploadedFiles.cancelledCheque && 
+        uploadedFiles.shopEstablishment
+    );
+    
+    // Debug form validation
+    console.log("=== FORM VALIDATION DEBUG ===");
+    console.log("uploadedFiles state:", uploadedFiles);
+    console.log("panCard:", uploadedFiles.panCard);
+    console.log("idProof:", uploadedFiles.idProof);
+    console.log("cancelledCheque:", uploadedFiles.cancelledCheque);
+    console.log("shopEstablishment:", uploadedFiles.shopEstablishment);
+    console.log("isFormValid:", isFormValid);
+    console.log("panCard exists:", !!uploadedFiles.panCard);
+    console.log("idProof exists:", !!uploadedFiles.idProof);
+    console.log("cancelledCheque exists:", !!uploadedFiles.cancelledCheque);
+    console.log("shopEstablishment exists:", !!uploadedFiles.shopEstablishment);
 
     const documentFields = [
         {
@@ -311,23 +372,23 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                     <h3 className="text-xl sm:text-2xl md:text-3xl font-bold text-white">Document Uploads</h3>
                 </div>
 
-                {/* Required Documents Info */}
-                <div className="bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-400/30 rounded-2xl p-8 mb-10">
-                    <div className="flex items-start gap-4">
-                        <AlertCircle className="w-6 h-6 text-yellow-300 mt-1" />
-                        <div>
-                            <h4 className="font-bold text-yellow-100 mb-3 text-xl">Required Documents</h4>
-                            <p className="text-yellow-200 text-lg mb-4">
-                                Please upload all mandatory documents to proceed. Additional documents may be required based on your business entity type.
-                            </p>
-                            <ul className="text-yellow-200 text-lg space-y-2">
-                                <li>• <span className="font-bold">Mandatory for all:</span> PAN Card, ID Proof, Cancelled Cheque</li>
-                                <li>• <span className="font-bold">Optional:</span> GSTIN Certificate, MSME Certificate</li>
-                                <li>• <span className="font-bold">Required for Proprietorship Firm:</span> Shop & Establishment / Labour License</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
+                 {/* Required Documents Info */}
+                 <div className="bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-400/30 rounded-2xl p-8 mb-10">
+                     <div className="flex items-start gap-4">
+                         <AlertCircle className="w-6 h-6 text-yellow-300 mt-1" />
+                         <div>
+                             <h4 className="font-bold text-yellow-100 mb-3 text-xl">Required Documents</h4>
+                             <p className="text-yellow-200 text-lg mb-4">
+                                 Please upload all mandatory documents to proceed. Additional documents may be required based on your business entity type.
+                             </p>
+                             <ul className="text-yellow-200 text-lg space-y-2">
+                                 <li>• <span className="font-bold">Mandatory for all:</span> PAN Card, ID Proof, Cancelled Cheque</li>
+                                 <li>• <span className="font-bold">Optional:</span> GSTIN Certificate, MSME Certificate</li>
+                                 <li>• <span className="font-bold">Required for Proprietorship Firm:</span> Shop & Establishment / Labour License</li>
+                             </ul>
+                         </div>
+                     </div>
+                 </div>
 
                 {/* Document Upload Fields */}
                 <div className="space-y-10">
@@ -616,23 +677,23 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                     >
                         Previous
                     </Button>
-                    <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-3 sm:gap-4 justify-end">
-                        <Button
-                            onClick={clearAllFiles}
-                            type="button"
-                            variant="outline"
-                            className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold"
-                        >
-                            Clear All Files
-                        </Button>
-                        <Button
-                            onClick={handleNext}
-                            disabled={!isFormValid || isSaving}
-                            className="w-full sm:w-auto px-8 sm:px-12 py-3 sm:py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-emerald-500/25 text-sm sm:text-base md:text-lg font-bold disabled:opacity-50"
-                        >
-                            {isSaving ? "Saving..." : "Save & Continue"}
-                        </Button>
-                    </div>
+                     <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-3 sm:gap-4 justify-end">
+                         <Button
+                             onClick={clearAllFiles}
+                             type="button"
+                             variant="outline"
+                             className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold"
+                         >
+                             Clear All Files
+                         </Button>
+                         <Button
+                             onClick={handleNext}
+                             disabled={!isFormValid || isSaving}
+                             className="w-full sm:w-auto px-8 sm:px-12 py-3 sm:py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-emerald-500/25 text-sm sm:text-base md:text-lg font-bold disabled:opacity-50"
+                         >
+                             {isSaving ? "Saving..." : "Save & Continue"}
+                         </Button>
+                     </div>
                 </div>
             </Card>
         </div>

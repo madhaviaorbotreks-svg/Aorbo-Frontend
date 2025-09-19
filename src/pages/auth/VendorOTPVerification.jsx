@@ -58,26 +58,6 @@ const VendorOTPVerification = () => {
         }
     };
 
-    const handleResendOTP = async () => {
-        setIsLoading(true);
-        try {
-            // Generate new random OTP
-            const newOTP = Math.floor(100000 + Math.random() * 900000).toString();
-            setGeneratedOTP(newOTP);
-            localStorage.setItem("staticOTP", newOTP);
-            
-            console.log("Resending new OTP for phone:", phoneNumber, "New OTP:", newOTP);
-            
-            // Simulate API delay
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            
-            toast.success(`OTP resent successfully! Use ${newOTP} to verify.`);
-        } catch (error) {
-            toast.error(error.message || "Failed to resend OTP");
-        } finally {
-            setIsLoading(false);
-        }
-    };
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-800 flex">
@@ -128,19 +108,9 @@ const VendorOTPVerification = () => {
                             </Button>
 
                             <div className="text-center space-y-3">
-                                <Button
-                                    type="button"
-                                    onClick={handleResendOTP}
-                                    disabled={isLoading}
-                                    variant="outline"
-                                    className="w-full bg-transparent border-green-400 text-green-200 hover:bg-green-700 hover:text-white rounded-xl"
-                                >
-                                    {isLoading ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                        "Resend OTP"
-                                    )}
-                                </Button>
+                                <p className="text-green-200 text-sm">
+                                    Do not receive OTP? Resend OTP
+                                </p>
                                 
                                 <Link
                                     to="/vendor/registration"

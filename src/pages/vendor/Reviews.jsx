@@ -38,10 +38,13 @@ import {
     Users,
     ThumbsUp,
     ListOrdered,
+    ChevronLeft,
+    ChevronRight,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { DashboardHeader } from "@/components/ui/dashboard-header";
 
 const Reviews = () => {
     const [reviews, setReviews] = useState([]);
@@ -229,16 +232,17 @@ const Reviews = () => {
                 };
             }
             map[pid].count += 1;
-            map[pid].sum += parseFloat(r.averageRating) || 0;
+            map[pid].sum += parseFloat(r.rating_value) || 0;
             
             // Use actual endorsements if available, otherwise mock based on rating
             if (r.category_endorsements) {
+                console.log(`🔍 Processing endorsements for review ${r.id}:`, r.category_endorsements);
                 if (r.category_endorsements.safety) map[pid].endorsements.safety += 1;
                 if (r.category_endorsements.organizer) map[pid].endorsements.organizer += 1;
                 if (r.category_endorsements.planning) map[pid].endorsements.planning += 1;
                 if (r.category_endorsements.women_safety) map[pid].endorsements.women_safety += 1;
             } else {
-                const rating = parseFloat(r.averageRating) || 0;
+                const rating = parseFloat(r.rating_value) || 0;
                 if (rating >= 4) {
                     map[pid].endorsements.safety += 1;
                     map[pid].endorsements.organizer += 1;
@@ -257,10 +261,11 @@ const Reviews = () => {
             s.avg = s.count ? s.sum / s.count : 0;
         }
 
+        console.log('🔍 Final place stats:', map);
         return map;
     }, [reviews]);
 
-    // Fetch reviews
+    // Fetch reviews (dynamic table data)
     const fetchReviews = async (
         page = 1,
         search = "",
@@ -270,31 +275,28 @@ const Reviews = () => {
         try {
             setLoading(true);
             const params = {
-                page,
-                limit: 10,
                 ...(search && search.trim() && { search }),
                 ...(status !== "all" && { status }),
                 ...(trekId !== "all" && { trekId }),
             };
 
-            console.log("🔍 Fetching reviews with params:", params);
-            const response = await apiVendor.getReviews(params);
-            console.log("📊 Reviews API response:", response);
+            console.log("🔍 Fetching vendor ratings with params:", params);
+            const response = await apiVendor.getVendorRatingsUnlimited(params);
+            console.log("📊 Vendor ratings API response:", response);
 
             if (response && response.success) {
                 console.log(
-                    "✅ Reviews fetched successfully:",
+                    "✅ Vendor ratings fetched successfully:",
                     response.reviews?.length || 0,
-                    "reviews"
+                    "ratings"
                 );
                 setReviews(response.reviews || []);
-                setCurrentPage(response.currentPage || 1);
-                setTotalCount(response.totalCount || 0);
+                setTotalCount(response.totalCount || response.reviews?.length || 0);
             } else {
-                console.log("❌ Reviews API returned error:", response);
+                console.log("❌ Vendor ratings API returned error:", response);
             }
         } catch (error) {
-            console.error("Error fetching reviews:", error);
+            console.error("Error fetching vendor ratings:", error);
         } finally {
             setLoading(false);
         }
@@ -421,12 +423,26 @@ const Reviews = () => {
         setExpandedPlaces(next);
     };
 
-    const handleFlagReview = (reviewId) => {
-        if (flaggedReviews.has(reviewId)) return;
-        const next = new Set(flaggedReviews);
-        next.add(reviewId);
-        setFlaggedReviews(next);
-        console.log(`Flagging review ${reviewId} for admin review`);
+    const handleFlagReview = async (reviewId) => {
+        try {
+            // Extract the actual rating ID from the formatted ID (REV-123 -> 123)
+            const actualRatingId = reviewId.replace('REV-', '');
+            
+            const response = await apiVendor.reportRating(actualRatingId);
+            if (response && response.success) {
+                const next = new Set(flaggedReviews);
+                next.add(reviewId);
+                setFlaggedReviews(next);
+                console.log(`Rating ${reviewId} reported to admin successfully`);
+                
+                // Refresh the reviews to show updated status
+                fetchReviews(currentPage, searchQuery, ratingFilter, selectedService);
+            } else {
+                console.error("Failed to report rating:", response);
+            }
+        } catch (error) {
+            console.error("Error reporting rating:", error);
+        }
     };
 
     const renderStars = (rating) => {
@@ -473,9 +489,9 @@ const Reviews = () => {
 
         return (
             <div className="grid grid-cols-2 gap-1.5">
-                {format("Safety", endorsements.safety)}
-                {format("Organizer", endorsements.organizer)}
-                {format("Planning", endorsements.planning)}
+                {format("Safety & Security", endorsements.safety)}
+                {format("Organizer Manner", endorsements.organizer)}
+                {format("Trek Planning", endorsements.planning)}
                 {format("Women Safety", endorsements.women_safety)}
             </div>
         );
@@ -499,13 +515,13 @@ const Reviews = () => {
     // Calculate analytics for display - use mock data if no reviews
     const displayReviews = reviews.length > 0 ? reviews : mockReviews;
     const totalReviews = displayReviews.length;
-    const averageRating = displayReviews.reduce((sum, review) => sum + (parseFloat(review.averageRating) || 0), 0) / Math.max(1, totalReviews);
+    const averageRating = displayReviews.reduce((sum, review) => sum + (parseFloat(review.rating_value || review.averageRating) || 0), 0) / Math.max(1, totalReviews);
     const ratingDistribution = {
-        5: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 5).length,
-        4: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 4).length,
-        3: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 3).length,
-        2: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 2).length,
-        1: displayReviews.filter(r => Math.round(parseFloat(r.averageRating) || 0) === 1).length,
+        5: displayReviews.filter(r => Math.round(parseFloat(r.rating_value || r.averageRating) || 0) === 5).length,
+        4: displayReviews.filter(r => Math.round(parseFloat(r.rating_value || r.averageRating) || 0) === 4).length,
+        3: displayReviews.filter(r => Math.round(parseFloat(r.rating_value || r.averageRating) || 0) === 3).length,
+        2: displayReviews.filter(r => Math.round(parseFloat(r.rating_value || r.averageRating) || 0) === 2).length,
+        1: displayReviews.filter(r => Math.round(parseFloat(r.rating_value || r.averageRating) || 0) === 1).length,
     };
 
     // Get services for filter
@@ -518,7 +534,7 @@ const Reviews = () => {
                                  (review.customer?.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
                                  (review.trek?.title || review.trek?.name || "").toLowerCase().includes(searchQuery.toLowerCase());
             const matchesService = selectedService === "All Services" || (review.trek?.title || review.trek?.name) === selectedService;
-            const rating = parseFloat(review.averageRating) || 0;
+            const rating = parseFloat(review.rating_value || review.averageRating) || 0;
             const matchesRating = ratingFilter === "All Ratings" ||
                                  (ratingFilter === "High (4-5 stars)" && rating >= 4) ||
                                  (ratingFilter === "Medium (3-3.9 stars)" && rating >= 3 && rating < 4) ||
@@ -535,7 +551,7 @@ const Reviews = () => {
         return filtered;
     }, [displayReviews, searchQuery, selectedService, ratingFilter, sortOrder]);
 
-    // Pagination
+    // Pagination - now using frontend pagination since we get all data
     const totalPages = Math.ceil(filteredReviews.length / reviewsPerPage);
     const paginatedReviews = filteredReviews.slice(
         (currentPage - 1) * reviewsPerPage,
@@ -543,23 +559,15 @@ const Reviews = () => {
     );
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
-            {/* Header */}
-            <div className="bg-white border-b border-gray-200 shadow-sm">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                    <div className="flex flex-col space-y-2">
-                        <nav className="text-sm text-gray-500">
-                            Dashboard <span className="mx-2">›</span> <span className="text-gray-900">Reviews & Feedback</span>
-                        </nav>
-                        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-                            <MessageSquare className="h-8 w-8 text-blue-600" />
-                            Reviews & Feedback
-                        </h1>
-                    </div>
-                </div>
-            </div>
+        <div className="space-y-6">
+            <DashboardHeader
+                title="Reviews & Feedback"
+                description="Manage and analyze customer reviews and feedback"
+            />
+            
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+                <div className="max-w-full mx-auto px-2 sm:px-4 lg:px-6 py-8">
                 {/* Summary Cards */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                     <Card>
@@ -632,17 +640,17 @@ const Reviews = () => {
                 {/* Places Overview */}
                 <Card className="mb-6">
                     <CardHeader className="pb-3 px-6">
-                        <CardTitle className="text-sm font-medium text-gray-600">Places Overview</CardTitle>
+                        <CardTitle className="text-sm font-medium text-gray-600 text-left">Places Overview</CardTitle>
                     </CardHeader>
                     <CardContent className="pt-0 px-6 pb-6">
-                        <p className="text-sm text-gray-600 mb-4">At a glance: see place averages and what people liked most. "New" means fewer than 5 reviews.</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <p className="text-sm text-gray-600 mb-4 text-left">At a glance: see place averages and what people liked most. "New" means fewer than 5 reviews.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                             {Object.entries(placeStats).map(([placeId, stats]) => (
-                                <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[200px]">
+                                <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[250px] w-full">
                                     <div className="flex items-start justify-between mb-3">
                                         <div className="flex-1 min-w-0">
-                                            <div className="text-xs text-gray-500 truncate">{placeId}</div>
-                                            <div className="text-sm font-semibold text-gray-900 mt-1 truncate">
+                                            <div className="text-xs text-gray-500">{placeId}</div>
+                                            <div className="text-sm font-semibold text-gray-900 mt-1">
                                                 {stats.name || placeId}
                                             </div>
                                         </div>
@@ -662,17 +670,19 @@ const Reviews = () => {
                                     </div>
 
                                     <div className="mt-3">
-                                        <div className="grid grid-cols-2 gap-1.5">
+                                        <div className="space-y-1.5">
                                             {['safety','organizer','planning','women_safety'].map((key) => {
-                                                const label = key === 'women_safety' ? 'Women Safety' : key.charAt(0).toUpperCase() + key.slice(1);
+                                                const label = key === 'women_safety' ? 'Women Safety' : key === 'safety' ? 'Safety & Security' : key === 'organizer' ? 'Organizer Manner' : key === 'planning' ? 'Trek Planning' : key.charAt(0).toUpperCase() + key.slice(1);
                                                 const count = stats.endorsements[key];
                                                 const percent = stats.count ? Math.round((count / stats.count) * 100) : 0;
                                                 return (
-                                                    <div key={key} className="flex items-center justify-between bg-gray-50 border rounded-lg px-2 py-1.5 text-xs text-gray-700 min-h-[32px]">
-                                                        <span className="font-medium truncate text-xs">{label}</span>
-                                                        <div className="flex items-center gap-1 ml-1">
-                                                            <span className="text-gray-500 text-xs">{percent}%</span>
-                                                            <span className="text-gray-400 text-xs">({count}/{stats.count})</span>
+                                                    <div key={key} className="bg-gray-50 border rounded-lg px-3 py-2">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="font-medium text-xs text-gray-800">{label}</span>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-xs font-semibold text-gray-600">{percent}%</span>
+                                                                <span className="text-xs text-gray-500">({count}/{stats.count})</span>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 );
@@ -804,101 +814,116 @@ const Reviews = () => {
                                 </TableHeader>
                                 <TableBody>
                                     {paginatedReviews.map((review) => {
-                                        const placeId = review.trek?.id || review.trek?.title || review.trek?.name || "Unknown";
+                                        const placeId = review.trek?.id?.toString() || review.trek?.title || review.trek?.name || "Unknown";
                                         const stats = getPlaceStat(placeId);
                                         const showPlaceRating = stats.count >= 5;
 
                                         return (
                                         <TableRow
                                             key={review.id}
-                                                className={cn(
-                                                    (flaggedReviews.has(review.id) || review.flagged) &&
-                                                        "bg-red-50/70 hover:bg-red-50 border-l-4 border-red-300"
-                                                )}
-                                            >
-                                                <TableCell className="font-mono text-sm">{review.id}</TableCell>
-                                                <TableCell className="font-mono text-sm">{review.booking?.id || "N/A"}</TableCell>
+                                            className={cn(
+                                                (flaggedReviews.has(review.id) || review.flagged) &&
+                                                    "bg-red-50/70 hover:bg-red-50 border-l-4 border-red-300"
+                                            )}
+                                        >
+                                            <TableCell className="font-mono text-sm">{String(review.id)}</TableCell>
+                                            <TableCell className="font-mono text-sm">{String(review.booking || "N/A")}</TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
-                                                        <span className="font-medium">{review.trek?.title || review.trek?.name || "Unknown Trek"}</span>
-                                                        <Button variant="ghost" size="sm" className="p-0" onClick={() => togglePlaceDetails(placeId)}>
-                                                            <Info className="h-4 w-4 text-gray-400" />
-                                                        </Button>
-                                                </div>
-                                            </TableCell>
-                                                <TableCell>{review.customer?.name || "Anonymous"}</TableCell>
-                                                <TableCell>{formatDate(review.created_at)}</TableCell>
-                                                <TableCell>
-                                                    <div className="flex items-center gap-3">
-                                                        {showPlaceRating ? (
-                                                            <>
-                                                                {renderRatingBadge(stats.avg, true)}
-                                                                <div className="text-sm text-gray-500">{stats.count} reviews</div>
-                                                            </>
-                                                        ) : (
-                                                            <div className="flex items-center gap-2">
-                                                                <Badge className="bg-blue-50 text-blue-700 border-blue-100">New</Badge>
-                                                                <div className="text-sm text-gray-500">{stats.count} reviews</div>
-                                                    </div>
-                                                )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                    <div className="max-w-xs">
-                                                        <p className="text-sm">
-                                                            {expandedReviews.has(review.id)
-                                                                ? review.content
-                                                                : truncateText(review.content)
-                                                            }
-                                                        </p>
-                                                        {review.content && review.content.length > 100 && (
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={() => toggleExpandReview(review.id)}
-                                                                className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
-                                                            >
-                                                                {expandedReviews.has(review.id) ? "Show less" : "Read more"}
-                                                            </Button>
-                                                        )}
-
-                                                        {expandedPlaces.has(placeId) && (
-                                                            <div className="mt-3 p-3 bg-gray-50 rounded-md">
-                                                                <div className="text-sm font-medium mb-2">Place endorsements</div>
-                                                                {renderEndorsements(placeId)}
-                                                    </div>
-                                                        )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                    {(flaggedReviews.has(review.id) || review.flagged) ? (
-                                                        <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
-                                                    ) : (
-                                                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
-                                                    )}
-                                            </TableCell>
-                                            <TableCell>
-                                                    {(flaggedReviews.has(review.id) || review.flagged) ? (
-                                                    <Button
-                                                            variant="destructive"
-                                                            size="sm"
-                                                            disabled
-                                                            className="cursor-default"
-                                                        >
-                                                            <Flag className="h-4 w-4 mr-1" />
-                                                            Flagged
+                                                    <span className="font-medium">{String(review.trek?.title || "Unknown Trek")}</span>
+                                                    <Button variant="ghost" size="sm" className="p-0" onClick={() => togglePlaceDetails(placeId)}>
+                                                        <Info className="h-4 w-4 text-gray-400" />
                                                     </Button>
-                                                    ) : (
-                                                            <Button
-                                                            variant="outline"
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>{String(review.customer?.name || "Anonymous")}</TableCell>
+                                            <TableCell>{String(formatDate(review.created_at))}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-3">
+                                                    {(() => {
+                                                        const individualRating = parseFloat(review.rating_value || review.averageRating) || 0;
+                                                        return (
+                                                            <>
+                                                                <Badge className={getRatingBadgeColor(individualRating)}>
+                                                                    <span className="text-base font-semibold">{String(individualRating.toFixed(1))}</span>
+                                                                    <span className="ml-1 text-yellow-400">⭐</span>
+                                                                </Badge>
+                                                                <div className="text-sm text-gray-500">{String(stats.count)} reviews</div>
+                                                            </>
+                                                        );
+                                                    })()}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="max-w-xs">
+                                                    <p className="text-sm">
+                                                        {expandedReviews.has(review.id)
+                                                            ? String(review.content || "")
+                                                            : String(truncateText(review.content || ""))
+                                                        }
+                                                    </p>
+                                                    {review.content && review.content.length > 100 && (
+                                                        <Button
+                                                            variant="ghost"
                                                             size="sm"
-                                                            onClick={() => handleFlagReview(review.id)}
-                                                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                                                            onClick={() => toggleExpandReview(review.id)}
+                                                            className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
                                                         >
-                                                            <Flag className="h-4 w-4 mr-1" />
-                                                            Report to Admin
-                                                            </Button>
+                                                            {expandedReviews.has(review.id) ? "Show less" : "Read more"}
+                                                        </Button>
                                                     )}
+
+                                                    {/* Place-level endorsement breakdown */}
+                                                    {expandedPlaces.has(placeId) && (
+                                                        <div className="mt-3 p-3 bg-gray-50 rounded-md">
+                                                            <div className="text-sm font-medium mb-2">Place endorsements</div>
+                                                            <div className="grid grid-cols-2 gap-2">
+                                                                <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                                    Safety & Security {review.safety_security_rated ? '100%' : '0%'}
+                                                                </div>
+                                                                <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                                    Organizer Manner {review.organizer_manner_rated ? '100%' : '0%'}
+                                                                </div>
+                                                                <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                                    Trek Planning {review.trek_planning_rated ? '100%' : '0%'}
+                                                                </div>
+                                                                <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                                    Women Safety {review.women_safety_rated ? '100%' : '0%'}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                    <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
+                                                ) : (
+                                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        disabled
+                                                        className="cursor-default"
+                                                    >
+                                                        <Flag className="h-4 w-4 mr-1" />
+                                                        Flagged
+                                                    </Button>
+                                                ) : (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => handleFlagReview(review.id)}
+                                                        className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                                                    >
+                                                        <Flag className="h-4 w-4 mr-1" />
+                                                        Report to Admin
+                                                    </Button>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                         );
@@ -912,98 +937,116 @@ const Reviews = () => {
                 {/* Reviews Cards - Mobile */}
                 <div className="md:hidden space-y-4">
                     {paginatedReviews.map((review) => {
-                        const placeId = review.trek?.id || review.trek?.title || review.trek?.name || "Unknown";
+                        const placeId = review.trek?.id?.toString() || review.trek?.title || review.trek?.name || "Unknown";
                         const stats = getPlaceStat(placeId);
                         const showPlaceRating = stats.count >= 5;
 
                         return (
-                            <Card
-                                key={review.id}
-                                className={cn(
-                                    (flaggedReviews.has(review.id) || review.flagged) &&
-                                        "border-red-300 bg-red-50 ring-1 ring-red-200"
-                                )}
-                            >
-                                <CardContent className="p-4">
-                                    <div className="flex justify-between items-start mb-3">
-                                        <div>
-                                    <div className="flex items-center gap-2">
-                                                {showPlaceRating ? (
-                                                    renderRatingBadge(stats.avg, true)
-                                                ) : (
-                                                    <Badge className="bg-blue-50 text-blue-700 border-blue-100">New</Badge>
-                                                )}
+                        <Card
+                            key={review.id}
+                            className={cn(
+                                (flaggedReviews.has(review.id) || review.flagged) &&
+                                    "border-red-300 bg-red-50 ring-1 ring-red-200"
+                            )}
+                        >
+                            <CardContent className="p-4">
+                                <div className="flex justify-between items-start mb-3">
+                                    <div>
+                                        <div className="flex items-center gap-2">
+                                            {(() => {
+                                                const individualRating = parseFloat(review.rating_value || review.averageRating) || 0;
+                                                return (
+                                                    <Badge className={getRatingBadgeColor(individualRating)}>
+                                                        <span className="text-base font-semibold">{String(individualRating.toFixed(1))}</span>
+                                                        <span className="ml-1 text-yellow-400">⭐</span>
+                                                    </Badge>
+                                                );
+                                            })()}
 
-                                                {(flaggedReviews.has(review.id) || review.flagged) ? (
-                                                    <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
-                                                ) : (
-                                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
-                                                )}
-                                            </div>
-                                            <p className="text-sm text-gray-500 mt-1">{formatDate(review.created_at)}</p>
+                                            {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                                <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
+                                            ) : (
+                                                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
+                                            )}
                                         </div>
-                                        {(flaggedReviews.has(review.id) || review.flagged) ? (
+                                        <p className="text-sm text-gray-500 mt-1">{String(formatDate(review.created_at))}</p>
+                                    </div>
+                                    {(flaggedReviews.has(review.id) || review.flagged) ? (
                                         <Button
-                                                variant="destructive"
+                                            variant="destructive"
                                             size="sm"
-                                                disabled
-                                                className="cursor-default"
-                                            >
-                                                <Flag className="h-4 w-4" />
-                                                <span className="ml-1">Flagged</span>
+                                            disabled
+                                            className="cursor-default"
+                                        >
+                                            <Flag className="h-4 w-4" />
+                                            <span className="ml-1">Flagged</span>
                                         </Button>
-                                        ) : (
+                                    ) : (
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                                onClick={() => handleFlagReview(review.id)}
-                                                className="text-red-600 hover:text-red-800 hover:bg-red-50"
-                                            >
-                                                <Flag className="h-4 w-4" />
+                                            onClick={() => handleFlagReview(review.id)}
+                                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                                        >
+                                            <Flag className="h-4 w-4" />
                                         </Button>
+                                    )}
+                                </div>
+
+                                <div className="space-y-2">
+                                    <p className="font-medium">{String(review.trek?.title || "Unknown Trek")}</p>
+                                    <p className="text-sm text-gray-600">Customer: {String(review.customer?.name || "Anonymous")}</p>
+                                    <p className="text-sm text-gray-600">Booking: {String(review.booking || "N/A")}</p>
+                                    <div className="pt-2">
+                                        <p className="text-sm">
+                                            {expandedReviews.has(review.id)
+                                                ? String(review.content || "")
+                                                : String(truncateText(review.content || ""))
+                                            }
+                                        </p>
+                                        {review.content && review.content.length > 100 && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => toggleExpandReview(review.id)}
+                                                className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
+                                            >
+                                                {expandedReviews.has(review.id) ? "Show less" : "Read more"}
+                                            </Button>
                                         )}
-                                </div>
 
-                                    <div className="space-y-2">
-                                        <p className="font-medium">{review.trek?.title || review.trek?.name || "Unknown Trek"}</p>
-                                        <p className="text-sm text-gray-600">Customer: {review.customer?.name || "Anonymous"}</p>
-                                        <p className="text-sm text-gray-600">Booking: {review.booking?.id || "N/A"}</p>
-                                        <div className="pt-2">
-                                    <p className="text-sm">
-                                                {expandedReviews.has(review.id)
-                                                    ? review.content
-                                                    : truncateText(review.content)
-                                                }
-                                            </p>
-                                            {review.content && review.content.length > 100 && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => toggleExpandReview(review.id)}
-                                                    className="mt-1 p-0 h-auto text-blue-600 hover:text-blue-800"
-                                                >
-                                                    {expandedReviews.has(review.id) ? "Show less" : "Read more"}
-                                                </Button>
+                                        {/* Mobile place details toggle */}
+                                        <div className="mt-3">
+                                            <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>
+                                                Place details
+                                            </Button>
+                                            {expandedPlaces.has(placeId) && (
+                                                <div className="mt-2 p-3 bg-gray-50 rounded-md">
+                                                    <div className="text-sm font-medium mb-2">Place endorsements</div>
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                            Safety & Security {review.safety_security_rated ? '100%' : '0%'}
+                                                        </div>
+                                                        <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                            Organizer Manner {review.organizer_manner_rated ? '100%' : '0%'}
+                                                        </div>
+                                                        <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                            Trek Planning {review.trek_planning_rated ? '100%' : '0%'}
+                                                        </div>
+                                                        <div className="bg-gray-100 rounded px-2 py-1 text-xs">
+                                                            Women Safety {review.women_safety_rated ? '100%' : '0%'}
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             )}
-
-                                            <div className="mt-3">
-                                                <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>
-                                                    Place details
-                                                </Button>
-                                                {expandedPlaces.has(placeId) && (
-                                                    <div className="mt-2 p-3 bg-gray-50 rounded-md">
-                                                        <div className="text-sm font-medium mb-2">Place endorsements</div>
-                                                        {renderEndorsements(placeId)}
+                                        </div>
+                                    </div>
                                 </div>
-                                                )}
-                                </div>
-                                </div>
-                            </div>
-                                </CardContent>
-                            </Card>
+                            </CardContent>
+                        </Card>
                         );
                     })}
-                                </div>
+                </div>
 
                 {/* Pagination */}
                 {totalPages > 1 && (
@@ -1049,6 +1092,7 @@ const Reviews = () => {
                             </div>
                         </div>
                     )}
+                </div>
             </div>
         </div>
     );

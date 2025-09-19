@@ -21,7 +21,6 @@ const VendorRegistration = () => {
         try {
             // Generate random 6-digit OTP
             const randomOTP = Math.floor(100000 + Math.random() * 900000).toString();
-            console.log("Sending OTP for phone:", phoneNumber, "Generated OTP:", randomOTP);
             
             // Simulate API delay
             await new Promise(resolve => setTimeout(resolve, 1000));

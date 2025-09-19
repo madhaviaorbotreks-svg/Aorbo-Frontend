@@ -980,6 +980,22 @@ export const apiVendor = {
             method: "PATCH",
             body: JSON.stringify({ status }),
         }),
+    getVendorRatings: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews/ratings${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getVendorRatingsUnlimited: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/reviews/ratings/unlimited${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    reportRating: (id) =>
+        apiCall(`/api/vendor/reviews/${id}/report`, {
+            method: "POST",
+        }),
 
     // Analytics endpoints
     getDashboardAnalytics: () => apiCall("/api/vendor/analytics/dashboard"),
@@ -1039,6 +1055,7 @@ export const apiVendor = {
     saveDocumentsStep: (formData) => {
         const tempToken = localStorage.getItem("tempToken");
         const token = localStorage.getItem("aorboToken");
+        const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
         
         const headers = {};
         if (token && token !== "null" && token !== "undefined") {
@@ -1047,12 +1064,21 @@ export const apiVendor = {
             headers["Authorization"] = `Bearer ${tempToken}`;
         }
         
+        // Add phone number to FormData if available
+        if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+            formData.append("phone", phoneNumber);
+        }
+        
+        console.log("Sending FormData to backend:", formData);
+        console.log("FormData entries count:", Array.from(formData.entries()).length);
+        
         return fetch(`${API_BASE_URL}/api/vendor/kyc/documents`, {
             method: "POST",
             body: formData,
             headers: headers,
         }).then(async (response) => {
             const data = await response.json();
+            console.log("Backend response:", data);
             if (!response.ok) {
                 throw new Error(data.message || `HTTP error! status: ${response.status}`);
             }
@@ -1078,6 +1104,30 @@ export const apiVendor = {
             headers: headers,
         }).then(async (response) => {
             const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+            }
+            return data;
+        });
+    },
+    // Test function for document upload without authentication
+    testDocumentsStep: (formData) => {
+        const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
+        
+        // Add phone number to FormData if available
+        if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+            formData.append("phone", phoneNumber);
+        }
+        
+        console.log("Testing document upload without authentication");
+        console.log("FormData entries count:", Array.from(formData.entries()).length);
+        
+        return fetch(`${API_BASE_URL}/api/vendor/kyc/test-documents`, {
+            method: "POST",
+            body: formData,
+        }).then(async (response) => {
+            const data = await response.json();
+            console.log("Test backend response:", data);
             if (!response.ok) {
                 throw new Error(data.message || `HTTP error! status: ${response.status}`);
             }
