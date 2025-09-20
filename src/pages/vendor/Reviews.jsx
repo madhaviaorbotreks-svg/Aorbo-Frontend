@@ -63,6 +63,8 @@ const Reviews = () => {
     const [expandedReviews, setExpandedReviews] = useState(new Set());
     const [flaggedReviews, setFlaggedReviews] = useState(new Set());
     const [expandedPlaces, setExpandedPlaces] = useState(new Set());
+    const [reportDialogOpen, setReportDialogOpen] = useState(false);
+    const [reviewToReport, setReviewToReport] = useState(null);
 
     const reviewsPerPage = 10;
 
@@ -178,43 +180,12 @@ const Reviews = () => {
         }
     ];
 
-    // Static place data matching the images
-    const staticPlaceStats = {
-        "PLACE-EBC": {
-            count: 5,
-            sum: 21,
-            avg: 4.2,
-            endorsements: { safety: 4, organizer: 4, planning: 3, women_safety: 3 },
-            name: "Everest Base Camp Trek"
-        },
-        "PLACE-ANN": {
-            count: 2,
-            sum: 7,
-            avg: 3.5,
-            endorsements: { safety: 1, organizer: 1, planning: 0, women_safety: 0 },
-            name: "Annapurna Circuit Trek"
-        },
-        "PLACE-LGT": {
-            count: 1,
-            sum: 2,
-            avg: 2.0,
-            endorsements: { safety: 0, organizer: 0, planning: 0, women_safety: 0 },
-            name: "Langtang Valley Trek"
-        },
-        "PLACE-MNL": {
-            count: 1,
-            sum: 4,
-            avg: 4.0,
-            endorsements: { safety: 1, organizer: 0, planning: 1, women_safety: 0 },
-            name: "Manaslu Circuit Trek"
-        }
-    };
 
     // Precompute place-level aggregations
     const placeStats = useMemo(() => {
-        const map = { ...staticPlaceStats };
+        const map = {};
 
-        // Also process actual reviews if available
+        // Process actual reviews from API
         for (const r of reviews) {
             const pid = r.trek?.id || r.trek?.title || r.trek?.name || "Unknown";
             if (!map[pid]) {
@@ -236,7 +207,6 @@ const Reviews = () => {
             
             // Use actual endorsements if available, otherwise mock based on rating
             if (r.category_endorsements) {
-                console.log(`🔍 Processing endorsements for review ${r.id}:`, r.category_endorsements);
                 if (r.category_endorsements.safety) map[pid].endorsements.safety += 1;
                 if (r.category_endorsements.organizer) map[pid].endorsements.organizer += 1;
                 if (r.category_endorsements.planning) map[pid].endorsements.planning += 1;
@@ -261,7 +231,6 @@ const Reviews = () => {
             s.avg = s.count ? s.sum / s.count : 0;
         }
 
-        console.log('🔍 Final place stats:', map);
         return map;
     }, [reviews]);
 
@@ -280,20 +249,11 @@ const Reviews = () => {
                 ...(trekId !== "all" && { trekId }),
             };
 
-            console.log("🔍 Fetching vendor ratings with params:", params);
             const response = await apiVendor.getVendorRatingsUnlimited(params);
-            console.log("📊 Vendor ratings API response:", response);
 
             if (response && response.success) {
-                console.log(
-                    "✅ Vendor ratings fetched successfully:",
-                    response.reviews?.length || 0,
-                    "ratings"
-                );
                 setReviews(response.reviews || []);
                 setTotalCount(response.totalCount || response.reviews?.length || 0);
-            } else {
-                console.log("❌ Vendor ratings API returned error:", response);
             }
         } catch (error) {
             console.error("Error fetching vendor ratings:", error);
@@ -306,15 +266,10 @@ const Reviews = () => {
     const fetchAnalytics = async () => {
         try {
             setAnalyticsLoading(true);
-            console.log("🔍 Fetching review analytics...");
             const response = await apiVendor.getReviewAnalytics();
-            console.log("📊 Analytics API response:", response);
 
             if (response && response.success && response.data) {
-                console.log("✅ Analytics fetched successfully");
                 setAnalytics(response.data);
-            } else {
-                console.log("❌ Analytics API returned error:", response);
             }
         } catch (error) {
             console.error("Error fetching analytics:", error);
@@ -423,26 +378,43 @@ const Reviews = () => {
         setExpandedPlaces(next);
     };
 
-    const handleFlagReview = async (reviewId) => {
+    const handleFlagReview = (reviewId) => {
+        setReviewToReport(reviewId);
+        setReportDialogOpen(true);
+    };
+
+    const confirmReportReview = async () => {
+        if (!reviewToReport) return;
+        
         try {
             // Extract the actual rating ID from the formatted ID (REV-123 -> 123)
-            const actualRatingId = reviewId.replace('REV-', '');
+            const actualRatingId = reviewToReport.replace('REV-', '');
             
             const response = await apiVendor.reportRating(actualRatingId);
             if (response && response.success) {
                 const next = new Set(flaggedReviews);
-                next.add(reviewId);
+                next.add(reviewToReport);
                 setFlaggedReviews(next);
-                console.log(`Rating ${reviewId} reported to admin successfully`);
                 
-                // Refresh the reviews to show updated status
-                fetchReviews(currentPage, searchQuery, ratingFilter, selectedService);
+                // Close dialog
+                setReportDialogOpen(false);
+                setReviewToReport(null);
+                
+                // Show success message (optional)
+                // You can add a toast notification here if you have one
             } else {
                 console.error("Failed to report rating:", response);
+                // You can add error handling here
             }
         } catch (error) {
             console.error("Error reporting rating:", error);
+            // You can add error handling here
         }
+    };
+
+    const cancelReportReview = () => {
+        setReportDialogOpen(false);
+        setReviewToReport(null);
     };
 
     const renderStars = (rating) => {
@@ -815,6 +787,7 @@ const Reviews = () => {
                                 <TableBody>
                                     {paginatedReviews.map((review) => {
                                         const placeId = review.trek?.id?.toString() || review.trek?.title || review.trek?.name || "Unknown";
+                                        const uniquePlaceId = `${placeId}-${review.id}`; // Create unique ID for each review's place details
                                         const stats = getPlaceStat(placeId);
                                         const showPlaceRating = stats.count >= 5;
 
@@ -831,7 +804,7 @@ const Reviews = () => {
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-medium">{String(review.trek?.title || "Unknown Trek")}</span>
-                                                    <Button variant="ghost" size="sm" className="p-0" onClick={() => togglePlaceDetails(placeId)}>
+                                                    <Button variant="ghost" size="sm" className="p-0" onClick={() => togglePlaceDetails(uniquePlaceId)}>
                                                         <Info className="h-4 w-4 text-gray-400" />
                                                     </Button>
                                                 </div>
@@ -848,7 +821,7 @@ const Reviews = () => {
                                                                     <span className="text-base font-semibold">{String(individualRating.toFixed(1))}</span>
                                                                     <span className="ml-1 text-yellow-400">⭐</span>
                                                                 </Badge>
-                                                                <div className="text-sm text-gray-500">{String(stats.count)} reviews</div>
+                                                                <div className="text-sm text-gray-500">{String(review.total_traveller || 1)} Reviews</div>
                                                             </>
                                                         );
                                                     })()}
@@ -874,7 +847,7 @@ const Reviews = () => {
                                                     )}
 
                                                     {/* Place-level endorsement breakdown */}
-                                                    {expandedPlaces.has(placeId) && (
+                                                    {expandedPlaces.has(uniquePlaceId) && (
                                                         <div className="mt-3 p-3 bg-gray-50 rounded-md">
                                                             <div className="text-sm font-medium mb-2">Place endorsements</div>
                                                             <div className="grid grid-cols-2 gap-2">
@@ -938,6 +911,7 @@ const Reviews = () => {
                 <div className="md:hidden space-y-4">
                     {paginatedReviews.map((review) => {
                         const placeId = review.trek?.id?.toString() || review.trek?.title || review.trek?.name || "Unknown";
+                        const uniquePlaceId = `${placeId}-${review.id}`; // Create unique ID for each review's place details
                         const stats = getPlaceStat(placeId);
                         const showPlaceRating = stats.count >= 5;
 
@@ -1017,10 +991,10 @@ const Reviews = () => {
 
                                         {/* Mobile place details toggle */}
                                         <div className="mt-3">
-                                            <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>
+                                            <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(uniquePlaceId)}>
                                                 Place details
                                             </Button>
-                                            {expandedPlaces.has(placeId) && (
+                                            {expandedPlaces.has(uniquePlaceId) && (
                                                 <div className="mt-2 p-3 bg-gray-50 rounded-md">
                                                     <div className="text-sm font-medium mb-2">Place endorsements</div>
                                                     <div className="grid grid-cols-2 gap-2">
@@ -1094,6 +1068,32 @@ const Reviews = () => {
                     )}
                 </div>
             </div>
+
+            {/* Report Confirmation Dialog */}
+            <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Report Review to Admin</DialogTitle>
+                        <DialogDescription>
+                            Are you sure you want to report this review to the admin? This action will flag the review for administrative review.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex justify-end space-x-2 mt-4">
+                        <Button
+                            variant="outline"
+                            onClick={cancelReportReview}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={confirmReportReview}
+                        >
+                            Report
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };
