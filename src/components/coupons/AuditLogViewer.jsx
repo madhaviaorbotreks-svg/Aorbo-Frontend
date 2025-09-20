@@ -58,8 +58,18 @@ export function AuditLogViewer({ vendorId }) {
 
       const response = await apiVendor.get(`/api/vendor/coupons/audit?${params.toString()}`);
       
-      setAuditLogs(response.data.data || []);
-      setTotalCount(response.data.total || 0);
+      console.log("Audit logs API response:", response);
+      console.log("Audit logs data (array):", response.data);
+      console.log("Total count:", response.total);
+      
+      const auditLogsData = response.data || [];
+      const totalCountData = response.total || 0;
+      
+      console.log("Setting audit logs:", auditLogsData);
+      console.log("Setting total count:", totalCountData);
+      
+      setAuditLogs(auditLogsData);
+      setTotalCount(totalCountData);
     } catch (error) {
       console.error("Error fetching audit logs:", error);
       toast({
@@ -144,6 +154,11 @@ export function AuditLogViewer({ vendorId }) {
 
     return matchesSearch;
   });
+
+  // Debug logging
+  console.log("Current auditLogs state:", auditLogs);
+  console.log("Current totalCount state:", totalCount);
+  console.log("Filtered logs:", filteredLogs);
 
 
   if (loading) {
