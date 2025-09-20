@@ -92,8 +92,16 @@ export function AuditLogViewer({ vendorId }) {
         return <Activity className="h-4 w-4 text-primary" />;
       case "create":
         return <CheckCircle className="h-4 w-4 text-secondary" />;
+      case "update":
+        return <Activity className="h-4 w-4 text-blue-500" />;
+      case "delete":
+        return <XCircle className="h-4 w-4 text-red-500" />;
       case "expire":
         return <AlertTriangle className="h-4 w-4 text-amber-500" />;
+      case "approve":
+        return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case "reject":
+        return <XCircle className="h-4 w-4 text-red-500" />;
       case "applied":
         return <CheckCircle className="h-4 w-4 text-green-500" />;
       default:
@@ -107,7 +115,11 @@ export function AuditLogViewer({ vendorId }) {
       unassign: "destructive",
       reassign: "default",
       create: "secondary",
+      update: "outline",
+      delete: "destructive",
       expire: "outline",
+      approve: "default",
+      reject: "destructive",
       applied: "default",
     };
 
@@ -209,7 +221,12 @@ export function AuditLogViewer({ vendorId }) {
               <SelectItem value="unassign">Unassign</SelectItem>
               <SelectItem value="reassign">Reassign</SelectItem>
               <SelectItem value="create">Create</SelectItem>
+              <SelectItem value="update">Update</SelectItem>
+              <SelectItem value="delete">Delete</SelectItem>
               <SelectItem value="expire">Expire</SelectItem>
+              <SelectItem value="approve">Approve</SelectItem>
+              <SelectItem value="reject">Reject</SelectItem>
+              <SelectItem value="applied">Applied</SelectItem>
             </SelectContent>
           </Select>
           <Select value={dateFilter} onValueChange={setDateFilter}>
@@ -276,9 +293,16 @@ export function AuditLogViewer({ vendorId }) {
                     </TableCell>
                     <TableCell className="text-card-foreground">
                       {log.trek_id ? (
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {log.trek_id}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="outline" className="font-mono text-xs w-fit">
+                            {log.trek_id}
+                          </Badge>
+                          {log.trek && (
+                            <span className="text-xs text-muted-foreground">
+                              {log.trek.title || log.trek.name}
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-muted-foreground text-sm">-</span>
                       )}
