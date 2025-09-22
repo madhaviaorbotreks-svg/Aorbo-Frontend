@@ -1,17 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Loader2, MapPin, User, UserCheck, Search, ChevronDown, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { useTrekForm } from '@/contexts/TrekFormContext';
-import { useTrekFormValidation } from '@/hooks/useTrekFormValidation';
-import { apiVendor } from '@/lib/api';
-import { toast } from 'sonner';
+import React, { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+    Loader2,
+    MapPin,
+    User,
+    UserCheck,
+    Search,
+    ChevronDown,
+    X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useTrekForm } from "@/contexts/TrekFormContext";
+import { useTrekFormValidation } from "@/hooks/useTrekFormValidation";
+import { apiVendor } from "@/lib/api";
+import { toast } from "sonner";
 
 // Simple debounce utility
 const debounce = (func, delay) => {
@@ -25,12 +39,12 @@ const debounce = (func, delay) => {
 const BasicInfoSection = () => {
     const { formData, updateField, validationErrors } = useTrekForm();
     const { validateTitle, validateDescription } = useTrekFormValidation();
-    
+
     // Local state
     const [destinationSuggestions, setDestinationSuggestions] = useState([]);
     const [destinationLoading, setDestinationLoading] = useState(false);
     const [captains, setCaptains] = useState([]);
-    const [citySearchTerm, setCitySearchTerm] = useState('');
+    const [citySearchTerm, setCitySearchTerm] = useState("");
     const [showCityDropdown, setShowCityDropdown] = useState(false);
     const [citySearchResults, setCitySearchResults] = useState([]);
     const [selectedCitiesData, setSelectedCitiesData] = useState([]); // Store full city objects
@@ -39,20 +53,27 @@ const BasicInfoSection = () => {
     // Pickup point functionality
     const [showPickupPointModal, setShowPickupPointModal] = useState(false);
     const [selectedCityForPickup, setSelectedCityForPickup] = useState(null);
-    const [newPickupPoint, setNewPickupPoint] = useState('');
-    const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState('');
-    const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
-    const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
-    
+    const [newPickupPoint, setNewPickupPoint] = useState("");
+    const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState("");
+    const [pickupPointSearchResults, setPickupPointSearchResults] = useState(
+        []
+    );
+    const [showPickupPointDropdown, setShowPickupPointDropdown] =
+        useState(false);
+
     // Add new city modal states
     const [showAddCityModal, setShowAddCityModal] = useState(false);
-    const [newCityName, setNewCityName] = useState('');
-    const [selectedStateId, setSelectedStateId] = useState('');
+    const [newCityName, setNewCityName] = useState("");
+    const [selectedStateId, setSelectedStateId] = useState("");
     const [availableStates, setAvailableStates] = useState([]);
     const [statesLoading, setStatesLoading] = useState(false);
-    const [newStateRequest, setNewStateRequest] = useState('');
+    const [newStateRequest, setNewStateRequest] = useState("");
     const [showNewStateRequest, setShowNewStateRequest] = useState(false);
-    const [stateValidation, setStateValidation] = useState({ isValid: null, message: '', isChecking: false });
+    const [stateValidation, setStateValidation] = useState({
+        isValid: null,
+        message: "",
+        isChecking: false,
+    });
 
     // Fetch captains and cities on component mount
     useEffect(() => {
@@ -61,21 +82,18 @@ const BasicInfoSection = () => {
                 const response = await apiVendor.getTrekCaptains();
                 setCaptains(response.data || []);
             } catch (error) {
-                console.error('Error fetching captains:', error);
+                console.error("Error fetching captains:", error);
             }
         };
 
         const fetchCities = async () => {
             try {
                 setCitiesLoading(true);
-                console.log('🏙️ Fetching all cities...');
                 const response = await apiVendor.getCities();
-                console.log('📊 All cities response:', response);
                 if (response.success && response.data) {
                     setCities(response.data.cities || []);
                 }
             } catch (error) {
-                console.error('❌ Error fetching cities:', error);
             } finally {
                 setCitiesLoading(false);
             }
@@ -85,18 +103,15 @@ const BasicInfoSection = () => {
         fetchCities();
         fetchStates();
     }, []);
-    
+
     const fetchStates = async () => {
         try {
             setStatesLoading(true);
-            console.log('🌐 Fetching all states...');
             const response = await apiVendor.getStates();
-            console.log('📊 States response:', response);
             if (response.success && response.data) {
                 setAvailableStates(response.data || []);
             }
         } catch (error) {
-            console.error('❌ Error fetching states:', error);
         } finally {
             setStatesLoading(false);
         }
@@ -113,17 +128,18 @@ const BasicInfoSection = () => {
 
             if (citySearchTerm.length >= 2) {
                 try {
-                    console.log('🔍 Searching cities for:', citySearchTerm);
-                    const response = await apiVendor.searchCities(citySearchTerm, 10);
-                    console.log('📊 Cities search response:', response);
-                    
+                    const response = await apiVendor.searchCities(
+                        citySearchTerm,
+                        10
+                    );
+
                     if (response.success && response.data) {
                         // Filter out already selected cities
                         const selectedCityIds = formData.selectedCities || [];
                         const filteredCities = response.data.cities.filter(
                             (city) => !selectedCityIds.includes(city.id)
                         );
-                        
+
                         setCitySearchResults(filteredCities.slice(0, 5)); // Limit to 5 results
                         setShowCityDropdown(true);
                     } else {
@@ -131,7 +147,6 @@ const BasicInfoSection = () => {
                         setShowCityDropdown(false);
                     }
                 } catch (error) {
-                    console.error('❌ Error searching cities:', error);
                     setCitySearchResults([]);
                     setShowCityDropdown(false);
                 }
@@ -147,14 +162,14 @@ const BasicInfoSection = () => {
     // Handle click outside for city dropdown
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (!event.target.closest('.city-search-container')) {
+            if (!event.target.closest(".city-search-container")) {
                 setShowCityDropdown(false);
             }
         };
 
-        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
         return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener("mousedown", handleClickOutside);
         };
     }, []);
 
@@ -170,14 +185,17 @@ const BasicInfoSection = () => {
     // Handle click outside for pickup point dropdown
     useEffect(() => {
         const handleClickOutside = (event) => {
-            if (showPickupPointDropdown && !event.target.closest('.pickup-point-search-container')) {
+            if (
+                showPickupPointDropdown &&
+                !event.target.closest(".pickup-point-search-container")
+            ) {
                 setShowPickupPointDropdown(false);
             }
         };
 
-        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
         return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener("mousedown", handleClickOutside);
         };
     }, [showPickupPointDropdown]);
 
@@ -197,7 +215,7 @@ const BasicInfoSection = () => {
                 setDestinationSuggestions([]);
             }
         } catch (error) {
-            console.error('Error searching destinations:', error);
+            console.error("Error searching destinations:", error);
             setDestinationSuggestions([]);
         } finally {
             setDestinationLoading(false);
@@ -206,21 +224,21 @@ const BasicInfoSection = () => {
 
     // Handle destination selection
     const handleDestinationSelect = (destination) => {
-        updateField('destination', destination.name);
-        updateField('destination_id', destination.id);
+        updateField("destination", destination.name);
+        updateField("destination_id", destination.id);
         setDestinationSuggestions([]);
     };
 
     // Handle input changes with validation
     const handleInputChange = (field, value) => {
         let validatedValue = value;
-        
-        if (field === 'title') {
+
+        if (field === "title") {
             // Real-time title validation
             if (value && !/^[a-zA-Z0-9\s\-_.,!?()]+$/.test(value)) {
-                validatedValue = value.replace(/[^a-zA-Z0-9\s\-_.,!?()]/g, '');
+                validatedValue = value.replace(/[^a-zA-Z0-9\s\-_.,!?()]/g, "");
             }
-        } else if (field === 'short_description') {
+        } else if (field === "short_description") {
             // Limit short description length
             if (value && value.length > 200) {
                 validatedValue = value.substring(0, 200);
@@ -232,9 +250,9 @@ const BasicInfoSection = () => {
 
     // Handle destination input change
     const handleDestinationChange = (value) => {
-        updateField('destination', value);
+        updateField("destination", value);
         if (value !== formData.destination) {
-            updateField('destination_id', ''); // Clear ID when text changes
+            updateField("destination_id", ""); // Clear ID when text changes
             searchDestinations(value);
         }
     };
@@ -244,39 +262,49 @@ const BasicInfoSection = () => {
         if (checked) {
             // Check if we can add more cities
             if ((formData.selectedCities?.length || 0) >= 5) {
-                console.error('Maximum 5 cities can be selected (1 mandatory + 4 optional)');
+                toast.error(
+                    "Maximum 5 cities can be selected (1 mandatory + 4 optional)"
+                );
                 return;
             }
-            const updatedCityIds = [...(formData.selectedCities || []), city.id];
+            const updatedCityIds = [
+                ...(formData.selectedCities || []),
+                city.id,
+            ];
             const updatedCitiesData = [...selectedCitiesData, city];
-            
-            updateField('selectedCities', updatedCityIds);
-            updateField('selectedCitiesData', updatedCitiesData);
-            updateField('city_ids', updatedCityIds);
+
+            updateField("selectedCities", updatedCityIds);
+            updateField("selectedCitiesData", updatedCitiesData);
+            updateField("city_ids", updatedCityIds);
             setSelectedCitiesData(updatedCitiesData);
-            console.log(`✅ ${city.cityName} added to selected cities`);
         } else {
             // Check if we can remove cities (minimum 1 required)
             if ((formData.selectedCities?.length || 0) <= 1) {
-                console.error('Cannot remove city. Minimum 1 city required.');
                 return;
             }
-            const updatedCityIds = (formData.selectedCities || []).filter(id => id !== city.id);
-            const updatedCitiesData = selectedCitiesData.filter(c => c.id !== city.id);
-            
+            const updatedCityIds = (formData.selectedCities || []).filter(
+                (id) => id !== city.id
+            );
+            const updatedCitiesData = selectedCitiesData.filter(
+                (c) => c.id !== city.id
+            );
+
             // Also remove boarding points associated with this city
-            const updatedBoardingPoints = (formData.selectedBoardingPoints || []).filter(bp => bp.cityId !== city.id);
-            
-            updateField('selectedCities', updatedCityIds);
-            updateField('selectedCitiesData', updatedCitiesData);
-            updateField('city_ids', updatedCityIds);
-            updateField('selectedBoardingPoints', updatedBoardingPoints);
+            const updatedBoardingPoints = (
+                formData.selectedBoardingPoints || []
+            ).filter((bp) => bp.cityId !== city.id);
+
+            updateField("selectedCities", updatedCityIds);
+            updateField("selectedCitiesData", updatedCitiesData);
+            updateField("city_ids", updatedCityIds);
+            updateField("selectedBoardingPoints", updatedBoardingPoints);
             setSelectedCitiesData(updatedCitiesData);
-            
-            console.log(`❌ ${city.cityName} removed from selected cities`);
-            
-            if (updatedBoardingPoints.length < (formData.selectedBoardingPoints || []).length) {
-                toast.info('Stage 1 boarding point cleared (city removed)');
+
+            if (
+                updatedBoardingPoints.length <
+                (formData.selectedBoardingPoints || []).length
+            ) {
+                toast.info("Stage 1 boarding point cleared (city removed)");
             }
         }
     };
@@ -284,30 +312,31 @@ const BasicInfoSection = () => {
     // Handle city selection from search
     const handleCitySelect = (city) => {
         if ((formData.selectedCities?.length || 0) >= 5) {
-            console.error('Maximum 5 cities can be selected');
             return;
         }
         const updatedCityIds = [...(formData.selectedCities || []), city.id];
         const updatedCitiesData = [...selectedCitiesData, city];
-        
-        updateField('selectedCities', updatedCityIds);
-        updateField('selectedCitiesData', updatedCitiesData);
-        updateField('city_ids', updatedCityIds);
+
+        updateField("selectedCities", updatedCityIds);
+        updateField("selectedCitiesData", updatedCitiesData);
+        updateField("city_ids", updatedCityIds);
         setSelectedCitiesData(updatedCitiesData);
-        setCitySearchTerm('');
+        setCitySearchTerm("");
         setShowCityDropdown(false);
-        
-        console.log(`✅ ${city.cityName} added to selected cities`);
     };
 
     // Handle city removal from badges
     const handleCityRemove = (cityId) => {
-        const updatedCityIds = (formData.selectedCities || []).filter(id => id !== cityId);
-        const updatedCitiesData = selectedCitiesData.filter(city => city.id !== cityId);
-        
-        updateField('selectedCities', updatedCityIds);
-        updateField('selectedCitiesData', updatedCitiesData);
-        updateField('city_ids', updatedCityIds);
+        const updatedCityIds = (formData.selectedCities || []).filter(
+            (id) => id !== cityId
+        );
+        const updatedCitiesData = selectedCitiesData.filter(
+            (city) => city.id !== cityId
+        );
+
+        updateField("selectedCities", updatedCityIds);
+        updateField("selectedCitiesData", updatedCitiesData);
+        updateField("city_ids", updatedCityIds);
         setSelectedCitiesData(updatedCitiesData);
     };
 
@@ -315,111 +344,114 @@ const BasicInfoSection = () => {
     const handleAddNewCity = () => {
         if (!citySearchTerm.trim()) return;
         setNewCityName(citySearchTerm.trim());
-        setSelectedStateId('');
-        setNewStateRequest('');
+        setSelectedStateId("");
+        setNewStateRequest("");
         setShowNewStateRequest(false);
         setShowAddCityModal(true);
         setShowCityDropdown(false);
     };
-    
+
     // Real-time state validation
     const validateStateNameDebounced = React.useCallback(
         debounce(async (name) => {
             if (!name || name.trim().length < 2) {
-                setStateValidation({ isValid: null, message: '', isChecking: false });
+                setStateValidation({
+                    isValid: null,
+                    message: "",
+                    isChecking: false,
+                });
                 return;
             }
-            
-            setStateValidation(prev => ({ ...prev, isChecking: true }));
-            
+
+            setStateValidation((prev) => ({ ...prev, isChecking: true }));
+
             try {
                 const response = await apiVendor.validateStateName(name.trim());
                 if (response.success) {
                     setStateValidation({
                         isValid: response.valid,
                         message: response.message,
-                        isChecking: false
+                        isChecking: false,
                     });
                 } else {
                     setStateValidation({
                         isValid: false,
-                        message: 'Validation failed',
-                        isChecking: false
+                        message: "Validation failed",
+                        isChecking: false,
                     });
                 }
             } catch (error) {
-                console.error('Validation error:', error);
                 setStateValidation({
                     isValid: false,
-                    message: 'Validation failed',
-                    isChecking: false
+                    message: "Validation failed",
+                    isChecking: false,
                 });
             }
         }, 500),
         []
     );
-    
+
     // Handle state name input change
     const handleStateNameChange = (value) => {
         setNewStateRequest(value);
-        setStateValidation({ isValid: null, message: '', isChecking: false });
+        setStateValidation({ isValid: null, message: "", isChecking: false });
         if (value.trim().length >= 2) {
             validateStateNameDebounced(value);
         }
     };
-    
+
     // Handle create new state
     const handleCreateNewState = async () => {
         if (!newStateRequest.trim()) {
-            toast.error('State name is required');
+            toast.error("State name is required");
             return;
         }
-        
+
         if (stateValidation.isValid === false) {
             toast.error(stateValidation.message);
             return;
         }
-        
+
         try {
             const response = await apiVendor.createState({
-                name: newStateRequest.trim()
+                name: newStateRequest.trim(),
             });
-            
+
             if (response.success && response.data) {
                 const newState = response.data;
-                console.log(`✅ New state "${newState.name}" created`);
                 toast.success(`State '${newState.name}' created successfully!`);
-                
+
                 // Refresh states list and select the new state
                 const statesResponse = await apiVendor.getStates();
                 if (statesResponse.success && statesResponse.data) {
                     setAvailableStates(statesResponse.data || []);
                     setSelectedStateId(newState.id.toString());
                     setShowNewStateRequest(false);
-                    setNewStateRequest('');
-                    setStateValidation({ isValid: null, message: '', isChecking: false });
+                    setNewStateRequest("");
+                    setStateValidation({
+                        isValid: null,
+                        message: "",
+                        isChecking: false,
+                    });
                 }
             } else {
-                console.error('Failed to create state:', response.message);
                 toast.error(`Failed to create state: ${response.message}`);
             }
         } catch (error) {
-            console.error('❌ Error creating new state:', error);
             toast.error(`Error creating state: ${error.message}`);
         }
     };
-    
+
     // Handle create new city from modal
     const handleCreateNewCity = async () => {
         if (!newCityName.trim() || !selectedStateId) {
-            console.error('City name and state are required');
             return;
         }
-        
+
         // If user selected "request-new", they need to create the state first
-        if (selectedStateId === 'request-new') {
+        if (selectedStateId === "request-new") {
             if (!newStateRequest.trim()) {
-                toast.error('Please enter the new state name first');
+                toast.error("Please enter the new state name first");
                 return;
             }
             if (stateValidation.isValid === false) {
@@ -429,39 +461,36 @@ const BasicInfoSection = () => {
             await handleCreateNewState();
             return; // State creation will auto-select the new state
         }
-        
+
         try {
-            const response = await apiVendor.createCity({ 
+            const response = await apiVendor.createCity({
                 cityName: newCityName.trim(),
                 stateId: parseInt(selectedStateId),
-                isPopular: false
+                isPopular: false,
             });
-            
+
             if (response.success && response.data) {
                 const newCity = response.data.city;
-                console.log(`✅ New city "${newCity.cityName}" created and added`);
                 handleCitySelect(newCity);
                 setShowAddCityModal(false);
-                setCitySearchTerm('');
+                setCitySearchTerm("");
                 // Refresh cities list
                 const citiesResponse = await apiVendor.getCities();
                 if (citiesResponse.success && citiesResponse.data) {
                     setCities(citiesResponse.data.cities || []);
                 }
             } else {
-                console.error('Failed to create city:', response.message);
                 toast.error(`Failed to create city: ${response.message}`);
             }
         } catch (error) {
-            console.error('❌ Error creating new city:', error);
             toast.error(`Error creating city: ${error.message}`);
         }
     };
-    
+
     // Handle state selection change
     const handleStateChange = (stateId) => {
         setSelectedStateId(stateId);
-        if (stateId === 'request-new') {
+        if (stateId === "request-new") {
             setShowNewStateRequest(true);
         } else {
             setShowNewStateRequest(false);
@@ -471,8 +500,8 @@ const BasicInfoSection = () => {
     // Pickup point functionality
     const handleAddPickupPoint = (city) => {
         setSelectedCityForPickup(city);
-        setNewPickupPoint('');
-        setPickupPointSearchTerm('');
+        setNewPickupPoint("");
+        setPickupPointSearchTerm("");
         setPickupPointSearchResults([]);
         setShowPickupPointDropdown(false);
         setShowPickupPointModal(true);
@@ -486,10 +515,12 @@ const BasicInfoSection = () => {
         }
 
         try {
-            const response = await apiVendor.getBoardingPointsByCity(selectedCityForPickup.id);
+            const response = await apiVendor.getBoardingPointsByCity(
+                selectedCityForPickup.id
+            );
 
             if (response.success && response.data) {
-                const matchingBoardingPoints = response.data.filter(bp =>
+                const matchingBoardingPoints = response.data.filter((bp) =>
                     bp.name.toLowerCase().includes(searchTerm.toLowerCase())
                 );
 
@@ -500,7 +531,6 @@ const BasicInfoSection = () => {
                 setShowPickupPointDropdown(false);
             }
         } catch (error) {
-            console.error('Error searching pickup points:', error);
             setPickupPointSearchResults([]);
             setShowPickupPointDropdown(false);
         }
@@ -512,45 +542,51 @@ const BasicInfoSection = () => {
             id: boardingPoint.id,
             name: boardingPoint.name,
             cityId: selectedCityForPickup.id,
-            cityName: selectedCityForPickup.cityName
+            cityName: selectedCityForPickup.cityName,
         };
-        
+
         const currentBoardingPoints = formData.selectedBoardingPoints || [];
         // Check if this boarding point is already selected
-        const isAlreadySelected = currentBoardingPoints.some(bp => 
-            bp.id === boardingPoint.id && bp.cityId === selectedCityForPickup.id
+        const isAlreadySelected = currentBoardingPoints.some(
+            (bp) =>
+                bp.id === boardingPoint.id &&
+                bp.cityId === selectedCityForPickup.id
         );
-        
+
         if (!isAlreadySelected) {
-            updateField('selectedBoardingPoints', [...currentBoardingPoints, newBoardingPoint]);
+            updateField("selectedBoardingPoints", [
+                ...currentBoardingPoints,
+                newBoardingPoint,
+            ]);
             toast.success(`Boarding point "${boardingPoint.name}" added`);
         } else {
-            toast.info('This boarding point is already selected');
+            toast.info("This boarding point is already selected");
         }
-        
-        setNewPickupPoint('');
-        setPickupPointSearchTerm('');
+
+        setNewPickupPoint("");
+        setPickupPointSearchTerm("");
         setPickupPointSearchResults([]);
         setShowPickupPointDropdown(false);
         setShowPickupPointModal(false);
         setSelectedCityForPickup(null);
-        
-        console.log(`Selected existing boarding point:`, newBoardingPoint);
     };
 
     const handleCreatePickupPoint = async () => {
         if (!newPickupPoint.trim()) {
-            toast.error('Please enter a pickup point name');
+            toast.error("Please enter a pickup point name");
             return;
         }
 
         // Check if pickup point already exists
-        const existingPickupPoint = pickupPointSearchResults.find(bp =>
-            bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
+        const existingPickupPoint = pickupPointSearchResults.find(
+            (bp) =>
+                bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
         );
 
         if (existingPickupPoint) {
-            toast.error(`Pickup point "${newPickupPoint.trim()}" already exists for this city`);
+            toast.error(
+                `Pickup point "${newPickupPoint.trim()}" already exists for this city`
+            );
             return;
         }
 
@@ -560,7 +596,9 @@ const BasicInfoSection = () => {
                 name: newPickupPoint.trim(),
             };
 
-            const boardingPointResponse = await apiVendor.createBoardingPoint(boardingPointData);
+            const boardingPointResponse = await apiVendor.createBoardingPoint(
+                boardingPointData
+            );
 
             if (boardingPointResponse.success) {
                 // Replace any existing boarding point for this city with the new one
@@ -568,676 +606,895 @@ const BasicInfoSection = () => {
                     id: boardingPointResponse.data.id,
                     name: newPickupPoint.trim(),
                     cityId: selectedCityForPickup.id,
-                    cityName: selectedCityForPickup.cityName
+                    cityName: selectedCityForPickup.cityName,
                 };
-                
+
                 // Remove existing boarding point for this city and add the new one
-                const currentBoardingPoints = formData.selectedBoardingPoints || [];
-                const updatedBoardingPoints = currentBoardingPoints.filter(bp => bp.cityId !== selectedCityForPickup.id);
+                const currentBoardingPoints =
+                    formData.selectedBoardingPoints || [];
+                const updatedBoardingPoints = currentBoardingPoints.filter(
+                    (bp) => bp.cityId !== selectedCityForPickup.id
+                );
                 updatedBoardingPoints.push(newBoardingPoint);
-                
-                updateField('selectedBoardingPoints', updatedBoardingPoints);
+
+                updateField("selectedBoardingPoints", updatedBoardingPoints);
 
                 setShowPickupPointModal(false);
                 setSelectedCityForPickup(null);
-                setNewPickupPoint('');
-                setPickupPointSearchTerm('');
+                setNewPickupPoint("");
+                setPickupPointSearchTerm("");
                 setPickupPointSearchResults([]);
                 setShowPickupPointDropdown(false);
-                
-                toast.success(`Boarding point "${newPickupPoint.trim()}" created and selected for ${selectedCityForPickup.cityName}`);
-                console.log(`✅ Boarding point created for ${selectedCityForPickup.cityName}:`, newBoardingPoint);
+
+                toast.success(
+                    `Boarding point "${newPickupPoint.trim()}" created and selected for ${
+                        selectedCityForPickup.cityName
+                    }`
+                );
             } else {
-                toast.error(boardingPointResponse.message || 'Failed to create boarding point');
+                toast.error(
+                    boardingPointResponse.message ||
+                        "Failed to create boarding point"
+                );
             }
         } catch (error) {
-            console.error('Error creating boarding point:', error);
-            toast.error('Error creating boarding point');
+            toast.error("Error creating boarding point");
         }
     };
 
     // Remove boarding point for a specific city
     const handleRemoveBoardingPoint = (boardingPointId, cityId) => {
         const currentBoardingPoints = formData.selectedBoardingPoints || [];
-        const updatedBoardingPoints = currentBoardingPoints.filter(bp => 
-            !(bp.id === boardingPointId && bp.cityId === cityId)
+        const updatedBoardingPoints = currentBoardingPoints.filter(
+            (bp) => !(bp.id === boardingPointId && bp.cityId === cityId)
         );
-        updateField('selectedBoardingPoints', updatedBoardingPoints);
-        toast.success('Boarding point removed');
+        updateField("selectedBoardingPoints", updatedBoardingPoints);
+        toast.success("Boarding point removed");
     };
 
     // Get boarding points for a specific city
     const getBoardingPointsForCity = (cityId) => {
         const boardingPoints = formData.selectedBoardingPoints || [];
-        return boardingPoints.filter(bp => bp.cityId === cityId);
+        return boardingPoints.filter((bp) => bp.cityId === cityId);
     };
 
     return (
         <>
-        <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <MapPin className="h-5 w-5" />
-                    Basic Information
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                {/* Trek Name */}
-                <div className="space-y-2">
-                    <Label htmlFor="title">
-                        Trek Name *
-                    </Label>
-                    <Input
-                        id="title"
-                        name="title"
-                        value={formData.title || ''}
-                        onChange={(e) => handleInputChange('title', e.target.value)}
-                        placeholder="Enter trek name"
-                        className={validationErrors.title ? 'border-red-500' : ''}
-                    />
-                    {validationErrors.title && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.title}</p>
-                    )}
-                </div>
-
-                {/* Destination */}
-                <div className="space-y-2">
-                    <Label htmlFor="destination">
-                        Destination *
-                    </Label>
-                    <div className="relative">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <MapPin className="h-5 w-5" />
+                        Basic Information
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    {/* Trek Name */}
+                    <div className="space-y-2">
+                        <Label htmlFor="title">Trek Name *</Label>
                         <Input
-                            id="destination"
-                            name="destination"
-                            value={formData.destination || ''}
-                            onChange={(e) => {
-                                const value = e.target.value;
-                                updateField('destination', value);
-                                if (formData.destination_id) {
-                                    updateField('destination_id', '');
-                                }
-                                if (value.length >= 2) {
-                                    searchDestinations(value);
-                                } else {
-                                    setDestinationSuggestions([]);
-                                }
-                            }}
-                            onFocus={() => {
-                                if (formData.destination?.length >= 2) {
-                                    searchDestinations(formData.destination);
-                                }
-                            }}
-                            placeholder="Start typing to search destinations..."
-                            className={validationErrors.destination ? 'border-red-500 pr-10' : 'pr-10'}
+                            id="title"
+                            name="title"
+                            value={formData.title || ""}
+                            onChange={(e) =>
+                                handleInputChange("title", e.target.value)
+                            }
+                            placeholder="Enter trek name"
+                            className={
+                                validationErrors.title ? "border-red-500" : ""
+                            }
                         />
-                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                            {destinationLoading ? (
-                                <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
-                            ) : (
-                                <ChevronDown className="h-4 w-4 text-gray-400" />
-                            )}
-                        </div>
-
-                        {/* Autocomplete Dropdown */}
-                        {destinationSuggestions.length > 0 && (
-                            <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                                {destinationSuggestions.map((dest) => (
-                                    <div
-                                        key={dest.id}
-                                        className="px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                        onClick={() => {
-                                            updateField('destination', dest.name);
-                                            updateField('destination_id', dest.id);
-                                            setDestinationSuggestions([]);
-                                            document.getElementById('destination')?.blur();
-                                        }}
-                                    >
-                                        <div className="flex items-center justify-between">
-                                            <div>
-                                                <p className="font-medium text-gray-900">{dest.name}</p>
-                                                {dest.state && (
-                                                    <p className="text-sm text-gray-500">{dest.state}</p>
-                                                )}
-                                            </div>
-                                            {dest.isPopular && (
-                                                <Badge className="bg-orange-100 text-orange-800 text-xs">
-                                                    Popular
-                                                </Badge>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                        {validationErrors.title && (
+                            <p className="text-red-500 text-xs mt-1">
+                                {validationErrors.title}
+                            </p>
                         )}
                     </div>
-                    {validationErrors.destination && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.destination}</p>
-                    )}
-                    {validationErrors.destination_id && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.destination_id}</p>
-                    )}
-                </div>
 
-                {/* Description */}
-                <div className="space-y-2">
-                    <Label htmlFor="shortDescription">
-                        Description
-                    </Label>
-                    <Textarea
-                        id="shortDescription"
-                        name="shortDescription"
-                        value={formData.short_description || ''}
-                        onChange={(e) => handleInputChange('short_description', e.target.value)}
-                        placeholder="Provide a description of your trek (optional)"
-                        rows={3}
-                        className={validationErrors.shortDescription ? 'border-red-500' : ''}
-                    />
-                    {validationErrors.shortDescription && (
-                        <p className="text-red-500 text-xs mt-1">{validationErrors.shortDescription}</p>
-                    )}
-                </div>
+                    {/* Destination */}
+                    <div className="space-y-2">
+                        <Label htmlFor="destination">Destination *</Label>
+                        <div className="relative">
+                            <Input
+                                id="destination"
+                                name="destination"
+                                value={formData.destination || ""}
+                                onChange={(e) => {
+                                    const value = e.target.value;
+                                    updateField("destination", value);
+                                    if (formData.destination_id) {
+                                        updateField("destination_id", "");
+                                    }
+                                    if (value.length >= 2) {
+                                        searchDestinations(value);
+                                    } else {
+                                        setDestinationSuggestions([]);
+                                    }
+                                }}
+                                onFocus={() => {
+                                    if (formData.destination?.length >= 2) {
+                                        searchDestinations(
+                                            formData.destination
+                                        );
+                                    }
+                                }}
+                                placeholder="Start typing to search destinations..."
+                                className={
+                                    validationErrors.destination
+                                        ? "border-red-500 pr-10"
+                                        : "pr-10"
+                                }
+                            />
+                            <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                                {destinationLoading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                                ) : (
+                                    <ChevronDown className="h-4 w-4 text-gray-400" />
+                                )}
+                            </div>
 
-                {/* Assign Trek Captain */}
-                <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
-                    <CardHeader>
-                        <CardTitle className="text-lg flex items-center gap-2">
-                            <UserCheck className="h-5 w-5 text-blue-600" />
-                            Assign Trek Captain
-                        </CardTitle>
-                        <p className="text-sm text-gray-600">
-                            Select an experienced trek leader for this adventure. You can change this anytime.
-                        </p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label className="text-sm font-semibold text-gray-700">
-                                Select Trek Captain
-                            </Label>
-                            <Select
-                                value={formData.captain_id || 'none'}
-                                onValueChange={(value) => updateField('captain_id', value === 'none' ? '' : value)}
-                            >
-                                <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
-                                    <SelectValue placeholder="Choose a trek captain" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="none">No Captain Assigned</SelectItem>
-                                    {captains.map((captain) => (
-                                        <SelectItem key={captain.id} value={captain.id.toString()}>
-                                            <div className="flex items-center gap-2">
-                                                <User className="h-4 w-4" />
-                                                <span>{captain.name}</span>
-                                                <Badge variant="outline" className="text-xs">
-                                                    {captain.email}
-                                                </Badge>
+                            {/* Autocomplete Dropdown */}
+                            {destinationSuggestions.length > 0 && (
+                                <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                                    {destinationSuggestions.map((dest) => (
+                                        <div
+                                            key={dest.id}
+                                            className="px-4 py-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                            onClick={() => {
+                                                updateField(
+                                                    "destination",
+                                                    dest.name
+                                                );
+                                                updateField(
+                                                    "destination_id",
+                                                    dest.id
+                                                );
+                                                setDestinationSuggestions([]);
+                                                document
+                                                    .getElementById(
+                                                        "destination"
+                                                    )
+                                                    ?.blur();
+                                            }}
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <div>
+                                                    <p className="font-medium text-gray-900">
+                                                        {dest.name}
+                                                    </p>
+                                                    {dest.state && (
+                                                        <p className="text-sm text-gray-500">
+                                                            {dest.state}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                {dest.isPopular && (
+                                                    <Badge className="bg-orange-100 text-orange-800 text-xs">
+                                                        Popular
+                                                    </Badge>
+                                                )}
                                             </div>
-                                        </SelectItem>
+                                        </div>
                                     ))}
-                                </SelectContent>
-                            </Select>
-                            {validationErrors.captain_id && (
-                                <p className="text-red-500 text-xs mt-1">{validationErrors.captain_id}</p>
+                                </div>
                             )}
-                            <p className="text-xs text-gray-500 mt-1">
-                                Assign a trek captain to lead this expedition. Only active captains are shown.
-                            </p>
                         </div>
-                    </CardContent>
-                </Card>
+                        {validationErrors.destination && (
+                            <p className="text-red-500 text-xs mt-1">
+                                {validationErrors.destination}
+                            </p>
+                        )}
+                        {validationErrors.destination_id && (
+                            <p className="text-red-500 text-xs mt-1">
+                                {validationErrors.destination_id}
+                            </p>
+                        )}
+                    </div>
 
-                {/* Trek Location & Coverage */}
-                <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
-                    <CardHeader>
-                        <div className="flex justify-between items-start">
+                    {/* Description */}
+                    <div className="space-y-2">
+                        <Label htmlFor="shortDescription">Description</Label>
+                        <Textarea
+                            id="shortDescription"
+                            name="shortDescription"
+                            value={formData.short_description || ""}
+                            onChange={(e) =>
+                                handleInputChange(
+                                    "short_description",
+                                    e.target.value
+                                )
+                            }
+                            placeholder="Provide a description of your trek (optional)"
+                            rows={3}
+                            className={
+                                validationErrors.shortDescription
+                                    ? "border-red-500"
+                                    : ""
+                            }
+                        />
+                        {validationErrors.shortDescription && (
+                            <p className="text-red-500 text-xs mt-1">
+                                {validationErrors.shortDescription}
+                            </p>
+                        )}
+                    </div>
+
+                    {/* Assign Trek Captain */}
+                    <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
+                        <CardHeader>
+                            <CardTitle className="text-lg flex items-center gap-2">
+                                <UserCheck className="h-5 w-5 text-blue-600" />
+                                Assign Trek Captain
+                            </CardTitle>
+                            <p className="text-sm text-gray-600">
+                                Select an experienced trek leader for this
+                                adventure. You can change this anytime.
+                            </p>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
                             <div>
-                                <CardTitle className="text-lg flex items-center gap-2">
-                                    <MapPin className="h-5 w-5 text-green-600" />
-                                    Trek Location & Coverage
-                                </CardTitle>
-                                <p className="text-sm text-gray-600">
-                                    Select cities where this trek is available. Choose one boarding point per city for Stage 1: Boarding.
+                                <Label className="text-sm font-semibold text-gray-700">
+                                    Select Trek Captain
+                                </Label>
+                                <Select
+                                    value={formData.captain_id || "none"}
+                                    onValueChange={(value) =>
+                                        updateField(
+                                            "captain_id",
+                                            value === "none" ? "" : value
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
+                                        <SelectValue placeholder="Choose a trek captain" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">
+                                            No Captain Assigned
+                                        </SelectItem>
+                                        {captains.map((captain) => (
+                                            <SelectItem
+                                                key={captain.id}
+                                                value={captain.id.toString()}
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <User className="h-4 w-4" />
+                                                    <span>{captain.name}</span>
+                                                    <Badge
+                                                        variant="outline"
+                                                        className="text-xs"
+                                                    >
+                                                        {captain.email}
+                                                    </Badge>
+                                                </div>
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {validationErrors.captain_id && (
+                                    <p className="text-red-500 text-xs mt-1">
+                                        {validationErrors.captain_id}
+                                    </p>
+                                )}
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Assign a trek captain to lead this
+                                    expedition. Only active captains are shown.
                                 </p>
                             </div>
-                            <div className="relative city-search-container">
-                                <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search cities..."
-                                    value={citySearchTerm}
-                                    onChange={(e) => setCitySearchTerm(e.target.value)}
-                                    className="pl-10 pr-4 h-8 w-48 text-sm"
-                                    onFocus={() => setShowCityDropdown(true)}
-                                />
-                                {showCityDropdown && (
-                                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
-                                        {citySearchResults.length > 0 ? (
-                                            <>
-                                                {citySearchResults.map((city) => (
-                                                    <div
-                                                        key={city.id}
-                                                        className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
-                                                        onClick={() => handleCitySelect(city)}
+                        </CardContent>
+                    </Card>
+
+                    {/* Trek Location & Coverage */}
+                    <Card className="border-2 border-green-200 bg-gradient-to-br from-green-50 to-emerald-50">
+                        <CardHeader>
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <MapPin className="h-5 w-5 text-green-600" />
+                                        Trek Location & Coverage
+                                    </CardTitle>
+                                    <p className="text-sm text-gray-600">
+                                        Select cities where this trek is
+                                        available. Choose one boarding point per
+                                        city for Stage 1: Boarding.
+                                    </p>
+                                </div>
+                                <div className="relative city-search-container">
+                                    <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                    <Input
+                                        type="text"
+                                        placeholder="Search cities..."
+                                        value={citySearchTerm}
+                                        onChange={(e) =>
+                                            setCitySearchTerm(e.target.value)
+                                        }
+                                        className="pl-10 pr-4 h-8 w-48 text-sm"
+                                        onFocus={() =>
+                                            setShowCityDropdown(true)
+                                        }
+                                    />
+                                    {showCityDropdown && (
+                                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                            {citySearchResults.length > 0 ? (
+                                                <>
+                                                    {citySearchResults.map(
+                                                        (city) => (
+                                                            <div
+                                                                key={city.id}
+                                                                className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                                onClick={() =>
+                                                                    handleCitySelect(
+                                                                        city
+                                                                    )
+                                                                }
+                                                            >
+                                                                {city.cityName}
+                                                                {city.isPopular && (
+                                                                    <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
+                                                                        Popular
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        )
+                                                    )}
+                                                    <div className="border-t border-gray-200">
+                                                        <div
+                                                            className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
+                                                            onClick={
+                                                                handleAddNewCity
+                                                            }
+                                                        >
+                                                            ➕ Add "
+                                                            {citySearchTerm}" as
+                                                            new city
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                citySearchTerm.trim() && (
+                                                    <div className="px-3 py-2">
+                                                        <div className="text-sm text-gray-500 mb-2">
+                                                            No cities found for
+                                                            "{citySearchTerm}"
+                                                        </div>
+                                                        <div
+                                                            className="px-2 py-1 bg-blue-50 hover:bg-blue-100 cursor-pointer rounded text-sm text-blue-600 font-medium"
+                                                            onClick={
+                                                                handleAddNewCity
+                                                            }
+                                                        >
+                                                            ➕ Add "
+                                                            {citySearchTerm}" as
+                                                            new city
+                                                        </div>
+                                                    </div>
+                                                )
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div>
+                                <Label className="text-sm font-semibold text-gray-700">
+                                    Available Cities * (1 mandatory + 4
+                                    optional)
+                                </Label>
+
+                                {/* Popular Cities Checkboxes */}
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
+                                    {!citiesLoading ? (
+                                        cities
+                                            .filter((city) => city.isPopular)
+                                            .slice(0, 10)
+                                            .map((city) => (
+                                                <div
+                                                    key={city.id}
+                                                    className="flex items-center space-x-2"
+                                                >
+                                                    <Checkbox
+                                                        id={`city-${city.id}`}
+                                                        checked={(
+                                                            formData.selectedCities ||
+                                                            []
+                                                        ).includes(city.id)}
+                                                        disabled={
+                                                            !(
+                                                                formData.selectedCities ||
+                                                                []
+                                                            ).includes(
+                                                                city.id
+                                                            ) &&
+                                                            (formData
+                                                                .selectedCities
+                                                                ?.length ||
+                                                                0) >= 5
+                                                        }
+                                                        onCheckedChange={(
+                                                            checked
+                                                        ) =>
+                                                            handleCityCheckboxChange(
+                                                                city,
+                                                                checked
+                                                            )
+                                                        }
+                                                    />
+                                                    <Label
+                                                        htmlFor={`city-${city.id}`}
+                                                        className={`text-sm ${
+                                                            !(
+                                                                formData.selectedCities ||
+                                                                []
+                                                            ).includes(
+                                                                city.id
+                                                            ) &&
+                                                            (formData
+                                                                .selectedCities
+                                                                ?.length ||
+                                                                0) >= 5
+                                                                ? "cursor-not-allowed text-gray-400"
+                                                                : "cursor-pointer"
+                                                        }`}
                                                     >
                                                         {city.cityName}
                                                         {city.isPopular && (
-                                                            <Badge className="ml-2 bg-orange-100 text-orange-800 text-xs">
+                                                            <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
                                                                 Popular
                                                             </Badge>
                                                         )}
-                                                    </div>
-                                                ))}
-                                                <div className="border-t border-gray-200">
-                                                    <div
-                                                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm text-blue-600 font-medium"
-                                                        onClick={handleAddNewCity}
-                                                    >
-                                                        ➕ Add "{citySearchTerm}" as new city
-                                                    </div>
+                                                    </Label>
                                                 </div>
-                                            </>
-                                        ) : (
-                                            citySearchTerm.trim() && (
-                                                <div className="px-3 py-2">
-                                                    <div className="text-sm text-gray-500 mb-2">
-                                                        No cities found for "{citySearchTerm}"
-                                                    </div>
-                                                    <div
-                                                        className="px-2 py-1 bg-blue-50 hover:bg-blue-100 cursor-pointer rounded text-sm text-blue-600 font-medium"
-                                                        onClick={handleAddNewCity}
-                                                    >
-                                                        ➕ Add "{citySearchTerm}" as new city
-                                                    </div>
-                                                </div>
-                                            )
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label className="text-sm font-semibold text-gray-700">
-                                Available Cities * (1 mandatory + 4 optional)
-                            </Label>
-
-                            {/* Popular Cities Checkboxes */}
-                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mt-3">
-                                {!citiesLoading ? (
-                                    cities
-                                        .filter((city) => city.isPopular)
-                                        .slice(0, 10)
-                                        .map((city) => (
-                                            <div key={city.id} className="flex items-center space-x-2">
-                                                <Checkbox
-                                                    id={`city-${city.id}`}
-                                                    checked={(formData.selectedCities || []).includes(city.id)}
-                                                    disabled={
-                                                        !(formData.selectedCities || []).includes(city.id) &&
-                                                        (formData.selectedCities?.length || 0) >= 5
-                                                    }
-                                                    onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
-                                                />
-                                                <Label
-                                                    htmlFor={`city-${city.id}`}
-                                                    className={`text-sm ${
-                                                        !(formData.selectedCities || []).includes(city.id) &&
-                                                        (formData.selectedCities?.length || 0) >= 5
-                                                            ? "cursor-not-allowed text-gray-400"
-                                                            : "cursor-pointer"
-                                                    }`}
-                                                >
-                                                    {city.cityName}
-                                                    {city.isPopular && (
-                                                        <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
-                                                            Popular
-                                                        </Badge>
-                                                    )}
-                                                </Label>
+                                            ))
+                                    ) : (
+                                        <div className="col-span-full text-center py-4">
+                                            <div className="flex items-center justify-center gap-2 text-gray-500">
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                <span className="text-sm">
+                                                    Loading cities...
+                                                </span>
                                             </div>
-                                        ))
-                                ) : (
-                                    <div className="col-span-full text-center py-4">
-                                        <div className="flex items-center justify-center gap-2 text-gray-500">
-                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                            <span className="text-sm">Loading cities...</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Selected Cities Display */}
+                                {selectedCitiesData.length > 0 && (
+                                    <div className="mt-4">
+                                        <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                                            Selected Cities (
+                                            {selectedCitiesData.length}/5):
+                                        </h4>
+                                        <div className="space-y-4">
+                                            {selectedCitiesData.map((city) => {
+                                                const cityBoardingPoints =
+                                                    getBoardingPointsForCity(
+                                                        city.id
+                                                    );
+                                                return (
+                                                    <div
+                                                        key={city.id}
+                                                        className="bg-green-50 border border-green-200 rounded-lg p-3"
+                                                    >
+                                                        {/* City Header */}
+                                                        <div className="flex items-center space-x-2 mb-2">
+                                                            <Checkbox
+                                                                checked={true}
+                                                                disabled={
+                                                                    (formData
+                                                                        .selectedCities
+                                                                        ?.length ||
+                                                                        0) <= 1
+                                                                }
+                                                                onCheckedChange={(
+                                                                    checked
+                                                                ) =>
+                                                                    handleCityCheckboxChange(
+                                                                        city,
+                                                                        checked
+                                                                    )
+                                                                }
+                                                            />
+                                                            <Label className="text-sm cursor-pointer flex-1 font-semibold">
+                                                                {city.cityName}
+                                                                {city.isPopular && (
+                                                                    <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
+                                                                        Popular
+                                                                    </Badge>
+                                                                )}
+                                                            </Label>
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="text-xs py-1 px-2 h-6"
+                                                                onClick={() =>
+                                                                    handleAddPickupPoint(
+                                                                        city
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    cityBoardingPoints.length >
+                                                                    0
+                                                                }
+                                                            >
+                                                                {cityBoardingPoints.length >
+                                                                0
+                                                                    ? "✓ Selected"
+                                                                    : "+ Boarding Point"}
+                                                            </Button>
+                                                        </div>
+
+                                                        {/* Boarding Points Display */}
+                                                        {cityBoardingPoints.length >
+                                                        0 ? (
+                                                            <div className="ml-6">
+                                                                <div className="flex flex-wrap gap-2">
+                                                                    {cityBoardingPoints.map(
+                                                                        (
+                                                                            bp
+                                                                        ) => (
+                                                                            <Badge
+                                                                                key={`${bp.id}-${bp.cityId}`}
+                                                                                className="bg-orange-100 text-orange-800 text-xs flex items-center gap-1 font-medium"
+                                                                            >
+                                                                                {
+                                                                                    bp.name
+                                                                                }
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() =>
+                                                                                        handleRemoveBoardingPoint(
+                                                                                            bp.id,
+                                                                                            bp.cityId
+                                                                                        )
+                                                                                    }
+                                                                                    className="ml-1 hover:bg-orange-200 rounded-full p-0.5"
+                                                                                >
+                                                                                    <X className="h-3 w-3" />
+                                                                                </button>
+                                                                            </Badge>
+                                                                        )
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="ml-6 text-xs text-gray-500">
+                                                                No boarding
+                                                                point selected
+                                                                for Stage 1
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 )}
                             </div>
+                        </CardContent>
+                    </Card>
+                </CardContent>
+            </Card>
 
-                            {/* Selected Cities Display */}
-                            {selectedCitiesData.length > 0 && (
-                                <div className="mt-4">
-                                    <h4 className="text-sm font-semibold text-gray-700 mb-2">
-                                        Selected Cities ({selectedCitiesData.length}/5):
-                                    </h4>
-                                    <div className="space-y-4">
-                                        {selectedCitiesData.map((city) => {
-                                            const cityBoardingPoints = getBoardingPointsForCity(city.id);
-                                            return (
-                                                <div
-                                                    key={city.id}
-                                                    className="bg-green-50 border border-green-200 rounded-lg p-3"
-                                                >
-                                                    {/* City Header */}
-                                                    <div className="flex items-center space-x-2 mb-2">
-                                                        <Checkbox
-                                                            checked={true}
-                                                            disabled={(formData.selectedCities?.length || 0) <= 1}
-                                                            onCheckedChange={(checked) => handleCityCheckboxChange(city, checked)}
-                                                        />
-                                                        <Label className="text-sm cursor-pointer flex-1 font-semibold">
-                                                            {city.cityName}
-                                                            {city.isPopular && (
-                                                                <Badge className="ml-1 bg-orange-100 text-orange-800 text-xs">
-                                                                    Popular
-                                                                </Badge>
-                                                            )}
-                                                        </Label>
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            className="text-xs py-1 px-2 h-6"
-                                                            onClick={() => handleAddPickupPoint(city)}
-                                                            disabled={cityBoardingPoints.length > 0}
-                                                        >
-                                                            {cityBoardingPoints.length > 0 ? 
-                                                                '✓ Selected' : 
-                                                                '+ Boarding Point'
-                                                            }
-                                                        </Button>
-                                                    </div>
-                                                    
-                                                    {/* Boarding Points Display */}
-                                                    {cityBoardingPoints.length > 0 ? (
-                                                        <div className="ml-6">
-                                                            <div className="flex flex-wrap gap-2">
-                                                                {cityBoardingPoints.map((bp) => (
-                                                                    <Badge
-                                                                        key={`${bp.id}-${bp.cityId}`}
-                                                                        className="bg-orange-100 text-orange-800 text-xs flex items-center gap-1 font-medium"
-                                                                    >
-                                                                        {bp.name}
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleRemoveBoardingPoint(bp.id, bp.cityId)}
-                                                                            className="ml-1 hover:bg-orange-200 rounded-full p-0.5"
-                                                                        >
-                                                                            <X className="h-3 w-3" />
-                                                                        </button>
-                                                                    </Badge>
-                                                                ))}
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="ml-6 text-xs text-gray-500">
-                                                            No boarding point selected for Stage 1
-                                                        </div>
-                                                    )}
-                                                </div>
+            {/* Pickup Point Modal */}
+            {showPickupPointModal && selectedCityForPickup && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold">
+                                Select Stage 1 Boarding Point -{" "}
+                                {selectedCityForPickup.cityName}
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowPickupPointModal(false)}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label
+                                    htmlFor="pickup-point"
+                                    className="text-sm font-medium"
+                                >
+                                    Stage 1 Boarding Point Name *
+                                </Label>
+                                <div className="relative pickup-point-search-container">
+                                    <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
+                                    <Input
+                                        id="pickup-point"
+                                        type="text"
+                                        placeholder="e.g., Central Station, Airport Terminal, Main Square"
+                                        value={newPickupPoint}
+                                        onChange={(e) => {
+                                            setNewPickupPoint(e.target.value);
+                                            setPickupPointSearchTerm(
+                                                e.target.value
                                             );
-                                        })}
+                                        }}
+                                        className="pl-10"
+                                        onFocus={() =>
+                                            setShowPickupPointDropdown(true)
+                                        }
+                                    />
+                                    {showPickupPointDropdown && (
+                                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
+                                            {pickupPointSearchResults.length > 0
+                                                ? pickupPointSearchResults.map(
+                                                      (boardingPoint) => (
+                                                          <div
+                                                              key={
+                                                                  boardingPoint.id
+                                                              }
+                                                              className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                                                              onClick={() =>
+                                                                  handlePickupPointSelect(
+                                                                      boardingPoint
+                                                                  )
+                                                              }
+                                                          >
+                                                              {
+                                                                  boardingPoint.name
+                                                              }
+                                                          </div>
+                                                      )
+                                                  )
+                                                : pickupPointSearchTerm.trim() && (
+                                                      <div className="px-3 py-2 text-sm text-gray-500">
+                                                          No matching pickup
+                                                          points found
+                                                      </div>
+                                                  )}
+                                        </div>
+                                    )}
+                                </div>
+                                <p className="text-xs text-orange-600 bg-orange-50 p-2 rounded mt-1">
+                                    🎯 This boarding point will be used for{" "}
+                                    <strong>Stage 1: Boarding</strong>. One
+                                    boarding point can be selected per city.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end space-x-2 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowPickupPointModal(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={handleCreatePickupPoint}
+                                disabled={!newPickupPoint.trim()}
+                            >
+                                Add Pickup Point
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add New City Modal */}
+            {showAddCityModal && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+                        <div className="flex justify-between items-center mb-4">
+                            <h3 className="text-lg font-semibold">
+                                Add New City
+                            </h3>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setShowAddCityModal(false);
+                                    setNewCityName("");
+                                    setSelectedStateId("");
+                                    setNewStateRequest("");
+                                    setShowNewStateRequest(false);
+                                }}
+                            >
+                                <X className="h-4 w-4" />
+                            </Button>
+                        </div>
+
+                        <div className="space-y-4">
+                            {/* City Name */}
+                            <div>
+                                <Label
+                                    htmlFor="new-city-name"
+                                    className="text-sm font-medium"
+                                >
+                                    City Name *
+                                </Label>
+                                <Input
+                                    id="new-city-name"
+                                    type="text"
+                                    placeholder="e.g., Mumbai, Delhi, Bangalore"
+                                    value={newCityName}
+                                    onChange={(e) =>
+                                        setNewCityName(e.target.value)
+                                    }
+                                    className="mt-1"
+                                />
+                            </div>
+
+                            {/* State Selection */}
+                            <div>
+                                <Label
+                                    htmlFor="state-select"
+                                    className="text-sm font-medium"
+                                >
+                                    Select State *
+                                </Label>
+                                <Select
+                                    value={selectedStateId}
+                                    onValueChange={handleStateChange}
+                                >
+                                    <SelectTrigger className="mt-1">
+                                        <SelectValue placeholder="Choose a state" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {statesLoading ? (
+                                            <SelectItem
+                                                value="loading"
+                                                disabled
+                                            >
+                                                Loading states...
+                                            </SelectItem>
+                                        ) : (
+                                            <>
+                                                {availableStates.map(
+                                                    (state) => (
+                                                        <SelectItem
+                                                            key={state.id}
+                                                            value={state.id.toString()}
+                                                        >
+                                                            {state.name}
+                                                        </SelectItem>
+                                                    )
+                                                )}
+                                                <SelectItem
+                                                    value="request-new"
+                                                    className="text-green-600 font-medium"
+                                                >
+                                                    ➕ Create New State
+                                                </SelectItem>
+                                            </>
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+
+                            {/* New State Creation */}
+                            {showNewStateRequest && (
+                                <div className="p-3 bg-green-50 border border-green-200 rounded-md">
+                                    <Label
+                                        htmlFor="new-state-request"
+                                        className="text-sm font-medium text-green-800"
+                                    >
+                                        Create New State
+                                    </Label>
+                                    <Input
+                                        id="new-state-request"
+                                        type="text"
+                                        placeholder="Enter new state name (e.g., Goa, Kerala)"
+                                        value={newStateRequest}
+                                        onChange={(e) =>
+                                            handleStateNameChange(
+                                                e.target.value
+                                            )
+                                        }
+                                        className={`mt-1 ${
+                                            stateValidation.isValid === false
+                                                ? "border-red-500"
+                                                : stateValidation.isValid ===
+                                                  true
+                                                ? "border-green-500"
+                                                : ""
+                                        }`}
+                                    />
+                                    {/* Real-time validation feedback - only show errors or checking status */}
+                                    {(stateValidation.isChecking ||
+                                        (stateValidation.message &&
+                                            stateValidation.isValid ===
+                                                false)) && (
+                                        <div className="mt-2 flex items-center gap-2">
+                                            {stateValidation.isChecking && (
+                                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
+                                            )}
+                                            <p
+                                                className={`text-xs ${
+                                                    stateValidation.isValid ===
+                                                    false
+                                                        ? "text-red-600"
+                                                        : "text-gray-600"
+                                                }`}
+                                            >
+                                                {stateValidation.isChecking
+                                                    ? "Checking availability..."
+                                                    : stateValidation.message}
+                                            </p>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-between items-center mt-2">
+                                        <p className="text-xs text-green-600">
+                                            ✅ The new state will be created and
+                                            available immediately.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={handleCreateNewState}
+                                            disabled={
+                                                !newStateRequest.trim() ||
+                                                stateValidation.isChecking ||
+                                                stateValidation.isValid ===
+                                                    false
+                                            }
+                                            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-xs px-2 py-1"
+                                        >
+                                            {stateValidation.isChecking
+                                                ? "Checking..."
+                                                : "Create State"}
+                                        </Button>
                                     </div>
                                 </div>
                             )}
-                        </div>
-                    </CardContent>
-                </Card>
-            </CardContent>
-        </Card>
 
-        {/* Pickup Point Modal */}
-        {showPickupPointModal && selectedCityForPickup && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-semibold">
-                            Select Stage 1 Boarding Point - {selectedCityForPickup.cityName}
-                        </h3>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setShowPickupPointModal(false)}
-                        >
-                            <X className="h-4 w-4" />
-                        </Button>
-                    </div>
-
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="pickup-point" className="text-sm font-medium">
-                                Stage 1 Boarding Point Name *
-                            </Label>
-                            <div className="relative pickup-point-search-container">
-                                <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2 z-10" />
-                                <Input
-                                    id="pickup-point"
-                                    type="text"
-                                    placeholder="e.g., Central Station, Airport Terminal, Main Square"
-                                    value={newPickupPoint}
-                                    onChange={(e) => {
-                                        setNewPickupPoint(e.target.value);
-                                        setPickupPointSearchTerm(e.target.value);
-                                    }}
-                                    className="pl-10"
-                                    onFocus={() => setShowPickupPointDropdown(true)}
-                                />
-                                {showPickupPointDropdown && (
-                                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-md shadow-lg z-50 max-h-48 overflow-y-auto">
-                                        {pickupPointSearchResults.length > 0 ? (
-                                            pickupPointSearchResults.map((boardingPoint) => (
-                                                <div
-                                                    key={boardingPoint.id}
-                                                    className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
-                                                    onClick={() => handlePickupPointSelect(boardingPoint)}
-                                                >
-                                                    {boardingPoint.name}
-                                                </div>
-                                            ))
-                                        ) : (
-                                            pickupPointSearchTerm.trim() && (
-                                                <div className="px-3 py-2 text-sm text-gray-500">
-                                                    No matching pickup points found
-                                                </div>
-                                            )
-                                        )}
-                                    </div>
-                                )}
+                            {/* Info Message */}
+                            <div className="p-3 bg-gray-50 border border-gray-200 rounded-md">
+                                <p className="text-sm text-gray-600">
+                                    <strong>Note:</strong> Both new cities and
+                                    states will be available immediately for
+                                    your trek locations. Make sure to check for
+                                    duplicates before creating.
+                                </p>
                             </div>
-                            <p className="text-xs text-orange-600 bg-orange-50 p-2 rounded mt-1">
-                                🎯 This boarding point will be used for <strong>Stage 1: Boarding</strong>. One boarding point can be selected per city.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end space-x-2 mt-6">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setShowPickupPointModal(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={handleCreatePickupPoint}
-                            disabled={!newPickupPoint.trim()}
-                        >
-                            Add Pickup Point
-                        </Button>
-                    </div>
-                </div>
-            </div>
-        )}
-        
-        {/* Add New City Modal */}
-        {showAddCityModal && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-semibold">Add New City</h3>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                                setShowAddCityModal(false);
-                                setNewCityName('');
-                                setSelectedStateId('');
-                                setNewStateRequest('');
-                                setShowNewStateRequest(false);
-                            }}
-                        >
-                            <X className="h-4 w-4" />
-                        </Button>
-                    </div>
-
-                    <div className="space-y-4">
-                        {/* City Name */}
-                        <div>
-                            <Label htmlFor="new-city-name" className="text-sm font-medium">
-                                City Name *
-                            </Label>
-                            <Input
-                                id="new-city-name"
-                                type="text"
-                                placeholder="e.g., Mumbai, Delhi, Bangalore"
-                                value={newCityName}
-                                onChange={(e) => setNewCityName(e.target.value)}
-                                className="mt-1"
-                            />
                         </div>
 
-                        {/* State Selection */}
-                        <div>
-                            <Label htmlFor="state-select" className="text-sm font-medium">
-                                Select State *
-                            </Label>
-                            <Select
-                                value={selectedStateId}
-                                onValueChange={handleStateChange}
+                        <div className="flex justify-end space-x-2 mt-6">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setShowAddCityModal(false);
+                                    setNewCityName("");
+                                    setSelectedStateId("");
+                                    setNewStateRequest("");
+                                    setShowNewStateRequest(false);
+                                }}
                             >
-                                <SelectTrigger className="mt-1">
-                                    <SelectValue placeholder="Choose a state" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {statesLoading ? (
-                                        <SelectItem value="loading" disabled>
-                                            Loading states...
-                                        </SelectItem>
-                                    ) : (
-                                        <>
-                                            {availableStates.map((state) => (
-                                                <SelectItem key={state.id} value={state.id.toString()}>
-                                                    {state.name}
-                                                </SelectItem>
-                                            ))}
-                                            <SelectItem value="request-new" className="text-green-600 font-medium">
-                                                ➕ Create New State
-                                            </SelectItem>
-                                        </>
-                                    )}
-                                </SelectContent>
-                            </Select>
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={handleCreateNewCity}
+                                disabled={
+                                    !newCityName.trim() ||
+                                    !selectedStateId ||
+                                    (selectedStateId === "request-new" &&
+                                        (!newStateRequest.trim() ||
+                                            stateValidation.isChecking ||
+                                            stateValidation.isValid === false))
+                                }
+                                className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
+                            >
+                                {selectedStateId === "request-new"
+                                    ? "Create State & City"
+                                    : "Add City"}
+                            </Button>
                         </div>
-
-                        {/* New State Creation */}
-                        {showNewStateRequest && (
-                            <div className="p-3 bg-green-50 border border-green-200 rounded-md">
-                                <Label htmlFor="new-state-request" className="text-sm font-medium text-green-800">
-                                    Create New State
-                                </Label>
-                                <Input
-                                    id="new-state-request"
-                                    type="text"
-                                    placeholder="Enter new state name (e.g., Goa, Kerala)"
-                                    value={newStateRequest}
-                                    onChange={(e) => handleStateNameChange(e.target.value)}
-                                    className={`mt-1 ${
-                                        stateValidation.isValid === false ? 'border-red-500' : 
-                                        stateValidation.isValid === true ? 'border-green-500' : ''
-                                    }`}
-                                />
-                                {/* Real-time validation feedback - only show errors or checking status */}
-                                {(stateValidation.isChecking || (stateValidation.message && stateValidation.isValid === false)) && (
-                                    <div className="mt-2 flex items-center gap-2">
-                                        {stateValidation.isChecking && (
-                                            <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-blue-600"></div>
-                                        )}
-                                        <p className={`text-xs ${
-                                            stateValidation.isValid === false ? 'text-red-600' : 'text-gray-600'
-                                        }`}>
-                                            {stateValidation.isChecking ? 'Checking availability...' : stateValidation.message}
-                                        </p>
-                                    </div>
-                                )}
-                                <div className="flex justify-between items-center mt-2">
-                                    <p className="text-xs text-green-600">
-                                        ✅ The new state will be created and available immediately.
-                                    </p>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={handleCreateNewState}
-                                        disabled={
-                                            !newStateRequest.trim() || 
-                                            stateValidation.isChecking || 
-                                            stateValidation.isValid === false
-                                        }
-                                        className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-xs px-2 py-1"
-                                    >
-                                        {stateValidation.isChecking ? 'Checking...' : 'Create State'}
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Info Message */}
-                        <div className="p-3 bg-gray-50 border border-gray-200 rounded-md">
-                            <p className="text-sm text-gray-600">
-                                <strong>Note:</strong> Both new cities and states will be available immediately for your trek locations. Make sure to check for duplicates before creating.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end space-x-2 mt-6">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                setShowAddCityModal(false);
-                                setNewCityName('');
-                                setSelectedStateId('');
-                                setNewStateRequest('');
-                                setShowNewStateRequest(false);
-                            }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={handleCreateNewCity}
-                            disabled={
-                                !newCityName.trim() || 
-                                !selectedStateId || 
-                                (selectedStateId === 'request-new' && (
-                                    !newStateRequest.trim() ||
-                                    stateValidation.isChecking ||
-                                    stateValidation.isValid === false
-                                ))
-                            }
-                            className="bg-green-600 hover:bg-green-700 disabled:bg-gray-400"
-                        >
-                            {selectedStateId === 'request-new' ? 'Create State & City' : 'Add City'}
-                        </Button>
                     </div>
                 </div>
-            </div>
-        )}
-    </>
+            )}
+        </>
     );
 };
 

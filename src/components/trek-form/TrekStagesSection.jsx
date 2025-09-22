@@ -67,10 +67,6 @@ const TrekStagesSection = () => {
                 // Always 1 boarding + 1 return = 2 fixed stages, rest are meeting stages
                 const minStages = requiredStages; // Total stages = duration days
 
-                console.log(
-                    `🔄 Auto-updating stages: ${duration} days → ${minStages} stages`
-                );
-
                 // Only update if current maxStages is different and duration warrants more stages
                 if (formData.maxStages !== minStages) {
                     updateField("maxStages", minStages);
@@ -91,15 +87,6 @@ const TrekStagesSection = () => {
                 (stage) => stage.type === "boarding"
             );
 
-            console.log(
-                "🔍 Boarding Auto-fill Debug - selectedBoardingPoints:",
-                formData.selectedBoardingPoints
-            );
-            console.log(
-                "🔍 Boarding Auto-fill Debug - boardingStages:",
-                boardingStages
-            );
-
             // Create a signature of the current state to prevent infinite loops
             const currentSignature = JSON.stringify({
                 boardingPoints: formData.selectedBoardingPoints.map((bp) => ({
@@ -113,23 +100,9 @@ const TrekStagesSection = () => {
                 })),
             });
 
-            console.log(
-                "🔍 Boarding Auto-fill Debug - currentSignature:",
-                currentSignature
-            );
-            console.log(
-                "🔍 Boarding Auto-fill Debug - lastAutoFillRef.current:",
-                lastAutoFillRef.current
-            );
-
             // Check if any boarding stage needs updating (has empty destination)
             const needsAutoFill = boardingStages.some(
                 (stage) => !stage.destination || stage.destination.trim() === ""
-            );
-
-            console.log(
-                "🔍 Boarding Auto-fill Debug - needsAutoFill:",
-                needsAutoFill
             );
 
             // Only proceed if something has actually changed OR if boarding stages need auto-fill
@@ -144,44 +117,17 @@ const TrekStagesSection = () => {
                     const updatedStages = formData.trekStages.map(
                         (stage, index) => {
                             if (stage.type === "boarding") {
-                                console.log(
-                                    `🔍 Boarding Auto-fill Debug - Processing stage ${
-                                        index + 1
-                                    }:`,
-                                    stage
-                                );
-
                                 // Find boarding points for this specific city
                                 const cityBoardingPoints =
                                     formData.selectedBoardingPoints.filter(
                                         (bp) => bp.cityId === stage.city_id
                                     );
 
-                                console.log(
-                                    `🔍 Boarding Auto-fill Debug - cityBoardingPoints for stage ${
-                                        index + 1
-                                    }:`,
-                                    cityBoardingPoints
-                                );
-                                console.log(
-                                    `🔍 Boarding Auto-fill Debug - stage.city_id: ${stage.city_id}, selectedBoardingPoints cityIds:`,
-                                    formData.selectedBoardingPoints.map(
-                                        (bp) => bp.cityId
-                                    )
-                                );
-
                                 // If no city-specific boarding points found, use all boarding points for backward compatibility
                                 const relevantBoardingPoints =
                                     cityBoardingPoints.length > 0
                                         ? cityBoardingPoints
                                         : formData.selectedBoardingPoints;
-
-                                console.log(
-                                    `🔍 Boarding Auto-fill Debug - relevantBoardingPoints for stage ${
-                                        index + 1
-                                    }:`,
-                                    relevantBoardingPoints
-                                );
 
                                 const boardingPointNames =
                                     relevantBoardingPoints
@@ -195,25 +141,11 @@ const TrekStagesSection = () => {
                                     ),
                                 ].join(", ");
 
-                                console.log(
-                                    `🔍 Boarding Auto-fill Debug - boardingPointNames for stage ${
-                                        index + 1
-                                    }:`,
-                                    boardingPointNames
-                                );
-
                                 // Update if destination is empty or doesn't match boarding points
                                 if (
                                     !stage.destination ||
                                     stage.destination !== boardingPointNames
                                 ) {
-                                    console.log(
-                                        `🔍 Boarding Auto-fill Debug - Updating stage ${
-                                            index + 1
-                                        } destination from "${
-                                            stage.destination
-                                        }" to "${boardingPointNames}"`
-                                    );
                                     needsUpdate = true;
                                     return {
                                         ...stage,
@@ -223,13 +155,6 @@ const TrekStagesSection = () => {
                                         boardingPoints: relevantBoardingPoints,
                                     };
                                 } else {
-                                    console.log(
-                                        `🔍 Boarding Auto-fill Debug - Stage ${
-                                            index + 1
-                                        } destination already matches: "${
-                                            stage.destination
-                                        }"`
-                                    );
                                 }
                             }
                             return stage;
@@ -237,15 +162,9 @@ const TrekStagesSection = () => {
                     );
 
                     if (needsUpdate) {
-                        console.log(
-                            "🔍 Boarding Auto-fill Debug - Updating stages with boarding points"
-                        );
                         lastAutoFillRef.current = currentSignature;
                         updateField("trekStages", updatedStages);
                     } else {
-                        console.log(
-                            "🔍 Boarding Auto-fill Debug - No update needed"
-                        );
                     }
                 }
             }
@@ -487,7 +406,6 @@ const TrekStagesSection = () => {
                 }));
             }
         } catch (error) {
-            console.error("Error fetching boarding points:", error);
             setBoardingPointsByCity((prev) => ({ ...prev, [cityId]: [] }));
             toast.error("Failed to load boarding points");
         } finally {
@@ -546,16 +464,8 @@ const TrekStagesSection = () => {
                         hours24 = 0;
                     }
                 } else {
-                    console.warn(
-                        "Invalid time components, using defaults:",
-                        parsed.time
-                    );
                 }
             } else {
-                console.warn(
-                    "Missing or invalid time format, using default 06:00 AM:",
-                    parsed.time
-                );
             }
 
             const date = new Date(parsed.date);
@@ -563,22 +473,11 @@ const TrekStagesSection = () => {
 
             // Validate that the date is valid
             if (isNaN(date.getTime())) {
-                console.error(
-                    "Invalid date created from:",
-                    parsed.date,
-                    hours24,
-                    minutes
-                );
                 return null;
             }
 
             return date;
         } catch (error) {
-            console.error(
-                "Error parsing date-time string:",
-                dateTimeStr,
-                error
-            );
             return null;
         }
     };
@@ -626,7 +525,6 @@ const TrekStagesSection = () => {
 
             // Validate batch dates before processing
             if (!firstBatch.start_date || !firstBatch.end_date) {
-                console.warn("Missing batch dates:", firstBatch);
                 return { startDate: null, endDate: null };
             }
 
@@ -635,11 +533,6 @@ const TrekStagesSection = () => {
 
             // Validate that dates are valid
             if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
-                console.error(
-                    "Invalid batch dates:",
-                    firstBatch.start_date,
-                    firstBatch.end_date
-                );
                 return { startDate: null, endDate: null };
             }
 
@@ -661,10 +554,6 @@ const TrekStagesSection = () => {
             formData.selectedServiceDates.length > 0 &&
             formData.duration_days
         ) {
-            console.log(
-                "🔍 getFirstBatchDateRange - calculating buffered range from service dates and duration"
-            );
-
             const sortedDates = formData.selectedServiceDates
                 .map((date) => new Date(date))
                 .sort((a, b) => a.getTime() - b.getTime());
@@ -697,16 +586,8 @@ const TrekStagesSection = () => {
                 endDate: formatDateToYYYYMMDD(bufferedEndDate),
             };
 
-            console.log(
-                "🔍 getFirstBatchDateRange - calculated buffered result:",
-                result
-            );
             return result;
         }
-
-        console.warn(
-            "getFirstBatchDateRange - no batches or service dates available, using current year range"
-        );
 
         // Fallback to current year date range to ensure calendar is not disabled
         const currentYear = new Date().getFullYear();
@@ -840,13 +721,7 @@ const TrekStagesSection = () => {
                         if (existingParsed.ampm && existingParsed.ampm !== "") {
                             ampmStr = existingParsed.ampm;
                         }
-                    } catch (error) {
-                        console.warn(
-                            "Error parsing existing stage date_time, using defaults:",
-                            stage.date_time,
-                            error
-                        );
-                    }
+                    } catch (error) {}
                 }
 
                 const autoDateTime = combineDateTimeString(
@@ -910,7 +785,6 @@ const TrekStagesSection = () => {
             !formData.trekStages ||
             stageIndex >= formData.trekStages.length
         ) {
-            console.error("Invalid stage index:", stageIndex);
             return;
         }
 
@@ -936,7 +810,6 @@ const TrekStagesSection = () => {
             !formData.trekStages ||
             stageIndex >= formData.trekStages.length
         ) {
-            console.error("Invalid stage index:", stageIndex);
             return;
         }
 
@@ -967,7 +840,6 @@ const TrekStagesSection = () => {
             !formData.trekStages ||
             stageIndex >= formData.trekStages.length
         ) {
-            console.error("Invalid stage index:", stageIndex);
             return;
         }
         const stages = [...formData.trekStages];
@@ -1056,11 +928,6 @@ const TrekStagesSection = () => {
 
             return isValid;
         });
-
-        // Debug logging when stages are not valid
-        if (!allStagesValid) {
-            console.log("🔍 Trek Stages Validation Failed:", invalidStages);
-        }
 
         return {
             status: allStagesValid ? "Complete" : "Incomplete",

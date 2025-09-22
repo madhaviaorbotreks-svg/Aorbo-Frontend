@@ -49,14 +49,16 @@ const VendorDashboard = () => {
         try {
             setIsLoading(true);
             setError(null);
-            
+
             const response = await apiVendor.getDashboardAnalytics();
-            
+
             if (response.success) {
                 console.log("Dashboard data received:", response.data);
                 setDashboardData(response.data);
             } else {
-                throw new Error(response.message || "Failed to fetch dashboard data");
+                throw new Error(
+                    response.message || "Failed to fetch dashboard data"
+                );
             }
         } catch (error) {
             console.error("Dashboard data fetch error:", error);
@@ -118,7 +120,9 @@ const VendorDashboard = () => {
             <div className="flex items-center justify-center min-h-[400px]">
                 <div className="flex flex-col items-center space-y-4">
                     <Loader2 className="h-8 w-8 animate-spin text-aorbo-teal" />
-                    <p className="text-muted-foreground">Loading dashboard...</p>
+                    <p className="text-muted-foreground">
+                        Loading dashboard...
+                    </p>
                 </div>
             </div>
         );
@@ -144,12 +148,20 @@ const VendorDashboard = () => {
     if (!dashboardData) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
-                <p className="text-muted-foreground">No dashboard data available</p>
+                <p className="text-muted-foreground">
+                    No dashboard data available
+                </p>
             </div>
         );
     }
 
-    const { overview, trends, upcoming_treks, recent_bookings, recent_reviews } = dashboardData;
+    const {
+        overview,
+        trends,
+        upcoming_treks,
+        recent_bookings,
+        recent_reviews,
+    } = dashboardData;
 
     return (
         <div>
@@ -158,16 +170,23 @@ const VendorDashboard = () => {
                     Welcome to your Vendor Dashboard
                 </h1>
                 <div className="flex space-x-2 mt-4 md:mt-0">
-                    <Button 
-                        onClick={fetchDashboardData} 
+                    <Button
+                        onClick={fetchDashboardData}
                         variant="outline"
                         disabled={isLoading}
                     >
-                        <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                        <RefreshCw
+                            className={`mr-2 h-4 w-4 ${
+                                isLoading ? "animate-spin" : ""
+                            }`}
+                        />
                         Refresh
                     </Button>
                     <Link to="/vendor/registration">
-                        <Button variant="outline" className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200">
+                        <Button
+                            variant="outline"
+                            className="bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+                        >
                             <User className="mr-2 h-4 w-4" />
                             Register as Vendor
                         </Button>
@@ -191,7 +210,9 @@ const VendorDashboard = () => {
                         <Map className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{overview.active_treks}</div>
+                        <div className="text-2xl font-bold">
+                            {overview.active_treks}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                             Currently active
                         </p>
@@ -206,7 +227,9 @@ const VendorDashboard = () => {
                         <Users className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{overview.total_bookings}</div>
+                        <div className="text-2xl font-bold">
+                            {overview.total_bookings}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                             This month
                         </p>
@@ -225,7 +248,8 @@ const VendorDashboard = () => {
                             {formatCurrency(overview.monthly_revenue)}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            {trends.revenue_growth >= 0 ? '+' : ''}{trends.revenue_growth}% from last month
+                            {trends.revenue_growth >= 0 ? "+" : ""}
+                            {trends.revenue_growth}% from last month
                         </p>
                     </CardContent>
                 </Card>
@@ -238,7 +262,9 @@ const VendorDashboard = () => {
                         <BarChart className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{overview.average_rating}/5</div>
+                        <div className="text-2xl font-bold">
+                            {overview.average_rating}/5
+                        </div>
                         <p className="text-xs text-muted-foreground">
                             Based on {overview.total_reviews} reviews
                         </p>
@@ -266,16 +292,22 @@ const VendorDashboard = () => {
                                 <CardHeader>
                                     <CardTitle>Upcoming Trek Batches</CardTitle>
                                     <CardDescription>
-                                        Overview of your upcoming scheduled trek batches
+                                        Overview of your upcoming scheduled trek
+                                        batches
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
-                                    {upcoming_treks && upcoming_treks.length > 0 ? (
+                                    {upcoming_treks &&
+                                    upcoming_treks.length > 0 ? (
                                         <Table>
                                             <TableHeader>
                                                 <TableRow>
-                                                    <TableHead>Trek & Batch</TableHead>
-                                                    <TableHead>Start Date</TableHead>
+                                                    <TableHead>
+                                                        Trek & Batch
+                                                    </TableHead>
+                                                    <TableHead>
+                                                        Start Date
+                                                    </TableHead>
                                                     <TableHead className="hidden md:table-cell">
                                                         Slots
                                                     </TableHead>
@@ -291,10 +323,13 @@ const VendorDashboard = () => {
                                                             {trek.title}
                                                         </TableCell>
                                                         <TableCell>
-                                                            {formatDate(trek.start_date)}
+                                                            {formatDate(
+                                                                trek.start_date
+                                                            )}
                                                         </TableCell>
                                                         <TableCell className="hidden md:table-cell">
-                                                            {trek.booked_slots}/{trek.total_slots}
+                                                            {trek.booked_slots}/
+                                                            {trek.total_slots}
                                                         </TableCell>
                                                         <TableCell className="text-right">
                                                             <div className="flex items-center justify-end space-x-2">
@@ -315,7 +350,8 @@ const VendorDashboard = () => {
                                                                             trek.booked_slots,
                                                                             trek.total_slots
                                                                         )
-                                                                    )}%
+                                                                    )}
+                                                                    %
                                                                 </span>
                                                             </div>
                                                         </TableCell>
@@ -328,7 +364,10 @@ const VendorDashboard = () => {
                                             <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
                                             <p>No upcoming treks scheduled</p>
                                             <Link to="/vendor/create-trek">
-                                                <Button variant="outline" className="mt-4">
+                                                <Button
+                                                    variant="outline"
+                                                    className="mt-4"
+                                                >
                                                     <Plus className="mr-2 h-4 w-4" />
                                                     Create New Trek
                                                 </Button>
@@ -349,20 +388,34 @@ const VendorDashboard = () => {
                                         <span className="text-sm text-muted-foreground">
                                             Revenue Growth
                                         </span>
-                                        <span className={`text-sm font-medium ${
-                                            trends.revenue_growth >= 0 ? 'text-green-600' : 'text-red-600'
-                                        }`}>
-                                            {trends.revenue_growth >= 0 ? '+' : ''}{trends.revenue_growth}%
+                                        <span
+                                            className={`text-sm font-medium ${
+                                                trends.revenue_growth >= 0
+                                                    ? "text-green-600"
+                                                    : "text-red-600"
+                                            }`}
+                                        >
+                                            {trends.revenue_growth >= 0
+                                                ? "+"
+                                                : ""}
+                                            {trends.revenue_growth}%
                                         </span>
                                     </div>
                                     <div className="flex items-center justify-between">
                                         <span className="text-sm text-muted-foreground">
                                             Booking Growth
                                         </span>
-                                        <span className={`text-sm font-medium ${
-                                            trends.booking_growth >= 0 ? 'text-green-600' : 'text-red-600'
-                                        }`}>
-                                            {trends.booking_growth >= 0 ? '+' : ''}{trends.booking_growth}%
+                                        <span
+                                            className={`text-sm font-medium ${
+                                                trends.booking_growth >= 0
+                                                    ? "text-green-600"
+                                                    : "text-red-600"
+                                            }`}
+                                        >
+                                            {trends.booking_growth >= 0
+                                                ? "+"
+                                                : ""}
+                                            {trends.booking_growth}%
                                         </span>
                                     </div>
                                     <div className="flex items-center justify-between">
@@ -406,17 +459,25 @@ const VendorDashboard = () => {
                                                 <TableCell className="font-medium">
                                                     {booking.booking_id}
                                                 </TableCell>
-                                                <TableCell>{booking.customer_name}</TableCell>
-                                                <TableCell>{booking.trek_title}</TableCell>
                                                 <TableCell>
-                                                    {formatCurrency(booking.amount)}
+                                                    {booking.customer_name}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {booking.trek_title}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {formatCurrency(
+                                                        booking.amount
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
                                                     <Badge
                                                         variant={
-                                                            booking.status === "confirmed"
+                                                            booking.status ===
+                                                            "confirmed"
                                                                 ? "default"
-                                                                : booking.status === "pending"
+                                                                : booking.status ===
+                                                                  "pending"
                                                                 ? "secondary"
                                                                 : "destructive"
                                                         }
@@ -425,7 +486,9 @@ const VendorDashboard = () => {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {formatDate(booking.created_at)}
+                                                    {formatDate(
+                                                        booking.created_at
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -461,18 +524,25 @@ const VendorDashboard = () => {
                                                 <div className="flex-1">
                                                     <div className="flex items-center space-x-2 mb-2">
                                                         <span className="font-medium">
-                                                            {review.customer_name}
+                                                            {
+                                                                review.customer_name
+                                                            }
                                                         </span>
                                                         <span className="text-sm text-muted-foreground">
-                                                            on {review.trek_title}
+                                                            on{" "}
+                                                            {review.trek_title}
                                                         </span>
                                                     </div>
                                                     <div className="flex items-center space-x-2 mb-2">
                                                         <div className="flex">
-                                                            {renderRating(review.rating)}
+                                                            {renderRating(
+                                                                review.rating
+                                                            )}
                                                         </div>
                                                         <span className="text-sm text-muted-foreground">
-                                                            {formatDate(review.created_at)}
+                                                            {formatDate(
+                                                                review.created_at
+                                                            )}
                                                         </span>
                                                     </div>
                                                     {review.comment && (
@@ -513,7 +583,8 @@ const VendorDashboard = () => {
                                                 No bookings this month
                                             </p>
                                             <p className="text-xs text-yellow-600">
-                                                Consider promoting your treks or adjusting pricing
+                                                Consider promoting your treks or
+                                                adjusting pricing
                                             </p>
                                         </div>
                                     </div>
@@ -527,25 +598,28 @@ const VendorDashboard = () => {
                                                 No active treks
                                             </p>
                                             <p className="text-xs text-blue-600">
-                                                Create new treks to start earning
+                                                Create new treks to start
+                                                earning
                                             </p>
                                         </div>
                                     </div>
                                 )}
 
-                                {overview.average_rating < 4.0 && overview.total_reviews > 0 && (
-                                    <div className="flex items-center space-x-3 p-3 bg-orange-50 border border-orange-200 rounded-lg">
-                                        <Star className="h-5 w-5 text-orange-600" />
-                                        <div>
-                                            <p className="text-sm font-medium text-orange-800">
-                                                Low average rating
-                                            </p>
-                                            <p className="text-xs text-orange-600">
-                                                Consider improving your trek experiences
-                                            </p>
+                                {overview.average_rating < 4.0 &&
+                                    overview.total_reviews > 0 && (
+                                        <div className="flex items-center space-x-3 p-3 bg-orange-50 border border-orange-200 rounded-lg">
+                                            <Star className="h-5 w-5 text-orange-600" />
+                                            <div>
+                                                <p className="text-sm font-medium text-orange-800">
+                                                    Low average rating
+                                                </p>
+                                                <p className="text-xs text-orange-600">
+                                                    Consider improving your trek
+                                                    experiences
+                                                </p>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
 
                                 {overview.total_reviews === 0 && (
                                     <div className="flex items-center space-x-3 p-3 bg-gray-50 border border-gray-200 rounded-lg">
@@ -555,25 +629,27 @@ const VendorDashboard = () => {
                                                 No reviews yet
                                             </p>
                                             <p className="text-xs text-gray-600">
-                                                Encourage customers to leave reviews
+                                                Encourage customers to leave
+                                                reviews
                                             </p>
                                         </div>
                                     </div>
                                 )}
 
-                                {overview.total_reviews > 0 && overview.average_rating >= 4.5 && (
-                                    <div className="flex items-center space-x-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-                                        <CheckCircle className="h-5 w-5 text-green-600" />
-                                        <div>
-                                            <p className="text-sm font-medium text-green-800">
-                                                Excellent ratings!
-                                            </p>
-                                            <p className="text-xs text-green-600">
-                                                Keep up the great work
-                                            </p>
+                                {overview.total_reviews > 0 &&
+                                    overview.average_rating >= 4.5 && (
+                                        <div className="flex items-center space-x-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                                            <CheckCircle className="h-5 w-5 text-green-600" />
+                                            <div>
+                                                <p className="text-sm font-medium text-green-800">
+                                                    Excellent ratings!
+                                                </p>
+                                                <p className="text-xs text-green-600">
+                                                    Keep up the great work
+                                                </p>
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
                             </div>
                         </CardContent>
                     </Card>

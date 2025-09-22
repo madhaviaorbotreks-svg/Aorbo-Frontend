@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
-import { 
-    CheckCircle, 
-    XCircle, 
-    AlertTriangle, 
-    Eye, 
-    Send, 
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import {
+    CheckCircle,
+    XCircle,
+    AlertTriangle,
+    Eye,
+    Send,
     Clock,
     MapPin,
     Users,
@@ -17,206 +17,278 @@ import {
     Activity,
     Image,
     Shield,
-    FileText
-} from 'lucide-react';
-import { useTrekForm } from '@/contexts/TrekFormContext';
-import { toast } from 'sonner';
+    FileText,
+} from "lucide-react";
+import { useTrekForm } from "@/contexts/TrekFormContext";
+import { toast } from "sonner";
 
 const ReviewPublishSection = () => {
     const { formData, validationErrors } = useTrekForm();
     const [isPublishing, setIsPublishing] = useState(false);
-    
-
-    
-
-    
-
 
     // Get Basic Info Status
     const getBasicInfoStatus = () => {
-        const requiredFields = ['title', 'destination_id'];
-        const optionalFields = ['short_description', 'captain_id', 'selectedCities'];
-        
-        const completedRequired = requiredFields.filter(field => 
-            formData[field] && formData[field].toString().trim() !== ''
+        const requiredFields = ["title", "destination_id"];
+        const optionalFields = [
+            "short_description",
+            "captain_id",
+            "selectedCities",
+        ];
+
+        const completedRequired = requiredFields.filter(
+            (field) =>
+                formData[field] && formData[field].toString().trim() !== ""
         ).length;
-        const completedOptional = optionalFields.filter(field => 
-            formData[field] && (Array.isArray(formData[field]) ? formData[field].length > 0 : formData[field].toString().trim() !== '')
+        const completedOptional = optionalFields.filter(
+            (field) =>
+                formData[field] &&
+                (Array.isArray(formData[field])
+                    ? formData[field].length > 0
+                    : formData[field].toString().trim() !== "")
         ).length;
-        
+
         // Calculate percentage based on required fields (80%) + optional fields (20%)
-        const requiredPercentage = (completedRequired / requiredFields.length) * 80;
-        const optionalPercentage = (completedOptional / optionalFields.length) * 20;
-        const totalPercentage = Math.round(requiredPercentage + optionalPercentage);
-        
+        const requiredPercentage =
+            (completedRequired / requiredFields.length) * 80;
+        const optionalPercentage =
+            (completedOptional / optionalFields.length) * 20;
+        const totalPercentage = Math.round(
+            requiredPercentage + optionalPercentage
+        );
+
         return {
-            status: completedRequired === requiredFields.length ? (totalPercentage >= 80 ? 'Completed' : 'In Progress') : 'Not Started',
-            percentage: totalPercentage
+            status:
+                completedRequired === requiredFields.length
+                    ? totalPercentage >= 80
+                        ? "Completed"
+                        : "In Progress"
+                    : "Not Started",
+            percentage: totalPercentage,
         };
     };
 
     // Get Dates & Pricing Status
     const getDatesPricingStatus = () => {
-        const requiredFields = ['duration_days', 'base_price', 'max_participants'];
-        const optionalFields = ['discount_type', 'discount_value', 'badge_id', 'selectedServiceDays'];
-        
-        const completedRequired = requiredFields.filter(field => 
-            formData[field] && formData[field].toString().trim() !== ''
+        const requiredFields = [
+            "duration_days",
+            "base_price",
+            "max_participants",
+        ];
+        const optionalFields = [
+            "discount_type",
+            "discount_value",
+            "badge_id",
+            "selectedServiceDays",
+        ];
+
+        const completedRequired = requiredFields.filter(
+            (field) =>
+                formData[field] && formData[field].toString().trim() !== ""
         ).length;
-        const completedOptional = optionalFields.filter(field => 
-            formData[field] && (Array.isArray(formData[field]) ? formData[field].length > 0 : formData[field].toString().trim() !== '')
+        const completedOptional = optionalFields.filter(
+            (field) =>
+                formData[field] &&
+                (Array.isArray(formData[field])
+                    ? formData[field].length > 0
+                    : formData[field].toString().trim() !== "")
         ).length;
-        
+
         // Calculate percentage based on required fields (80%) + optional fields (20%)
-        const requiredPercentage = (completedRequired / requiredFields.length) * 80;
-        const optionalPercentage = (completedOptional / optionalFields.length) * 20;
-        const totalPercentage = Math.round(requiredPercentage + optionalPercentage);
-        
+        const requiredPercentage =
+            (completedRequired / requiredFields.length) * 80;
+        const optionalPercentage =
+            (completedOptional / optionalFields.length) * 20;
+        const totalPercentage = Math.round(
+            requiredPercentage + optionalPercentage
+        );
+
         return {
-            status: completedRequired === requiredFields.length ? (totalPercentage >= 80 ? 'Completed' : 'In Progress') : 'Not Started',
-            percentage: totalPercentage
+            status:
+                completedRequired === requiredFields.length
+                    ? totalPercentage >= 80
+                        ? "Completed"
+                        : "In Progress"
+                    : "Not Started",
+            percentage: totalPercentage,
         };
     };
 
     // Get Trek Stages Status
     const getTrekStagesStatus = () => {
         if (!formData.trekStages || formData.trekStages.length === 0) {
-            return { status: 'Not Started', percentage: 0 };
+            return { status: "Not Started", percentage: 0 };
         }
-        
-        const completedStages = formData.trekStages.filter(stage => {
+
+        const completedStages = formData.trekStages.filter((stage) => {
             // Check if date_time has both date and time components
-            const hasDateTime = stage.date_time && stage.date_time.trim() !== '';
-            const hasDestination = stage.destination && stage.destination.trim() !== '';
-            const hasTransport = stage.transport && stage.transport.trim() !== '';
-            
+            const hasDateTime =
+                stage.date_time && stage.date_time.trim() !== "";
+            const hasDestination =
+                stage.destination && stage.destination.trim() !== "";
+            const hasTransport =
+                stage.transport && stage.transport.trim() !== "";
+
             return hasDateTime && hasDestination && hasTransport;
         }).length;
-        
-        const percentage = Math.round((completedStages / formData.trekStages.length) * 100);
-        
+
+        const percentage = Math.round(
+            (completedStages / formData.trekStages.length) * 100
+        );
+
         return {
-            status: percentage === 100 ? 'Completed' : percentage > 0 ? 'In Progress' : 'Not Started',
-            percentage
+            status:
+                percentage === 100
+                    ? "Completed"
+                    : percentage > 0
+                    ? "In Progress"
+                    : "Not Started",
+            percentage,
         };
     };
 
-        // Get Itinerary Status
+    // Get Itinerary Status
     const getItineraryStatus = () => {
         if (!formData.itineraryDays || formData.itineraryDays.length === 0) {
-            return { status: 'Not Started', percentage: 0 };
+            return { status: "Not Started", percentage: 0 };
         }
-        
+
         // Check if each day has at least one activity filled
-        const completedDays = formData.itineraryDays.filter(day => {
+        const completedDays = formData.itineraryDays.filter((day) => {
             // Ensure day.activities exists and is an array
             if (!day.activities || !Array.isArray(day.activities)) {
                 return false;
             }
-            
+
             // Check if at least one activity has content (one activity per day is sufficient)
-            const hasContent = day.activities.some(activity => 
-                activity && typeof activity === 'string' && activity.trim() !== ''
+            const hasContent = day.activities.some(
+                (activity) =>
+                    activity &&
+                    typeof activity === "string" &&
+                    activity.trim() !== ""
             );
-            
+
             return hasContent;
         }).length;
-        
-        const percentage = Math.round((completedDays / formData.itineraryDays.length) * 100);
-        
+
+        const percentage = Math.round(
+            (completedDays / formData.itineraryDays.length) * 100
+        );
+
         return {
-            status: percentage === 100 ? 'Completed' : percentage > 0 ? 'In Progress' : 'Not Started',
-            percentage
+            status:
+                percentage === 100
+                    ? "Completed"
+                    : percentage > 0
+                    ? "In Progress"
+                    : "Not Started",
+            percentage,
         };
     };
 
     // Get Accommodations Status
     const getAccommodationsStatus = () => {
         if (!formData.accommodations || formData.accommodations.length === 0) {
-            return { status: 'Not Started', percentage: 0 };
+            return { status: "Not Started", percentage: 0 };
         }
-        
-        const requiredFields = ['night', 'type', 'location'];
-        const completedAccommodations = formData.accommodations.filter(acc => 
-            requiredFields.every(field => acc[field] && acc[field].toString().trim() !== '')
+
+        const requiredFields = ["night", "type", "location"];
+        const completedAccommodations = formData.accommodations.filter((acc) =>
+            requiredFields.every(
+                (field) => acc[field] && acc[field].toString().trim() !== ""
+            )
         ).length;
-        
-        const percentage = Math.round((completedAccommodations / formData.accommodations.length) * 100);
-        
+
+        const percentage = Math.round(
+            (completedAccommodations / formData.accommodations.length) * 100
+        );
+
         return {
-            status: percentage === 100 ? 'Completed' : percentage > 0 ? 'In Progress' : 'Not Started',
-            percentage
+            status:
+                percentage === 100
+                    ? "Completed"
+                    : percentage > 0
+                    ? "In Progress"
+                    : "Not Started",
+            percentage,
         };
     };
 
     // Get Inclusions Status
     const getInclusionsStatus = () => {
-        const hasInclusions = formData.selectedInclusions && formData.selectedInclusions.length > 0;
-        const hasExclusions = formData.customExclusions && formData.customExclusions.length > 0;
-        
+        const hasInclusions =
+            formData.selectedInclusions &&
+            formData.selectedInclusions.length > 0;
+        const hasExclusions =
+            formData.customExclusions && formData.customExclusions.length > 0;
+
         if (hasInclusions && hasExclusions) {
-            return { status: 'Completed', percentage: 100 };
+            return { status: "Completed", percentage: 100 };
         } else if (hasInclusions || hasExclusions) {
-            return { status: 'In Progress', percentage: 50 };
+            return { status: "In Progress", percentage: 50 };
         }
-        
-        return { status: 'Not Started', percentage: 0 };
+
+        return { status: "Not Started", percentage: 0 };
     };
 
     // Get Activities Status
     const getActivitiesStatus = () => {
-        if (!formData.selectedActivities || formData.selectedActivities.length === 0) {
-            return { status: 'Not Started', percentage: 0 };
+        if (
+            !formData.selectedActivities ||
+            formData.selectedActivities.length === 0
+        ) {
+            return { status: "Not Started", percentage: 0 };
         }
-        
-        return { status: 'Completed', percentage: 100 };
+
+        return { status: "Completed", percentage: 100 };
     };
 
     // Get Media Status
     const getMediaStatus = () => {
         if (!formData.media || formData.media.length === 0) {
-            return { status: 'Not Started', percentage: 0 };
+            return { status: "Not Started", percentage: 0 };
         }
-        
-        return { status: 'Completed', percentage: 100 };
+
+        return { status: "Completed", percentage: 100 };
     };
 
     // Get Policies Status
     const getPoliciesStatus = () => {
         const hasCancellationPolicy = formData.cancellation_policy_id;
-        const hasTerms = formData.terms_conditions && formData.terms_conditions.trim().length > 0;
-        
+        const hasTerms =
+            formData.terms_conditions &&
+            formData.terms_conditions.trim().length > 0;
+
         // If cancellation policy is selected, consider it complete (terms are optional)
         if (hasCancellationPolicy) {
-            return { status: 'Completed', percentage: 100 };
+            return { status: "Completed", percentage: 100 };
         }
-        
-        return { status: 'Not Started', percentage: 0 };
+
+        return { status: "Not Started", percentage: 0 };
     };
 
     // Generic section status function
     const getSectionStatus = (sectionKey, fields) => {
         switch (sectionKey) {
-            case 'basic':
+            case "basic":
                 return getBasicInfoStatus();
-            case 'pricing':
+            case "pricing":
                 return getDatesPricingStatus();
-            case 'stages':
+            case "stages":
                 return getTrekStagesStatus();
-            case 'itinerary':
+            case "itinerary":
                 return getItineraryStatus();
-            case 'accommodations':
+            case "accommodations":
                 return getAccommodationsStatus();
-            case 'inclusions':
+            case "inclusions":
                 return getInclusionsStatus();
-            case 'activities':
+            case "activities":
                 return getActivitiesStatus();
-            case 'media':
+            case "media":
                 return getMediaStatus();
-            case 'policies':
+            case "policies":
                 return getPoliciesStatus();
             default:
-                return { status: 'Not Started', percentage: 0 };
+                return { status: "Not Started", percentage: 0 };
         }
     };
 
@@ -224,21 +296,21 @@ const ReviewPublishSection = () => {
     const getFormProgress = () => {
         // Define section weights (total should equal 100)
         const sectionWeights = {
-            basic: 15,        // Basic info is fundamental
-            pricing: 15,      // Pricing is important
-            stages: 20,       // Trek stages are core
-            itinerary: 15,    // Itinerary is important
+            basic: 15, // Basic info is fundamental
+            pricing: 15, // Pricing is important
+            stages: 20, // Trek stages are core
+            itinerary: 15, // Itinerary is important
             accommodations: 10, // Accommodations are nice to have
-            inclusions: 10,   // Inclusions/exclusions are important
-            activities: 5,    // Activities are optional
-            media: 5,         // Media is optional
-            policies: 5       // Policies are required but simple
+            inclusions: 10, // Inclusions/exclusions are important
+            activities: 5, // Activities are optional
+            media: 5, // Media is optional
+            policies: 5, // Policies are required but simple
         };
-        
+
         // Calculate weighted progress
         let totalWeightedProgress = 0;
         let totalWeight = 0;
-        
+
         const basicProgress = getBasicInfoStatus();
         const pricingProgress = getDatesPricingStatus();
         const stagesProgress = getTrekStagesStatus();
@@ -248,25 +320,43 @@ const ReviewPublishSection = () => {
         const activitiesProgress = getActivitiesStatus();
         const mediaProgress = getMediaStatus();
         const policiesProgress = getPoliciesStatus();
-        
+
         // Apply weights to each section
-        totalWeightedProgress += (basicProgress.percentage / 100) * sectionWeights.basic;
-        totalWeightedProgress += (pricingProgress.percentage / 100) * sectionWeights.pricing;
-        totalWeightedProgress += (stagesProgress.percentage / 100) * sectionWeights.stages;
-        totalWeightedProgress += (itineraryProgress.percentage / 100) * sectionWeights.itinerary;
-        totalWeightedProgress += (accommodationsProgress.percentage / 100) * sectionWeights.accommodations;
-        totalWeightedProgress += (inclusionsProgress.percentage / 100) * sectionWeights.inclusions;
-        totalWeightedProgress += (activitiesProgress.percentage / 100) * sectionWeights.activities;
-        totalWeightedProgress += (mediaProgress.percentage / 100) * sectionWeights.media;
-        totalWeightedProgress += (policiesProgress.percentage / 100) * sectionWeights.policies;
-        
-        totalWeight = Object.values(sectionWeights).reduce((sum, weight) => sum + weight, 0);
-        
+        totalWeightedProgress +=
+            (basicProgress.percentage / 100) * sectionWeights.basic;
+        totalWeightedProgress +=
+            (pricingProgress.percentage / 100) * sectionWeights.pricing;
+        totalWeightedProgress +=
+            (stagesProgress.percentage / 100) * sectionWeights.stages;
+        totalWeightedProgress +=
+            (itineraryProgress.percentage / 100) * sectionWeights.itinerary;
+        totalWeightedProgress +=
+            (accommodationsProgress.percentage / 100) *
+            sectionWeights.accommodations;
+        totalWeightedProgress +=
+            (inclusionsProgress.percentage / 100) * sectionWeights.inclusions;
+        totalWeightedProgress +=
+            (activitiesProgress.percentage / 100) * sectionWeights.activities;
+        totalWeightedProgress +=
+            (mediaProgress.percentage / 100) * sectionWeights.media;
+        totalWeightedProgress +=
+            (policiesProgress.percentage / 100) * sectionWeights.policies;
+
+        totalWeight = Object.values(sectionWeights).reduce(
+            (sum, weight) => sum + weight,
+            0
+        );
+
         const overallPercentage = Math.round(totalWeightedProgress);
-        
+
         return {
-            status: overallPercentage === 100 ? 'Completed' : overallPercentage > 0 ? 'In Progress' : 'Not Started',
-            percentage: overallPercentage
+            status:
+                overallPercentage === 100
+                    ? "Completed"
+                    : overallPercentage > 0
+                    ? "In Progress"
+                    : "Not Started",
+            percentage: overallPercentage,
         };
     };
 
@@ -274,23 +364,22 @@ const ReviewPublishSection = () => {
     const getReviewStatus = () => {
         const progress = getFormProgress();
         return {
-            status: progress.percentage >= 80 ? 'Ready to Publish' : 'Needs More Info',
-            percentage: progress.percentage
+            status:
+                progress.percentage >= 80
+                    ? "Ready to Publish"
+                    : "Needs More Info",
+            percentage: progress.percentage,
         };
     };
 
     const formProgress = getFormProgress();
-    
+
     // Temporary test function to debug form data
     const testFormData = () => {
-        console.log('Current formData:', formData);
-        console.log('Current itineraryDays:', formData.itineraryDays);
         if (formData.itineraryDays && Array.isArray(formData.itineraryDays)) {
             formData.itineraryDays.forEach((day, index) => {
-                console.log(`Day ${index}:`, day);
                 if (day.activities) {
-                    console.log(`Day ${index} activities:`, day.activities);
-                    console.log(`Day ${index} has content:`, day.activities.some(act => act && act.trim() !== ''));
+                    day.activities.some((act) => act && act.trim() !== "");
                 }
             });
         }
@@ -298,94 +387,101 @@ const ReviewPublishSection = () => {
 
     const sections = [
         {
-            name: 'Basic Information',
+            name: "Basic Information",
             icon: MapPin,
-            fields: ['title', 'destination_id'],
-            status: getSectionStatus('basic', ['title', 'destination_id'])
+            fields: ["title", "destination_id"],
+            status: getSectionStatus("basic", ["title", "destination_id"]),
         },
         {
-            name: 'Dates & Pricing',
+            name: "Dates & Pricing",
             icon: () => <span className="text-lg font-semibold">₹</span>,
-            fields: ['duration_days', 'base_price', 'max_participants'],
-            status: getSectionStatus('pricing', ['duration_days', 'base_price', 'max_participants'])
+            fields: ["duration_days", "base_price", "max_participants"],
+            status: getSectionStatus("pricing", [
+                "duration_days",
+                "base_price",
+                "max_participants",
+            ]),
         },
         {
-            name: 'Trek Stages & Route',
+            name: "Trek Stages & Route",
             icon: MapPin,
-            fields: ['trekStages'],
-            status: getSectionStatus('stages', ['trekStages'])
+            fields: ["trekStages"],
+            status: getSectionStatus("stages", ["trekStages"]),
         },
         {
-            name: 'Day-wise Itinerary',
+            name: "Day-wise Itinerary",
             icon: Clock,
-            fields: ['itineraryDays'],
-            status: getSectionStatus('itinerary', ['itineraryDays'])
+            fields: ["itineraryDays"],
+            status: getSectionStatus("itinerary", ["itineraryDays"]),
         },
         {
-            name: 'Stays & Accommodations',
+            name: "Stays & Accommodations",
             icon: Bed,
-            fields: ['accommodations'],
-            status: getSectionStatus('accommodations', ['accommodations'])
+            fields: ["accommodations"],
+            status: getSectionStatus("accommodations", ["accommodations"]),
         },
         {
-            name: 'Inclusions & Exclusions',
+            name: "Inclusions & Exclusions",
             icon: FileText,
-            fields: ['selectedInclusions', 'customExclusions'],
-            status: getSectionStatus('inclusions', ['selectedInclusions'])
+            fields: ["selectedInclusions", "customExclusions"],
+            status: getSectionStatus("inclusions", ["selectedInclusions"]),
         },
         {
-            name: 'Activities Offered',
+            name: "Activities Offered",
             icon: Activity,
-            fields: ['selectedActivities'],
-            status: getSectionStatus('activities', ['selectedActivities'])
+            fields: ["selectedActivities"],
+            status: getSectionStatus("activities", ["selectedActivities"]),
         },
         {
-            name: 'Media & Visuals',
+            name: "Media & Visuals",
             icon: Image,
-            fields: ['media'],
-            status: getSectionStatus('media', [])
+            fields: ["media"],
+            status: getSectionStatus("media", []),
         },
         {
-            name: 'Trek Policies',
+            name: "Trek Policies",
             icon: Shield,
-            fields: ['cancellation_policy_id'],
-            status: getSectionStatus('policies', ['cancellation_policy_id'])
-        }
+            fields: ["cancellation_policy_id"],
+            status: getSectionStatus("policies", ["cancellation_policy_id"]),
+        },
     ];
 
-    const completedSections = sections.filter(s => s.status.status === 'Completed').length;
+    const completedSections = sections.filter(
+        (s) => s.status.status === "Completed"
+    ).length;
     const totalSections = sections.length;
-    const completionPercentage = Math.round((completedSections / totalSections) * 100);
+    const completionPercentage = Math.round(
+        (completedSections / totalSections) * 100
+    );
 
-    const canPublish = sections.every(s => s.status.status === 'Completed');
-
-
+    const canPublish = sections.every((s) => s.status.status === "Completed");
 
     // Handle submit
     const handlePublish = async () => {
         if (!canPublish) {
-            toast.error('Please complete all sections before submitting');
+            toast.error("Please complete all sections before submitting");
             return;
         }
-        
+
         setIsPublishing(true);
         try {
             // API call to submit trek
-            toast.success('Trek submitted successfully!');
+            toast.success("Trek submitted successfully!");
         } catch (error) {
-            toast.error('Failed to submit trek');
+            toast.error("Failed to submit trek");
         } finally {
             setIsPublishing(false);
         }
     };
-
 
     return (
         <div className="space-y-8">
             <Alert className="border-blue-200 bg-blue-50">
                 <Eye className="h-4 w-4" />
                 <AlertDescription>
-                    <strong>Final Review:</strong> Please review all the information before submitting your trek. Make sure all required fields are completed.
+                    <strong>Final Review:</strong> Please review all the
+                    information before submitting your trek. Make sure all
+                    required fields are completed.
                 </AlertDescription>
             </Alert>
 
@@ -400,7 +496,9 @@ const ReviewPublishSection = () => {
                 <CardContent>
                     <div className="space-y-4">
                         <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium">Overall Progress</span>
+                            <span className="text-sm font-medium">
+                                Overall Progress
+                            </span>
                             <div className="flex items-center gap-2">
                                 <span className="text-sm font-bold text-blue-600">
                                     {formProgress.percentage}%
@@ -414,7 +512,9 @@ const ReviewPublishSection = () => {
                             ></div>
                         </div>
                         <div className="flex items-center justify-between mt-2">
-                            <span className="text-xs text-gray-500">Status:</span>
+                            <span className="text-xs text-gray-500">
+                                Status:
+                            </span>
                             <span
                                 className={`text-xs font-medium px-2 py-1 rounded-full ${
                                     formProgress.status === "Completed"
@@ -441,23 +541,39 @@ const ReviewPublishSection = () => {
                                 </div>
                                 <div className="space-y-2">
                                     {Object.entries(validationErrors)
-                                        .filter(([field]) => 
-                                            !["captain_id", "badge_id", "cancellation_policy_id", "trekking_rules"].includes(field)
+                                        .filter(
+                                            ([field]) =>
+                                                ![
+                                                    "captain_id",
+                                                    "badge_id",
+                                                    "cancellation_policy_id",
+                                                    "trekking_rules",
+                                                ].includes(field)
                                         )
                                         .map(([field, errors]) => (
-                                            <div key={field} className="text-xs">
+                                            <div
+                                                key={field}
+                                                className="text-xs"
+                                            >
                                                 <span className="font-medium text-red-700 capitalize">
                                                     {field.replace(/_/g, " ")}:
                                                 </span>
                                                 <ul className="ml-4 mt-1 space-y-1">
                                                     {Array.isArray(errors) ? (
-                                                        errors.map((error, index) => (
-                                                            <li key={index} className="text-red-600">
-                                                                • {error}
-                                                            </li>
-                                                        ))
+                                                        errors.map(
+                                                            (error, index) => (
+                                                                <li
+                                                                    key={index}
+                                                                    className="text-red-600"
+                                                                >
+                                                                    • {error}
+                                                                </li>
+                                                            )
+                                                        )
                                                     ) : (
-                                                        <li className="text-red-600">• {errors}</li>
+                                                        <li className="text-red-600">
+                                                            • {errors}
+                                                        </li>
                                                     )}
                                                 </ul>
                                             </div>
@@ -468,24 +584,32 @@ const ReviewPublishSection = () => {
 
                         {/* Section-by-Section Progress */}
                         <div className="mt-4 space-y-3">
-                            <h4 className="text-sm font-medium text-gray-700">Section Progress:</h4>
+                            <h4 className="text-sm font-medium text-gray-700">
+                                Section Progress:
+                            </h4>
                             <div className="space-y-2">
                                 {/* Basic Information */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Basic Information</span>
+                                    <span className="text-xs font-medium">
+                                        Basic Information
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getBasicInfoStatus().status === "Completed"
+                                                getBasicInfoStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getBasicInfoStatus().status === "In Progress"
+                                                    : getBasicInfoStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
                                         >
                                             {getBasicInfoStatus().percentage}%
                                         </span>
-                                        {(validationErrors.title || validationErrors.destination) && (
+                                        {(validationErrors.title ||
+                                            validationErrors.destination) && (
                                             <AlertTriangle className="h-3 w-3 text-red-500" />
                                         )}
                                     </div>
@@ -493,20 +617,28 @@ const ReviewPublishSection = () => {
 
                                 {/* Dates & Pricing */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Dates & Pricing</span>
+                                    <span className="text-xs font-medium">
+                                        Dates & Pricing
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getDatesPricingStatus().status === "Completed"
+                                                getDatesPricingStatus()
+                                                    .status === "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getDatesPricingStatus().status === "In Progress"
+                                                    : getDatesPricingStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
                                         >
-                                            {getDatesPricingStatus().percentage}%
+                                            {getDatesPricingStatus().percentage}
+                                            %
                                         </span>
-                                        {(validationErrors.duration_days || validationErrors.base_price || validationErrors.max_participants) && (
+                                        {(validationErrors.duration_days ||
+                                            validationErrors.base_price ||
+                                            validationErrors.max_participants) && (
                                             <AlertTriangle className="h-3 w-3 text-red-500" />
                                         )}
                                     </div>
@@ -514,13 +646,18 @@ const ReviewPublishSection = () => {
 
                                 {/* Trek Stages & Route */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Trek Stages & Route</span>
+                                    <span className="text-xs font-medium">
+                                        Trek Stages & Route
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getTrekStagesStatus().status === "Completed"
+                                                getTrekStagesStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getTrekStagesStatus().status === "In Progress"
+                                                    : getTrekStagesStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
@@ -535,13 +672,18 @@ const ReviewPublishSection = () => {
 
                                 {/* Day-wise Itinerary */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Day-wise Itinerary</span>
+                                    <span className="text-xs font-medium">
+                                        Day-wise Itinerary
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getItineraryStatus().status === "Completed"
+                                                getItineraryStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getItineraryStatus().status === "In Progress"
+                                                    : getItineraryStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
@@ -556,18 +698,27 @@ const ReviewPublishSection = () => {
 
                                 {/* Stays & Accommodations */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Stays & Accommodations</span>
+                                    <span className="text-xs font-medium">
+                                        Stays & Accommodations
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getAccommodationsStatus().status === "Completed"
+                                                getAccommodationsStatus()
+                                                    .status === "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getAccommodationsStatus().status === "In Progress"
+                                                    : getAccommodationsStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
                                         >
-                                            {getAccommodationsStatus().percentage}%
+                                            {
+                                                getAccommodationsStatus()
+                                                    .percentage
+                                            }
+                                            %
                                         </span>
                                         {validationErrors.accommodations && (
                                             <AlertTriangle className="h-3 w-3 text-red-500" />
@@ -577,20 +728,26 @@ const ReviewPublishSection = () => {
 
                                 {/* Inclusions & Exclusions */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Inclusions & Exclusions</span>
+                                    <span className="text-xs font-medium">
+                                        Inclusions & Exclusions
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getInclusionsStatus().status === "Completed"
+                                                getInclusionsStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getInclusionsStatus().status === "In Progress"
+                                                    : getInclusionsStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
                                         >
                                             {getInclusionsStatus().percentage}%
                                         </span>
-                                        {(validationErrors.selectedInclusions || validationErrors.customExclusions) && (
+                                        {(validationErrors.selectedInclusions ||
+                                            validationErrors.customExclusions) && (
                                             <AlertTriangle className="h-3 w-3 text-red-500" />
                                         )}
                                     </div>
@@ -598,13 +755,18 @@ const ReviewPublishSection = () => {
 
                                 {/* Activities Offered */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Activities Offered</span>
+                                    <span className="text-xs font-medium">
+                                        Activities Offered
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getActivitiesStatus().status === "Completed"
+                                                getActivitiesStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getActivitiesStatus().status === "In Progress"
+                                                    : getActivitiesStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
@@ -619,13 +781,18 @@ const ReviewPublishSection = () => {
 
                                 {/* Media & Visuals */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Media & Visuals</span>
+                                    <span className="text-xs font-medium">
+                                        Media & Visuals
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getMediaStatus().status === "Completed"
+                                                getMediaStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getMediaStatus().status === "In Progress"
+                                                    : getMediaStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
@@ -640,13 +807,18 @@ const ReviewPublishSection = () => {
 
                                 {/* Trek Policies */}
                                 <div className="flex items-center justify-between p-2 bg-white rounded border">
-                                    <span className="text-xs font-medium">Trek Policies</span>
+                                    <span className="text-xs font-medium">
+                                        Trek Policies
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         <span
                                             className={`text-xs px-2 py-1 rounded-full ${
-                                                getPoliciesStatus().status === "Completed"
+                                                getPoliciesStatus().status ===
+                                                "Completed"
                                                     ? "bg-green-100 text-green-800"
-                                                    : getPoliciesStatus().status === "In Progress"
+                                                    : getPoliciesStatus()
+                                                          .status ===
+                                                      "In Progress"
                                                     ? "bg-yellow-100 text-yellow-800"
                                                     : "bg-red-100 text-red-800"
                                             }`}
@@ -663,7 +835,6 @@ const ReviewPublishSection = () => {
                     </div>
                 </CardContent>
             </Card>
-
         </div>
     );
 };

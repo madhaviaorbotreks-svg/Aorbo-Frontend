@@ -68,7 +68,6 @@ const AdminLocations = () => {
         const stateCities = (Array.isArray(cities) ? cities : []).filter(
             (city) => city.stateId === state.id
         );
-        console.log(`🏙️ Cities for state ${state.name}:`, stateCities);
         return {
             ...state,
             cities: stateCities,
@@ -95,19 +94,13 @@ const AdminLocations = () => {
                 apiAdmin.get("/api/admin/locations/states"),
             ]);
 
-            console.log("🌐 Cities Response:", citiesResponse);
-            console.log("🌐 States Response:", statesResponse);
-
             if (citiesResponse.success && citiesResponse.data) {
-                console.log("🏙️ Setting cities:", citiesResponse.data);
                 setCities(citiesResponse.data || []);
             }
             if (statesResponse.success && statesResponse.data) {
-                console.log("🌍 Setting states:", statesResponse.data);
                 setStates(statesResponse.data || []);
             }
         } catch (error) {
-            console.error("Error fetching data:", error);
             toast.error(`Failed to fetch locations: ${error.message}`);
         } finally {
             setLoading(false);
@@ -120,10 +113,7 @@ const AdminLocations = () => {
     }, []);
 
     // Debug: Log when data changes
-    useEffect(() => {
-        console.log("🏙️ Cities state updated:", cities);
-        console.log("🌍 States state updated:", states);
-    }, [cities, states]);
+    useEffect(() => {}, [cities, states]);
 
     const toggleStateExpansion = (stateId) => {
         setExpandedStates((prev) => {
@@ -153,7 +143,6 @@ const AdminLocations = () => {
             setIsAddingState(false);
             fetchData();
         } catch (error) {
-            console.error("Error adding state:", error);
             toast.error("Failed to add state");
         } finally {
             setIsAddingStateLoading(false);
@@ -186,7 +175,6 @@ const AdminLocations = () => {
             setIsAddingCity(false);
             fetchData();
         } catch (error) {
-            console.error("Error adding city:", error);
             toast.error("Failed to add city");
         } finally {
             setIsAddingCityLoading(false);
@@ -205,7 +193,6 @@ const AdminLocations = () => {
             );
             fetchData();
         } catch (error) {
-            console.error("Error updating city popularity:", error);
             toast.error("Failed to update city popularity");
         }
     };
@@ -221,7 +208,6 @@ const AdminLocations = () => {
             toast.success("City deleted successfully");
             fetchData();
         } catch (error) {
-            console.error("Error deleting city:", error);
             toast.error("Failed to delete city");
         } finally {
             setIsDeletingCity(null);
@@ -268,7 +254,6 @@ const AdminLocations = () => {
             resetEditForm();
             fetchData();
         } catch (error) {
-            console.error("Error updating city:", error);
             toast.error("Failed to update city");
         } finally {
             setIsUpdatingCity(false);

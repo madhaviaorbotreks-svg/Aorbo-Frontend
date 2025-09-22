@@ -26,43 +26,55 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
     useEffect(() => {
         console.log("DocumentsStep - data received:", data);
         console.log("DocumentsStep - data.documents:", data.documents);
-        console.log("DocumentsStep - data.documents type:", typeof data.documents);
-        console.log("DocumentsStep - data.documents keys:", data.documents ? Object.keys(data.documents) : "No documents");
+        console.log(
+            "DocumentsStep - data.documents type:",
+            typeof data.documents
+        );
+        console.log(
+            "DocumentsStep - data.documents keys:",
+            data.documents ? Object.keys(data.documents) : "No documents"
+        );
         console.log("isUserSelectingFiles:", isUserSelectingFiles);
-        
+
         // Don't load documents if user is currently selecting files
         if (isUserSelectingFiles) {
             console.log("User is selecting files, skipping document loading");
             return;
         }
-        
-        if (data.documents && typeof data.documents === 'object') {
+
+        if (data.documents && typeof data.documents === "object") {
             console.log("Loading existing documents:", data.documents);
-            
+
             // Only load documents if no files are currently selected
-            setUploadedFiles(prev => {
+            setUploadedFiles((prev) => {
                 // Check if user has selected any new files
-                const hasNewFiles = Object.values(prev).some(doc => doc && doc.file);
+                const hasNewFiles = Object.values(prev).some(
+                    (doc) => doc && doc.file
+                );
                 if (hasNewFiles) {
-                    console.log("Preserving user's file selections, not loading from database");
                     return prev;
                 }
-                
+
                 // Check if all documents are null (no existing documents)
-                const allNull = Object.values(data.documents).every(doc => doc === null);
+                const allNull = Object.values(data.documents).every(
+                    (doc) => doc === null
+                );
                 if (allNull) {
-                    console.log("All documents are null, not loading anything - preserving current state");
+                    console.log(
+                        "All documents are null, not loading anything - preserving current state"
+                    );
                     return prev;
                 }
-                
+
                 // Convert new document structure to old structure for compatibility
                 const convertedDocuments = {};
-                Object.keys(data.documents).forEach(fieldName => {
+                Object.keys(data.documents).forEach((fieldName) => {
                     const doc = data.documents[fieldName];
                     if (doc && doc.path) {
                         // Extract filename from path (handle both / and \ separators)
-                        const filename = doc.path.split(/[/\\]/).pop() || 'Document';
-                        
+                        const filename =
+                            doc.path.split(/[/\\]/).pop() || "Document";
+
                         // Convert new structure (path + verified) to old structure for display
                         convertedDocuments[fieldName] = {
                             path: doc.path,
@@ -72,22 +84,21 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                             originalname: filename,
                             // IMPORTANT: Don't include file property for existing documents
                             // This prevents them from being uploaded again
-                            file: null
+                            file: null,
                         };
                     } else {
                         // Document is null or doesn't exist, set to null
                         convertedDocuments[fieldName] = null;
                     }
                 });
-                
-                console.log("Converted documents for display:", convertedDocuments);
+
                 return convertedDocuments;
             });
         } else {
             console.log("No documents to load or documents is not an object");
             // Don't reset uploadedFiles if it already has data
-            setUploadedFiles(prev => {
-                const hasData = Object.values(prev).some(doc => doc !== null);
+            setUploadedFiles((prev) => {
+                const hasData = Object.values(prev).some((doc) => doc !== null);
                 if (hasData) {
                     console.log("Preserving existing uploadedFiles data");
                     return prev;
@@ -115,21 +126,19 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             file: file, // Store the actual File object
             name: file.name,
             path: URL.createObjectURL(file),
-            verified: false
+            verified: false,
         };
-        
-        console.log(`New file data to store:`, newFileData);
-        
-        setUploadedFiles(prev => {
+
+        setUploadedFiles((prev) => {
             const updated = {
                 ...prev,
-                [field]: newFileData
+                [field]: newFileData,
             };
             console.log(`Updated uploadedFiles state:`, updated);
             console.log(`File stored for ${field}:`, updated[field]);
             return updated;
         });
-        
+
         // Update parent data with the correct structure for JSON storage
         const updatedDocuments = { ...data.documents };
         updatedDocuments[field] = {
@@ -139,7 +148,7 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             size: file.size,
             mimetype: file.type,
             uploaded_at: new Date().toISOString(),
-            verified: false
+            verified: false,
         };
         updateData("documents", updatedDocuments);
 
@@ -153,55 +162,53 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
 
     const handleFileChange = (field, event) => {
         const file = event.target.files[0];
-        console.log(`\n=== FILE SELECTION DEBUG ===`);
-        console.log(`Field: ${field}`);
-        console.log(`File selected:`, file);
-        console.log(`File type: ${typeof file}`);
-        console.log(`File instanceof File: ${file instanceof File}`);
-        console.log(`File name: ${file?.name}`);
-        console.log(`File size: ${file?.size}`);
-        console.log(`File MIME type: ${file?.type}`);
-        
+
         if (file) {
-            console.log(`✅ File is valid, calling handleFileUpload`);
             handleFileUpload(field, file);
         } else {
-            console.log(`❌ No file selected or file is invalid`);
         }
     };
 
     const removeFile = async (field) => {
         try {
-            const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
-            if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+            const phoneNumber =
+                localStorage.getItem("verifiedPhone") ||
+                localStorage.getItem("registrationPhone");
+            if (
+                phoneNumber &&
+                phoneNumber !== "null" &&
+                phoneNumber !== "undefined"
+            ) {
                 const response = await apiVendor.removeDocument({
                     fieldName: field,
-                    phone: phoneNumber
+                    phone: phoneNumber,
                 });
-                
+
                 if (response.success) {
                     // Set the field to null in uploadedFiles to show upload interface
-                    setUploadedFiles(prev => ({
+                    setUploadedFiles((prev) => ({
                         ...prev,
-                        [field]: null
+                        [field]: null,
                     }));
-                    
+
                     // Update the data.documents to set the field to null
                     const updatedDocuments = { ...data.documents };
                     updatedDocuments[field] = null;
                     updateData("documents", updatedDocuments);
-                    
+
                     toast.success("Document removed successfully");
                 } else {
-                    toast.error(response.message || "Failed to remove document");
+                    toast.error(
+                        response.message || "Failed to remove document"
+                    );
                 }
             } else {
                 // Fallback to local removal if no phone number
-                setUploadedFiles(prev => ({
+                setUploadedFiles((prev) => ({
                     ...prev,
-                    [field]: null
+                    [field]: null,
                 }));
-                
+
                 const updatedDocuments = { ...data.documents };
                 updatedDocuments[field] = null;
                 updateData("documents", updatedDocuments);
@@ -219,50 +226,74 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         toast.success("All files cleared. Please select new files.");
     };
 
-
     const [isSaving, setIsSaving] = useState(false);
 
     const handleNext = async () => {
         console.log("=== SAVE & CONTINUE CALLED ===");
         console.log("isFormValid:", isFormValid);
         console.log("uploadedFiles:", uploadedFiles);
-        
+
         if (!isFormValid) {
             console.log("Form is not valid, returning early");
-            toast.error("Please select all required documents before proceeding");
+            toast.error(
+                "Please select all required documents before proceeding"
+            );
             return;
         }
 
         setIsSaving(true);
         try {
             const formData = new FormData();
-            
+
             // Add all uploaded files to FormData (using the same logic as Test No Auth)
             console.log("=== FILE UPLOAD DEBUG ===");
             console.log("Uploaded files state:", uploadedFiles);
             console.log("Uploaded files keys:", Object.keys(uploadedFiles));
             console.log("Uploaded files values:", Object.values(uploadedFiles));
-            
+
             let filesAdded = 0;
             let existingFiles = 0;
             let missingFiles = 0;
-            
-            Object.keys(uploadedFiles).forEach(field => {
+
+            Object.keys(uploadedFiles).forEach((field) => {
                 console.log(`\n--- Processing field: ${field} ---`);
                 console.log("Field value:", uploadedFiles[field]);
-                
+
                 if (uploadedFiles[field] && uploadedFiles[field].file) {
-                    console.log(`✅ Adding NEW file to FormData: ${field}`, uploadedFiles[field].file);
-                    console.log(`File type: ${typeof uploadedFiles[field].file}`);
-                    console.log(`File instanceof File: ${uploadedFiles[field].file instanceof File}`);
+                    console.log(
+                        `✅ Adding NEW file to FormData: ${field}`,
+                        uploadedFiles[field].file
+                    );
+                    console.log(
+                        `File type: ${typeof uploadedFiles[field].file}`
+                    );
+                    console.log(
+                        `File instanceof File: ${
+                            uploadedFiles[field].file instanceof File
+                        }`
+                    );
                     formData.append(field, uploadedFiles[field].file);
                     filesAdded++;
-                } else if (uploadedFiles[field] && uploadedFiles[field].path && uploadedFiles[field].path.startsWith('blob:')) {
-                    console.log(`❌ File ${field} is a blob URL (local file), but no File object found`);
-                    console.log("This means file was selected but File object is missing!");
+                } else if (
+                    uploadedFiles[field] &&
+                    uploadedFiles[field].path &&
+                    uploadedFiles[field].path.startsWith("blob:")
+                ) {
+                    console.log(
+                        `❌ File ${field} is a blob URL (local file), but no File object found`
+                    );
+                    console.log(
+                        "This means file was selected but File object is missing!"
+                    );
                     missingFiles++;
-                } else if (uploadedFiles[field] && uploadedFiles[field].path && !uploadedFiles[field].path.startsWith('blob:')) {
-                    console.log(`ℹ️ File ${field} already exists on server: ${uploadedFiles[field].path}`);
+                } else if (
+                    uploadedFiles[field] &&
+                    uploadedFiles[field].path &&
+                    !uploadedFiles[field].path.startsWith("blob:")
+                ) {
+                    console.log(
+                        `ℹ️ File ${field} already exists on server: ${uploadedFiles[field].path}`
+                    );
                     existingFiles++;
                 } else {
                     console.log(`❌ No file found for field: ${field}`);
@@ -273,13 +304,19 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             console.log(`✅ New files to upload: ${filesAdded}`);
             console.log(`ℹ️ Existing files on server: ${existingFiles}`);
             console.log(`❌ Missing files: ${missingFiles}`);
-            
+
             // Add phone number to FormData if available (same as Test No Auth)
-            const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
-            if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+            const phoneNumber =
+                localStorage.getItem("verifiedPhone") ||
+                localStorage.getItem("registrationPhone");
+            if (
+                phoneNumber &&
+                phoneNumber !== "null" &&
+                phoneNumber !== "undefined"
+            ) {
                 formData.append("phone", phoneNumber);
             }
-            
+
             console.log("FormData entries:");
             for (let [key, value] of formData.entries()) {
                 console.log(key, value);
@@ -295,7 +332,7 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                 toast.error(response.message || "Failed to save documents");
             }
         } catch (error) {
-            console.error('Error completing documents step:', error);
+            console.error("Error completing documents step:", error);
             toast.error("Failed to complete documents step. Please try again.");
         } finally {
             setIsSaving(false);
@@ -304,12 +341,12 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
 
     // Check if all required documents are uploaded
     const isFormValid = Boolean(
-        uploadedFiles.panCard && 
-        uploadedFiles.idProof && 
-        uploadedFiles.cancelledCheque && 
-        uploadedFiles.shopEstablishment
+        uploadedFiles.panCard &&
+            uploadedFiles.idProof &&
+            uploadedFiles.cancelledCheque &&
+            uploadedFiles.shopEstablishment
     );
-    
+
     // Debug form validation
     console.log("=== FORM VALIDATION DEBUG ===");
     console.log("uploadedFiles state:", uploadedFiles);
@@ -328,38 +365,40 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             field: "panCard",
             label: "PAN Card",
             description: "Permanent Account Number card of the owner",
-            required: true
+            required: true,
         },
         {
             field: "idProof",
             label: "ID Proof",
             description: "Aadhar Card, Driving License, Passport, or Voter ID",
-            required: true
+            required: true,
         },
         {
             field: "cancelledCheque",
             label: "Cancelled Cheque",
             description: "Bank account verification document",
-            required: true
+            required: true,
         },
         {
             field: "gstinCertificate",
             label: "GSTIN Certificate",
             description: "GST registration certificate (if applicable)",
-            required: false
+            required: false,
         },
         {
             field: "msmeCertificate",
             label: "MSME Certificate",
-            description: "Micro, Small & Medium Enterprise certificate (if applicable)",
-            required: false
+            description:
+                "Micro, Small & Medium Enterprise certificate (if applicable)",
+            required: false,
         },
         {
             field: "shopEstablishment",
             label: "Shop & Establishment License",
-            description: "Shop & Establishment license or Labour license document",
-            required: true
-        }
+            description:
+                "Shop & Establishment license or Labour license document",
+            required: true,
+        },
     ];
 
     return (
@@ -369,26 +408,48 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                     <div className="w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg">
                         <Upload className="w-5 h-5 sm:w-6 sm:h-6 md:w-7 md:h-7 text-white" />
                     </div>
-                    <h3 className="text-xl sm:text-2xl md:text-3xl font-bold text-white">Document Uploads</h3>
+                    <h3 className="text-xl sm:text-2xl md:text-3xl font-bold text-white">
+                        Document Uploads
+                    </h3>
                 </div>
 
-                 {/* Required Documents Info */}
-                 <div className="bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-400/30 rounded-2xl p-8 mb-10">
-                     <div className="flex items-start gap-4">
-                         <AlertCircle className="w-6 h-6 text-yellow-300 mt-1" />
-                         <div>
-                             <h4 className="font-bold text-yellow-100 mb-3 text-xl">Required Documents</h4>
-                             <p className="text-yellow-200 text-lg mb-4">
-                                 Please upload all mandatory documents to proceed. Additional documents may be required based on your business entity type.
-                             </p>
-                             <ul className="text-yellow-200 text-lg space-y-2">
-                                 <li>• <span className="font-bold">Mandatory for all:</span> PAN Card, ID Proof, Cancelled Cheque</li>
-                                 <li>• <span className="font-bold">Optional:</span> GSTIN Certificate, MSME Certificate</li>
-                                 <li>• <span className="font-bold">Required for Proprietorship Firm:</span> Shop & Establishment / Labour License</li>
-                             </ul>
-                         </div>
-                     </div>
-                 </div>
+                {/* Required Documents Info */}
+                <div className="bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-400/30 rounded-2xl p-8 mb-10">
+                    <div className="flex items-start gap-4">
+                        <AlertCircle className="w-6 h-6 text-yellow-300 mt-1" />
+                        <div>
+                            <h4 className="font-bold text-yellow-100 mb-3 text-xl">
+                                Required Documents
+                            </h4>
+                            <p className="text-yellow-200 text-lg mb-4">
+                                Please upload all mandatory documents to
+                                proceed. Additional documents may be required
+                                based on your business entity type.
+                            </p>
+                            <ul className="text-yellow-200 text-lg space-y-2">
+                                <li>
+                                    •{" "}
+                                    <span className="font-bold">
+                                        Mandatory for all:
+                                    </span>{" "}
+                                    PAN Card, ID Proof, Cancelled Cheque
+                                </li>
+                                <li>
+                                    •{" "}
+                                    <span className="font-bold">Optional:</span>{" "}
+                                    GSTIN Certificate, MSME Certificate
+                                </li>
+                                <li>
+                                    •{" "}
+                                    <span className="font-bold">
+                                        Required for Proprietorship Firm:
+                                    </span>{" "}
+                                    Shop & Establishment / Labour License
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
 
                 {/* Document Upload Fields */}
                 <div className="space-y-10">
@@ -411,38 +472,64 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                                 Mandatory
                                             </span>
                                         </div>
-                                        <p className="text-sm text-green-200 leading-relaxed">{doc.description}</p>
+                                        <p className="text-sm text-green-200 leading-relaxed">
+                                            {doc.description}
+                                        </p>
                                     </div>
-                                    
+
                                     {/* Uploaded File Display - OUTSIDE the dashed box */}
                                     {uploadedFiles[doc.field] ? (
                                         <div className="space-y-4">
-                                            <div className={`flex items-center gap-3 p-4 rounded-xl border ${
-                                                uploadedFiles[doc.field].verified 
-                                                    ? 'bg-green-500/20 border-green-400/50' 
-                                                    : 'bg-green-500/20 border-green-400/50'
-                                            }`}>
-                                                <Check className={`w-5 h-5 ${
-                                                    uploadedFiles[doc.field].verified 
-                                                        ? 'text-green-300' 
-                                                        : 'text-green-300'
-                                                }`} />
+                                            <div
+                                                className={`flex items-center gap-3 p-4 rounded-xl border ${
+                                                    uploadedFiles[doc.field]
+                                                        .verified
+                                                        ? "bg-green-500/20 border-green-400/50"
+                                                        : "bg-green-500/20 border-green-400/50"
+                                                }`}
+                                            >
+                                                <Check
+                                                    className={`w-5 h-5 ${
+                                                        uploadedFiles[doc.field]
+                                                            .verified
+                                                            ? "text-green-300"
+                                                            : "text-green-300"
+                                                    }`}
+                                                />
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2 mb-1">
                                                         <span className="text-lg text-green-100 font-semibold truncate">
-                                                            {uploadedFiles[doc.field].originalname || uploadedFiles[doc.field].name || 'Uploaded Document'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].originalname ||
+                                                                uploadedFiles[
+                                                                    doc.field
+                                                                ].name ||
+                                                                "Uploaded Document"}
                                                         </span>
                                                     </div>
-                                                    <div className={`flex items-center gap-1 text-sm ${
-                                                        uploadedFiles[doc.field].verified 
-                                                            ? 'text-green-200' 
-                                                            : 'text-yellow-200'
-                                                    }`}>
+                                                    <div
+                                                        className={`flex items-center gap-1 text-sm ${
+                                                            uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "text-green-200"
+                                                                : "text-yellow-200"
+                                                        }`}
+                                                    >
                                                         <span className="text-xs">
-                                                            {uploadedFiles[doc.field].verified ? '✓' : '⏳'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "✓"
+                                                                : "⏳"}
                                                         </span>
                                                         <span>
-                                                            {uploadedFiles[doc.field].verified ? 'Verified' : 'Pending Verification'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "Verified"
+                                                                : "Pending Verification"}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -450,7 +537,9 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onClick={() => removeFile(doc.field)}
+                                                onClick={() =>
+                                                    removeFile(doc.field)
+                                                }
                                                 className="w-full h-12 rounded-xl bg-red-600/20 border-red-500 text-red-200 hover:bg-red-600/30 hover:border-red-400 font-semibold"
                                             >
                                                 Remove
@@ -460,22 +549,41 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                         /* Upload Box - Only the dashed border area */
                                         <div className="bg-green-900/30 border-2 border-dashed border-green-400/50 rounded-2xl p-8 text-center hover:border-green-300/70 transition-colors min-h-64 flex flex-col justify-center">
                                             <Upload className="w-12 h-12 text-green-300 mx-auto mb-4" />
-                                            <p className="text-lg text-green-100 mb-2 font-bold">Upload {doc.label}</p>
-                                            <p className="text-sm text-green-200 mb-4">PDF, JPG, PNG (Max 5MB)</p>
+                                            <p className="text-lg text-green-100 mb-2 font-bold">
+                                                Upload {doc.label}
+                                            </p>
+                                            <p className="text-sm text-green-200 mb-4">
+                                                PDF, JPG, PNG (Max 5MB)
+                                            </p>
                                             <input
                                                 type="file"
                                                 id={doc.field}
-                                                onChange={(e) => handleFileChange(doc.field, e)}
+                                                onChange={(e) =>
+                                                    handleFileChange(
+                                                        doc.field,
+                                                        e
+                                                    )
+                                                }
                                                 accept=".pdf,.jpg,.jpeg,.png"
                                                 className="hidden"
                                             />
                                             <Button
                                                 variant="outline"
-                                                onClick={() => document.getElementById(doc.field).click()}
-                                                disabled={isUploading[doc.field]}
+                                                onClick={() =>
+                                                    document
+                                                        .getElementById(
+                                                            doc.field
+                                                        )
+                                                        .click()
+                                                }
+                                                disabled={
+                                                    isUploading[doc.field]
+                                                }
                                                 className="w-full h-12 rounded-2xl bg-green-600/20 border-green-500 text-green-100 hover:bg-green-600/30 hover:border-green-400 font-semibold"
                                             >
-                                                {isUploading[doc.field] ? "Uploading..." : "Choose File"}
+                                                {isUploading[doc.field]
+                                                    ? "Uploading..."
+                                                    : "Choose File"}
                                             </Button>
                                         </div>
                                     )}
@@ -492,40 +600,69 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 md:gap-8">
                             {documentFields.slice(3, 5).map((doc) => (
-                                <div key={doc.field} className="space-y-4 flex flex-col h-full">
+                                <div
+                                    key={doc.field}
+                                    className="space-y-4 flex flex-col h-full"
+                                >
                                     <Label className="text-lg font-bold text-green-100">
                                         {doc.label}
                                     </Label>
-                                    <p className="text-sm text-green-200">{doc.description}</p>
-                                    
+                                    <p className="text-sm text-green-200">
+                                        {doc.description}
+                                    </p>
+
                                     {uploadedFiles[doc.field] ? (
                                         <div className="space-y-4 flex-1 flex flex-col">
-                                            <div className={`flex items-center gap-3 p-4 rounded-xl border ${
-                                                uploadedFiles[doc.field].verified 
-                                                    ? 'bg-green-500/20 border-green-400/50' 
-                                                    : 'bg-green-500/20 border-green-400/50'
-                                            }`}>
-                                                <Check className={`w-5 h-5 ${
-                                                    uploadedFiles[doc.field].verified 
-                                                        ? 'text-green-300' 
-                                                        : 'text-green-300'
-                                                }`} />
+                                            <div
+                                                className={`flex items-center gap-3 p-4 rounded-xl border ${
+                                                    uploadedFiles[doc.field]
+                                                        .verified
+                                                        ? "bg-green-500/20 border-green-400/50"
+                                                        : "bg-green-500/20 border-green-400/50"
+                                                }`}
+                                            >
+                                                <Check
+                                                    className={`w-5 h-5 ${
+                                                        uploadedFiles[doc.field]
+                                                            .verified
+                                                            ? "text-green-300"
+                                                            : "text-green-300"
+                                                    }`}
+                                                />
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2 mb-1">
                                                         <span className="text-lg text-green-100 font-semibold truncate">
-                                                            {uploadedFiles[doc.field].originalname || uploadedFiles[doc.field].name || 'Uploaded Document'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].originalname ||
+                                                                uploadedFiles[
+                                                                    doc.field
+                                                                ].name ||
+                                                                "Uploaded Document"}
                                                         </span>
                                                     </div>
-                                                    <div className={`flex items-center gap-1 text-sm ${
-                                                        uploadedFiles[doc.field].verified 
-                                                            ? 'text-green-200' 
-                                                            : 'text-yellow-200'
-                                                    }`}>
+                                                    <div
+                                                        className={`flex items-center gap-1 text-sm ${
+                                                            uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "text-green-200"
+                                                                : "text-yellow-200"
+                                                        }`}
+                                                    >
                                                         <span className="text-xs">
-                                                            {uploadedFiles[doc.field].verified ? '✓' : '⏳'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "✓"
+                                                                : "⏳"}
                                                         </span>
                                                         <span>
-                                                            {uploadedFiles[doc.field].verified ? 'Verified' : 'Pending Verification'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "Verified"
+                                                                : "Pending Verification"}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -533,7 +670,9 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onClick={() => removeFile(doc.field)}
+                                                onClick={() =>
+                                                    removeFile(doc.field)
+                                                }
                                                 className="w-full h-12 rounded-xl bg-red-600/20 border-red-500 text-red-200 hover:bg-red-600/30 hover:border-red-400 font-semibold"
                                             >
                                                 Remove
@@ -542,22 +681,41 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                     ) : (
                                         <div className="border-2 border-dashed border-green-400/50 rounded-2xl p-8 text-center hover:border-green-300/70 transition-colors bg-green-900/30 flex-1 flex flex-col justify-center min-h-48">
                                             <Upload className="w-12 h-12 text-green-300 mx-auto mb-4" />
-                                            <p className="text-lg text-green-100 mb-2 font-bold">Upload {doc.label}</p>
-                                            <p className="text-sm text-green-200 mb-4">PDF, JPG, PNG (Max 5MB)</p>
+                                            <p className="text-lg text-green-100 mb-2 font-bold">
+                                                Upload {doc.label}
+                                            </p>
+                                            <p className="text-sm text-green-200 mb-4">
+                                                PDF, JPG, PNG (Max 5MB)
+                                            </p>
                                             <input
                                                 type="file"
                                                 id={doc.field}
-                                                onChange={(e) => handleFileChange(doc.field, e)}
+                                                onChange={(e) =>
+                                                    handleFileChange(
+                                                        doc.field,
+                                                        e
+                                                    )
+                                                }
                                                 accept=".pdf,.jpg,.jpeg,.png"
                                                 className="hidden"
                                             />
                                             <Button
                                                 variant="outline"
-                                                onClick={() => document.getElementById(doc.field).click()}
-                                                disabled={isUploading[doc.field]}
+                                                onClick={() =>
+                                                    document
+                                                        .getElementById(
+                                                            doc.field
+                                                        )
+                                                        .click()
+                                                }
+                                                disabled={
+                                                    isUploading[doc.field]
+                                                }
                                                 className="w-full h-12 rounded-2xl bg-green-600/20 border-green-500 text-green-100 hover:bg-green-600/30 hover:border-green-400 font-semibold"
                                             >
-                                                {isUploading[doc.field] ? "Uploading..." : "Choose File"}
+                                                {isUploading[doc.field]
+                                                    ? "Uploading..."
+                                                    : "Choose File"}
                                             </Button>
                                         </div>
                                     )}
@@ -574,7 +732,10 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                         </h4>
                         <div className="grid grid-cols-1 gap-4 sm:gap-6 md:gap-8">
                             {documentFields.slice(5, 6).map((doc) => (
-                                <div key={doc.field} className="space-y-4 flex flex-col h-full">
+                                <div
+                                    key={doc.field}
+                                    className="space-y-4 flex flex-col h-full"
+                                >
                                     <div className="flex items-center gap-3">
                                         <Label className="text-lg font-bold text-green-100">
                                             {doc.label} *
@@ -583,36 +744,62 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                             Mandatory
                                         </span>
                                     </div>
-                                    <p className="text-sm text-green-200">{doc.description}</p>
-                                    
+                                    <p className="text-sm text-green-200">
+                                        {doc.description}
+                                    </p>
+
                                     {uploadedFiles[doc.field] ? (
                                         <div className="space-y-4 flex-1 flex flex-col">
-                                            <div className={`flex items-center gap-3 p-4 rounded-xl border ${
-                                                uploadedFiles[doc.field].verified 
-                                                    ? 'bg-green-500/20 border-green-400/50' 
-                                                    : 'bg-green-500/20 border-green-400/50'
-                                            }`}>
-                                                <Check className={`w-5 h-5 ${
-                                                    uploadedFiles[doc.field].verified 
-                                                        ? 'text-green-300' 
-                                                        : 'text-green-300'
-                                                }`} />
+                                            <div
+                                                className={`flex items-center gap-3 p-4 rounded-xl border ${
+                                                    uploadedFiles[doc.field]
+                                                        .verified
+                                                        ? "bg-green-500/20 border-green-400/50"
+                                                        : "bg-green-500/20 border-green-400/50"
+                                                }`}
+                                            >
+                                                <Check
+                                                    className={`w-5 h-5 ${
+                                                        uploadedFiles[doc.field]
+                                                            .verified
+                                                            ? "text-green-300"
+                                                            : "text-green-300"
+                                                    }`}
+                                                />
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-2 mb-1">
                                                         <span className="text-lg text-green-100 font-semibold truncate">
-                                                            {uploadedFiles[doc.field].originalname || uploadedFiles[doc.field].name || 'Uploaded Document'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].originalname ||
+                                                                uploadedFiles[
+                                                                    doc.field
+                                                                ].name ||
+                                                                "Uploaded Document"}
                                                         </span>
                                                     </div>
-                                                    <div className={`flex items-center gap-1 text-sm ${
-                                                        uploadedFiles[doc.field].verified 
-                                                            ? 'text-green-200' 
-                                                            : 'text-yellow-200'
-                                                    }`}>
+                                                    <div
+                                                        className={`flex items-center gap-1 text-sm ${
+                                                            uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "text-green-200"
+                                                                : "text-yellow-200"
+                                                        }`}
+                                                    >
                                                         <span className="text-xs">
-                                                            {uploadedFiles[doc.field].verified ? '✓' : '⏳'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "✓"
+                                                                : "⏳"}
                                                         </span>
                                                         <span>
-                                                            {uploadedFiles[doc.field].verified ? 'Verified' : 'Pending Verification'}
+                                                            {uploadedFiles[
+                                                                doc.field
+                                                            ].verified
+                                                                ? "Verified"
+                                                                : "Pending Verification"}
                                                         </span>
                                                     </div>
                                                 </div>
@@ -620,7 +807,9 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onClick={() => removeFile(doc.field)}
+                                                onClick={() =>
+                                                    removeFile(doc.field)
+                                                }
                                                 className="w-full h-12 rounded-xl bg-red-600/20 border-red-500 text-red-200 hover:bg-red-600/30 hover:border-red-400 font-semibold"
                                             >
                                                 Remove
@@ -629,22 +818,41 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                     ) : (
                                         <div className="border-2 border-dashed border-green-400/50 rounded-2xl p-8 text-center hover:border-green-300/70 transition-colors bg-green-900/30 flex-1 flex flex-col justify-center min-h-48">
                                             <Upload className="w-12 h-12 text-green-300 mx-auto mb-4" />
-                                            <p className="text-lg text-green-100 mb-2 font-bold">Upload {doc.label}</p>
-                                            <p className="text-sm text-green-200 mb-4">PDF, JPG, PNG (Max 5MB)</p>
+                                            <p className="text-lg text-green-100 mb-2 font-bold">
+                                                Upload {doc.label}
+                                            </p>
+                                            <p className="text-sm text-green-200 mb-4">
+                                                PDF, JPG, PNG (Max 5MB)
+                                            </p>
                                             <input
                                                 type="file"
                                                 id={doc.field}
-                                                onChange={(e) => handleFileChange(doc.field, e)}
+                                                onChange={(e) =>
+                                                    handleFileChange(
+                                                        doc.field,
+                                                        e
+                                                    )
+                                                }
                                                 accept=".pdf,.jpg,.jpeg,.png"
                                                 className="hidden"
                                             />
                                             <Button
                                                 variant="outline"
-                                                onClick={() => document.getElementById(doc.field).click()}
-                                                disabled={isUploading[doc.field]}
+                                                onClick={() =>
+                                                    document
+                                                        .getElementById(
+                                                            doc.field
+                                                        )
+                                                        .click()
+                                                }
+                                                disabled={
+                                                    isUploading[doc.field]
+                                                }
                                                 className="w-full h-12 rounded-2xl bg-green-600/20 border-green-500 text-green-100 hover:bg-green-600/30 hover:border-green-400 font-semibold"
                                             >
-                                                {isUploading[doc.field] ? "Uploading..." : "Choose File"}
+                                                {isUploading[doc.field]
+                                                    ? "Uploading..."
+                                                    : "Choose File"}
                                             </Button>
                                         </div>
                                     )}
@@ -652,13 +860,13 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                             ))}
                         </div>
                     </div>
-
-
                 </div>
 
                 {/* File Requirements */}
                 <div className="bg-gradient-to-r from-blue-500/20 to-indigo-500/20 border border-blue-400/30 rounded-2xl p-8 mt-10">
-                    <h4 className="font-bold text-blue-100 mb-4 text-xl">File Requirements:</h4>
+                    <h4 className="font-bold text-blue-100 mb-4 text-xl">
+                        File Requirements:
+                    </h4>
                     <ul className="text-blue-200 text-lg space-y-2">
                         <li>• Documents should be clear and readable</li>
                         <li>• File size should not exceed 5MB</li>
@@ -677,23 +885,23 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                     >
                         Previous
                     </Button>
-                     <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-3 sm:gap-4 justify-end">
-                         <Button
-                             onClick={clearAllFiles}
-                             type="button"
-                             variant="outline"
-                             className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold"
-                         >
-                             Clear All Files
-                         </Button>
-                         <Button
-                             onClick={handleNext}
-                             disabled={!isFormValid || isSaving}
-                             className="w-full sm:w-auto px-8 sm:px-12 py-3 sm:py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-emerald-500/25 text-sm sm:text-base md:text-lg font-bold disabled:opacity-50"
-                         >
-                             {isSaving ? "Saving..." : "Save & Continue"}
-                         </Button>
-                     </div>
+                    <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-3 sm:gap-4 justify-end">
+                        <Button
+                            onClick={clearAllFiles}
+                            type="button"
+                            variant="outline"
+                            className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-4 border-2 border-red-300 text-red-600 hover:bg-red-50 rounded-xl sm:rounded-2xl text-sm sm:text-base font-bold"
+                        >
+                            Clear All Files
+                        </Button>
+                        <Button
+                            onClick={handleNext}
+                            disabled={!isFormValid || isSaving}
+                            className="w-full sm:w-auto px-8 sm:px-12 py-3 sm:py-4 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white rounded-xl sm:rounded-2xl shadow-xl shadow-emerald-500/25 text-sm sm:text-base md:text-lg font-bold disabled:opacity-50"
+                        >
+                            {isSaving ? "Saving..." : "Save & Continue"}
+                        </Button>
+                    </div>
                 </div>
             </Card>
         </div>

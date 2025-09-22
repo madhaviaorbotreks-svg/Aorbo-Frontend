@@ -137,8 +137,6 @@ const TrekFormContent = () => {
 
     const getStagesStatus = () => {
         const stages = formData.trekStages || [];
-        console.log("🔍 Trek Stages Debug - Total stages:", stages.length);
-        console.log("🔍 Trek Stages Debug - Stages data:", stages);
 
         const completedStages = stages.filter((stage, index) => {
             const hasDate = stage.date_time && stage.date_time.trim() !== "";
@@ -146,15 +144,6 @@ const TrekFormContent = () => {
                 stage.destination && stage.destination.trim() !== "";
             const hasTransport =
                 stage.transport && stage.transport.trim() !== "";
-
-            console.log(`🔍 Stage ${index + 1} (${stage.type}):`, {
-                hasDate,
-                hasDestination,
-                hasTransport,
-                date_time: stage.date_time,
-                destination: stage.destination,
-                transport: stage.transport,
-            });
 
             // For boarding stages, be more lenient - check if boarding points are selected and basic fields are filled
             if (stage.type === "boarding") {
@@ -169,29 +158,15 @@ const TrekFormContent = () => {
                 const hasRelevantBoardingPoints =
                     cityBoardingPoints.length > 0 || hasBoardingPoints;
 
-                console.log(`🔍 Boarding stage ${index + 1} boarding points:`, {
-                    hasBoardingPoints,
-                    cityBoardingPoints: cityBoardingPoints.length,
-                    hasRelevantBoardingPoints,
-                    stageDestination: stage.destination,
-                });
-
                 // Boarding stages are complete if they have destination, transport, and relevant boarding points
                 // Don't require strict date validation since these are auto-generated
                 const isValid =
                     hasDestination && hasTransport && hasRelevantBoardingPoints;
-                console.log(`🔍 Boarding stage ${index + 1} validation:`, {
-                    hasDestination,
-                    hasTransport,
-                    hasRelevantBoardingPoints,
-                    isValid,
-                });
                 return isValid;
             }
 
             // For other stages (meeting, return), require all fields including date
             const isValid = hasDate && hasDestination && hasTransport;
-            console.log(`🔍 Stage ${index + 1} (${stage.type}):`, isValid);
             return isValid;
         });
 
@@ -199,15 +174,6 @@ const TrekFormContent = () => {
             stages.length > 0
                 ? Math.round((completedStages.length / stages.length) * 100)
                 : 0;
-
-        console.log(
-            "🔍 Trek Stages Debug - Completed stages:",
-            completedStages.length
-        );
-        console.log(
-            "🔍 Trek Stages Debug - Completion percentage:",
-            completionPercentage
-        );
 
         return {
             completed: completedStages.length,
@@ -388,7 +354,6 @@ const TrekFormContent = () => {
                 toast.error(response.message || "Failed to save trek as draft");
             }
         } catch (error) {
-            console.error("Error saving trek as draft:", error);
             toast.error("Failed to save trek as draft. Please try again.");
         } finally {
             setIsSaving(false);
@@ -409,7 +374,6 @@ const TrekFormContent = () => {
         // Validate the optimized payload
         const validation = validateTrekPayload(optimizedPayload);
         if (!validation.isValid) {
-            console.error("Payload validation failed:", validation.errors);
             toast.error(
                 `Validation failed: ${Object.values(validation.errors)[0]}`
             );
@@ -430,9 +394,6 @@ const TrekFormContent = () => {
                         (date) => new Date(date)
                     );
                 } else {
-                    console.log(
-                        "⚠️ No selectedServiceDates available for batch generation"
-                    );
                     return { batches: [], trekStages: [] };
                 }
 
@@ -519,18 +480,6 @@ const TrekFormContent = () => {
                 status: "active",
             };
 
-            // Debug logging
-            console.group("🚀 OPTIMIZED TREK CREATION PAYLOAD");
-            console.log("📤 Optimized payload:", finalPayload);
-            console.log("🎯 Payload size reduction:", {
-                originalFields: Object.keys(formData).length,
-                optimizedFields: Object.keys(finalPayload).length,
-                removedFields:
-                    Object.keys(formData).length -
-                    Object.keys(finalPayload).length,
-            });
-            console.groupEnd();
-
             // Single API call for complete trek creation
             const response = await apiVendor.createTrek(finalPayload);
 
@@ -568,8 +517,6 @@ const TrekFormContent = () => {
                 toast.error(response.message || "Failed to submit trek");
             }
         } catch (error) {
-            console.error("Error submitting trek:", error);
-
             // Enhanced error handling
             if (error.response?.data?.error === "EXISTING_DESTINATION_TREK") {
                 toast.error(
@@ -681,10 +628,8 @@ const TrekFormContent = () => {
             "policies",
         ];
 
-        console.log("🔍 Overall Progress Debug - Checking sections:");
         const sectionStatuses = sectionsForCalculation.map((section) => {
             const status = getSectionStatus(section);
-            console.log(`🔍 ${section}:`, status);
             return { section, status };
         });
 
@@ -694,17 +639,6 @@ const TrekFormContent = () => {
 
         const totalSections = sectionsForCalculation.length;
         const percentage = Math.round((completed / totalSections) * 100);
-
-        console.log(
-            "🔍 Overall Progress Debug - Completed sections:",
-            completed,
-            "out of",
-            totalSections
-        );
-        console.log(
-            "🔍 Overall Progress Debug - Percentage:",
-            percentage + "%"
-        );
 
         return percentage;
     };

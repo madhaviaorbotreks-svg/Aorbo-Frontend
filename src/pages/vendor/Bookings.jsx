@@ -1,66 +1,7 @@
-import { useState, useEffect } from "react";
-import { toast } from "sonner";
-import {
-    Search,
-    Filter,
-    Calendar,
-    Edit,
-    Eye,
-    Loader2,
-    Download,
-    RefreshCw,
-    Users,
-    CheckCircle,
-    Clock,
-    MoreHorizontal,
-    User,
-    Phone,
-    Mail,
-    Plus,
-    CreditCard,
-    TrendingUp,
-    TrendingDown,
-    MessageSquare,
-    FileText,
-    AlertCircle,
-    CheckCircle2,
-    XCircle,
-    Clock4,
-    BarChart3,
-    Filter as FilterIcon,
-    CalendarDays,
-    ChevronDown,
-    ChevronUp,
-    ArrowUpDown,
-    Eye as EyeIcon,
-    MessageCircle,
-    Share2,
-    Copy,
-    Trash2,
-    BookOpen,
-    Star,
-} from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogFooter,
-    DialogDescription,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import {
     Select,
     SelectContent,
@@ -68,448 +9,168 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { format } from "date-fns";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-    DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import { apiVendor } from "@/lib/api";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Progress } from "@/components/ui/progress";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { StatCard } from "@/components/ui/stat-card";
-import { DashboardHeader } from "@/components/ui/dashboard-header";
+import { Badge } from "@/components/ui/badge";
+import { Calendar, Download, Eye, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { mockTrekInstances } from "@/lib/mock-data";
+import { parseDateSafe, formatDateSafe } from "@/lib/date-utils";
+import { formatINR } from "@/lib/currency";
+import { getTrekInstances } from "@/services/bookingService";
 
-// Utility functions for status badges
-const getStatusBadgeVariant = (status) => {
-    switch (status?.toLowerCase()) {
-        case "confirmed":
-            return "default";
-        case "pending":
-            return "secondary";
-        case "cancelled":
-            return "destructive";
-        case "completed":
-            return "outline";
-        default:
-            return "secondary";
-    }
-};
-
-const getPaymentBadgeVariant = (status) => {
-    switch (status?.toLowerCase()) {
-        case "completed":
-            return "default";
-        case "pending":
-            return "secondary";
-        case "refunded":
-            return "outline";
-        case "failed":
-            return "destructive";
-        default:
-            return "secondary";
-    }
-};
-
-const getStatusIcon = (status) => {
-    switch (status?.toLowerCase()) {
-        case "confirmed":
-            return <CheckCircle2 className="h-4 w-4 text-green-600" />;
-        case "pending":
-            return <Clock4 className="h-4 w-4 text-yellow-600" />;
-        case "cancelled":
-            return <XCircle className="h-4 w-4 text-red-600" />;
-        case "completed":
-            return <CheckCircle className="h-4 w-4 text-blue-600" />;
-        default:
-            return <AlertCircle className="h-4 w-4 text-gray-600" />;
-    }
-};
-
-const Bookings = () => {
-    // State for bookings and analytics
-    const [bookings, setBookings] = useState([]);
-    const [analytics, setAnalytics] = useState(null);
-    const [treks, setTreks] = useState([]);
-    const [customers, setCustomers] = useState([]);
-
-    // Loading states
-    const [isLoading, setIsLoading] = useState(false);
-    const [analyticsLoading, setAnalyticsLoading] = useState(false);
-    const [treksLoading, setTreksLoading] = useState(false);
-    const [customersLoading, setCustomersLoading] = useState(false);
-    const [existingTravelers, setExistingTravelers] = useState([]);
-
-    // Filter states
+export default function Bookings() {
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
-    const [dateRange, setDateRange] = useState({ start: "", end: "" });
-    const [trekFilter, setTrekFilter] = useState("all");
-    const [customerFilter, setCustomerFilter] = useState("all");
+    const [dateFilter, setDateFilter] = useState("all");
+    const [trekInstances, setTrekInstances] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
 
-    // Pagination
-    const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [totalBookings, setTotalBookings] = useState(0);
-    const [pageSize, setPageSize] = useState(10);
-
-    // Dialog states
-    const [selectedBooking, setSelectedBooking] = useState(null);
-    const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
-    const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
-    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-    const [isCancellationDialogOpen, setIsCancellationDialogOpen] =
-        useState(false);
-
-    // Form states
-    const [statusUpdate, setStatusUpdate] = useState({ status: "", notes: "" });
-    const [paymentUpdate, setPaymentUpdate] = useState({
-        method: "",
-        amount: "",
-        notes: "",
-    });
-    const [cancellationReason, setCancellationReason] = useState("");
-
-    // Fetch bookings data
-    const fetchBookings = async () => {
-        try {
-            setIsLoading(true);
-
-            const params = {
-                page: currentPage,
-                limit: pageSize,
-                search: searchTerm,
-                status: statusFilter !== "all" ? statusFilter : "",
-                trek_id: trekFilter !== "all" ? trekFilter : "",
-                customer_id: customerFilter !== "all" ? customerFilter : "",
-                start_date: dateRange.start,
-                end_date: dateRange.end,
-            };
-
-            const response = await apiVendor.getBookings(params);
-
-            if (response.success) {
-                setBookings(response.bookings);
-                setTotalPages(response.totalPages);
-                setTotalBookings(response.totalCount);
-            } else {
-                throw new Error(response.message || "Failed to fetch bookings");
-            }
-        } catch (error) {
-            console.error("Bookings fetch error:", error);
-            toast.error("Failed to load bookings");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    // Fetch analytics data
-    const fetchAnalytics = async () => {
-        try {
-            setAnalyticsLoading(true);
-
-            const response = await apiVendor.getBookingAnalytics();
-
-            if (response.success) {
-                setAnalytics(response.data);
-            } else {
-                throw new Error(
-                    response.message || "Failed to fetch analytics"
-                );
-            }
-        } catch (error) {
-            console.error("Analytics fetch error:", error);
-            toast.error("Failed to load analytics");
-        } finally {
-            setAnalyticsLoading(false);
-        }
-    };
-
-    // Fetch treks for filter
-    const fetchTreks = async () => {
-        try {
-            setTreksLoading(true);
-
-            const response = await apiVendor.getTreks();
-
-            if (response.success) {
-                setTreks(response.data.treks || []);
-            } else {
-                throw new Error(response.message || "Failed to fetch treks");
-            }
-        } catch (error) {
-            console.error("Treks fetch error:", error);
-        } finally {
-            setTreksLoading(false);
-        }
-    };
-
-    // Fetch customers for filter
-    const fetchCustomers = async () => {
-        try {
-            setCustomersLoading(true);
-
-            const response = await apiVendor.getCustomers();
-
-            if (response.success) {
-                setCustomers(response.data.customers || []);
-            } else {
-                throw new Error(
-                    response.message || "Failed to fetch customers"
-                );
-            }
-        } catch (error) {
-            console.error("Customers fetch error:", error);
-        } finally {
-            setCustomersLoading(false);
-        }
-    };
-
-    // Update booking status
-    const updateBookingStatus = async () => {
-        try {
-            if (!selectedBooking || !statusUpdate.status) {
-                toast.error("Please select a status");
-                return;
-            }
-
-            const response = await apiVendor.updateBookingStatus(
-                selectedBooking.id,
-                statusUpdate.status
-            );
-
-            if (response.success) {
-                toast.success("Booking status updated successfully");
-                setIsStatusDialogOpen(false);
-                setStatusUpdate({ status: "", notes: "" });
-                fetchBookings(); // Refresh data
-            } else {
-                throw new Error(
-                    response.message || "Failed to update booking status"
-                );
-            }
-        } catch (error) {
-            console.error("Status update error:", error);
-            toast.error("Failed to update booking status");
-        }
-    };
-
-    // Process payment
-    const processPayment = async () => {
-        try {
-            if (
-                !selectedBooking ||
-                !paymentUpdate.method ||
-                !paymentUpdate.amount
-            ) {
-                toast.error("Please fill all required fields");
-                return;
-            }
-
-            const response = await apiVendor.post(
-                `/bookings/${selectedBooking.id}/payment`,
-                {
-                    method: paymentUpdate.method,
-                    amount: parseFloat(paymentUpdate.amount),
-                    notes: paymentUpdate.notes,
-                }
-            );
-
-            if (response.success) {
-                toast.success("Payment processed successfully");
-                setIsPaymentDialogOpen(false);
-                setPaymentUpdate({ method: "", amount: "", notes: "" });
-                fetchBookings(); // Refresh data
-            } else {
-                throw new Error(
-                    response.message || "Failed to process payment"
-                );
-            }
-        } catch (error) {
-            console.error("Payment processing error:", error);
-            toast.error("Failed to process payment");
-        }
-    };
-
-    // Cancel booking
-    const cancelBooking = async () => {
-        try {
-            if (!selectedBooking || !cancellationReason) {
-                toast.error("Please provide a cancellation reason");
-                return;
-            }
-
-            const response = await apiVendor.post(
-                `/bookings/${selectedBooking.id}/cancel`,
-                {
-                    reason: cancellationReason,
-                }
-            );
-
-            if (response.success) {
-                toast.success("Booking cancelled successfully");
-                setIsCancellationDialogOpen(false);
-                setCancellationReason("");
-                fetchBookings(); // Refresh data
-            } else {
-                throw new Error(response.message || "Failed to cancel booking");
-            }
-        } catch (error) {
-            console.error("Booking cancellation error:", error);
-            toast.error("Failed to cancel booking");
-        }
-    };
-
-    // Load data on component mount
     useEffect(() => {
-        fetchBookings();
-        fetchAnalytics();
-        fetchTreks();
-        fetchCustomers();
-    }, []);
+        const fetchTrekInstances = async () => {
+            try {
+                setLoading(true);
+                const filters = {
+                    search: searchTerm,
+                    status: statusFilter,
+                    dateFilter: dateFilter,
+                };
 
-    // Refetch bookings when filters change
-    useEffect(() => {
-        if (currentPage === 1) {
-            fetchBookings();
-        } else {
-            setCurrentPage(1);
+                const data = await getTrekInstances(filters);
+                setTrekInstances(data);
+                setError(null);
+            } catch (err) {
+                console.error("Error fetching trek instances:", err);
+                setError(err.message);
+                // Fallback to mock data
+                setTrekInstances(mockTrekInstances);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchTrekInstances();
+    }, [searchTerm, statusFilter, dateFilter]);
+
+    const filteredTreks = useMemo(() => {
+        // Since we're filtering on the server side, we can use the data directly
+        return trekInstances;
+    }, [trekInstances]);
+
+    const getStatusBadge = (status) => {
+        switch (status) {
+            case "upcoming":
+                return (
+                    <Badge className="bg-blue-100 text-blue-800 border-blue-200">
+                        Upcoming
+                    </Badge>
+                );
+            case "completed":
+                return (
+                    <Badge className="bg-green-100 text-green-800 border-green-200">
+                        Completed
+                    </Badge>
+                );
+            case "cancelled":
+                return (
+                    <Badge className="bg-red-100 text-red-800 border-red-200">
+                        Cancelled
+                    </Badge>
+                );
+            default:
+                return <Badge variant="secondary">{status}</Badge>;
         }
-    }, [searchTerm, statusFilter, trekFilter, customerFilter, dateRange]);
-
-    // Refetch bookings when page changes
-    useEffect(() => {
-        fetchBookings();
-    }, [currentPage, pageSize]);
-
-    // Format currency
-    const formatCurrency = (amount) => {
-        return new Intl.NumberFormat("en-IN", {
-            style: "currency",
-            currency: "INR",
-            minimumFractionDigits: 0,
-        }).format(amount);
     };
 
-    // Format date
-    const formatDate = (dateString) => {
-        if (!dateString) return "N/A";
-        return format(new Date(dateString), "dd MMM yyyy");
-    };
+    const exportToCSV = () => {
+        const headers = [
+            "Trek ID",
+            "Trek Name",
+            "Date",
+            "Captain",
+            "Full Paid",
+            "Partial Paid",
+            "Cancelled",
+            "Expected Earnings",
+            "Actual Earnings",
+            "Status",
+        ];
+        const csvData = filteredTreks.map((trek) => {
+            return [
+                trek.id,
+                trek.trekName,
+                trek.date,
+                trek.captain,
+                trek.customers.fullPaid,
+                trek.customers.partialPaid,
+                trek.customers.cancelled,
+                trek.expectedEarnings,
+                trek.actualEarnings,
+                trek.status,
+            ];
+        });
 
-    // Format date time
-    const formatDateTime = (dateString) => {
-        if (!dateString) return "N/A";
-        return format(new Date(dateString), "dd MMM yyyy HH:mm");
+        const csvContent = [headers, ...csvData]
+            .map((row) => row.map((field) => `"${field}"`).join(","))
+            .join("\n");
+
+        const blob = new Blob([csvContent], { type: "text/csv" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "trek-bookings-export.csv";
+        a.click();
+        window.URL.revokeObjectURL(url);
     };
 
     return (
-        <div className="space-y-6">
-            <DashboardHeader
-                title="Bookings"
-                description="Manage and track all your trek bookings"
-                actions={
-                    <div className="flex space-x-2">
-                        <Button
-                            variant="outline"
-                            onClick={fetchBookings}
-                            disabled={isLoading}
-                        >
-                            <RefreshCw
-                                className={`mr-2 h-4 w-4 ${
-                                    isLoading ? "animate-spin" : ""
-                                }`}
-                            />
-                            Refresh
-                        </Button>
-                        <Button>
-                            <Download className="mr-2 h-4 w-4" />
-                            Export
-                        </Button>
-                    </div>
-                }
-            />
-
-            {/* Analytics Cards */}
-            {analytics && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <StatCard
-                        title="Total Bookings"
-                        value={analytics.summary?.total_bookings || 0}
-                        icon={BookOpen}
-                        trend={analytics.summary?.booking_growth || 0}
-                        trendLabel="vs last month"
-                    />
-                    <StatCard
-                        title="Confirmed Bookings"
-                        value={analytics.summary?.confirmed_bookings || 0}
-                        icon={CheckCircle}
-                        trend={analytics.summary?.confirmation_rate || 0}
-                        trendLabel="confirmation rate"
-                    />
-                    <StatCard
-                        title="Total Revenue"
-                        value={formatCurrency(
-                            analytics.summary?.total_revenue || 0
-                        )}
-                        icon={() => <span className="text-lg font-semibold">₹</span>}
-                        trend={analytics.summary?.revenue_growth || 0}
-                        trendLabel="vs last month"
-                    />
-                    <StatCard
-                        title="Average Booking Value"
-                        value={formatCurrency(
-                            analytics.summary?.average_booking_value || 0
-                        )}
-                        icon={BarChart3}
-                        trend={analytics.summary?.value_growth || 0}
-                        trendLabel="vs last month"
-                    />
-                </div>
-            )}
-
-            {/* Filters */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center space-x-2">
-                        <Filter className="h-5 w-5" />
-                        <span>Filters</span>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="search">Search</Label>
-                            <Input
-                                id="search"
-                                placeholder="Search bookings..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
+        <div className="min-h-screen bg-background">
+            <main className="container mx-auto px-4 py-8">
+                <div className="mb-8">
+                    <h2 className="text-3xl font-bold text-foreground mb-2">
+                        Trek Bookings Overview
+                    </h2>
+                    <p className="text-muted-foreground">
+                        Manage all trek instances and customer bookings
+                    </p>
+                    {error && (
+                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <p className="text-yellow-700 text-sm">
+                                Using demo data due to API connection issue:{" "}
+                                {error}
+                            </p>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="status">Status</Label>
+                    )}
+                </div>
+
+                {/* Filters and Search */}
+                <Card className="mb-6">
+                    <CardContent className="pt-6">
+                        <div className="flex flex-wrap gap-4 items-center">
+                            <div className="flex items-center gap-2">
+                                <Search className="h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Search by Trek ID, Name, or Captain..."
+                                    value={searchTerm}
+                                    onChange={(e) =>
+                                        setSearchTerm(e.target.value)
+                                    }
+                                    className="w-64"
+                                />
+                            </div>
+
                             <Select
                                 value={statusFilter}
                                 onValueChange={setStatusFilter}
                             >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="All statuses" />
+                                <SelectTrigger className="w-40">
+                                    <SelectValue placeholder="Status" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">
-                                        All Statuses
+                                        All Status
                                     </SelectItem>
-                                    <SelectItem value="pending">
-                                        Pending
-                                    </SelectItem>
-                                    <SelectItem value="confirmed">
-                                        Confirmed
+                                    <SelectItem value="upcoming">
+                                        Upcoming
                                     </SelectItem>
                                     <SelectItem value="completed">
                                         Completed
@@ -519,571 +180,213 @@ const Bookings = () => {
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="trek">Trek</Label>
-                            <Select
-                                value={trekFilter}
-                                onValueChange={setTrekFilter}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="All treks" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Treks
-                                    </SelectItem>
-                                    {treks.map((trek) => (
-                                        <SelectItem
-                                            key={trek.id}
-                                            value={trek.id.toString()}
-                                        >
-                                            {trek.title}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="customer">Customer</Label>
-                            <Select
-                                value={customerFilter}
-                                onValueChange={setCustomerFilter}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="All customers" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">
-                                        All Customers
-                                    </SelectItem>
-                                    {customers.map((customer) => (
-                                        <SelectItem
-                                            key={customer.id}
-                                            value={customer.id.toString()}
-                                        >
-                                            {customer.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
 
-            {/* Bookings Table */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>Bookings ({totalBookings})</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {isLoading ? (
-                        <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-8 w-8 animate-spin text-aorbo-teal" />
+                            <Select
+                                value={dateFilter}
+                                onValueChange={setDateFilter}
+                            >
+                                <SelectTrigger className="w-40">
+                                    <SelectValue placeholder="Date Range" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All Dates
+                                    </SelectItem>
+                                    <SelectItem value="this-month">
+                                        This Month
+                                    </SelectItem>
+                                    <SelectItem value="upcoming">
+                                        Upcoming
+                                    </SelectItem>
+                                    <SelectItem value="past">Past</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    setSearchTerm("");
+                                    setStatusFilter("all");
+                                    setDateFilter("all");
+                                }}
+                            >
+                                <Search className="h-4 w-4 mr-2" />
+                                Clear Filters
+                            </Button>
+
+                            <Button onClick={exportToCSV} variant="outline">
+                                <Download className="h-4 w-4 mr-2" />
+                                Export CSV
+                            </Button>
                         </div>
-                    ) : bookings.length > 0 ? (
-                        <>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Booking ID</TableHead>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Trek</TableHead>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Amount</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Payment</TableHead>
-                                        <TableHead className="text-right">
+                    </CardContent>
+                </Card>
+
+                {/* Trek Instances Table */}
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                        <CardTitle className="text-lg font-semibold">
+                            Trek Instances ({filteredTreks.length})
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="overflow-x-auto">
+                            <table className="w-full border-collapse">
+                                <thead className="sticky top-0 bg-muted/50">
+                                    <tr className="border-b">
+                                        <th className="text-left p-4 font-medium">
+                                            Trek Details
+                                        </th>
+                                        <th className="text-left p-4 font-medium">
+                                            Date & Captain
+                                        </th>
+                                        <th className="text-center p-4 font-medium">
+                                            Customers
+                                        </th>
+                                        <th className="text-right p-4 font-medium">
+                                            Earnings
+                                        </th>
+                                        <th className="text-center p-4 font-medium">
+                                            Status
+                                        </th>
+                                        <th className="text-center p-4 font-medium">
                                             Actions
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {bookings.map((booking) => (
-                                        <TableRow key={booking.id}>
-                                            <TableCell className="font-medium">
-                                                {booking.booking_id}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center space-x-2">
-                                                    <Avatar className="h-8 w-8">
-                                                        <AvatarImage
-                                                            src={
-                                                                booking.customer
-                                                                    ?.avatar
-                                                            }
-                                                        />
-                                                        <AvatarFallback>
-                                                            {booking.customer?.name?.charAt(
-                                                                0
-                                                            )}
-                                                        </AvatarFallback>
-                                                    </Avatar>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {filteredTreks.map((trek) => {
+                                        return (
+                                            <tr
+                                                key={trek.id}
+                                                className="border-b hover:bg-muted/30 transition-colors"
+                                            >
+                                                <td className="p-4">
                                                     <div>
-                                                        <div className="font-medium">
-                                                            {
-                                                                booking.customer
-                                                                    ?.name
-                                                            }
+                                                        <p className="font-medium text-foreground">
+                                                            {trek.trekName}
+                                                        </p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            ID: {trek.id}
+                                                        </p>
+                                                    </div>
+                                                </td>
+                                                <td className="p-4">
+                                                    <div>
+                                                        <p className="font-medium text-foreground">
+                                                            {formatDateSafe(
+                                                                trek.date,
+                                                                "en-IN",
+                                                                {
+                                                                    day: "numeric",
+                                                                    month: "short",
+                                                                    year: "numeric",
+                                                                }
+                                                            )}
+                                                        </p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Captain:{" "}
+                                                            {trek.captain}
+                                                        </p>
+                                                    </div>
+                                                </td>
+                                                <td className="p-4">
+                                                    <div className="flex flex-col items-center gap-1">
+                                                        <div className="flex gap-2">
+                                                            <Badge className="bg-green-100 text-green-800 border-green-200 text-xs">
+                                                                {
+                                                                    trek
+                                                                        .customers
+                                                                        .fullPaid
+                                                                }{" "}
+                                                                Full
+                                                            </Badge>
+                                                            <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200 text-xs">
+                                                                {
+                                                                    trek
+                                                                        .customers
+                                                                        .partialPaid
+                                                                }{" "}
+                                                                Partial
+                                                            </Badge>
+                                                            <Badge className="bg-red-100 text-red-800 border-red-200 text-xs">
+                                                                {
+                                                                    trek
+                                                                        .customers
+                                                                        .cancelled
+                                                                }{" "}
+                                                                Cancelled
+                                                            </Badge>
                                                         </div>
-                                                        <div className="text-sm text-muted-foreground">
-                                                            {
-                                                                booking.customer
-                                                                    ?.email
-                                                            }
-                                                        </div>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {trek.customers
+                                                                .fullPaid +
+                                                                trek.customers
+                                                                    .partialPaid}
+                                                            /{trek.totalSlots}{" "}
+                                                            slots
+                                                        </p>
                                                     </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div>
-                                                    <div className="font-medium">
-                                                        {booking.trek?.title}
+                                                </td>
+                                                <td className="p-4 text-right">
+                                                    <div>
+                                                        <p className="font-medium text-foreground">
+                                                            {formatINR(
+                                                                trek.actualEarnings
+                                                            )}
+                                                        </p>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            /{" "}
+                                                            {formatINR(
+                                                                trek.expectedEarnings
+                                                            )}
+                                                        </p>
                                                     </div>
-                                                    <div className="text-sm text-muted-foreground">
-                                                        {formatDate(
-                                                            booking.batch
-                                                                ?.start_date
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {formatDateTime(
-                                                    booking.booking_date
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div>
-                                                    <div className="font-medium">
-                                                        {formatCurrency(
-                                                            booking.final_amount
-                                                        )}
-                                                    </div>
-                                                    <div className="text-sm text-muted-foreground">
-                                                        {
-                                                            booking.total_travelers
-                                                        }{" "}
-                                                        travelers
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={getStatusBadgeVariant(
-                                                        booking.status
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    {getStatusBadge(
+                                                        trek.status
                                                     )}
-                                                >
-                                                    {getStatusIcon(
-                                                        booking.status
-                                                    )}
-                                                    <span className="ml-1">
-                                                        {booking.status}
-                                                    </span>
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={getPaymentBadgeVariant(
-                                                        booking.payment_status
-                                                    )}
-                                                >
-                                                    {booking.payment_status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        asChild
+                                                </td>
+                                                <td className="p-4 text-center">
+                                                    <Link
+                                                        to={`/vendor/bookings/${trek.id}`}
                                                     >
                                                         <Button
-                                                            variant="ghost"
-                                                            className="h-8 w-8 p-0"
+                                                            size="sm"
+                                                            variant="outline"
                                                         >
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                setSelectedBooking(
-                                                                    booking
-                                                                );
-                                                                setIsBookingDialogOpen(
-                                                                    true
-                                                                );
-                                                            }}
-                                                        >
-                                                            <Eye className="mr-2 h-4 w-4" />
+                                                            <Eye className="h-4 w-4 mr-1" />
                                                             View Details
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                setSelectedBooking(
-                                                                    booking
-                                                                );
-                                                                setIsStatusDialogOpen(
-                                                                    true
-                                                                );
-                                                            }}
-                                                        >
-                                                            <Edit className="mr-2 h-4 w-4" />
-                                                            Update Status
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                setSelectedBooking(
-                                                                    booking
-                                                                );
-                                                                setIsPaymentDialogOpen(
-                                                                    true
-                                                                );
-                                                            }}
-                                                        >
-                                                            <CreditCard className="mr-2 h-4 w-4" />
-                                                            Process Payment
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            onClick={() => {
-                                                                setSelectedBooking(
-                                                                    booking
-                                                                );
-                                                                setIsCancellationDialogOpen(
-                                                                    true
-                                                                );
-                                                            }}
-                                                            className="text-red-600"
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Cancel Booking
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-
-                            {/* Pagination */}
-                            <div className="flex items-center justify-between mt-4">
-                                <div className="text-sm text-muted-foreground">
-                                    Showing {(currentPage - 1) * pageSize + 1}{" "}
-                                    to{" "}
-                                    {Math.min(
-                                        currentPage * pageSize,
-                                        totalBookings
-                                    )}{" "}
-                                    of {totalBookings} bookings
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setCurrentPage(currentPage - 1)
-                                        }
-                                        disabled={currentPage === 1}
-                                    >
-                                        Previous
-                                    </Button>
-                                    <span className="text-sm">
-                                        Page {currentPage} of {totalPages}
-                                    </span>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setCurrentPage(currentPage + 1)
-                                        }
-                                        disabled={currentPage === totalPages}
-                                    >
-                                        Next
-                                    </Button>
-                                </div>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                            <p>No bookings found</p>
-                            <p className="text-sm">
-                                Try adjusting your filters
-                            </p>
+                                                        </Button>
+                                                    </Link>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
-                    )}
-                </CardContent>
-            </Card>
 
-            {/* Booking Details Dialog */}
-            <Dialog
-                open={isBookingDialogOpen}
-                onOpenChange={setIsBookingDialogOpen}
-            >
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Booking Details</DialogTitle>
-                    </DialogHeader>
-                    {selectedBooking && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <Label>Booking ID</Label>
-                                    <p className="text-sm font-medium">
-                                        {selectedBooking.booking_id}
-                                    </p>
-                                </div>
-                                <div>
-                                    <Label>Status</Label>
-                                    <Badge
-                                        variant={getStatusBadgeVariant(
-                                            selectedBooking.status
-                                        )}
-                                    >
-                                        {selectedBooking.status}
-                                    </Badge>
-                                </div>
-                                <div>
-                                    <Label>Customer</Label>
-                                    <p className="text-sm font-medium">
-                                        {selectedBooking.customer?.name}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        {selectedBooking.customer?.email}
-                                    </p>
-                                </div>
-                                <div>
-                                    <Label>Trek</Label>
-                                    <p className="text-sm font-medium">
-                                        {selectedBooking.trek?.title}
-                                    </p>
-                                </div>
-                                <div>
-                                    <Label>Amount</Label>
-                                    <p className="text-sm font-medium">
-                                        {formatCurrency(
-                                            selectedBooking.final_amount
-                                        )}
-                                    </p>
-                                </div>
-                                <div>
-                                    <Label>Payment Status</Label>
-                                    <Badge
-                                        variant={getPaymentBadgeVariant(
-                                            selectedBooking.payment_status
-                                        )}
-                                    >
-                                        {selectedBooking.payment_status}
-                                    </Badge>
-                                </div>
-                            </div>
-                            <Separator />
-                            <div>
-                                <Label>Special Requests</Label>
-                                <p className="text-sm text-muted-foreground">
-                                    {selectedBooking.special_requests ||
-                                        "No special requests"}
+                        {loading ? (
+                            <div className="text-center py-8">
+                                <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
+                                <p className="text-muted-foreground">
+                                    Loading trek instances...
                                 </p>
                             </div>
-                        </div>
-                    )}
-                </DialogContent>
-            </Dialog>
-
-            {/* Status Update Dialog */}
-            <Dialog
-                open={isStatusDialogOpen}
-                onOpenChange={setIsStatusDialogOpen}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Update Booking Status</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div>
-                            <Label htmlFor="status">Status</Label>
-                            <Select
-                                value={statusUpdate.status}
-                                onValueChange={(value) =>
-                                    setStatusUpdate({
-                                        ...statusUpdate,
-                                        status: value,
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">
-                                        Pending
-                                    </SelectItem>
-                                    <SelectItem value="confirmed">
-                                        Confirmed
-                                    </SelectItem>
-                                    <SelectItem value="completed">
-                                        Completed
-                                    </SelectItem>
-                                    <SelectItem value="cancelled">
-                                        Cancelled
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="notes">Notes</Label>
-                            <Textarea
-                                id="notes"
-                                placeholder="Add notes about the status change..."
-                                value={statusUpdate.notes}
-                                onChange={(e) =>
-                                    setStatusUpdate({
-                                        ...statusUpdate,
-                                        notes: e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setIsStatusDialogOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button onClick={updateBookingStatus}>
-                            Update Status
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* Payment Dialog */}
-            <Dialog
-                open={isPaymentDialogOpen}
-                onOpenChange={setIsPaymentDialogOpen}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Process Payment</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div>
-                            <Label htmlFor="payment-method">
-                                Payment Method
-                            </Label>
-                            <Select
-                                value={paymentUpdate.method}
-                                onValueChange={(value) =>
-                                    setPaymentUpdate({
-                                        ...paymentUpdate,
-                                        method: value,
-                                    })
-                                }
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select payment method" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="cash">Cash</SelectItem>
-                                    <SelectItem value="card">Card</SelectItem>
-                                    <SelectItem value="bank_transfer">
-                                        Bank Transfer
-                                    </SelectItem>
-                                    <SelectItem value="upi">UPI</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="amount">Amount</Label>
-                            <Input
-                                id="amount"
-                                type="number"
-                                placeholder="Enter amount"
-                                value={paymentUpdate.amount}
-                                onChange={(e) =>
-                                    setPaymentUpdate({
-                                        ...paymentUpdate,
-                                        amount: e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="payment-notes">Notes</Label>
-                            <Textarea
-                                id="payment-notes"
-                                placeholder="Add payment notes..."
-                                value={paymentUpdate.notes}
-                                onChange={(e) =>
-                                    setPaymentUpdate({
-                                        ...paymentUpdate,
-                                        notes: e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setIsPaymentDialogOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button onClick={processPayment}>
-                            Process Payment
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* Cancellation Dialog */}
-            <Dialog
-                open={isCancellationDialogOpen}
-                onOpenChange={setIsCancellationDialogOpen}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Cancel Booking</DialogTitle>
-                        <DialogDescription>
-                            Are you sure you want to cancel this booking? This
-                            action cannot be undone.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div>
-                            <Label htmlFor="cancellation-reason">
-                                Cancellation Reason
-                            </Label>
-                            <Textarea
-                                id="cancellation-reason"
-                                placeholder="Please provide a reason for cancellation..."
-                                value={cancellationReason}
-                                onChange={(e) =>
-                                    setCancellationReason(e.target.value)
-                                }
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setIsCancellationDialogOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button variant="destructive" onClick={cancelBooking}>
-                            Cancel Booking
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                        ) : filteredTreks.length === 0 ? (
+                            <div className="text-center py-8">
+                                <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                                <p className="text-muted-foreground">
+                                    No trek instances found matching your
+                                    filters.
+                                </p>
+                            </div>
+                        ) : null}
+                    </CardContent>
+                </Card>
+            </main>
         </div>
     );
-};
-
-export default Bookings;
+}

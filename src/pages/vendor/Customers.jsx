@@ -1,46 +1,7 @@
-import { useState, useEffect } from "react";
-import { toast } from "sonner";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-    Search,
-    FileEdit,
-    Trash2,
-    Eye,
-    UserPlus,
-    Mail,
-    Phone,
-    Loader2,
-    Download,
-    Filter,
-    Calendar,
-    TrendingUp,
-    Users,
-    RefreshCw,
-    MoreHorizontal,
-    Star,
-    MapPin,
-    Clock,
-} from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -48,277 +9,403 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { apiVendor } from "@/lib/api";
+import { Calendar } from "@/components/ui/calendar";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+    Download,
+    Search,
+    Filter,
+    Phone,
+    Mail,
+    CalendarIcon,
+    Edit,
+    Trash2,
+    Eye,
+    Users,
+    MapPin,
+} from "lucide-react";
+import { format } from "date-fns";
+import { Link } from "react-router-dom";
+import {
+    mockCustomers,
+    mockTrekInstances,
+    mockDisputes,
+} from "@/lib/mock-data";
+import {
+    getCustomerOverview,
+    getAllCustomers,
+    getAvailableTreks,
+} from "@/services/bookingService";
 
-const VendorCustomers = () => {
+export default function Customers() {
     const [searchTerm, setSearchTerm] = useState("");
-    const [statusFilter, setStatusFilter] = useState("all");
+    const [trekFilter, setTrekFilter] = useState("all");
+    const [paymentFilter, setPaymentFilter] = useState("all");
     const [dateFilter, setDateFilter] = useState("all");
+    const [customFromDate, setCustomFromDate] = useState(undefined);
+    const [customToDate, setCustomToDate] = useState(undefined);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [viewMode, setViewMode] = useState("list");
+    const recordsPerPage = 20;
+
+    // Dynamic data state
     const [customers, setCustomers] = useState([]);
-    const [analytics, setAnalytics] = useState(null);
+    const [customerOverview, setCustomerOverview] = useState(null);
+    const [availableTreks, setAvailableTreks] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [analyticsLoading, setAnalyticsLoading] = useState(true);
-    const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] =
-        useState(false);
-    const [selectedCustomer, setSelectedCustomer] = useState(null);
-    const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
-    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-    const [pagination, setPagination] = useState({
-        currentPage: 1,
-        totalPages: 1,
-        totalCount: 0,
-        itemsPerPage: 10,
-    });
+    const [error, setError] = useState(null);
 
-    // Fetch customers from API
-    const fetchCustomers = async (page = 1, search = "", status = "all") => {
-        try {
-            setLoading(true);
-            const params = {
-                page,
-                limit: pagination.itemsPerPage,
-                search: search || undefined,
-                status: status !== "all" ? status : undefined,
-            };
-
-            const response = await apiVendor.getCustomers(params);
-
-            if (response && response.success) {
-                setCustomers(response.data || []);
-                setPagination({
-                    currentPage: response.currentPage || 1,
-                    totalPages: response.totalPages || 1,
-                    totalCount: response.totalCount || 0,
-                    itemsPerPage: pagination.itemsPerPage,
-                });
-            } else {
-                toast.error("Failed to fetch customers");
-            }
-        } catch (error) {
-            console.error("Error fetching customers:", error);
-            toast.error("Failed to fetch customers");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Fetch analytics
-    const fetchAnalytics = async () => {
-        try {
-            setAnalyticsLoading(true);
-            const response = await apiVendor.getCustomerAnalytics();
-            if (response && response.success) {
-                setAnalytics(response.data);
-            }
-        } catch (error) {
-            console.error("Error fetching analytics:", error);
-        } finally {
-            setAnalyticsLoading(false);
-        }
-    };
-
-    // Load data on component mount
+    // Fetch dynamic data
     useEffect(() => {
-        fetchCustomers();
-        fetchAnalytics();
+        const fetchData = async () => {
+            try {
+                setLoading(true);
+
+                // Fetch data in parallel
+                const [overviewData, customersData, treksData] =
+                    await Promise.all([
+                        getCustomerOverview(),
+                        getAllCustomers(
+                            {
+                                search: searchTerm,
+                                trekFilter,
+                                paymentFilter,
+                                dateFilter,
+                                customFromDate,
+                                customToDate,
+                            },
+                            {
+                                page: currentPage,
+                                limit: recordsPerPage,
+                            }
+                        ),
+                        getAvailableTreks(),
+                    ]);
+
+                setCustomerOverview(overviewData);
+                setCustomers(customersData.customers);
+                setAvailableTreks(treksData);
+                setError(null);
+            } catch (err) {
+                console.error("Error fetching customer data:", err);
+                setError(err.message);
+                // Fallback to mock data
+                setCustomerOverview({
+                    totalCustomers: mockCustomers.length,
+                    fullPaidCount: mockCustomers.filter(
+                        (c) => c.paymentStatus === "full"
+                    ).length,
+                    partialPaidCount: mockCustomers.filter(
+                        (c) => c.paymentStatus === "partial"
+                    ).length,
+                    cancelledCount: mockCustomers.filter(
+                        (c) => c.paymentStatus === "cancelled"
+                    ).length,
+                    totalRevenue: mockCustomers.reduce(
+                        (sum, c) => sum + c.paidAmount,
+                        0
+                    ),
+                });
+                setCustomers(mockCustomers);
+                setAvailableTreks(mockTrekInstances);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, [
+        searchTerm,
+        trekFilter,
+        paymentFilter,
+        dateFilter,
+        customFromDate,
+        customToDate,
+        currentPage,
+    ]);
+
+    const searchLower = (searchTerm || "").toLowerCase().trim();
+    const safeLower = (v) => (typeof v === "string" ? v.toLowerCase() : "");
+    const includesCI = (source, queryLower) => {
+        // if no query, always match
+        if (!queryLower) return true;
+        return safeLower(source ?? "").includes(queryLower);
+    };
+
+    const customersByTrek = useMemo(() => {
+        const grouped = mockCustomers.reduce((acc, customer) => {
+            if (!acc[customer.trekId]) {
+                acc[customer.trekId] = [];
+            }
+            acc[customer.trekId].push(customer);
+            return acc;
+        }, {});
+        return grouped;
     }, []);
 
-    // Handle search and filter changes
-    useEffect(() => {
-        const debounceTimer = setTimeout(() => {
-            fetchCustomers(1, searchTerm, statusFilter);
-        }, 500);
+    const uniqueTreks = mockTrekInstances.map((trek) => ({
+        id: trek.id,
+        name: trek.trekName,
+        date: trek.date,
+        captain: trek.captain,
+        customerCount: customersByTrek[trek.id]?.length || 0,
+    }));
 
-        return () => clearTimeout(debounceTimer);
-    }, [searchTerm, statusFilter]);
+    const filteredCustomers = useMemo(() => {
+        return mockCustomers
+            .filter((customer) => {
+                const matchesSearch =
+                    includesCI(customer.name, searchLower) ||
+                    includesCI(customer.phone, searchLower) ||
+                    includesCI(customer.email, searchLower) ||
+                    includesCI(customer.id, searchLower) ||
+                    includesCI(customer.trekName, searchLower);
 
-    const handleDeleteCustomer = async (customerId) => {
-        try {
-            toast.info(
-                "Customer deletion is not available. Customers are managed through bookings."
-            );
-        } catch (error) {
-            console.error("Error deleting customer:", error);
-            toast.error("Failed to delete customer");
-        }
-    };
+                const matchesTrek =
+                    trekFilter === "all" || customer.trekId === trekFilter;
 
-    const handleAddCustomer = async (data) => {
-        try {
-            const res = await apiVendor.addCustomer(data);
-            if (res.success) {
-                toast.success("Customer added successfully!");
-                fetchCustomers(); // Refresh the list
-                return { success: true };
-            } else {
-                toast.error(res.message || "Failed to add customer");
-                return { success: false, error: res.message };
-            }
-        } catch (error) {
-            console.error("Error adding customer:", error);
-            toast.error("Failed to add customer: " + error.message);
-            return { success: false, error: error.message };
-        }
-    };
+                const matchesPayment =
+                    paymentFilter === "all" ||
+                    customer.paymentStatus === paymentFilter;
 
-    const handleUpdateCustomer = async (customerId, updatedData) => {
-        try {
-            const response = await apiVendor.updateCustomer(
-                customerId,
-                updatedData
-            );
+                const matchesDate =
+                    dateFilter === "all" ||
+                    (() => {
+                        const bookingDate = new Date(
+                            customer.bookingTime || ""
+                        );
+                        const now = new Date();
 
-            if (response.success) {
-                toast.success("Customer updated successfully");
-                fetchCustomers(
-                    pagination.currentPage,
-                    searchTerm,
-                    statusFilter
+                        switch (dateFilter) {
+                            case "this-week": {
+                                const weekAgo = new Date(
+                                    now.getTime() - 7 * 24 * 60 * 60 * 1000
+                                );
+                                return bookingDate >= weekAgo;
+                            }
+                            case "this-month": {
+                                const monthStart = new Date(
+                                    now.getFullYear(),
+                                    now.getMonth(),
+                                    1
+                                );
+                                return bookingDate >= monthStart;
+                            }
+                            case "custom": {
+                                if (!customFromDate || !customToDate)
+                                    return true;
+                                return (
+                                    bookingDate >= customFromDate &&
+                                    bookingDate <= customToDate
+                                );
+                            }
+                            default:
+                                return true;
+                        }
+                    })();
+
+                return (
+                    matchesSearch &&
+                    matchesTrek &&
+                    matchesPayment &&
+                    matchesDate
                 );
-            } else {
-                toast.error("Failed to update customer");
+            })
+            .sort(
+                (a, b) =>
+                    new Date(b.bookingTime || "").getTime() -
+                    new Date(a.bookingTime || "").getTime()
+            );
+    }, [
+        searchLower,
+        trekFilter,
+        paymentFilter,
+        dateFilter,
+        customFromDate,
+        customToDate,
+    ]);
+
+    const filteredCustomersByTrek = useMemo(() => {
+        const grouped = filteredCustomers.reduce((acc, customer) => {
+            if (!acc[customer.trekId]) {
+                acc[customer.trekId] = [];
             }
-        } catch (error) {
-            console.error("Error updating customer:", error);
-            toast.error("Failed to update customer");
+            acc[customer.trekId].push(customer);
+            return acc;
+        }, {});
+        return grouped;
+    }, [filteredCustomers]);
+
+    const paginatedCustomers = useMemo(() => {
+        const startIndex = (currentPage - 1) * recordsPerPage;
+        return filteredCustomers.slice(startIndex, startIndex + recordsPerPage);
+    }, [filteredCustomers, currentPage]);
+
+    const totalPages = Math.ceil(filteredCustomers.length / recordsPerPage);
+
+    const getPaymentStatusBadge = (status) => {
+        switch (status) {
+            case "full":
+                return (
+                    <Badge className="bg-green-100 text-green-800 border-green-200">
+                        Full Paid
+                    </Badge>
+                );
+            case "partial":
+                return (
+                    <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                        Partial Paid
+                    </Badge>
+                );
+            case "cancelled":
+                return (
+                    <Badge className="bg-red-100 text-red-800 border-red-200">
+                        Cancelled
+                    </Badge>
+                );
+            default:
+                return <Badge variant="secondary">{status}</Badge>;
         }
     };
 
-    const handlePageChange = (newPage) => {
-        fetchCustomers(newPage, searchTerm, statusFilter);
-    };
-
-    const handleRefresh = () => {
-        fetchCustomers();
-        fetchAnalytics();
-        toast.success("Data refreshed successfully");
-    };
-
-    const handleExportCustomers = () => {
-        // Create CSV content
+    const exportToCSV = () => {
         const headers = [
+            "Customer ID",
             "Name",
-            "Email",
             "Phone",
-            "Location",
-            "Trips Booked",
-            "Last Booking",
-            "Total Spent",
-            "Status",
-            "Joined Date",
+            "Email",
+            "Trek ID",
+            "Trek Name",
+            "Trek Date",
+            "Booking Time",
+            "Payment Status",
+            "Amount",
+            "Paid Amount",
+            "Captain",
+            "Dispute Status",
         ];
+        const csvData = filteredCustomers.map((customer) => {
+            const disputeMeta = disputesByCustomer[customer.id] || {
+                total: 0,
+                active: 0,
+                latestStatus: null,
+            };
+            const booking = customer.bookingTime
+                ? new Date(customer.bookingTime).toLocaleString("en-IN")
+                : "-";
+            return [
+                customer.id ?? "",
+                customer.name ?? "",
+                customer.phone ?? "",
+                customer.email ?? "",
+                customer.trekId ?? "",
+                customer.trekName ?? "",
+                customer.trekDate ?? "",
+                booking,
+                customer.paymentStatus ?? "",
+                customer.amount ?? "",
+                customer.paidAmount ?? "",
+                customer.captain ?? "",
+                disputeMeta.latestStatus || "—",
+            ];
+        });
 
-        const csvContent = [
-            headers.join(","),
-            ...customers.map((customer) =>
-                [
-                    `"${customer.name}"`,
-                    `"${customer.email}"`,
-                    `"${customer.phone}"`,
-                    `"${customer.location}"`,
-                    customer.tripsBooked,
-                    `"${customer.lastBooking}"`,
-                    `"${customer.totalSpent}"`,
-                    `"${customer.status}"`,
-                    `"${customer.joinedDate}"`,
-                ].join(",")
-            ),
-        ].join("\n");
+        const csvContent = [headers, ...csvData]
+            .map((row) => row.map((field) => `"${field}"`).join(","))
+            .join("\n");
 
-        // Create and download file
         const blob = new Blob([csvContent], { type: "text/csv" });
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `customers-${new Date().toISOString().split("T")[0]}.csv`;
+        a.download = "all-customers-export.csv";
         a.click();
         window.URL.revokeObjectURL(url);
-        toast.success("Customers exported successfully");
     };
 
-    const openCustomerDetails = (customer) => {
-        setSelectedCustomer(customer);
-        setIsDetailsDialogOpen(true);
+    const clearAllFilters = () => {
+        setSearchTerm("");
+        setTrekFilter("all");
+        setPaymentFilter("all");
+        setDateFilter("all");
+        setCustomFromDate(undefined);
+        setCustomToDate(undefined);
+        setCurrentPage(1);
     };
 
-    const openCustomerEdit = (customer) => {
-        setSelectedCustomer(customer);
-        setIsEditDialogOpen(true);
-    };
+    const totalCustomers = customerOverview?.totalCustomers || customers.length;
+    const fullPaidCount =
+        customerOverview?.fullPaidCount ||
+        customers.filter((c) => c.paymentStatus === "full").length;
+    const partialPaidCount =
+        customerOverview?.partialPaidCount ||
+        customers.filter((c) => c.paymentStatus === "partial").length;
+    const cancelledCount =
+        customerOverview?.cancelledCount ||
+        customers.filter((c) => c.paymentStatus === "cancelled").length;
+    const totalRevenue =
+        customerOverview?.totalRevenue ||
+        customers.reduce((sum, c) => sum + c.paidAmount, 0);
 
-    // Filter customers based on search term and status (client-side backup)
-    const filteredCustomers = customers.filter((customer) => {
-        const matchesSearch =
-            (customer.name?.toLowerCase() || "").includes(
-                searchTerm.toLowerCase()
-            ) ||
-            (customer.email?.toLowerCase() || "").includes(
-                searchTerm.toLowerCase()
-            ) ||
-            (customer.phone || "").includes(searchTerm);
-        const matchesStatus =
-            statusFilter === "all" ||
-            (statusFilter === "active" && customer.status === "Active") ||
-            (statusFilter === "inactive" && customer.status === "Inactive");
-        return matchesSearch && matchesStatus;
-    });
+    const disputesByCustomer = useMemo(() => {
+        const map = {};
+        (mockDisputes || []).forEach((d) => {
+            const id = d.customerId;
+            if (!map[id]) map[id] = { total: 0, active: 0, latestStatus: null };
+            map[id].total++;
+            if (d.status !== "resolved" && d.status !== "closed")
+                map[id].active++;
+            map[id].latestStatus = d.status;
+        });
+        return map;
+    }, []);
 
-    if (loading) {
+    const renderCustomerDisputeBadge = (customerId) => {
+        const meta = disputesByCustomer[customerId];
+        if (!meta)
+            return <span className="text-xs text-muted-foreground">—</span>;
+        const hasActive = meta.active > 0;
         return (
-            <div className="flex items-center justify-center h-64">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <span className="ml-2">Loading customers...</span>
-            </div>
+            <Link to={`/vendor/disputes?customerId=${customerId}`}>
+                <Badge
+                    className={
+                        hasActive
+                            ? "bg-red-100 text-red-800 border-red-200"
+                            : "bg-green-100 text-green-800 border-green-200"
+                    }
+                >
+                    {hasActive ? `Active ${meta.active}` : "Resolved"}
+                </Badge>
+            </Link>
         );
-    }
+    };
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between">
-                <div>
-                    <h1 className="text-3xl font-bold">Customers Management</h1>
-                    <p className="text-gray-600 mt-1">
-                        Manage and analyze your customer base
+        <div className="min-h-screen bg-background">
+            <main className="container mx-auto px-4 py-8">
+                <div className="mb-8">
+                    <h2 className="text-3xl font-bold text-foreground mb-2">
+                        Customer Management
+                    </h2>
+                    <p className="text-muted-foreground">
+                        Global view of all customers across all treks
                     </p>
+                    {error && (
+                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                            <p className="text-yellow-700 text-sm">
+                                Using demo data due to API connection issue:{" "}
+                                {error}
+                            </p>
+                        </div>
+                    )}
                 </div>
-                <div className="flex gap-2 mt-4 md:mt-0">
-                    <Button
-                        variant="outline"
-                        onClick={handleRefresh}
-                        className="flex items-center gap-2"
-                    >
-                        <RefreshCw className="h-4 w-4" />
-                        Refresh
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={handleExportCustomers}
-                        className="flex items-center gap-2"
-                    >
-                        <Download className="h-4 w-4" />
-                        Export
-                    </Button>
-                    <Button
-                        className="bg-aorbo-teal hover:bg-aorbo-teal/90"
-                        onClick={() => setIsAddCustomerDialogOpen(true)}
-                    >
-                        <UserPlus className="mr-2 h-4 w-4" />
-                        Add Customer
-                    </Button>
-                </div>
-            </div>
 
-            {/* Analytics Cards */}
-            {!analyticsLoading && analytics && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 mb-6">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
@@ -328,315 +415,720 @@ const VendorCustomers = () => {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {analytics.totalCustomers}
+                                {loading ? "..." : totalCustomers}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                All time customers
-                            </p>
                         </CardContent>
                     </Card>
+
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                New This Month
+                                Full Paid
                             </CardTitle>
-                            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                {analytics.newCustomers}
+                            <div className="text-2xl font-bold text-green-600">
+                                {loading ? "..." : fullPaidCount}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                +{analytics.newCustomers} from last month
-                            </p>
                         </CardContent>
                     </Card>
+
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Retention Rate
+                                Partial Paid
                             </CardTitle>
-                            <Star className="h-4 w-4 text-muted-foreground" />
+                            <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                {analytics.retentionRate}%
+                            <div className="text-2xl font-bold text-yellow-600">
+                                {loading ? "..." : partialPaidCount}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                {analytics.returningCustomers} returning
-                                customers
-                            </p>
                         </CardContent>
                     </Card>
+
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">
-                                Avg. Customer Value
+                                Cancelled
                             </CardTitle>
-                            <span className="text-lg font-semibold text-muted-foreground">₹</span>
+                            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold">
-                                ₹{analytics.avgCustomerValue}
+                            <div className="text-2xl font-bold text-red-600">
+                                {loading ? "..." : cancelledCount}
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Average spending per customer
-                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">
+                                Total Revenue
+                            </CardTitle>
+                            <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-lg font-bold">
+                                {loading
+                                    ? "..."
+                                    : `₹${totalRevenue.toLocaleString()}`}
+                            </div>
                         </CardContent>
                     </Card>
                 </div>
-            )}
 
-            {/* Filters */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Filter className="h-5 w-5" />
-                        Filters & Search
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-                            <Input
-                                placeholder="Search customers..."
-                                className="pl-9"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                            />
-                        </div>
-                        <Select
-                            value={statusFilter}
-                            onValueChange={setStatusFilter}
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Filter by status" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">
-                                    All Customers
-                                </SelectItem>
-                                <SelectItem value="active">Active</SelectItem>
-                                <SelectItem value="inactive">
-                                    Inactive
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <Select
-                            value={dateFilter}
-                            onValueChange={setDateFilter}
-                        >
-                            <SelectTrigger>
-                                <SelectValue placeholder="Filter by date" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Time</SelectItem>
-                                <SelectItem value="this_month">
-                                    This Month
-                                </SelectItem>
-                                <SelectItem value="last_month">
-                                    Last Month
-                                </SelectItem>
-                                <SelectItem value="this_year">
-                                    This Year
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </CardContent>
-            </Card>
+                <Card className="mb-6">
+                    <CardContent className="pt-6">
+                        <div className="flex flex-wrap gap-4 items-center mb-4">
+                            <div className="flex items-center gap-2">
+                                <Search className="h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Search customers, phone, email, trek..."
+                                    value={searchTerm}
+                                    onChange={(e) =>
+                                        setSearchTerm(e.target.value)
+                                    }
+                                    className="w-80"
+                                />
+                            </div>
 
-            {/* Customers Table */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>Customer List</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    {filteredCustomers.length > 0 ? (
-                        <>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Contact</TableHead>
-                                        <TableHead>Location</TableHead>
-                                        <TableHead>Bookings</TableHead>
-                                        <TableHead>Last Activity</TableHead>
-                                        <TableHead>Total Spent</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">
-                                            Actions
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {filteredCustomers.map((customer) => (
-                                        <TableRow key={customer.id}>
-                                            <TableCell>
-                                                <div>
-                                                    <div className="font-medium">
-                                                        {customer.name || "N/A"}
-                                                    </div>
-                                                    <div className="text-sm text-gray-500">
-                                                        Joined{" "}
-                                                        {customer.joinedDate ||
-                                                            "N/A"}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center gap-2 text-sm">
-                                                        <Mail className="h-3 w-3" />
-                                                        {customer.email ||
-                                                            "N/A"}
-                                                    </div>
-                                                    <div className="flex items-center gap-2 text-sm">
-                                                        <Phone className="h-3 w-3" />
-                                                        {customer.phone ||
-                                                            "N/A"}
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <MapPin className="h-4 w-4 text-gray-500" />
-                                                    {customer.location || "N/A"}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge variant="secondary">
-                                                    {customer.tripsBooked || 0}{" "}
-                                                    trips
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Clock className="h-4 w-4 text-gray-500" />
-                                                    {customer.lastBooking ||
-                                                        "N/A"}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="font-medium">
-                                                    {customer.totalSpent ||
-                                                        "₹0"}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge
-                                                    variant={
-                                                        customer.status ===
-                                                        "Active"
-                                                            ? "default"
-                                                            : "secondary"
-                                                    }
-                                                    className={
-                                                        customer.status ===
-                                                        "Active"
-                                                            ? "bg-green-100 text-green-800"
-                                                            : "bg-gray-100 text-gray-800"
-                                                    }
-                                                >
-                                                    {customer.status ||
-                                                        "Unknown"}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        asChild
-                                                    >
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                        >
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            onClick={() =>
-                                                                openCustomerDetails(
-                                                                    customer
-                                                                )
-                                                            }
-                                                        >
-                                                            <Eye className="mr-2 h-4 w-4" />
-                                                            View Details
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() =>
-                                                                openCustomerEdit(
-                                                                    customer
-                                                                )
-                                                            }
-                                                        >
-                                                            <FileEdit className="mr-2 h-4 w-4" />
-                                                            Edit
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() =>
-                                                                handleDeleteCustomer(
-                                                                    customer.id
-                                                                )
-                                                            }
-                                                            className="text-red-600"
-                                                        >
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </TableCell>
-                                        </TableRow>
+                            <Select
+                                value={trekFilter}
+                                onValueChange={setTrekFilter}
+                            >
+                                <SelectTrigger className="w-48">
+                                    <SelectValue placeholder="Select Trek" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All Treks
+                                    </SelectItem>
+                                    {availableTreks.map((trek) => (
+                                        <SelectItem
+                                            key={trek.id}
+                                            value={trek.id}
+                                        >
+                                            {trek.title || trek.name}
+                                        </SelectItem>
                                     ))}
-                                </TableBody>
-                            </Table>
+                                </SelectContent>
+                            </Select>
 
-                            {/* Pagination */}
-                            {pagination.totalPages > 1 && (
+                            <Select
+                                value={paymentFilter}
+                                onValueChange={setPaymentFilter}
+                            >
+                                <SelectTrigger className="w-40">
+                                    <SelectValue placeholder="Payment Status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All Status
+                                    </SelectItem>
+                                    <SelectItem value="full">
+                                        Full Paid
+                                    </SelectItem>
+                                    <SelectItem value="partial">
+                                        Partial Paid
+                                    </SelectItem>
+                                    <SelectItem value="cancelled">
+                                        Cancelled
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            <Select
+                                value={dateFilter}
+                                onValueChange={setDateFilter}
+                            >
+                                <SelectTrigger className="w-40">
+                                    <SelectValue placeholder="Date Range" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All Dates
+                                    </SelectItem>
+                                    <SelectItem value="this-week">
+                                        This Week
+                                    </SelectItem>
+                                    <SelectItem value="this-month">
+                                        This Month
+                                    </SelectItem>
+                                    <SelectItem value="custom">
+                                        Custom Range
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            <Select
+                                value={viewMode}
+                                onValueChange={(value) => setViewMode(value)}
+                            >
+                                <SelectTrigger className="w-32">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="grouped">
+                                        By Trek
+                                    </SelectItem>
+                                    <SelectItem value="list">
+                                        List View
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        {dateFilter === "custom" && (
+                            <div className="flex items-center gap-4 mb-4">
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            className="w-40 justify-start text-left font-normal bg-transparent"
+                                        >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {customFromDate
+                                                ? format(customFromDate, "PPP")
+                                                : "From date"}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                        className="w-auto p-0"
+                                        align="start"
+                                    >
+                                        <Calendar
+                                            mode="single"
+                                            selected={customFromDate}
+                                            onSelect={setCustomFromDate}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+
+                                <Popover>
+                                    <PopoverTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            className="w-40 justify-start text-left font-normal bg-transparent"
+                                        >
+                                            <CalendarIcon className="mr-2 h-4 w-4" />
+                                            {customToDate
+                                                ? format(customToDate, "PPP")
+                                                : "To date"}
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                        className="w-auto p-0"
+                                        align="start"
+                                    >
+                                        <Calendar
+                                            mode="single"
+                                            selected={customToDate}
+                                            onSelect={setCustomToDate}
+                                            initialFocus
+                                        />
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                        )}
+
+                        <div className="flex gap-2">
+                            <Button variant="outline" onClick={clearAllFilters}>
+                                <Filter className="h-4 w-4 mr-2" />
+                                Clear All Filters
+                            </Button>
+
+                            <Button onClick={exportToCSV} variant="outline">
+                                <Download className="h-4 w-4 mr-2" />
+                                Export CSV
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {viewMode === "grouped" ? (
+                    <div className="space-y-6">
+                        {Object.entries(filteredCustomersByTrek).map(
+                            ([trekId, customers]) => {
+                                const trekInfo = uniqueTreks.find(
+                                    (t) => t.id === trekId
+                                );
+                                if (!trekInfo || customers.length === 0)
+                                    return null;
+
+                                const fullPaid = customers.filter(
+                                    (c) => c.paymentStatus === "full"
+                                ).length;
+                                const partialPaid = customers.filter(
+                                    (c) => c.paymentStatus === "partial"
+                                ).length;
+                                const cancelled = customers.filter(
+                                    (c) => c.paymentStatus === "cancelled"
+                                ).length;
+                                const totalRevenue = customers.reduce(
+                                    (sum, c) => sum + c.paidAmount,
+                                    0
+                                );
+
+                                return (
+                                    <Card key={trekId}>
+                                        <CardHeader className="pb-4">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-3">
+                                                    <MapPin className="h-5 w-5 text-primary" />
+                                                    <div>
+                                                        <CardTitle className="text-lg">
+                                                            {trekInfo.name}
+                                                        </CardTitle>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            {new Date(
+                                                                trekInfo.date
+                                                            ).toLocaleDateString(
+                                                                "en-IN"
+                                                            )}{" "}
+                                                            • Captain:{" "}
+                                                            {trekInfo.captain}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex gap-4 text-sm">
+                                                    <div className="text-center">
+                                                        <div className="font-semibold text-green-600">
+                                                            {fullPaid}
+                                                        </div>
+                                                        <div className="text-muted-foreground">
+                                                            Full Paid
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-center">
+                                                        <div className="font-semibold text-yellow-600">
+                                                            {partialPaid}
+                                                        </div>
+                                                        <div className="text-muted-foreground">
+                                                            Partial
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-center">
+                                                        <div className="font-semibold text-red-600">
+                                                            {cancelled}
+                                                        </div>
+                                                        <div className="text-muted-foreground">
+                                                            Cancelled
+                                                        </div>
+                                                    </div>
+                                                    <div className="text-center">
+                                                        <div className="font-semibold">
+                                                            ₹
+                                                            {totalRevenue.toLocaleString()}
+                                                        </div>
+                                                        <div className="text-muted-foreground">
+                                                            Revenue
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full border-collapse">
+                                                    <thead className="bg-muted/30">
+                                                        <tr className="border-b">
+                                                            <th className="text-left p-3 font-medium">
+                                                                Customer Details
+                                                            </th>
+                                                            <th className="text-left p-3 font-medium">
+                                                                Contact Info
+                                                            </th>
+                                                            <th className="text-left p-3 font-medium">
+                                                                Booking Date
+                                                            </th>
+                                                            <th className="text-center p-3 font-medium">
+                                                                Payment
+                                                            </th>
+                                                            <th className="text-center p-3 font-medium">
+                                                                Dispute
+                                                            </th>
+                                                            <th className="text-right p-3 font-medium">
+                                                                Amount
+                                                            </th>
+                                                            <th className="text-center p-3 font-medium">
+                                                                Actions
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {customers.map(
+                                                            (customer) => {
+                                                                const meta =
+                                                                    disputesByCustomer[
+                                                                        customer
+                                                                            .id
+                                                                    ];
+                                                                const hasDispute =
+                                                                    !!meta &&
+                                                                    meta.total >
+                                                                        0;
+                                                                return (
+                                                                    <tr
+                                                                        key={
+                                                                            customer.id
+                                                                        }
+                                                                        className={`${
+                                                                            hasDispute
+                                                                                ? "bg-red-50 "
+                                                                                : ""
+                                                                        }border-b hover:bg-muted/20 transition-colors`}
+                                                                    >
+                                                                        <td className="p-3">
+                                                                            <div>
+                                                                                <p className="font-medium text-foreground">
+                                                                                    {
+                                                                                        customer.name
+                                                                                    }
+                                                                                </p>
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    ID:{" "}
+                                                                                    {
+                                                                                        customer.id
+                                                                                    }
+                                                                                </p>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td className="p-3">
+                                                                            <div className="space-y-1">
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <Phone className="h-3 w-3 text-muted-foreground" />
+                                                                                    <span className="text-sm">
+                                                                                        {
+                                                                                            customer.phone
+                                                                                        }
+                                                                                    </span>
+                                                                                </div>
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <Mail className="h-3 w-3 text-muted-foreground" />
+                                                                                    <span className="text-sm">
+                                                                                        {
+                                                                                            customer.email
+                                                                                        }
+                                                                                    </span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td className="p-3">
+                                                                            <span className="text-sm">
+                                                                                {customer.bookingTime
+                                                                                    ? new Date(
+                                                                                          customer.bookingTime
+                                                                                      ).toLocaleDateString(
+                                                                                          "en-IN"
+                                                                                      )
+                                                                                    : "-"}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td className="p-3 text-center">
+                                                                            {getPaymentStatusBadge(
+                                                                                customer.paymentStatus
+                                                                            )}
+                                                                        </td>
+                                                                        <td className="p-3 text-center">
+                                                                            {renderCustomerDisputeBadge(
+                                                                                customer.id
+                                                                            )}
+                                                                        </td>
+                                                                        <td className="p-3 text-right">
+                                                                            <div>
+                                                                                <p className="font-medium">
+                                                                                    ₹
+                                                                                    {customer.paidAmount.toLocaleString()}
+                                                                                </p>
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    /
+                                                                                    ₹
+                                                                                    {customer.amount.toLocaleString()}
+                                                                                </p>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td className="p-3">
+                                                                            <div className="flex gap-1 justify-center">
+                                                                                <Link
+                                                                                    to={`/vendor/bookings/${customer.trekId}`}
+                                                                                >
+                                                                                    <Button
+                                                                                        size="sm"
+                                                                                        variant="outline"
+                                                                                    >
+                                                                                        <Eye className="h-3 w-3" />
+                                                                                    </Button>
+                                                                                </Link>
+                                                                                <Button
+                                                                                    size="sm"
+                                                                                    variant="outline"
+                                                                                >
+                                                                                    <Edit className="h-3 w-3" />
+                                                                                </Button>
+                                                                                <Button
+                                                                                    size="sm"
+                                                                                    variant="outline"
+                                                                                >
+                                                                                    <Trash2 className="h-3 w-3" />
+                                                                                </Button>
+                                                                            </div>
+                                                                        </td>
+                                                                    </tr>
+                                                                );
+                                                            }
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                );
+                            }
+                        )}
+                    </div>
+                ) : (
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+                            <CardTitle className="text-lg font-semibold">
+                                All Customers (
+                                {loading ? "..." : customers.length})
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="overflow-x-auto">
+                                <table className="w-full border-collapse">
+                                    <thead className="sticky top-0 bg-muted/50">
+                                        <tr className="border-b">
+                                            <th className="text-left p-4 font-medium">
+                                                Customer Details
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Contact Info
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Trek Details
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Booking Date
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Payment
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Dispute
+                                            </th>
+                                            <th className="text-right p-4 font-medium">
+                                                Amount
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Actions
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {loading ? (
+                                            <tr>
+                                                <td
+                                                    colSpan="8"
+                                                    className="text-center py-8"
+                                                >
+                                                    <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
+                                                    <p className="text-muted-foreground">
+                                                        Loading customers...
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            customers.map((customer) => {
+                                                const meta =
+                                                    disputesByCustomer[
+                                                        customer.id
+                                                    ];
+                                                const hasDispute =
+                                                    !!meta && meta.total > 0;
+                                                return (
+                                                    <tr
+                                                        key={customer.id}
+                                                        className={`${
+                                                            hasDispute
+                                                                ? "bg-red-50 "
+                                                                : ""
+                                                        }border-b hover:bg-muted/30 transition-colors`}
+                                                    >
+                                                        <td className="p-4">
+                                                            <div>
+                                                                <p className="font-medium text-foreground">
+                                                                    {
+                                                                        customer.name
+                                                                    }
+                                                                </p>
+                                                                <p className="text-sm text-muted-foreground">
+                                                                    ID:{" "}
+                                                                    {
+                                                                        customer.id
+                                                                    }
+                                                                </p>
+                                                            </div>
+                                                        </td>
+                                                        <td className="p-4">
+                                                            <div className="space-y-1">
+                                                                <div className="flex items-center gap-2">
+                                                                    <Phone className="h-3 w-3 text-muted-foreground" />
+                                                                    <span className="text-sm">
+                                                                        {
+                                                                            customer.phone
+                                                                        }
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Mail className="h-3 w-3 text-muted-foreground" />
+                                                                    <span className="text-sm">
+                                                                        {
+                                                                            customer.email
+                                                                        }
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td className="p-4">
+                                                            <div>
+                                                                <p className="font-medium text-sm">
+                                                                    {
+                                                                        customer.trekName
+                                                                    }
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        customer.trekId
+                                                                    }{" "}
+                                                                    •{" "}
+                                                                    {customer.trekDate
+                                                                        ? new Date(
+                                                                              customer.trekDate
+                                                                          ).toLocaleDateString(
+                                                                              "en-IN"
+                                                                          )
+                                                                        : "-"}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Captain:{" "}
+                                                                    {
+                                                                        customer.captain
+                                                                    }
+                                                                </p>
+                                                            </div>
+                                                        </td>
+                                                        <td className="p-4">
+                                                            <span className="text-sm">
+                                                                {customer.bookingTime
+                                                                    ? new Date(
+                                                                          customer.bookingTime
+                                                                      ).toLocaleDateString(
+                                                                          "en-IN"
+                                                                      )
+                                                                    : "-"}
+                                                            </span>
+                                                        </td>
+                                                        <td className="p-4 text-center">
+                                                            {getPaymentStatusBadge(
+                                                                customer.paymentStatus
+                                                            )}
+                                                        </td>
+                                                        <td className="p-4 text-center">
+                                                            {renderCustomerDisputeBadge(
+                                                                customer.id
+                                                            )}
+                                                        </td>
+                                                        <td className="p-4 text-right">
+                                                            <div>
+                                                                <p className="font-medium">
+                                                                    ₹
+                                                                    {customer.paidAmount.toLocaleString()}
+                                                                </p>
+                                                                <p className="text-sm text-muted-foreground">
+                                                                    / ₹
+                                                                    {customer.amount.toLocaleString()}
+                                                                </p>
+                                                            </div>
+                                                        </td>
+                                                        <td className="p-4">
+                                                            <div className="flex gap-1 justify-center">
+                                                                <Link
+                                                                    to={`/vendor/bookings/${customer.trekId}`}
+                                                                >
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                    >
+                                                                        <Eye className="h-3 w-3" />
+                                                                    </Button>
+                                                                </Link>
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                >
+                                                                    <Edit className="h-3 w-3" />
+                                                                </Button>
+                                                                <Button
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                >
+                                                                    <Trash2 className="h-3 w-3" />
+                                                                </Button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {totalPages > 1 && (
                                 <div className="flex items-center justify-between mt-6">
-                                    <div className="text-sm text-gray-500">
+                                    <p className="text-sm text-muted-foreground">
                                         Showing{" "}
-                                        {(pagination.currentPage - 1) *
-                                            pagination.itemsPerPage +
-                                            1}{" "}
+                                        {(currentPage - 1) * recordsPerPage + 1}{" "}
                                         to{" "}
                                         {Math.min(
-                                            pagination.currentPage *
-                                                pagination.itemsPerPage,
-                                            pagination.totalCount
+                                            currentPage * recordsPerPage,
+                                            filteredCustomers.length
                                         )}{" "}
-                                        of {pagination.totalCount} customers
-                                    </div>
-                                    <div className="flex space-x-2">
+                                        of {filteredCustomers.length} customers
+                                    </p>
+                                    <div className="flex gap-2">
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onClick={() =>
-                                                handlePageChange(
-                                                    pagination.currentPage - 1
+                                                setCurrentPage((prev) =>
+                                                    Math.max(1, prev - 1)
                                                 )
                                             }
-                                            disabled={
-                                                pagination.currentPage === 1
-                                            }
+                                            disabled={currentPage === 1}
                                         >
                                             Previous
                                         </Button>
+                                        <span className="flex items-center px-3 text-sm">
+                                            Page {currentPage} of {totalPages}
+                                        </span>
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onClick={() =>
-                                                handlePageChange(
-                                                    pagination.currentPage + 1
+                                                setCurrentPage((prev) =>
+                                                    Math.min(
+                                                        totalPages,
+                                                        prev + 1
+                                                    )
                                                 )
                                             }
                                             disabled={
-                                                pagination.currentPage ===
-                                                pagination.totalPages
+                                                currentPage === totalPages
                                             }
                                         >
                                             Next
@@ -644,361 +1136,20 @@ const VendorCustomers = () => {
                                     </div>
                                 </div>
                             )}
-                        </>
-                    ) : (
-                        <div className="flex flex-col items-center justify-center bg-gray-50 rounded-lg p-8">
-                            <div className="text-center">
-                                <Users className="mx-auto h-12 w-12 text-gray-400" />
-                                <h3 className="mt-2 text-lg font-medium">
-                                    No customers found
-                                </h3>
-                                <p className="mt-1 text-sm text-gray-500">
-                                    {customers.length === 0
-                                        ? "No customers have booked your treks yet."
-                                        : "Try adjusting your search or filter to find what you're looking for."}
-                                </p>
-                            </div>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
 
-            {/* Add Customer Dialog */}
-            <Dialog
-                open={isAddCustomerDialogOpen}
-                onOpenChange={setIsAddCustomerDialogOpen}
-            >
-                <AddCustomerDialog
-                    isOpen={isAddCustomerDialogOpen}
-                    onOpenChange={setIsAddCustomerDialogOpen}
-                    onAdd={handleAddCustomer}
-                />
-            </Dialog>
-
-            {/* Customer Details Dialog */}
-            {selectedCustomer && (
-                <CustomerDetailsDialog
-                    customer={selectedCustomer}
-                    isOpen={isDetailsDialogOpen}
-                    onOpenChange={setIsDetailsDialogOpen}
-                />
-            )}
-
-            {/* Customer Edit Dialog */}
-            {selectedCustomer && (
-                <CustomerEditDialog
-                    customer={selectedCustomer}
-                    isOpen={isEditDialogOpen}
-                    onOpenChange={setIsEditDialogOpen}
-                    onUpdate={handleUpdateCustomer}
-                />
-            )}
+                            {!loading && customers.length === 0 && (
+                                <div className="text-center py-8">
+                                    <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                                    <p className="text-muted-foreground">
+                                        No customers found matching your
+                                        filters.
+                                    </p>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
+            </main>
         </div>
     );
-};
-
-// Customer Details Dialog Component
-const CustomerDetailsDialog = ({ customer, isOpen, onOpenChange }) => {
-    return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>Customer Details</DialogTitle>
-                    <DialogDescription>
-                        Complete customer information and booking history
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-6 py-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold border-b pb-2">
-                                Personal Information
-                            </h3>
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Name:</span>
-                                    <span>{customer.name || "N/A"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Email:</span>
-                                    <span>{customer.email || "N/A"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Phone:</span>
-                                    <span>{customer.phone || "N/A"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Location:
-                                    </span>
-                                    <span>{customer.location || "N/A"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Joined:</span>
-                                    <span>{customer.joinedDate || "N/A"}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="space-y-4">
-                            <h3 className="text-lg font-semibold border-b pb-2">
-                                Booking Statistics
-                            </h3>
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Total Trips:
-                                    </span>
-                                    <Badge variant="secondary">
-                                        {customer.tripsBooked || 0}
-                                    </Badge>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Last Booking:
-                                    </span>
-                                    <span>{customer.lastBooking || "N/A"}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">
-                                        Total Spent:
-                                    </span>
-                                    <span className="font-semibold text-green-600">
-                                        {customer.totalSpent || "₹0"}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="font-medium">Status:</span>
-                                    <Badge
-                                        variant={
-                                            customer.status === "Active"
-                                                ? "default"
-                                                : "secondary"
-                                        }
-                                        className={
-                                            customer.status === "Active"
-                                                ? "bg-green-100 text-green-800"
-                                                : "bg-gray-100 text-gray-800"
-                                        }
-                                    >
-                                        {customer.status || "Unknown"}
-                                    </Badge>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                    >
-                        Close
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-};
-
-// Customer Edit Dialog Component
-const CustomerEditDialog = ({ customer, isOpen, onOpenChange, onUpdate }) => {
-    const [editData, setEditData] = useState({
-        name: customer.name || "",
-        phone: customer.phone || "",
-    });
-    const [loading, setLoading] = useState(false);
-
-    const handleSave = async () => {
-        try {
-            setLoading(true);
-            await onUpdate(customer.id, editData);
-            onOpenChange(false);
-        } catch (error) {
-            console.error("Error updating customer:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Edit Customer</DialogTitle>
-                    <DialogDescription>
-                        Update customer information (limited fields available)
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="edit-name" className="text-right">
-                            Name
-                        </Label>
-                        <Input
-                            id="edit-name"
-                            value={editData.name}
-                            onChange={(e) =>
-                                setEditData((prev) => ({
-                                    ...prev,
-                                    name: e.target.value,
-                                }))
-                            }
-                            className="col-span-3"
-                        />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="edit-email" className="text-right">
-                            Email
-                        </Label>
-                        <Input
-                            id="edit-email"
-                            value={customer.email || ""}
-                            disabled
-                            className="col-span-3 bg-gray-100"
-                        />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="edit-phone" className="text-right">
-                            Phone
-                        </Label>
-                        <Input
-                            id="edit-phone"
-                            value={editData.phone}
-                            onChange={(e) =>
-                                setEditData((prev) => ({
-                                    ...prev,
-                                    phone: e.target.value,
-                                }))
-                            }
-                            className="col-span-3"
-                        />
-                    </div>
-                </div>
-                <DialogFooter>
-                    <Button
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                        disabled={loading}
-                    >
-                        Cancel
-                    </Button>
-                    <Button onClick={handleSave} disabled={loading}>
-                        {loading ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Saving...
-                            </>
-                        ) : (
-                            "Save Changes"
-                        )}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-};
-
-// Add Customer Dialog Component
-const AddCustomerDialog = ({ isOpen, onOpenChange, onAdd }) => {
-    const [form, setForm] = useState({ name: "", email: "", phone: "" });
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-
-    const handleChange = (e) => {
-        setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setError("");
-        if (!form.name || !form.email || !form.phone) {
-            setError("All fields are required");
-            return;
-        }
-        setLoading(true);
-        try {
-            await onAdd(form);
-        } catch (err) {
-            setError(err.message || "Failed to add customer");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    return (
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>Add New Customer</DialogTitle>
-                <DialogDescription>
-                    Enter customer details to add them to your list.
-                </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4 py-2">
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="add-name" className="text-right">
-                        Name
-                    </Label>
-                    <Input
-                        id="add-name"
-                        name="name"
-                        value={form.name}
-                        onChange={handleChange}
-                        className="col-span-3"
-                        required
-                    />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="add-email" className="text-right">
-                        Email
-                    </Label>
-                    <Input
-                        id="add-email"
-                        name="email"
-                        type="email"
-                        value={form.email}
-                        onChange={handleChange}
-                        className="col-span-3"
-                        required
-                    />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="add-phone" className="text-right">
-                        Phone
-                    </Label>
-                    <Input
-                        id="add-phone"
-                        name="phone"
-                        value={form.phone}
-                        onChange={handleChange}
-                        className="col-span-3"
-                        required
-                    />
-                </div>
-                {error && (
-                    <div className="text-red-600 text-sm mt-2">{error}</div>
-                )}
-            </form>
-            <DialogFooter>
-                <Button
-                    variant="outline"
-                    onClick={() => onOpenChange(false)}
-                    disabled={loading}
-                >
-                    Cancel
-                </Button>
-                <Button onClick={handleSubmit} disabled={loading}>
-                    {loading ? (
-                        <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Adding...
-                        </>
-                    ) : (
-                        "Add Customer"
-                    )}
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    );
-};
-
-export default VendorCustomers;
+}

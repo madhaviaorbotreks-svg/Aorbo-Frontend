@@ -7,7 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { apiVendor } from "@/lib/api";
 
-const CustomerRemarkPopup = ({ bookingId, customerName, isOpen, onClose, onSuccess }) => {
+const CustomerRemarkPopup = ({
+    bookingId,
+    customerName,
+    isOpen,
+    onClose,
+    onSuccess,
+}) => {
     const [remark, setRemark] = useState("");
     const [loading, setLoading] = useState(false);
 
@@ -21,21 +27,22 @@ const CustomerRemarkPopup = ({ bookingId, customerName, isOpen, onClose, onSucce
 
         try {
             setLoading(true);
-            console.log("🔍 Adding customer remark for booking:", bookingId);
-
-            const response = await apiVendor.addCustomerRemark(bookingId, remark.trim());
+            const response = await apiVendor.addCustomerRemark(
+                bookingId,
+                remark.trim()
+            );
 
             if (response.success) {
                 toast.success("Customer remark added successfully");
-                console.log("✅ Customer remark added:", response.data);
                 setRemark("");
                 onSuccess?.();
                 onClose();
             } else {
-                throw new Error(response.message || "Failed to add customer remark");
+                throw new Error(
+                    response.message || "Failed to add customer remark"
+                );
             }
         } catch (error) {
-            console.error("❌ Error adding customer remark:", error);
             toast.error(error.message || "Failed to add customer remark");
         } finally {
             setLoading(false);
@@ -82,7 +89,10 @@ const CustomerRemarkPopup = ({ bookingId, customerName, isOpen, onClose, onSucce
                 {/* Content */}
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="remark" className="text-sm font-medium text-gray-700">
+                        <Label
+                            htmlFor="remark"
+                            className="text-sm font-medium text-gray-700"
+                        >
                             Remark or Review
                         </Label>
                         <Textarea

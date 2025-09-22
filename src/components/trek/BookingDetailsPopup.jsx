@@ -100,18 +100,14 @@ const BookingDetailsPopup = ({ tbrId, isOpen, onClose }) => {
     const loadBookingDetails = async () => {
         try {
             setLoading(true);
-            console.log("🔍 Loading booking details for TBR:", tbrId);
-
             const response = await apiVendor.getBookingDetailsByTBR(tbrId);
 
             if (response.success) {
                 setBookingData(response.data);
-                console.log("✅ Booking details loaded:", response.data);
             } else {
                 throw new Error(response.message || "Failed to fetch booking details");
             }
         } catch (error) {
-            console.error("❌ Error loading booking details:", error);
             toast.error("Failed to load booking details");
         } finally {
             setLoading(false);

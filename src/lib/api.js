@@ -6,7 +6,8 @@ console.log("🔍 Environment variables:", {
 });
 
 // Temporarily hardcode the correct URL for testing
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+const API_BASE_URL =
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
 
 console.log("🔍 Final API_BASE_URL:", API_BASE_URL);
 
@@ -23,7 +24,7 @@ export const apiCall = async (endpoint, options = {}) => {
     // Add authorization header if token exists
     const token = localStorage.getItem("aorboToken");
     const tempToken = localStorage.getItem("tempToken");
-    
+
     if (token && token !== "null" && token !== "undefined") {
         defaultOptions.headers["Authorization"] = `Bearer ${token}`;
     } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
@@ -33,10 +34,12 @@ export const apiCall = async (endpoint, options = {}) => {
     const config = {
         ...defaultOptions,
         ...options,
-        headers: options.headers ? {
-            ...defaultOptions.headers,
-            ...options.headers,
-        } : defaultOptions.headers,
+        headers: options.headers
+            ? {
+                  ...defaultOptions.headers,
+                  ...options.headers,
+              }
+            : defaultOptions.headers,
     };
 
     try {
@@ -45,7 +48,9 @@ export const apiCall = async (endpoint, options = {}) => {
 
         if (!response.ok) {
             const error = new Error(
-                data.message || data.error || `HTTP error! status: ${response.status}`
+                data.message ||
+                    data.error ||
+                    `HTTP error! status: ${response.status}`
             );
             // Preserve the full response data for better error handling
             error.response = { data, status: response.status };
@@ -577,13 +582,8 @@ export const apiVendor = {
         );
     },
     searchCities: (searchTerm, limit = 10) => {
-        console.log("🌐 API searchCities called with:", {
-            searchTerm,
-            limit,
-        });
         const params = new URLSearchParams({ q: searchTerm, limit });
         const url = `/api/vendor/locations/cities/search?${params}`;
-        console.log("🌐 API URL:", url);
         return apiCall(url);
     },
     getCityById: (id) => apiCall(`/api/vendor/locations/cities/${id}`),
@@ -626,13 +626,8 @@ export const apiVendor = {
     // Inclusion endpoints
     getInclusions: () => apiCall("/api/vendor/inclusions"),
     searchInclusions: (searchTerm, limit = 10) => {
-        console.log("🌐 API searchInclusions called with:", {
-            searchTerm,
-            limit,
-        });
         const params = new URLSearchParams({ search: searchTerm, limit });
         const url = `/api/vendor/inclusions/search?${params}`;
-        console.log("🌐 API URL:", url);
         return apiCall(url);
     },
     getInclusionById: (id) => apiCall(`/api/vendor/inclusions/${id}`),
@@ -715,7 +710,7 @@ export const apiVendor = {
             method: "POST",
             body: JSON.stringify(stateData),
         }),
-    validateStateName: (name) => 
+    validateStateName: (name) =>
         apiCall(`/api/vendor/states/validate?name=${encodeURIComponent(name)}`),
     searchStates: (searchTerm, limit = 10) => {
         console.log("🌐 API searchStates called with:", {
@@ -853,7 +848,11 @@ export const apiVendor = {
 
     // Pending Balance Collection APIs
     getPendingBalanceCollection: (params) =>
-        apiCall(`/api/vendor/treks/pending-balance?${new URLSearchParams(params).toString()}`),
+        apiCall(
+            `/api/vendor/treks/pending-balance?${new URLSearchParams(
+                params
+            ).toString()}`
+        ),
     markPaymentCompleted: (bookingId) =>
         apiCall(`/api/vendor/treks/bookings/${bookingId}/mark-completed`, {
             method: "PATCH",
@@ -989,7 +988,9 @@ export const apiVendor = {
     getVendorRatingsUnlimited: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/reviews/ratings/unlimited${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/reviews/ratings/unlimited${
+                queryString ? `?${queryString}` : ""
+            }`
         );
     },
     reportRating: (id) =>
@@ -1055,23 +1056,36 @@ export const apiVendor = {
     saveDocumentsStep: (formData) => {
         const tempToken = localStorage.getItem("tempToken");
         const token = localStorage.getItem("aorboToken");
-        const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
-        
+        const phoneNumber =
+            localStorage.getItem("verifiedPhone") ||
+            localStorage.getItem("registrationPhone");
+
         const headers = {};
         if (token && token !== "null" && token !== "undefined") {
             headers["Authorization"] = `Bearer ${token}`;
-        } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+        } else if (
+            tempToken &&
+            tempToken !== "null" &&
+            tempToken !== "undefined"
+        ) {
             headers["Authorization"] = `Bearer ${tempToken}`;
         }
-        
+
         // Add phone number to FormData if available
-        if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+        if (
+            phoneNumber &&
+            phoneNumber !== "null" &&
+            phoneNumber !== "undefined"
+        ) {
             formData.append("phone", phoneNumber);
         }
-        
+
         console.log("Sending FormData to backend:", formData);
-        console.log("FormData entries count:", Array.from(formData.entries()).length);
-        
+        console.log(
+            "FormData entries count:",
+            Array.from(formData.entries()).length
+        );
+
         return fetch(`${API_BASE_URL}/api/vendor/kyc/documents`, {
             method: "POST",
             body: formData,
@@ -1080,7 +1094,9 @@ export const apiVendor = {
             const data = await response.json();
             console.log("Backend response:", data);
             if (!response.ok) {
-                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+                throw new Error(
+                    data.message || `HTTP error! status: ${response.status}`
+                );
             }
             return data;
         });
@@ -1088,16 +1104,20 @@ export const apiVendor = {
     saveBankDetailsStep: (formData) => {
         const tempToken = localStorage.getItem("tempToken");
         const token = localStorage.getItem("aorboToken");
-        
+
         const headers = {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         };
         if (token && token !== "null" && token !== "undefined") {
             headers["Authorization"] = `Bearer ${token}`;
-        } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+        } else if (
+            tempToken &&
+            tempToken !== "null" &&
+            tempToken !== "undefined"
+        ) {
             headers["Authorization"] = `Bearer ${tempToken}`;
         }
-        
+
         return fetch(`${API_BASE_URL}/api/vendor/kyc/bank-details`, {
             method: "POST",
             body: JSON.stringify(formData),
@@ -1105,23 +1125,34 @@ export const apiVendor = {
         }).then(async (response) => {
             const data = await response.json();
             if (!response.ok) {
-                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+                throw new Error(
+                    data.message || `HTTP error! status: ${response.status}`
+                );
             }
             return data;
         });
     },
     // Test function for document upload without authentication
     testDocumentsStep: (formData) => {
-        const phoneNumber = localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone");
-        
+        const phoneNumber =
+            localStorage.getItem("verifiedPhone") ||
+            localStorage.getItem("registrationPhone");
+
         // Add phone number to FormData if available
-        if (phoneNumber && phoneNumber !== "null" && phoneNumber !== "undefined") {
+        if (
+            phoneNumber &&
+            phoneNumber !== "null" &&
+            phoneNumber !== "undefined"
+        ) {
             formData.append("phone", phoneNumber);
         }
-        
+
         console.log("Testing document upload without authentication");
-        console.log("FormData entries count:", Array.from(formData.entries()).length);
-        
+        console.log(
+            "FormData entries count:",
+            Array.from(formData.entries()).length
+        );
+
         return fetch(`${API_BASE_URL}/api/vendor/kyc/test-documents`, {
             method: "POST",
             body: formData,
@@ -1129,7 +1160,44 @@ export const apiVendor = {
             const data = await response.json();
             console.log("Test backend response:", data);
             if (!response.ok) {
-                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+                throw new Error(
+                    data.message || `HTTP error! status: ${response.status}`
+                );
+            }
+            return data;
+        });
+    },
+    // Test function for document upload without authentication
+    testDocumentsStep: (formData) => {
+        const phoneNumber =
+            localStorage.getItem("verifiedPhone") ||
+            localStorage.getItem("registrationPhone");
+
+        // Add phone number to FormData if available
+        if (
+            phoneNumber &&
+            phoneNumber !== "null" &&
+            phoneNumber !== "undefined"
+        ) {
+            formData.append("phone", phoneNumber);
+        }
+
+        console.log("Testing document upload without authentication");
+        console.log(
+            "FormData entries count:",
+            Array.from(formData.entries()).length
+        );
+
+        return fetch(`${API_BASE_URL}/api/vendor/kyc/test-documents`, {
+            method: "POST",
+            body: formData,
+        }).then(async (response) => {
+            const data = await response.json();
+            console.log("Test backend response:", data);
+            if (!response.ok) {
+                throw new Error(
+                    data.message || `HTTP error! status: ${response.status}`
+                );
             }
             return data;
         });
@@ -1149,7 +1217,7 @@ export const apiVendor = {
             body: JSON.stringify(data),
         }),
     getKYCStatus: (data) => {
-        const params = data ? `?phone=${encodeURIComponent(data.phone)}` : '';
+        const params = data ? `?phone=${encodeURIComponent(data.phone)}` : "";
         return apiCall(`/api/vendor/kyc/status${params}`);
     },
 };

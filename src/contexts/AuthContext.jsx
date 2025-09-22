@@ -13,13 +13,7 @@ export const AuthProvider = ({ children }) => {
         const storedUser = safeStorage.getJSON("aorboUser");
         const storedToken = safeStorage.getItem("aorboToken");
 
-        console.log("AuthContext: Checking stored auth data", {
-            hasUser: !!storedUser,
-            hasToken: !!storedToken,
-        });
-
         if (storedUser && storedToken) {
-            console.log("AuthContext: Setting user from storage", storedUser);
             setUser(storedUser);
         }
         setIsLoading(false);
@@ -28,13 +22,6 @@ export const AuthProvider = ({ children }) => {
     const login = async (email, password, loginType = "general") => {
         setIsLoading(true);
         try {
-            console.log(
-                "AuthContext: Attempting login for",
-                email,
-                "type:",
-                loginType
-            );
-
             let data;
 
             // Use appropriate API based on login type
@@ -74,10 +61,7 @@ export const AuthProvider = ({ children }) => {
                     safeStorage.setItem("aorboToken", token);
                 }
             }
-
-            console.log("AuthContext: Login successful", data);
         } catch (err) {
-            console.error("AuthContext: Login failed", err);
             throw err;
         } finally {
             setIsLoading(false);
@@ -87,18 +71,15 @@ export const AuthProvider = ({ children }) => {
     const register = async (name, email, phone, password) => {
         setIsLoading(true);
         try {
-            console.log("AuthContext: Attempting registration for", email);
             const data = await api.register(name, email, phone, password);
             const { user, token } = data.data || data;
 
-            console.log("AuthContext: Registration successful", user);
             setUser(user);
             if (user && token) {
                 safeStorage.setJSON("aorboUser", user);
                 safeStorage.setItem("aorboToken", token);
             }
         } catch (err) {
-            console.error("AuthContext: Registration failed", err);
             throw err;
         } finally {
             setIsLoading(false);
@@ -106,7 +87,6 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = () => {
-        console.log("AuthContext: Logging out");
         setUser(null);
         safeStorage.clearAuth();
     };
@@ -117,12 +97,11 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
-        // Helper functions to get the appropriate API based on user role
         getApi: () => {
             if (!user) return api;
             if (user.role === "admin") return apiAdmin;
             if (user.role === "vendor") return apiVendor;
-            return api; // fallback to legacy api
+            return api;
         },
         isAdmin: () => user?.role === "admin",
         isVendor: () => user?.role === "vendor",

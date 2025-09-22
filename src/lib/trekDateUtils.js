@@ -95,8 +95,11 @@ export const generateStagesFromTemplate = (stageTemplate, newDepartureDate, batc
         // Apply the day offset to the new departure date
         const stageDate = applyDayOffset(newDepartureDate, templateStage.dayOffset);
         
-        // Format date as YYYY-MM-DD
-        const formattedDate = stageDate.toISOString().split('T')[0];
+        // Format date as YYYY-MM-DD (timezone-safe)
+        const year = stageDate.getFullYear();
+        const month = String(stageDate.getMonth() + 1).padStart(2, '0');
+        const day = String(stageDate.getDate()).padStart(2, '0');
+        const formattedDate = `${year}-${month}-${day}`;
         
         // Combine date with time string
         const dateTime = templateStage.timeStr ? 

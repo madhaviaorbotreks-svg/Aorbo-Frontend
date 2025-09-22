@@ -126,7 +126,6 @@ const VendorLayout = () => {
                         <span>Trek Captains</span>
                     </Link>
 
-
                     {/* Bookings & Customers */}
                     <Link
                         to="/vendor/bookings-customers"

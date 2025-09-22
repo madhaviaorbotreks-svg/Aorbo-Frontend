@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Crown, Zap, Loader2, Calendar, AlertTriangle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { format, startOfYear, endOfYear, eachDayOfInterval, getDay, addDays } from 'date-fns';
+import { formatISTDate, createDateRange, addDaysIST, getCurrentISTDate, toISTDate } from '@/lib/istDateUtils';
 import { useTrekForm } from '@/contexts/TrekFormContext';
 import { apiVendor } from '@/lib/api';
 
@@ -19,25 +20,24 @@ const DatesPricingSection = () => {
     // Local state
     const [badges, setBadges] = useState([]);
     const [badgesLoading, setBadgesLoading] = useState(true);
-    const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+    const [selectedYear, setSelectedYear] = useState(getCurrentISTDate().getFullYear());
     // Remove local state - now using context state
     // const [autoSelectWeekendsEnabled, setAutoSelectWeekendsEnabled] = useState(false);
     const [showCalendarView, setShowCalendarView] = useState(false);
     const [duplicateWarning, setDuplicateWarning] = useState(null);
     const [duplicateChecking, setDuplicateChecking] = useState(false);
+    const [isManuallyUpdating, setIsManuallyUpdating] = useState(false);
+    const [hasManualOverrides, setHasManualOverrides] = useState(false);
 
     // Fetch badges on mount
     useEffect(() => {
         const fetchBadges = async () => {
             try {
                 setBadgesLoading(true);
-                console.log('🏆 Fetching badges...');
                 const response = await apiVendor.getBadges({ is_active: true });
-                console.log('📊 Badges response:', response);
                 if (response.success && response.data) {
                     // The badges are directly in response.data array, not response.data.badges
                     setBadges(Array.isArray(response.data) ? response.data : []);
-                    console.log('✅ Badges set:', Array.isArray(response.data) ? response.data.length : 0);
                 }
             } catch (error) {
                 console.error('❌ Error fetching badges:', error);
@@ -80,7 +80,7 @@ const DatesPricingSection = () => {
             let datesToCheck = [];
             
             if (formData.selectedServiceDates?.length > 0) {
-                datesToCheck = formData.selectedServiceDates.map(date => new Date(date));
+                datesToCheck = formData.selectedServiceDates.map(date => toISTDate(date));
             } else {
                 // No dates to check
                 setDuplicateWarning(null);
@@ -90,23 +90,17 @@ const DatesPricingSection = () => {
             // If we have dates to check, create batch objects
             if (datesToCheck.length > 0) {
                 const batches = datesToCheck.map(startDate => {
-                    const endDate = new Date(startDate);
-                    endDate.setDate(startDate.getDate() + (parseInt(formData.duration_days) || 1) - 1);
+                    const endDate = addDaysIST(startDate, (parseInt(formData.duration_days) || 1) - 1);
                     
                     return {
-                        start_date: startDate.toISOString().split('T')[0],
-                        end_date: endDate.toISOString().split('T')[0],
+                        start_date: formatISTDate(startDate),
+                        end_date: formatISTDate(endDate),
                         capacity: formData.max_participants || 20,
                         booked_slots: 0,
                         available_slots: formData.max_participants || 20
                     };
                 });
 
-                console.log("🔍 Checking for duplicate treks...", {
-                    destination_id: formData.destination_id,
-                    batchesCount: batches.length,
-                    firstFewBatches: batches.slice(0, 3),
-                });
 
                 try {
                     setDuplicateChecking(true);
@@ -116,10 +110,8 @@ const DatesPricingSection = () => {
                     });
 
                     if (response.success && response.data && response.data.hasDuplicate) {
-                        console.log("⚠️ Duplicate trek found:", response.data);
                         setDuplicateWarning(response.data);
                     } else {
-                        console.log("✅ No duplicate treks found");
                         setDuplicateWarning(null);
                     }
                 } catch (error) {
@@ -143,34 +135,51 @@ const DatesPricingSection = () => {
         formData.max_participants
     ]);
 
-    // Simplified date management - single variable controlled by switch
-    useEffect(() => {
-        if (formData.selectedServiceDays?.length > 0 && formData.duration_days) {
-            console.log('🔄 Managing dates based on auto-select switch:', formData.autoSelectWeekendsEnabled ? 'ON' : 'OFF');
-            
-            if (formData.autoSelectWeekendsEnabled) {
+    // Optimized date management with memoization
+    const generateDatesMemo = useCallback(() => {
+        // Skip if user is manually updating dates in calendar
+        if (isManuallyUpdating) {
+            return null;
+        }
+
+        // Skip regeneration if user has manually overridden dates and auto-select is ON
+        if (hasManualOverrides && formData.autoSelectWeekendsEnabled) {
+            return null;
+        }
+
+        // Ensure we have service days selected
+        if (formData.selectedServiceDays?.length > 0) {
+            if (formData.autoSelectWeekendsEnabled && formData.duration_days) {
                 // Switch ON: Generate dates for user-selected service days for the year
-                console.log('📅 Generating service day dates for year:', selectedYear);
-                // Convert selected service days to day numbers
                 const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-                const selectedDayNumbers = (formData.selectedServiceDays || []).map(day => 
+                const selectedDayNumbers = (formData.selectedServiceDays || []).map(day =>
                     dayNames.indexOf(day.toLowerCase())
                 ).filter(num => num !== -1);
-                console.log('Selected day numbers for generation:', selectedDayNumbers);
-                const serviceDaySlots = generateWeekendsOfYear(selectedYear, selectedDayNumbers);
-                updateField('selectedServiceDates', serviceDaySlots);
+                return generateWeekendsOfYear(selectedYear, selectedDayNumbers);
             } else {
-                // Switch OFF: Use next occurrences only (what UI displays)
-                console.log('📅 Using next occurrences from service days');
+                // Switch OFF: Use next occurrences (even without duration_days for preview)
                 const displayedDates = getNextOccurrences(formData.selectedServiceDays);
-                const dateStrings = displayedDates.map(date => date.toISOString().split('T')[0]);
-                updateField('selectedServiceDates', dateStrings);
+                return displayedDates.map(date => formatISTDate(date));
             }
-        } else if (formData.selectedServiceDays?.length === 0) {
+        } else {
             // Clear dates when no service days selected
-            updateField('selectedServiceDates', []);
+            return [];
         }
-    }, [formData.selectedServiceDays, formData.autoSelectWeekendsEnabled, formData.duration_days, selectedYear]);
+    }, [formData.selectedServiceDays, formData.autoSelectWeekendsEnabled, formData.duration_days, selectedYear, hasManualOverrides]);
+
+    useEffect(() => {
+        const generatedDates = generateDatesMemo();
+        console.log('🔄 useEffect Date Generation:', {
+            generatedDates,
+            isManuallyUpdating,
+            autoSelectWeekendsEnabled: formData.autoSelectWeekendsEnabled,
+            selectedServiceDays: formData.selectedServiceDays
+        });
+        if (generatedDates !== null) {
+            console.log('📤 useEffect updating selectedServiceDates:', generatedDates);
+            updateField('selectedServiceDates', generatedDates);
+        }
+    }, [generateDatesMemo]);
 
     // Handle service day selection
     const handleServiceDayChange = (dayId, checked) => {
@@ -206,7 +215,7 @@ const DatesPricingSection = () => {
 
     // Helper function to get next occurrence of each selected operating day
     const getNextOccurrences = (serviceDays) => {
-        const today = new Date();
+        const today = getCurrentISTDate();
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
         const nextDates = [];
@@ -223,8 +232,7 @@ const DatesPricingSection = () => {
                 daysToAdd += 7;
             }
 
-            const nextDate = new Date(today);
-            nextDate.setDate(today.getDate() + daysToAdd);
+            const nextDate = addDaysIST(today, daysToAdd);
 
             nextDates.push(nextDate);
         });
@@ -236,20 +244,18 @@ const DatesPricingSection = () => {
     // Helper function to generate upcoming slots (8 weeks worth)
     const getUpcomingSlots = (serviceDays, trekDuration) => {
         const slots = [];
-        const today = new Date();
+        const today = getCurrentISTDate();
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
         // Generate slots for next 8 weeks
         for (let week = 0; week < 8; week++) {
             for (let day = 0; day < 7; day++) {
-                const currentDate = new Date(today);
-                currentDate.setDate(today.getDate() + week * 7 + day);
+                const currentDate = addDaysIST(today, week * 7 + day);
 
                 const dayName = dayNames[currentDate.getDay()];
 
                 if (serviceDays.includes(dayName)) {
-                    const endDate = new Date(currentDate);
-                    endDate.setDate(currentDate.getDate() + trekDuration - 1);
+                    const endDate = addDaysIST(currentDate, trekDuration - 1);
 
                     slots.push({
                         startDate: format(currentDate, 'dd MMM yyyy'),
@@ -264,51 +270,114 @@ const DatesPricingSection = () => {
         return slots;
     };
 
+    // Ultra-optimized date click handler with batching
+    const handleCalendarDateClick = useCallback((date, isSelected) => {
+        const dateStr = formatISTDate(date);
+        const currentDates = formData.selectedServiceDates || [];
+
+        // Fast Set-based lookup for performance with large date lists
+        const dateSet = new Set(currentDates);
+        const dateExists = dateSet.has(dateStr);
+
+        console.log('🔍 Calendar Click Debug:', {
+            dateStr,
+            isSelected,
+            dateExists,
+            currentDates: currentDates.length,
+            selectedDatesArray: currentDates
+        });
+
+        // Early return if no change needed
+        if ((isSelected && !dateExists) || (!isSelected && dateExists)) {
+            console.log('❌ Early return - no change needed');
+            return;
+        }
+
+        console.log('✅ Proceeding with date update');
+
+        // Set flags to prevent useEffect interference
+        setIsManuallyUpdating(true);
+        setHasManualOverrides(true);
+
+        // Optimized array operations - CORRECTED LOGIC
+        let updatedDates;
+        if (isSelected) {
+            // Date is currently selected, user clicked to REMOVE it
+            console.log('🗑️ Removing date (isSelected=true)');
+            updatedDates = currentDates.length <= 10
+                ? currentDates.filter(d => d !== dateStr)
+                : [...dateSet].filter(d => d !== dateStr);
+        } else {
+            // Date is currently NOT selected, user clicked to ADD it
+            console.log('➕ Adding date (isSelected=false)');
+            updatedDates = currentDates.concat([dateStr]);
+        }
+
+        console.log('📝 Updated dates:', updatedDates);
+
+        // Batch the update using requestAnimationFrame for smoother UI
+        requestAnimationFrame(() => {
+            updateField('selectedServiceDates', updatedDates);
+
+            // Clear the flag after sufficient delay to prevent useEffect interference
+            setTimeout(() => {
+                setIsManuallyUpdating(false);
+            }, 500);
+        });
+    }, [formData.selectedServiceDates, updateField]);
+
     // Simplified toggle handler - useEffect handles all date management
     const toggleAutoSelectWeekends = () => {
         const newValue = !formData.autoSelectWeekendsEnabled;
-        
+
         // Validate that service days are selected before enabling auto-select
         if (newValue && (!formData.selectedServiceDays || formData.selectedServiceDays.length === 0)) {
-            console.warn('Cannot enable auto-select: No service days selected');
-            // You could add a toast notification here if needed
+            alert('Please select at least one service day before enabling auto-select.');
             return;
         }
-        
+
+        // Validate that duration is set for auto-generation
+        if (newValue && !formData.duration_days) {
+            alert('Please set the trek duration (days) before enabling auto-select.');
+            return;
+        }
+
+        // Clear manual overrides when toggling auto-select
+        setHasManualOverrides(false);
+
         updateField('autoSelectWeekendsEnabled', newValue);
-        console.log(`🔄 Auto-select switch: ${newValue ? 'ON' : 'OFF'}`);
-        
+
         // Show calendar view when enabled
         if (newValue) {
             setShowCalendarView(true);
         }
-        
+
         // The useEffect will automatically handle date population based on switch state
     };
 
-    // Generate weekends for a specific year (future dates only)
-    const generateWeekendsOfYear = (year = new Date().getFullYear(), dayNumbers = []) => {
+    // Generate weekends for a specific year (future dates only) - RETURNS FORMATTED STRINGS
+    const generateWeekendsOfYear = (year = getCurrentISTDate().getFullYear(), dayNumbers = []) => {
         // Return empty array if no day numbers provided
         if (!dayNumbers || dayNumbers.length === 0) {
-            console.log('No service days selected for auto-generation');
             return [];
         }
-        
+
         const weekends = [];
-        const today = new Date();
+        const today = getCurrentISTDate();
         const startDate = startOfYear(new Date(year, 0, 1));
         const endDate = endOfYear(new Date(year, 0, 1));
-        
+
         const allDays = eachDayOfInterval({ start: startDate, end: endDate });
-        
+
         allDays.forEach((date) => {
             const dayOfWeek = getDay(date);
             // Only include future dates (not past dates)
             if (dayNumbers.includes(dayOfWeek) && date >= today) {
-                weekends.push(date);
+                // Convert to formatted string to match manual selections
+                weekends.push(formatISTDate(date));
             }
         });
-        
+
         return weekends;
     };
 
@@ -728,8 +797,8 @@ const DatesPricingSection = () => {
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {Array.from({ length: 3 }, (_, i) => 
-                                                    new Date().getFullYear() + i
+                                                {Array.from({ length: 3 }, (_, i) =>
+                                                    getCurrentISTDate().getFullYear() + i
                                                 ).map((year) => (
                                                     <SelectItem key={year} value={year.toString()}>
                                                         {year}
@@ -828,7 +897,7 @@ const DatesPricingSection = () => {
                                     {getNextOccurrences(formData.selectedServiceDays).map((date, index) => {
                                         const startDate = format(date, 'dd MMM yyyy');
                                         const endDate = format(
-                                            new Date(date.getTime() + (parseInt(formData.duration_days) - 1) * 24 * 60 * 60 * 1000),
+                                            addDaysIST(date, parseInt(formData.duration_days) - 1),
                                             'dd MMM yyyy'
                                         );
                                         const duration = `${parseInt(formData.duration_days)} day${parseInt(formData.duration_days) > 1 ? 's' : ''}`;
@@ -864,6 +933,7 @@ const DatesPricingSection = () => {
                                 </p>
                             </div>
                         )}
+
 
                         {/* Auto-Reserved Upcoming Slots (when toggle is ON) */}
                         {formData.selectedServiceDays?.length > 0 && 
@@ -973,7 +1043,6 @@ const DatesPricingSection = () => {
                                                 setShowCalendarView(false);
                                                 updateField('autoSelectWeekendsEnabled', false); // Toggle back to OFF
                                                 // The useEffect will handle clearing dates when switch is OFF
-                                                console.log('🚫 Calendar cancelled - toggle switched back to OFF');
                                             }}
                                         >
                                             Cancel
@@ -983,7 +1052,6 @@ const DatesPricingSection = () => {
                                             className="bg-green-600 hover:bg-green-700"
                                             onClick={() => {
                                                 setShowCalendarView(false);
-                                                console.log('🎉 Service dates saved successfully!');
                                             }}
                                         >
                                             Save Selected Dates
@@ -1052,14 +1120,15 @@ const DatesPricingSection = () => {
                                                         const dayOfWeek = getDay(date);
                                                         // Convert selected service days to day numbers for highlighting
                                                         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-                                                        const selectedDayNumbers = (formData.selectedServiceDays || []).map(day => 
+                                                        const selectedDayNumbers = (formData.selectedServiceDays || []).map(day =>
                                                             dayNames.indexOf(day.toLowerCase())
                                                         ).filter(num => num !== -1);
                                                         const isSelectedServiceDay = selectedDayNumbers.includes(dayOfWeek);
-                                                        const isPast = date < new Date();
-                                                        const isSelected = formData.selectedServiceDates?.some(d => 
-                                                            format(new Date(d), 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd')
-                                                        );
+                                                        const isPast = date < getCurrentISTDate();
+                                                        // Optimized date selection check
+                                                        const dateStr = formatISTDate(date);
+                                                        const selectedDatesSet = new Set(formData.selectedServiceDates || []);
+                                                        const isSelected = selectedDatesSet.has(dateStr);
                                                         const isAutoGenerated = formData.autoSelectWeekendsEnabled && isSelected;
                                                         
                                                         days.push(
@@ -1078,20 +1147,7 @@ const DatesPricingSection = () => {
                                                                 } ${isAutoGenerated ? 'ring-2 ring-blue-300' : ''}`}
                                                                 onClick={() => {
                                                                     if (isPast) return;
-                                                                    
-                                                                    const currentDates = formData.selectedServiceDates || [];
-                                                                    const dateStr = format(date, 'yyyy-MM-dd');
-                                                                    
-                                                                    if (isSelected) {
-                                                                        // Remove date
-                                                                        const updated = currentDates.filter(d => 
-                                                                            format(new Date(d), 'yyyy-MM-dd') !== dateStr
-                                                                        );
-                                                                        updateField('selectedServiceDates', updated);
-                                                                    } else {
-                                                                        // Add date
-                                                                        updateField('selectedServiceDates', [...currentDates, date]);
-                                                                    }
+                                                                    handleCalendarDateClick(date, isSelected);
                                                                 }}
                                                             >
                                                                 {day}

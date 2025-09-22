@@ -58,9 +58,9 @@ import CustomerRemarkPopup from "./CustomerRemarkPopup";
 
 // Helper function to format currency
 const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
+    return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
     }).format(amount);
@@ -72,24 +72,24 @@ const formatDate = (dateString) => {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return "Invalid date";
 
-    return date.toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
     });
 };
 
 // Helper function to get payment status badge variant
 const getPaymentStatusVariant = (status) => {
     switch (status) {
-        case 'completed':
-            return 'default'; // green
-        case 'partial':
-            return 'secondary'; // yellow
-        case 'pending':
-            return 'destructive'; // red
+        case "completed":
+            return "default"; // green
+        case "partial":
+            return "secondary"; // yellow
+        case "pending":
+            return "destructive"; // red
         default:
-            return 'secondary';
+            return "secondary";
     }
 };
 
@@ -137,23 +137,24 @@ const PendingBalanceCollection = () => {
     const loadPendingBalanceData = async () => {
         try {
             setLoading(true);
-            console.log("🔍 Loading pending balance collection data with filters:", filters);
 
             const params = {
                 search: filters.search,
                 destination: filters.destination,
-                sourceCities: filters.sourceCities.join(','),
+                sourceCities: filters.sourceCities.join(","),
                 paymentStatus: filters.paymentStatus,
                 page: pagination.currentPage,
                 limit: 10,
             };
 
             // Remove empty params and "all" values
-            Object.keys(params).forEach(key => {
+            Object.keys(params).forEach((key) => {
                 if (!params[key] || params[key] === "all") delete params[key];
             });
 
-            const response = await apiVendor.getPendingBalanceCollection(params);
+            const response = await apiVendor.getPendingBalanceCollection(
+                params
+            );
 
             if (response.success) {
                 setData(response.data.records);
@@ -163,12 +164,12 @@ const PendingBalanceCollection = () => {
                     totalRecords: response.data.totalRecords,
                     hasMore: response.data.hasMore,
                 });
-                console.log("✅ Pending balance data loaded:", response.data);
             } else {
-                throw new Error(response.message || "Failed to fetch pending balance data");
+                throw new Error(
+                    response.message || "Failed to fetch pending balance data"
+                );
             }
         } catch (error) {
-            console.error("❌ Error loading pending balance data:", error);
             toast.error("Failed to load pending balance data");
             setData([]);
         } finally {
@@ -182,9 +183,7 @@ const PendingBalanceCollection = () => {
             if (response.success) {
                 setDestinations(response.data || []);
             }
-        } catch (error) {
-            console.error("Error loading destinations:", error);
-        }
+        } catch (error) {}
     };
 
     const loadCities = async () => {
@@ -193,27 +192,25 @@ const PendingBalanceCollection = () => {
             if (response.success) {
                 setCities(response.data || []);
             }
-        } catch (error) {
-            console.error("Error loading cities:", error);
-        }
+        } catch (error) {}
     };
 
     const handleFilterChange = (key, value) => {
-        setFilters(prev => ({
+        setFilters((prev) => ({
             ...prev,
-            [key]: value
+            [key]: value,
         }));
-        setPagination(prev => ({ ...prev, currentPage: 1 }));
+        setPagination((prev) => ({ ...prev, currentPage: 1 }));
     };
 
     const handleSourceCityToggle = (cityId) => {
-        setFilters(prev => ({
+        setFilters((prev) => ({
             ...prev,
             sourceCities: prev.sourceCities.includes(cityId)
-                ? prev.sourceCities.filter(id => id !== cityId)
-                : [...prev.sourceCities, cityId]
+                ? prev.sourceCities.filter((id) => id !== cityId)
+                : [...prev.sourceCities, cityId],
         }));
-        setPagination(prev => ({ ...prev, currentPage: 1 }));
+        setPagination((prev) => ({ ...prev, currentPage: 1 }));
     };
 
     const handleMarkCompleted = async (bookingId, customerName) => {
@@ -222,19 +219,17 @@ const PendingBalanceCollection = () => {
         }
 
         try {
-            console.log("🔍 Marking payment as completed for booking:", bookingId);
-
             const response = await apiVendor.markPaymentCompleted(bookingId);
 
             if (response.success) {
                 toast.success("Payment marked as completed successfully");
-                console.log("✅ Payment marked as completed:", response.data);
                 loadPendingBalanceData(); // Refresh data
             } else {
-                throw new Error(response.message || "Failed to mark payment as completed");
+                throw new Error(
+                    response.message || "Failed to mark payment as completed"
+                );
             }
         } catch (error) {
-            console.error("❌ Error marking payment as completed:", error);
             toast.error(error.message || "Failed to mark payment as completed");
         }
     };
@@ -258,15 +253,15 @@ const PendingBalanceCollection = () => {
             sourceCities: [],
             paymentStatus: "",
         });
-        setPagination(prev => ({ ...prev, currentPage: 1 }));
+        setPagination((prev) => ({ ...prev, currentPage: 1 }));
     };
 
     const getSelectedCityNames = () => {
-        if (!Array.isArray(cities)) return '';
+        if (!Array.isArray(cities)) return "";
         return cities
-            .filter(city => filters.sourceCities.includes(city.id))
-            .map(city => city.cityName)
-            .join(', ');
+            .filter((city) => filters.sourceCities.includes(city.id))
+            .map((city) => city.cityName)
+            .join(", ");
     };
 
     return (
@@ -284,7 +279,10 @@ const PendingBalanceCollection = () => {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* Search */}
                         <div className="space-y-2">
-                            <Label htmlFor="search" className="text-sm font-medium">
+                            <Label
+                                htmlFor="search"
+                                className="text-sm font-medium"
+                            >
                                 Search
                             </Label>
                             <div className="relative">
@@ -293,7 +291,12 @@ const PendingBalanceCollection = () => {
                                     id="search"
                                     placeholder="Name, trek, TBR ID..."
                                     value={filters.search}
-                                    onChange={(e) => handleFilterChange('search', e.target.value)}
+                                    onChange={(e) =>
+                                        handleFilterChange(
+                                            "search",
+                                            e.target.value
+                                        )
+                                    }
                                     className="pl-10"
                                 />
                             </div>
@@ -301,29 +304,44 @@ const PendingBalanceCollection = () => {
 
                         {/* Destination */}
                         <div className="space-y-2">
-                            <Label className="text-sm font-medium">Destination</Label>
+                            <Label className="text-sm font-medium">
+                                Destination
+                            </Label>
                             <Select
                                 value={filters.destination}
-                                onValueChange={(value) => handleFilterChange('destination', value)}
+                                onValueChange={(value) =>
+                                    handleFilterChange("destination", value)
+                                }
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select destination" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Destinations</SelectItem>
-                                    {Array.isArray(destinations) && destinations.map((dest) => (
-                                        <SelectItem key={dest.id} value={dest.id.toString()}>
-                                            {dest.name}
-                                        </SelectItem>
-                                    ))}
+                                    <SelectItem value="all">
+                                        All Destinations
+                                    </SelectItem>
+                                    {Array.isArray(destinations) &&
+                                        destinations.map((dest) => (
+                                            <SelectItem
+                                                key={dest.id}
+                                                value={dest.id.toString()}
+                                            >
+                                                {dest.name}
+                                            </SelectItem>
+                                        ))}
                                 </SelectContent>
                             </Select>
                         </div>
 
                         {/* Source Cities */}
                         <div className="space-y-2">
-                            <Label className="text-sm font-medium">Source Cities</Label>
-                            <Popover open={sourceCitiesOpen} onOpenChange={setSourceCitiesOpen}>
+                            <Label className="text-sm font-medium">
+                                Source Cities
+                            </Label>
+                            <Popover
+                                open={sourceCitiesOpen}
+                                onOpenChange={setSourceCitiesOpen}
+                            >
                                 <PopoverTrigger asChild>
                                     <Button
                                         variant="outline"
@@ -339,29 +357,46 @@ const PendingBalanceCollection = () => {
                                 <PopoverContent className="w-full p-0">
                                     <Command>
                                         <CommandInput placeholder="Search cities..." />
-                                        <CommandEmpty>No cities found.</CommandEmpty>
+                                        <CommandEmpty>
+                                            No cities found.
+                                        </CommandEmpty>
                                         <CommandList>
                                             <CommandGroup>
-                                                {Array.isArray(cities) && cities.map((city) => (
-                                                    <CommandItem
-                                                        key={city.id}
-                                                        onSelect={() => handleSourceCityToggle(city.id)}
-                                                    >
-                                                        <div className="flex items-center space-x-2">
-                                                            <div className={cn(
-                                                                "h-4 w-4 border rounded",
-                                                                filters.sourceCities.includes(city.id)
-                                                                    ? "bg-blue-600 border-blue-600"
-                                                                    : "border-gray-300"
-                                                            )}>
-                                                                {filters.sourceCities.includes(city.id) && (
-                                                                    <Check className="h-3 w-3 text-white m-0.5" />
-                                                                )}
+                                                {Array.isArray(cities) &&
+                                                    cities.map((city) => (
+                                                        <CommandItem
+                                                            key={city.id}
+                                                            onSelect={() =>
+                                                                handleSourceCityToggle(
+                                                                    city.id
+                                                                )
+                                                            }
+                                                        >
+                                                            <div className="flex items-center space-x-2">
+                                                                <div
+                                                                    className={cn(
+                                                                        "h-4 w-4 border rounded",
+                                                                        filters.sourceCities.includes(
+                                                                            city.id
+                                                                        )
+                                                                            ? "bg-blue-600 border-blue-600"
+                                                                            : "border-gray-300"
+                                                                    )}
+                                                                >
+                                                                    {filters.sourceCities.includes(
+                                                                        city.id
+                                                                    ) && (
+                                                                        <Check className="h-3 w-3 text-white m-0.5" />
+                                                                    )}
+                                                                </div>
+                                                                <span>
+                                                                    {
+                                                                        city.cityName
+                                                                    }
+                                                                </span>
                                                             </div>
-                                                            <span>{city.cityName}</span>
-                                                        </div>
-                                                    </CommandItem>
-                                                ))}
+                                                        </CommandItem>
+                                                    ))}
                                             </CommandGroup>
                                         </CommandList>
                                     </Command>
@@ -379,18 +414,28 @@ const PendingBalanceCollection = () => {
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                         {/* Payment Status */}
                         <div className="space-y-2">
-                            <Label className="text-sm font-medium">Payment Status</Label>
+                            <Label className="text-sm font-medium">
+                                Payment Status
+                            </Label>
                             <Select
                                 value={filters.paymentStatus}
-                                onValueChange={(value) => handleFilterChange('paymentStatus', value)}
+                                onValueChange={(value) =>
+                                    handleFilterChange("paymentStatus", value)
+                                }
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="All statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="all">All Statuses</SelectItem>
-                                    <SelectItem value="partial">Partial</SelectItem>
-                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="all">
+                                        All Statuses
+                                    </SelectItem>
+                                    <SelectItem value="partial">
+                                        Partial
+                                    </SelectItem>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -410,7 +455,12 @@ const PendingBalanceCollection = () => {
                                 disabled={loading}
                                 className="flex items-center gap-2"
                             >
-                                <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+                                <RefreshCw
+                                    className={cn(
+                                        "h-4 w-4",
+                                        loading && "animate-spin"
+                                    )}
+                                />
                                 Refresh
                             </Button>
                         </div>
@@ -435,7 +485,9 @@ const PendingBalanceCollection = () => {
                     {loading ? (
                         <div className="flex items-center justify-center py-12">
                             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                            <p className="text-gray-600 ml-3">Loading pending balance data...</p>
+                            <p className="text-gray-600 ml-3">
+                                Loading pending balance data...
+                            </p>
                         </div>
                     ) : data.length > 0 ? (
                         <div className="space-y-4">
@@ -444,97 +496,160 @@ const PendingBalanceCollection = () => {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="min-w-[200px]">Customer Details</TableHead>
-                                            <TableHead className="min-w-[250px]">Trek Information</TableHead>
-                                            <TableHead className="min-w-[150px] text-right">Paid / Total</TableHead>
-                                            <TableHead className="min-w-[120px] text-right">Remaining</TableHead>
-                                            <TableHead className="min-w-[120px]">End Time</TableHead>
-                                            <TableHead className="min-w-[150px] text-center">Actions</TableHead>
+                                            <TableHead className="min-w-[200px]">
+                                                Customer Details
+                                            </TableHead>
+                                            <TableHead className="min-w-[250px]">
+                                                Trek Information
+                                            </TableHead>
+                                            <TableHead className="min-w-[150px] text-right">
+                                                Paid / Total
+                                            </TableHead>
+                                            <TableHead className="min-w-[120px] text-right">
+                                                Remaining
+                                            </TableHead>
+                                            <TableHead className="min-w-[120px]">
+                                                End Time
+                                            </TableHead>
+                                            <TableHead className="min-w-[150px] text-center">
+                                                Actions
+                                            </TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {Array.isArray(data) && data.map((record) => (
-                                            <TableRow key={record.bookingId}>
-                                                <TableCell>
-                                                    <div className="space-y-1">
-                                                        <div className="font-medium flex items-center gap-2">
-                                                            <User className="h-4 w-4 text-gray-500" />
-                                                            {record.customerName}
+                                        {Array.isArray(data) &&
+                                            data.map((record) => (
+                                                <TableRow
+                                                    key={record.bookingId}
+                                                >
+                                                    <TableCell>
+                                                        <div className="space-y-1">
+                                                            <div className="font-medium flex items-center gap-2">
+                                                                <User className="h-4 w-4 text-gray-500" />
+                                                                {
+                                                                    record.customerName
+                                                                }
+                                                            </div>
+                                                            <div className="flex items-center gap-1 text-sm text-gray-600">
+                                                                <Phone className="h-3 w-3" />
+                                                                {
+                                                                    record.customerPhone
+                                                                }
+                                                            </div>
+                                                            <div className="flex items-center gap-1 text-sm text-gray-600">
+                                                                <Mail className="h-3 w-3" />
+                                                                {
+                                                                    record.customerEmail
+                                                                }
+                                                            </div>
+                                                            <div className="text-xs text-gray-500">
+                                                                {
+                                                                    record.totalTravelers
+                                                                }{" "}
+                                                                travelers
+                                                            </div>
                                                         </div>
-                                                        <div className="flex items-center gap-1 text-sm text-gray-600">
-                                                            <Phone className="h-3 w-3" />
-                                                            {record.customerPhone}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="space-y-1">
+                                                            <div className="font-medium">
+                                                                {
+                                                                    record.trekTitle
+                                                                }
+                                                            </div>
+                                                            <div className="flex items-center gap-1 text-sm text-gray-600">
+                                                                <MapPin className="h-3 w-3" />
+                                                                {
+                                                                    record.destination
+                                                                }
+                                                            </div>
+                                                            <div className="text-sm text-gray-600">
+                                                                TBR:{" "}
+                                                                {record.tbrId}
+                                                            </div>
+                                                            <div className="text-xs text-gray-500">
+                                                                From:{" "}
+                                                                {
+                                                                    record.sourceCities
+                                                                }
+                                                            </div>
                                                         </div>
-                                                        <div className="flex items-center gap-1 text-sm text-gray-600">
-                                                            <Mail className="h-3 w-3" />
-                                                            {record.customerEmail}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="space-y-1">
+                                                            <div className="font-medium text-green-600">
+                                                                {formatCurrency(
+                                                                    record.paidAmount
+                                                                )}
+                                                            </div>
+                                                            <div className="text-sm text-gray-500">
+                                                                /{" "}
+                                                                {formatCurrency(
+                                                                    record.totalAmount
+                                                                )}
+                                                            </div>
+                                                            <Badge
+                                                                variant={getPaymentStatusVariant(
+                                                                    record.paymentStatus
+                                                                )}
+                                                                className="text-xs"
+                                                            >
+                                                                {record.paymentStatus
+                                                                    .charAt(0)
+                                                                    .toUpperCase() +
+                                                                    record.paymentStatus.slice(
+                                                                        1
+                                                                    )}
+                                                            </Badge>
                                                         </div>
-                                                        <div className="text-xs text-gray-500">
-                                                            {record.totalTravelers} travelers
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="font-medium text-red-600">
+                                                            {formatCurrency(
+                                                                record.remainingAmount
+                                                            )}
                                                         </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="space-y-1">
-                                                        <div className="font-medium">{record.trekTitle}</div>
-                                                        <div className="flex items-center gap-1 text-sm text-gray-600">
-                                                            <MapPin className="h-3 w-3" />
-                                                            {record.destination}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-1 text-sm">
+                                                            <Calendar className="h-3 w-3 text-gray-500" />
+                                                            {formatDate(
+                                                                record.endDate
+                                                            )}
                                                         </div>
-                                                        <div className="text-sm text-gray-600">
-                                                            TBR: {record.tbrId}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex gap-2 justify-center">
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    handleMarkCompleted(
+                                                                        record.bookingId,
+                                                                        record.customerName
+                                                                    )
+                                                                }
+                                                                className="bg-green-600 hover:bg-green-700 text-white"
+                                                            >
+                                                                <Check className="h-3 w-3 mr-1" />
+                                                                Completed
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() =>
+                                                                    handleAddRemark(
+                                                                        record.bookingId,
+                                                                        record.customerName
+                                                                    )
+                                                                }
+                                                            >
+                                                                <MessageSquare className="h-3 w-3 mr-1" />
+                                                                Remark
+                                                            </Button>
                                                         </div>
-                                                        <div className="text-xs text-gray-500">
-                                                            From: {record.sourceCities}
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <div className="space-y-1">
-                                                        <div className="font-medium text-green-600">
-                                                            {formatCurrency(record.paidAmount)}
-                                                        </div>
-                                                        <div className="text-sm text-gray-500">
-                                                            / {formatCurrency(record.totalAmount)}
-                                                        </div>
-                                                        <Badge variant={getPaymentStatusVariant(record.paymentStatus)} className="text-xs">
-                                                            {record.paymentStatus.charAt(0).toUpperCase() + record.paymentStatus.slice(1)}
-                                                        </Badge>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <div className="font-medium text-red-600">
-                                                        {formatCurrency(record.remainingAmount)}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex items-center gap-1 text-sm">
-                                                        <Calendar className="h-3 w-3 text-gray-500" />
-                                                        {formatDate(record.endDate)}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex gap-2 justify-center">
-                                                        <Button
-                                                            size="sm"
-                                                            onClick={() => handleMarkCompleted(record.bookingId, record.customerName)}
-                                                            className="bg-green-600 hover:bg-green-700 text-white"
-                                                        >
-                                                            <Check className="h-3 w-3 mr-1" />
-                                                            Completed
-                                                        </Button>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => handleAddRemark(record.bookingId, record.customerName)}
-                                                        >
-                                                            <MessageSquare className="h-3 w-3 mr-1" />
-                                                            Remark
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
                                     </TableBody>
                                 </Table>
                             </div>
@@ -543,22 +658,40 @@ const PendingBalanceCollection = () => {
                             {pagination.totalPages > 1 && (
                                 <div className="flex items-center justify-between">
                                     <div className="text-sm text-gray-600">
-                                        Page {pagination.currentPage} of {pagination.totalPages}
+                                        Page {pagination.currentPage} of{" "}
+                                        {pagination.totalPages}
                                     </div>
                                     <div className="flex gap-2">
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setPagination(prev => ({ ...prev, currentPage: prev.currentPage - 1 }))}
-                                            disabled={pagination.currentPage === 1}
+                                            onClick={() =>
+                                                setPagination((prev) => ({
+                                                    ...prev,
+                                                    currentPage:
+                                                        prev.currentPage - 1,
+                                                }))
+                                            }
+                                            disabled={
+                                                pagination.currentPage === 1
+                                            }
                                         >
                                             Previous
                                         </Button>
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => setPagination(prev => ({ ...prev, currentPage: prev.currentPage + 1 }))}
-                                            disabled={pagination.currentPage === pagination.totalPages}
+                                            onClick={() =>
+                                                setPagination((prev) => ({
+                                                    ...prev,
+                                                    currentPage:
+                                                        prev.currentPage + 1,
+                                                }))
+                                            }
+                                            disabled={
+                                                pagination.currentPage ===
+                                                pagination.totalPages
+                                            }
                                         >
                                             Next
                                         </Button>
@@ -585,7 +718,13 @@ const PendingBalanceCollection = () => {
                 bookingId={remarkPopup.bookingId}
                 customerName={remarkPopup.customerName}
                 isOpen={remarkPopup.isOpen}
-                onClose={() => setRemarkPopup({ isOpen: false, bookingId: null, customerName: "" })}
+                onClose={() =>
+                    setRemarkPopup({
+                        isOpen: false,
+                        bookingId: null,
+                        customerName: "",
+                    })
+                }
                 onSuccess={handleRemarkSuccess}
             />
         </div>

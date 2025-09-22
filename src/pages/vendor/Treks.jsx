@@ -83,11 +83,20 @@ import BookingDetailsPopup from "@/components/trek/BookingDetailsPopup";
 import BatchCancellationRequestModal from "@/components/trek/BatchCancellationRequestModal";
 import PendingBalanceCollection from "@/components/trek/PendingBalanceCollection";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+    formatISTDate,
+    formatDisplayDate,
+    getCurrentISTDate,
+    addDaysIST,
+    toISTDate,
+    startOfDayIST,
+    endOfDayIST
+} from "@/lib/istDateUtils";
 
 // Helper function to format dates in dd-mm-yyyy format
 const formatDateDDMMYYYY = (dateString) => {
     if (!dateString) return "Not set";
-    const date = new Date(dateString);
+    const date = toISTDate(dateString);
     if (isNaN(date.getTime())) return "Invalid date";
 
     const day = date.getDate().toString().padStart(2, "0");
@@ -293,16 +302,14 @@ const Treks = () => {
 
     // Set default dates for past period (January 1 to yesterday)
     const setDefaultPastDates = () => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfDayIST(getCurrentISTDate());
 
-        const yesterday = new Date(today);
-        yesterday.setDate(today.getDate() - 1);
+        const yesterday = addDaysIST(today, -1);
 
         const januaryFirst = new Date(today.getFullYear(), 0, 1);
 
-        const fromDateString = januaryFirst.toISOString().split("T")[0];
-        const toDateString = yesterday.toISOString().split("T")[0];
+        const fromDateString = formatISTDate(januaryFirst);
+        const toDateString = formatISTDate(yesterday);
 
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
@@ -312,14 +319,12 @@ const Treks = () => {
 
     // Set default dates for present period (today to next 7 days)
     const setDefaultPresentDates = () => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfDayIST(getCurrentISTDate());
 
-        const nextWeek = new Date(today);
-        nextWeek.setDate(today.getDate() + 7);
+        const nextWeek = addDaysIST(today, 7);
 
-        const todayString = today.toISOString().split("T")[0];
-        const nextWeekString = nextWeek.toISOString().split("T")[0];
+        const todayString = formatISTDate(today);
+        const nextWeekString = formatISTDate(nextWeek);
 
         setBookingFromDate(todayString);
         setBookingToDate(nextWeekString);
@@ -329,16 +334,14 @@ const Treks = () => {
 
     // Set default dates for future period (8 days from today to December 31)
     const setDefaultFutureDates = () => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfDayIST(getCurrentISTDate());
 
-        const eightDaysFromToday = new Date(today);
-        eightDaysFromToday.setDate(today.getDate() + 8);
+        const eightDaysFromToday = addDaysIST(today, 8);
 
         const decemberThirtyFirst = new Date(today.getFullYear(), 11, 31);
 
-        const fromDateString = eightDaysFromToday.toISOString().split("T")[0];
-        const toDateString = decemberThirtyFirst.toISOString().split("T")[0];
+        const fromDateString = formatISTDate(eightDaysFromToday);
+        const toDateString = formatISTDate(decemberThirtyFirst);
 
         setBookingFromDate(fromDateString);
         setBookingToDate(toDateString);
@@ -349,20 +352,6 @@ const Treks = () => {
 
     // Load booking records from API
     const loadBookingRecords = async (page = 1, append = false) => {
-        console.log(
-            "🔍 loadBookingRecords called with page:",
-            page,
-            "append:",
-            append
-        );
-        console.log("🔍 Current filter state:", {
-            timePeriod: bookingTimePeriod,
-            fromDate: bookingFromDate,
-            toDate: bookingToDate,
-            destinationGroup: bookingDestinationGroup,
-            searchTerm: bookingSearchTerm,
-            slotStatus: bookingSlotStatus,
-        });
 
         try {
             if (append) {
@@ -382,12 +371,7 @@ const Treks = () => {
                 limit: 20,
             };
 
-            console.log("🔍 Making API call with params:", params);
             const response = await apiVendor.getVendorBatches(params);
-            console.log("🔍 API response received:", response);
-            console.log("🔍 Response success:", response.success);
-            console.log("🔍 Response data:", response.data);
-            console.log("🔍 Batches count:", response.data?.batches?.length || 0);
 
             if (response.success && response.data) {
                 // Backend now returns actual city names, no need for additional processing
@@ -418,15 +402,6 @@ const Treks = () => {
                     : batches.length;
                 setHasMoreRecords(totalLoaded < (response.data.pagination?.total || 0));
 
-                console.log(
-                    "🔍 Successfully set booking records:",
-                    batches.length,
-                    "Total loaded:",
-                    totalLoaded,
-                    "Has more:",
-                    totalLoaded < (response.data.pagination?.total || 0)
-                );
-
             } else {
                 console.error(
                     "Failed to load booking records:",
@@ -450,7 +425,6 @@ const Treks = () => {
     // Load more records (View More functionality)
     const loadMoreRecords = async () => {
         const nextPage = bookingPagination.page + 1;
-        console.log("🔍 Loading more records - Current page:", bookingPagination.page, "Next page:", nextPage);
         await loadBookingRecords(nextPage, true);
     };
 
@@ -555,7 +529,6 @@ const Treks = () => {
         
         // For initial load, set up defaults
         if (isInitialLoad) {
-            console.log("🔍 Initial setup for booking records");
             setBookingTimePeriod("present");
             setTabsDisabled(false);
             setIsCustomDateRange(false);
@@ -567,21 +540,6 @@ const Treks = () => {
         const delay = loadWithDebounce ? 500 : (isInitialLoad ? 200 : 0);
 
         const timer = setTimeout(() => {
-            console.log(
-                "🔍 Loading booking records - Initial:",
-                isInitialLoad,
-                "Search debounced:",
-                loadWithDebounce,
-                "Filters:",
-                {
-                    timePeriod: bookingTimePeriod,
-                    fromDate: bookingFromDate,
-                    toDate: bookingToDate,
-                    destinationGroup: bookingDestinationGroup,
-                    slotStatus: bookingSlotStatus,
-                    searchTerm: bookingSearchTerm,
-                }
-            );
 
             // Reset view more state when filters change
             setHasMoreRecords(true);
@@ -635,8 +593,6 @@ const Treks = () => {
                 throw new Error("Trek ID not found in record");
             }
 
-            console.log("🔍 Fetching trek details for trekId:", trekId);
-            console.log("🔍 Record data:", record);
             const response = await apiVendor.getTrekById(trekId);
 
             if (response.success && response.data) {
@@ -647,12 +603,6 @@ const Treks = () => {
                 const batchStartDate = record.departure;
                 const batchEndDate = record.arrival;
                 const batchTbrId = record.tbrId;
-
-                console.log("🔍 Filtering data for batch:", {
-                    tbrId: batchTbrId,
-                    startDate: batchStartDate,
-                    endDate: batchEndDate
-                });
 
                 // Filter trek stages for this specific batch
                 let filteredTrekStages = [];
@@ -685,13 +635,6 @@ const Treks = () => {
                         return true;
                     });
                 }
-
-                console.log("🔍 Filtered results:", {
-                    originalStages: trek.trek_stages?.length || 0,
-                    filteredStages: filteredTrekStages.length,
-                    originalAccommodations: trek.accommodations?.length || 0,
-                    filteredAccommodations: filteredAccommodations.length
-                });
 
                 // Process the trek data with batch-specific filtered data
                 const processedTrek = {
@@ -729,11 +672,9 @@ const Treks = () => {
     // Check if a record can be edited (3 days before departure, only once)
     const canEditRecord = (record) => {
         // Check if departure date is at least 3 days in the future
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfDayIST(getCurrentISTDate());
 
-        const departureDate = new Date(record.departure);
-        departureDate.setHours(0, 0, 0, 0);
+        const departureDate = startOfDayIST(toISTDate(record.departure));
 
         const daysDifference = Math.ceil((departureDate - today) / (1000 * 60 * 60 * 24));
 
@@ -752,11 +693,9 @@ const Treks = () => {
 
     // Get reason why edit is disabled
     const getEditDisabledReason = (record) => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = startOfDayIST(getCurrentISTDate());
 
-        const departureDate = new Date(record.departure);
-        departureDate.setHours(0, 0, 0, 0);
+        const departureDate = startOfDayIST(toISTDate(record.departure));
 
         const daysDifference = Math.ceil((departureDate - today) / (1000 * 60 * 60 * 24));
 
@@ -803,14 +742,12 @@ const Treks = () => {
 
     // Handle booking details click
     const handleBookingDetails = (record) => {
-        console.log("🔍 Opening booking details for TBR:", record.tbrId);
         setSelectedTbrForBookings(record.tbrId);
         setIsBookingDetailsOpen(true);
     };
 
     // Handle batch cancellation request
     const handleRequestBatchCancellation = (record) => {
-        console.log("🚫 Requesting batch cancellation for batch ID:", record.id);
         // Ensure the record has both tbrId (for display) and batchId (for API)
         const recordWithBatchId = {
             ...record,
@@ -999,15 +936,8 @@ const Treks = () => {
                                         }
                                         setDate={(date) => {
                                             if (date) {
-                                                // Format date as YYYY-MM-DD in local timezone
-                                                const year = date.getFullYear();
-                                                const month = String(
-                                                    date.getMonth() + 1
-                                                ).padStart(2, "0");
-                                                const day = String(
-                                                    date.getDate()
-                                                ).padStart(2, "0");
-                                                const dateString = `${year}-${month}-${day}`;
+                                                // Format date as YYYY-MM-DD in IST timezone
+                                                const dateString = formatISTDate(date);
                                                 handleFilterChange(
                                                     "fromDate",
                                                     dateString
@@ -1057,15 +987,8 @@ const Treks = () => {
                                         }
                                         setDate={(date) => {
                                             if (date) {
-                                                // Format date as YYYY-MM-DD in local timezone
-                                                const year = date.getFullYear();
-                                                const month = String(
-                                                    date.getMonth() + 1
-                                                ).padStart(2, "0");
-                                                const day = String(
-                                                    date.getDate()
-                                                ).padStart(2, "0");
-                                                const dateString = `${year}-${month}-${day}`;
+                                                // Format date as YYYY-MM-DD in IST timezone
+                                                const dateString = formatISTDate(date);
                                                 handleFilterChange(
                                                     "toDate",
                                                     dateString
@@ -1455,30 +1378,12 @@ const Treks = () => {
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="text-sm">
-                                                            {new Date(
-                                                                record.departure
-                                                            ).toLocaleDateString(
-                                                                "en-US",
-                                                                {
-                                                                    month: "short",
-                                                                    day: "numeric",
-                                                                    year: "numeric",
-                                                                }
-                                                            )}
+                                                            {formatDisplayDate(record.departure)}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
                                                         <div className="text-sm">
-                                                            {new Date(
-                                                                record.arrival
-                                                            ).toLocaleDateString(
-                                                                "en-US",
-                                                                {
-                                                                    month: "short",
-                                                                    day: "numeric",
-                                                                    year: "numeric",
-                                                                }
-                                                            )}
+                                                            {formatDisplayDate(record.arrival)}
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
@@ -1712,21 +1617,13 @@ const Treks = () => {
                                         <div>
                                             <p className="text-sm font-medium text-blue-700">Departure</p>
                                             <p className="text-sm">
-                                                {new Date(selectedTrek.selectedBatch.departure).toLocaleDateString('en-US', {
-                                                    year: 'numeric',
-                                                    month: 'long',
-                                                    day: 'numeric'
-                                                })}
+                                                {formatDisplayDate(selectedTrek.selectedBatch.departure)}
                                             </p>
                                         </div>
                                         <div>
                                             <p className="text-sm font-medium text-blue-700">Return</p>
                                             <p className="text-sm">
-                                                {new Date(selectedTrek.selectedBatch.arrival).toLocaleDateString('en-US', {
-                                                    year: 'numeric',
-                                                    month: 'long',
-                                                    day: 'numeric'
-                                                })}
+                                                {formatDisplayDate(selectedTrek.selectedBatch.arrival)}
                                             </p>
                                         </div>
                                         <div>
@@ -2010,12 +1907,10 @@ const isEditingAllowed = (trek) => {
     }
 
     // Calculate 3 days before the earliest batch
-    const threeDaysBefore = new Date(earliestBatch);
-    threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
+    const threeDaysBefore = addDaysIST(toISTDate(earliestBatch), -3);
 
     // Check if current date is before the 3-day cutoff
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = startOfDayIST(getCurrentISTDate());
 
     return today < threeDaysBefore;
 };
@@ -2045,19 +1940,17 @@ const getEditingDeadlineInfo = (trek) => {
     }
 
     // Calculate 3 days before the earliest batch
-    const threeDaysBefore = new Date(earliestBatch);
-    threeDaysBefore.setDate(threeDaysBefore.getDate() - 3);
+    const threeDaysBefore = addDaysIST(toISTDate(earliestBatch), -3);
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = startOfDayIST(getCurrentISTDate());
 
     if (today >= threeDaysBefore) {
-        return `Editing closed (deadline: ${threeDaysBefore.toLocaleDateString()})`;
+        return `Editing closed (deadline: ${formatDisplayDate(threeDaysBefore)})`;
     } else {
         const daysLeft = Math.ceil(
             (threeDaysBefore - today) / (1000 * 60 * 60 * 24)
         );
-        return `Edit by: ${threeDaysBefore.toLocaleDateString()} (${daysLeft} days left)`;
+        return `Edit by: ${formatDisplayDate(threeDaysBefore)} (${daysLeft} days left)`;
     }
 };
 

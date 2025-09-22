@@ -7,25 +7,14 @@ const AuthRedirect = ({ children, redirectTo = null }) => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        console.log("AuthRedirect: Checking auth state", {
-            user: user,
-            isLoading,
-            redirectTo,
-        });
-
         if (!isLoading && user) {
             const destination = redirectTo || getUserDefaultRoute(user.role);
-            console.log(
-                "AuthRedirect: User is authenticated, redirecting to",
-                destination
-            );
             navigate(destination, { replace: true });
         }
     }, [user, isLoading, navigate, redirectTo]);
 
     // Show loading while checking authentication
     if (isLoading) {
-        console.log("AuthRedirect: Showing loading state");
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">
@@ -40,13 +29,9 @@ const AuthRedirect = ({ children, redirectTo = null }) => {
 
     // Don't render children if user is authenticated
     if (user) {
-        console.log(
-            "AuthRedirect: User is authenticated, not rendering children"
-        );
         return null;
     }
 
-    console.log("AuthRedirect: User is not authenticated, rendering children");
     return children;
 };
 

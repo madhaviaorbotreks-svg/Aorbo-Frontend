@@ -87,13 +87,6 @@ const DynamicItinerary = ({ duration, itinerary, onChange }) => {
     return (
         <div className="space-y-6">
             {itinerary.map((day, dayIndex) => {
-                // Add defensive programming and debugging
-                console.log(`Processing day ${dayIndex + 1}:`, day);
-                console.log(
-                    `Activities for day ${dayIndex + 1}:`,
-                    day.activities
-                );
-
                 // Ensure activities is always an array
                 const activities = Array.isArray(day.activities)
                     ? day.activities
