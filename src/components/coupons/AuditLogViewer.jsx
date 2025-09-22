@@ -104,6 +104,8 @@ export function AuditLogViewer({ vendorId }) {
         return <XCircle className="h-4 w-4 text-red-500" />;
       case "applied":
         return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case "status_change":
+        return <Activity className="h-4 w-4 text-purple-500" />;
       default:
         return <Activity className="h-4 w-4 text-muted-foreground" />;
     }
@@ -121,6 +123,7 @@ export function AuditLogViewer({ vendorId }) {
       approve: "default",
       reject: "destructive",
       applied: "default",
+      status_change: "outline",
     };
 
     return (
@@ -227,6 +230,7 @@ export function AuditLogViewer({ vendorId }) {
               <SelectItem value="approve">Approve</SelectItem>
               <SelectItem value="reject">Reject</SelectItem>
               <SelectItem value="applied">Applied</SelectItem>
+              <SelectItem value="status_change">Status Change</SelectItem>
             </SelectContent>
           </Select>
           <Select value={dateFilter} onValueChange={setDateFilter}>
