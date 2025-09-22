@@ -85,6 +85,44 @@ This document lists all available mobile APIs for the Arobo Trekking Platform. T
 
 ---
 
+### 🚨 Issue Reporting
+
+#### Submit Issue Report
+
+- **Endpoint:** `POST /issues/submit`
+- **Authentication:** Not required
+- **Description:** Submit an issue report from mobile app
+- **Request Body:**
+  ```json
+  {
+    "name": "string",
+    "phone_number": "string",
+    "email": "string", 
+    "booking_id": "integer",
+    "issue_type": "accommodation_issue|trek_services_issue|transportation_issue|other",
+    "issue_category": "drunken_driving|rash_unsafe_driving|sexual_harassment|verbal_abuse_assault|others",
+    "description": "string"
+  }
+  ```
+- **Response:** Issue report confirmation with issue ID and status
+- **Validation:** All fields except `issue_category` and `description` are required
+
+#### Get Issue Report
+
+- **Endpoint:** `GET /issues/:id`
+- **Authentication:** Not required
+- **Description:** Get issue report details by ID
+- **Response:** Complete issue report information with booking details
+
+#### Get Issues by Booking
+
+- **Endpoint:** `GET /issues/booking/:booking_id`
+- **Authentication:** Not required
+- **Description:** Get all issue reports for a specific booking/TIN
+- **Response:** List of issue reports for the booking
+
+---
+
 ### 👤 Customer Authentication
 
 #### Firebase Verification
