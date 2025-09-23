@@ -92,6 +92,12 @@ export default function Disputes() {
 
     const getStatusBadge = (status) => {
         switch (status) {
+            case "open":
+                return (
+                    <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
+                        Open
+                    </Badge>
+                );
             case "pending":
                 return (
                     <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
@@ -363,6 +369,7 @@ export default function Disputes() {
                                     <SelectItem value="all">
                                         All Status
                                     </SelectItem>
+                                    <SelectItem value="open">Open</SelectItem>
                                     <SelectItem value="pending">Pending</SelectItem>
                                     <SelectItem value="in_progress">
                                         In Progress
