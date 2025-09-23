@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,11 +29,14 @@ import {
     Mail,
     Calendar,
     DollarSign,
+    Loader2,
 } from "lucide-react";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
-import { mockDisputes } from "@/lib/mock-data";
+import { disputesAPI } from "@/lib/api/disputes";
 import { useLocation } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 export default function Disputes() {
     const [searchTerm, setSearchTerm] = useState("");
@@ -41,51 +44,61 @@ export default function Disputes() {
     const [priorityFilter, setPriorityFilter] = useState("all");
     const [selectedDispute, setSelectedDispute] = useState(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [page, setPage] = useState(1);
+    const [limit] = useState(10);
+    
     const location = useLocation();
     const searchParams = new URLSearchParams(location.search);
     const paramTrekId = searchParams.get("trekId");
     const paramCustomerId = searchParams.get("customerId");
+    
+    const queryClient = useQueryClient();
 
-    const baseDisputes = useMemo(() => {
-        return mockDisputes.filter(
-            (d) =>
-                (!paramTrekId || d.trekId === paramTrekId) &&
-                (!paramCustomerId || d.customerId === paramCustomerId)
-        );
-    }, [paramTrekId, paramCustomerId]);
+    // Fetch disputes data
+    const { data: disputesData, isLoading, error } = useQuery({
+        queryKey: ['disputes', { page, limit, status: statusFilter, priority: priorityFilter, search: searchTerm }],
+        queryFn: () => disputesAPI.getAllDisputes({
+            page,
+            limit,
+            status: statusFilter !== 'all' ? statusFilter : undefined,
+            priority: priorityFilter !== 'all' ? priorityFilter : undefined,
+            search: searchTerm || undefined
+        }),
+        refetchInterval: 30000, // Refetch every 30 seconds
+    });
 
-    const filteredDisputes = useMemo(() => {
-        return baseDisputes.filter((dispute) => {
-            const matchesSearch =
-                dispute.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                dispute.customerName
-                    .toLowerCase()
-                    .includes(searchTerm.toLowerCase()) ||
-                dispute.trekName
-                    .toLowerCase()
-                    .includes(searchTerm.toLowerCase()) ||
-                dispute.disputeReason
-                    .toLowerCase()
-                    .includes(searchTerm.toLowerCase());
+    // Fetch dispute stats
+    const { data: statsData } = useQuery({
+        queryKey: ['dispute-stats'],
+        queryFn: disputesAPI.getDisputeStats,
+        refetchInterval: 60000, // Refetch every minute
+    });
 
-            const matchesStatus =
-                statusFilter === "all" || dispute.status === statusFilter;
-            const matchesPriority =
-                priorityFilter === "all" || dispute.priority === priorityFilter;
+    // Update dispute mutation
+    const updateDisputeMutation = useMutation({
+        mutationFn: ({ id, data }) => disputesAPI.updateDispute(id, data),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['disputes'] });
+            queryClient.invalidateQueries({ queryKey: ['dispute-stats'] });
+            toast.success("Dispute updated successfully");
+        },
+        onError: (error) => {
+            toast.error(error.response?.data?.message || "Failed to update dispute");
+        }
+    });
 
-            return matchesSearch && matchesStatus && matchesPriority;
-        });
-    }, [baseDisputes, searchTerm, statusFilter, priorityFilter]);
+    const disputes = disputesData?.data?.disputes || [];
+    const stats = statsData || {};
 
     const getStatusBadge = (status) => {
         switch (status) {
-            case "open":
+            case "pending":
                 return (
                     <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
-                        Open
+                        Pending
                     </Badge>
                 );
-            case "in-progress":
+            case "in_progress":
                 return (
                     <Badge className="bg-blue-100 text-blue-800 border-blue-200">
                         In Progress
@@ -95,12 +108,6 @@ export default function Disputes() {
                 return (
                     <Badge className="bg-green-100 text-green-800 border-green-200">
                         Resolved
-                    </Badge>
-                );
-            case "escalated":
-                return (
-                    <Badge className="bg-red-100 text-red-800 border-red-200">
-                        Escalated
                     </Badge>
                 );
             case "closed":
@@ -144,34 +151,32 @@ export default function Disputes() {
             "Trek ID",
             "Trek Name",
             "Trek Date",
-            "Dispute Reason",
-            "Amount",
-            "Paid Amount",
-            "Disputed Amount",
+            "Issue Type",
+            "Issue Category",
+            "Description",
             "Status",
             "Priority",
             "Created Date",
             "Assigned To",
-            "Resolution",
+            "Resolution Notes",
         ];
 
-        const csvData = filteredDisputes.map((dispute) => [
-            dispute.id,
-            dispute.customerName,
-            dispute.customerPhone,
-            dispute.customerEmail,
-            dispute.trekId,
-            dispute.trekName,
-            formatDateSafe(dispute.trekDate, "en-IN"),
-            dispute.disputeReason,
-            dispute.amount,
-            dispute.paidAmount,
-            dispute.disputedAmount,
+        const csvData = disputes.map((dispute) => [
+            dispute.dispute_id,
+            dispute.name,
+            dispute.phone_number,
+            dispute.email,
+            dispute.booking_info?.trek_id || 'N/A',
+            dispute.booking_info?.trek_name || 'N/A',
+            formatDateSafe(dispute.booking_info?.booking_date, "en-IN"),
+            dispute.issue_type,
+            dispute.issue_category || 'N/A',
+            dispute.description || 'N/A',
             dispute.status,
             dispute.priority,
-            formatDateSafe(dispute.createdDate, "en-IN"),
-            dispute.assignedTo,
-            dispute.resolution,
+            formatDateSafe(dispute.created_at, "en-IN"),
+            dispute.assigned_to?.name || 'Unassigned',
+            dispute.resolution_notes || 'N/A',
         ]);
 
         const csvContent = [headers, ...csvData]
@@ -187,26 +192,29 @@ export default function Disputes() {
         window.URL.revokeObjectURL(url);
     };
 
+    const handleUpdateDispute = (disputeId, updateData) => {
+        updateDisputeMutation.mutate({ id: disputeId, data: updateData });
+    };
+
+    const handleMarkResolved = (disputeId) => {
+        handleUpdateDispute(disputeId, { status: 'resolved' });
+    };
+
+    const handleEscalate = (disputeId) => {
+        handleUpdateDispute(disputeId, { priority: 'urgent' });
+    };
+
     const openDisputeDialog = (dispute) => {
         setSelectedDispute(dispute);
         setIsDialogOpen(true);
     };
 
-    // Calculate summary stats
-    const totalDisputes = filteredDisputes.length;
-    const openDisputes = filteredDisputes.filter(
-        (d) => d.status === "open"
-    ).length;
-    const inProgressDisputes = filteredDisputes.filter(
-        (d) => d.status === "in-progress"
-    ).length;
-    const escalatedDisputes = filteredDisputes.filter(
-        (d) => d.status === "escalated"
-    ).length;
-    const totalDisputedAmount = filteredDisputes.reduce(
-        (sum, d) => sum + d.disputedAmount,
-        0
-    );
+    // Use live stats data
+    const totalDisputes = stats.total || 0;
+    const openDisputes = stats.open || 0;
+    const inProgressDisputes = stats.inProgress || 0;
+    const escalatedDisputes = stats.escalated || 0;
+    const totalDisputedAmount = stats.disputedAmount || 0;
 
     return (
         <div className="min-h-screen bg-background">
@@ -218,16 +226,15 @@ export default function Disputes() {
                     <p className="text-muted-foreground">
                         Manage customer disputes and payment issues
                     </p>
-                    <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
                         <div className="flex items-center gap-2">
-                            <AlertTriangle className="h-5 w-5 text-blue-600" />
-                            <span className="font-medium text-blue-800">
-                                Coming Soon
+                            <CheckCircle className="h-5 w-5 text-green-600" />
+                            <span className="font-medium text-green-800">
+                                Live System
                             </span>
                         </div>
-                        <p className="text-blue-700 mt-1">
-                            Dispute management system is currently under
-                            development and will be available soon.
+                        <p className="text-green-700 mt-1">
+                            Dispute management system is now live and fully functional with real-time data.
                         </p>
                     </div>
                 </div>
@@ -356,15 +363,12 @@ export default function Disputes() {
                                     <SelectItem value="all">
                                         All Status
                                     </SelectItem>
-                                    <SelectItem value="open">Open</SelectItem>
-                                    <SelectItem value="in-progress">
+                                    <SelectItem value="pending">Pending</SelectItem>
+                                    <SelectItem value="in_progress">
                                         In Progress
                                     </SelectItem>
                                     <SelectItem value="resolved">
                                         Resolved
-                                    </SelectItem>
-                                    <SelectItem value="escalated">
-                                        Escalated
                                     </SelectItem>
                                     <SelectItem value="closed">
                                         Closed
@@ -415,39 +419,53 @@ export default function Disputes() {
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                         <CardTitle className="text-lg font-semibold">
-                            All Disputes ({filteredDisputes.length})
+                            All Disputes ({disputes.length})
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="overflow-x-auto">
-                            <table className="w-full border-collapse">
-                                <thead className="sticky top-0 bg-muted/50">
-                                    <tr className="border-b">
-                                        <th className="text-left p-4 font-medium">
-                                            Dispute Details
-                                        </th>
-                                        <th className="text-left p-4 font-medium">
-                                            Customer
-                                        </th>
-                                        <th className="text-left p-4 font-medium">
-                                            Trek Info
-                                        </th>
-                                        <th className="text-center p-4 font-medium">
-                                            Priority
-                                        </th>
-                                        <th className="text-center p-4 font-medium">
-                                            Status
-                                        </th>
-                                        <th className="text-right p-4 font-medium">
-                                            Amount
-                                        </th>
-                                        <th className="text-center p-4 font-medium">
-                                            Actions
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredDisputes.map((dispute) => (
+                        {isLoading ? (
+                            <div className="flex items-center justify-center py-8">
+                                <Loader2 className="h-8 w-8 animate-spin" />
+                                <span className="ml-2">Loading disputes...</span>
+                            </div>
+                        ) : error ? (
+                            <div className="text-center py-8">
+                                <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+                                <p className="text-red-600">Failed to load disputes</p>
+                                <p className="text-sm text-muted-foreground mt-2">
+                                    {error.response?.data?.message || error.message}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full border-collapse">
+                                    <thead className="sticky top-0 bg-muted/50">
+                                        <tr className="border-b">
+                                            <th className="text-left p-4 font-medium">
+                                                Dispute Details
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Customer
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Trek Info
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Priority
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Status
+                                            </th>
+                                            <th className="text-right p-4 font-medium">
+                                                Amount
+                                            </th>
+                                            <th className="text-center p-4 font-medium">
+                                                Actions
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {disputes.map((dispute) => (
                                         <tr
                                             key={dispute.id}
                                             className="border-b hover:bg-muted/30 transition-colors"
@@ -455,15 +473,16 @@ export default function Disputes() {
                                             <td className="p-4">
                                                 <div>
                                                     <p className="font-medium text-foreground">
-                                                        {dispute.id}
+                                                        {dispute.dispute_id}
                                                     </p>
                                                     <p className="text-sm text-muted-foreground">
-                                                        {dispute.disputeReason}
+                                                        {dispute.issue_type.replace('_', ' ').toUpperCase()}
+                                                        {dispute.issue_category && ` - ${dispute.issue_category.replace('_', ' ')}`}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
                                                         Created:{" "}
                                                         {formatDateSafe(
-                                                            dispute.createdDate,
+                                                            dispute.created_at,
                                                             "en-IN"
                                                         )}
                                                     </p>
@@ -472,36 +491,33 @@ export default function Disputes() {
                                             <td className="p-4">
                                                 <div>
                                                     <p className="font-medium text-foreground">
-                                                        {dispute.customerName}
+                                                        {dispute.name}
                                                     </p>
                                                     <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                                         <Phone className="h-3 w-3" />
                                                         <span>
-                                                            {
-                                                                dispute.customerPhone
-                                                            }
+                                                            {dispute.phone_number}
                                                         </span>
                                                     </div>
                                                     <p className="text-xs text-muted-foreground">
-                                                        ID: {dispute.customerId}
+                                                        {dispute.email}
                                                     </p>
                                                 </div>
                                             </td>
                                             <td className="p-4">
                                                 <div>
                                                     <p className="font-medium text-sm">
-                                                        {dispute.trekName}
+                                                        {dispute.booking_info?.trek_name || 'N/A'}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        {dispute.trekId} •{" "}
+                                                        {dispute.booking_info?.trek_id || 'N/A'} •{" "}
                                                         {formatDateSafe(
-                                                            dispute.trekDate,
+                                                            dispute.booking_info?.booking_date,
                                                             "en-IN"
                                                         )}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        Captain:{" "}
-                                                        {dispute.captain}
+                                                        Vendor: {dispute.booking_info?.vendor_name || 'N/A'}
                                                     </p>
                                                 </div>
                                             </td>
@@ -517,14 +533,11 @@ export default function Disputes() {
                                                 <div>
                                                     <p className="font-medium text-red-600">
                                                         {formatINR(
-                                                            dispute.disputedAmount
+                                                            dispute.booking_info?.final_amount || 0
                                                         )}
                                                     </p>
                                                     <p className="text-sm text-muted-foreground">
-                                                        /{" "}
-                                                        {formatINR(
-                                                            dispute.amount
-                                                        )}
+                                                        Booking Amount
                                                     </p>
                                                 </div>
                                             </td>
@@ -544,8 +557,10 @@ export default function Disputes() {
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
+                                                        onClick={() => handleMarkResolved(dispute.id)}
+                                                        disabled={updateDisputeMutation.isPending}
                                                     >
-                                                        <Edit className="h-3 w-3" />
+                                                        <CheckCircle className="h-3 w-3" />
                                                     </Button>
                                                 </div>
                                             </td>
@@ -553,15 +568,16 @@ export default function Disputes() {
                                     ))}
                                 </tbody>
                             </table>
+                            
+                            {disputes.length === 0 && (
+                                <div className="text-center py-8">
+                                    <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                                    <p className="text-muted-foreground">
+                                        No disputes found matching your filters.
+                                    </p>
+                                </div>
+                            )}
                         </div>
-
-                        {filteredDisputes.length === 0 && (
-                            <div className="text-center py-8">
-                                <AlertTriangle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                                <p className="text-muted-foreground">
-                                    No disputes found matching your filters.
-                                </p>
-                            </div>
                         )}
                     </CardContent>
                 </Card>
@@ -572,7 +588,7 @@ export default function Disputes() {
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
                                 <AlertTriangle className="h-5 w-5" />
-                                Dispute Details - {selectedDispute?.id}
+                                Dispute Details - {selectedDispute?.dispute_id}
                             </DialogTitle>
                         </DialogHeader>
                         {selectedDispute && (
@@ -587,26 +603,22 @@ export default function Disputes() {
                                         </CardHeader>
                                         <CardContent className="space-y-2">
                                             <p className="font-medium">
-                                                {selectedDispute.customerName}
+                                                {selectedDispute.name}
                                             </p>
                                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                                 <Phone className="h-3 w-3" />
                                                 <span>
-                                                    {
-                                                        selectedDispute.customerPhone
-                                                    }
+                                                    {selectedDispute.phone_number}
                                                 </span>
                                             </div>
                                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                                 <Mail className="h-3 w-3" />
                                                 <span>
-                                                    {
-                                                        selectedDispute.customerEmail
-                                                    }
+                                                    {selectedDispute.email}
                                                 </span>
                                             </div>
                                             <p className="text-sm text-muted-foreground">
-                                                ID: {selectedDispute.customerId}
+                                                Customer ID: {selectedDispute.customer_info?.id || 'N/A'}
                                             </p>
                                         </CardContent>
                                     </Card>
@@ -619,23 +631,22 @@ export default function Disputes() {
                                         </CardHeader>
                                         <CardContent className="space-y-2">
                                             <p className="font-medium">
-                                                {selectedDispute.trekName}
+                                                {selectedDispute.booking_info?.trek_name || 'N/A'}
                                             </p>
                                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                                 <Calendar className="h-3 w-3" />
                                                 <span>
                                                     {formatDateSafe(
-                                                        selectedDispute.trekDate,
+                                                        selectedDispute.booking_info?.booking_date,
                                                         "en-IN"
                                                     )}
                                                 </span>
                                             </div>
                                             <p className="text-sm text-muted-foreground">
-                                                ID: {selectedDispute.trekId}
+                                                Trek ID: {selectedDispute.booking_info?.trek_id || 'N/A'}
                                             </p>
                                             <p className="text-sm text-muted-foreground">
-                                                Captain:{" "}
-                                                {selectedDispute.captain}
+                                                Vendor: {selectedDispute.booking_info?.vendor_name || 'N/A'}
                                             </p>
                                         </CardContent>
                                     </Card>
@@ -651,12 +662,22 @@ export default function Disputes() {
                                     <CardContent className="space-y-4">
                                         <div className="flex items-center justify-between">
                                             <span className="text-sm font-medium">
-                                                Reason:
+                                                Issue Type:
                                             </span>
                                             <span className="text-sm">
-                                                {selectedDispute.disputeReason}
+                                                {selectedDispute.issue_type.replace('_', ' ').toUpperCase()}
                                             </span>
                                         </div>
+                                        {selectedDispute.issue_category && (
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-sm font-medium">
+                                                    Category:
+                                                </span>
+                                                <span className="text-sm">
+                                                    {selectedDispute.issue_category.replace('_', ' ').toUpperCase()}
+                                                </span>
+                                            </div>
+                                        )}
                                         <div className="flex items-center justify-between">
                                             <span className="text-sm font-medium">
                                                 Priority:
@@ -678,19 +699,19 @@ export default function Disputes() {
                                                 Assigned To:
                                             </span>
                                             <span className="text-sm">
-                                                {selectedDispute.assignedTo}
+                                                {selectedDispute.assigned_to?.name || 'Unassigned'}
                                             </span>
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-medium mb-2">
-                                                Description:
-                                            </p>
-                                            <p className="text-sm text-muted-foreground bg-muted/30 p-3 rounded">
-                                                {
-                                                    selectedDispute.disputeDescription
-                                                }
-                                            </p>
-                                        </div>
+                                        {selectedDispute.description && (
+                                            <div>
+                                                <p className="text-sm font-medium mb-2">
+                                                    Description:
+                                                </p>
+                                                <p className="text-sm text-muted-foreground bg-muted/30 p-3 rounded">
+                                                    {selectedDispute.description}
+                                                </p>
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
 
@@ -704,31 +725,22 @@ export default function Disputes() {
                                     <CardContent className="space-y-3">
                                         <div className="flex justify-between">
                                             <span className="text-sm text-muted-foreground">
-                                                Trek Amount:
+                                                Booking Amount:
                                             </span>
                                             <span className="font-medium">
                                                 {formatINR(
-                                                    selectedDispute.amount
+                                                    selectedDispute.booking_info?.final_amount || 0
                                                 )}
                                             </span>
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-sm text-muted-foreground">
-                                                Paid Amount:
+                                                Booking Date:
                                             </span>
                                             <span className="font-medium">
-                                                {formatINR(
-                                                    selectedDispute.paidAmount
-                                                )}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-sm text-muted-foreground">
-                                                Disputed Amount:
-                                            </span>
-                                            <span className="font-medium text-red-600">
-                                                {formatINR(
-                                                    selectedDispute.disputedAmount
+                                                {formatDateSafe(
+                                                    selectedDispute.booking_info?.booking_date,
+                                                    "en-IN"
                                                 )}
                                             </span>
                                         </div>
@@ -736,16 +748,16 @@ export default function Disputes() {
                                 </Card>
 
                                 {/* Resolution */}
-                                {selectedDispute.resolution && (
+                                {selectedDispute.resolution_notes && (
                                     <Card>
                                         <CardHeader className="pb-3">
                                             <CardTitle className="text-sm">
-                                                Resolution
+                                                Resolution Notes
                                             </CardTitle>
                                         </CardHeader>
                                         <CardContent>
                                             <p className="text-sm text-muted-foreground bg-green-50 p-3 rounded">
-                                                {selectedDispute.resolution}
+                                                {selectedDispute.resolution_notes}
                                             </p>
                                         </CardContent>
                                     </Card>
@@ -753,7 +765,12 @@ export default function Disputes() {
 
                                 {/* Action Buttons */}
                                 <div className="flex gap-2 pt-4">
-                                    <Button size="sm" className="flex-1">
+                                    <Button 
+                                        size="sm" 
+                                        className="flex-1"
+                                        onClick={() => handleMarkResolved(selectedDispute.id)}
+                                        disabled={updateDisputeMutation.isPending || selectedDispute.status === 'resolved'}
+                                    >
                                         <CheckCircle className="h-4 w-4 mr-2" />
                                         Mark Resolved
                                     </Button>
@@ -761,14 +778,8 @@ export default function Disputes() {
                                         size="sm"
                                         variant="outline"
                                         className="flex-1 bg-transparent"
-                                    >
-                                        <Edit className="h-4 w-4 mr-2" />
-                                        Update Status
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="flex-1 bg-transparent"
+                                        onClick={() => handleEscalate(selectedDispute.id)}
+                                        disabled={updateDisputeMutation.isPending || selectedDispute.priority === 'urgent'}
                                     >
                                         <XCircle className="h-4 w-4 mr-2" />
                                         Escalate
