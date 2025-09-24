@@ -8,7 +8,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Search, Filter, X, Plus, Mountain, Loader2, Save, GripVertical } from "lucide-react";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+import { Search, Filter, X, Plus, Mountain, Loader2, Save, GripVertical, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiAdmin } from "@/lib/api";
 import {
@@ -31,7 +39,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 // Sortable Row Component
-const SortableRow = ({ item, getStatusBadge }) => {
+const SortableRow = ({ item, getStatusBadge, onDelete, isDeleting }) => {
     const {
         attributes,
         listeners,
@@ -65,6 +73,21 @@ const SortableRow = ({ item, getStatusBadge }) => {
                 {getStatusBadge(item.status)}
             </TableCell>
             <TableCell>{new Date(item.created_at).toLocaleDateString()}</TableCell>
+            <TableCell>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onDelete(item.id)}
+                    disabled={isDeleting}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                >
+                    {isDeleting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                        <Trash2 className="h-4 w-4" />
+                    )}
+                </Button>
+            </TableCell>
         </TableRow>
     );
 };
@@ -83,6 +106,9 @@ const AdminBannerType = () => {
     const [bannerTypes, setBannerTypes] = useState([]);
     const [bannerTypesLoading, setBannerTypesLoading] = useState(false);
     const [isReordering, setIsReordering] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [bannerTypeToDelete, setBannerTypeToDelete] = useState(null);
 
     // Drag and drop sensors
     const sensors = useSensors(
@@ -112,6 +138,43 @@ const AdminBannerType = () => {
             
             // Update order in database
             await reorderBannerTypes(newBannerTypes);
+        }
+    };
+
+    // Open delete confirmation dialog
+    const openDeleteDialog = (id) => {
+        const bannerType = bannerTypes.find(bt => bt.id === id);
+        setBannerTypeToDelete(bannerType);
+        setDeleteDialogOpen(true);
+    };
+
+    // Confirm delete banner type with order renumbering
+    const confirmDeleteBannerType = async () => {
+        if (!bannerTypeToDelete) return;
+
+        try {
+            setDeletingId(bannerTypeToDelete.id);
+            
+            const response = await apiAdmin.delete(`/api/admin/banner-types/${bannerTypeToDelete.id}`);
+            
+            if (response.success) {
+                toast.success("Banner type deleted successfully and orders renumbered!");
+                // Refresh the data to get updated order
+                fetchBannerTypes();
+                setDeleteDialogOpen(false);
+                setBannerTypeToDelete(null);
+            } else {
+                toast.error("Failed to delete banner type");
+            }
+        } catch (error) {
+            console.error("Error deleting banner type:", error);
+            if (error.response && error.response.data && error.response.data.message) {
+                toast.error(error.response.data.message);
+            } else {
+                toast.error("Failed to delete banner type");
+            }
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -171,11 +234,16 @@ const AdminBannerType = () => {
             queryParams.append('sortBy', 'order');
             queryParams.append('sortOrder', 'ASC');
             
+            // Set a high limit to get all banner types (remove pagination limit)
+            queryParams.append('limit', '1000');
+            
             const url = `/api/admin/banner-types${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
             const response = await apiAdmin.get(url);
             
             if (response.success) {
-                setBannerTypes(response.data.bannerTypes || response.data);
+                // Handle both response formats: {data: {bannerTypes: [...]}} and {data: [...]}
+                const bannerTypesData = response.data.bannerTypes || response.data;
+                setBannerTypes(Array.isArray(bannerTypesData) ? bannerTypesData : []);
             } else {
                 toast.error("Failed to fetch banner types");
             }
@@ -498,6 +566,7 @@ const AdminBannerType = () => {
                                             <TableHead>Card Height</TableHead>
                                             <TableHead>Status</TableHead>
                                             <TableHead>Created Date</TableHead>
+                                            <TableHead>Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -516,13 +585,15 @@ const AdminBannerType = () => {
                                                             key={item.id}
                                                             item={item}
                                                             getStatusBadge={getStatusBadge}
+                                                            onDelete={openDeleteDialog}
+                                                            isDeleting={deletingId === item.id}
                                                         />
                                                     ))}
                                                 </SortableContext>
                                             </DndContext>
                                         ) : (
                                             <TableRow>
-                                                <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                                                <TableCell colSpan={8} className="text-center py-8 text-gray-500">
                                                     No banner types found
                                                 </TableCell>
                                             </TableRow>
@@ -534,6 +605,59 @@ const AdminBannerType = () => {
                     </Card>
                 </TabsContent>
             </Tabs>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Trash2 className="h-5 w-5 text-red-600" />
+                            Delete Banner Type
+                        </DialogTitle>
+                        <DialogDescription>
+                            Are you sure you want to delete <strong>"{bannerTypeToDelete?.name}"</strong>?
+                            <br />
+                            <br />
+                            This action will:
+                            <ul className="list-disc list-inside mt-2 space-y-1">
+                                <li>Permanently remove this banner type</li>
+                                <li>Automatically renumber the remaining banner types</li>
+                                <li>Cannot be undone</li>
+                            </ul>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex gap-2">
+                        <Button
+                            variant="outline"
+                            onClick={() => {
+                                setDeleteDialogOpen(false);
+                                setBannerTypeToDelete(null);
+                            }}
+                            disabled={deletingId !== null}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={confirmDeleteBannerType}
+                            disabled={deletingId !== null}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            {deletingId ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Deleting...
+                                </>
+                            ) : (
+                                <>
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    Delete
+                                </>
+                            )}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 };

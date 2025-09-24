@@ -73,6 +73,30 @@ export const apiAdmin = {
             method: "POST",
             body: JSON.stringify(data),
         }),
+    // FormData-aware post method
+    postFormData: (endpoint, formData) => {
+        const token = localStorage.getItem("aorboToken");
+        const tempToken = localStorage.getItem("tempToken");
+        
+        const headers = {};
+        if (token && token !== "null" && token !== "undefined") {
+            headers["Authorization"] = `Bearer ${token}`;
+        } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+            headers["Authorization"] = `Bearer ${tempToken}`;
+        }
+        
+        return fetch(`${API_BASE_URL}${endpoint}`, {
+            method: "POST",
+            body: formData, // Send FormData directly, don't stringify
+            headers: headers, // Don't set Content-Type, let browser set it with boundary
+        }).then(async (response) => {
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || `HTTP error! status: ${response.status}`);
+            }
+            return data;
+        });
+    },
     put: (endpoint, data) =>
         apiCall(endpoint, {
             method: "PUT",
