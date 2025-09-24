@@ -23,6 +23,7 @@ import {
     ChevronRight,
     Activity,
     FileX,
+    Image,
 } from "lucide-react";
 import {
     Collapsible,
@@ -383,6 +384,22 @@ const AdminLayout = () => {
             icon: BarChart,
             path: "/admin/analytics",
             subItems: [],
+        },
+        {
+            id: "banners",
+            title: "Banner Management",
+            icon: Image,
+            path: "/admin/banners",
+            subItems: [
+                {
+                    title: "Banner Type",
+                    path: "/admin/banners/type",
+                },
+                {
+                    title: "Banner Items",
+                    path: "/admin/banners/items",
+                },
+            ],
         },
         {
             id: "withdrawals",

@@ -107,6 +107,8 @@ import AdminSystemMaintenance from "./pages/admin/system/Maintenance";
 import AdminSystemPolicies from "./pages/admin/system/Policies";
 import AdminSystemHealth from "./pages/admin/system/Health";
 import AdminSettings from "./pages/admin/Settings";
+import AdminBannerType from "./pages/admin/banners/BannerType";
+import AdminBannerItems from "./pages/admin/banners/BannerItems";
 
 const queryClient = new QueryClient();
 
@@ -417,6 +419,14 @@ function App() {
                                 <Route
                                     path="withdrawals"
                                     element={<AdminWithdrawals />}
+                                />
+                                <Route
+                                    path="banners/type"
+                                    element={<AdminBannerType />}
+                                />
+                                <Route
+                                    path="banners/items"
+                                    element={<AdminBannerItems />}
                                 />
                             </Route>
                             <Route
