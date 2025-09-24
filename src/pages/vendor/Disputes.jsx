@@ -22,9 +22,6 @@ import {
     Filter,
     Download,
     Eye,
-    Edit,
-    CheckCircle,
-    XCircle,
     Phone,
     Mail,
     Calendar,
@@ -33,10 +30,10 @@ import {
 } from "lucide-react";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
-import { disputesAPI } from "@/lib/api/disputes";
+import { vendorDisputesAPI } from "@/lib/api/vendorDisputes";
 import { useLocation } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+// Removed toast import - vendors cannot perform actions that require notifications
 
 export default function Disputes() {
     const [searchTerm, setSearchTerm] = useState("");
@@ -44,6 +41,7 @@ export default function Disputes() {
     const [priorityFilter, setPriorityFilter] = useState("all");
     const [selectedDispute, setSelectedDispute] = useState(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    // Removed escalate dialog state - vendors cannot escalate disputes
     const [page, setPage] = useState(1);
     const [limit] = useState(10);
     
@@ -57,7 +55,7 @@ export default function Disputes() {
     // Fetch disputes data
     const { data: disputesData, isLoading, error } = useQuery({
         queryKey: ['disputes', { page, limit, status: statusFilter, priority: priorityFilter, search: searchTerm }],
-        queryFn: () => disputesAPI.getAllDisputes({
+        queryFn: () => vendorDisputesAPI.getAllDisputes({
             page,
             limit,
             status: statusFilter !== 'all' ? statusFilter : undefined,
@@ -67,28 +65,11 @@ export default function Disputes() {
         refetchInterval: 30000, // Refetch every 30 seconds
     });
 
-    // Fetch dispute stats
-    const { data: statsData } = useQuery({
-        queryKey: ['dispute-stats'],
-        queryFn: disputesAPI.getDisputeStats,
-        refetchInterval: 60000, // Refetch every minute
-    });
-
-    // Update dispute mutation
-    const updateDisputeMutation = useMutation({
-        mutationFn: ({ id, data }) => disputesAPI.updateDispute(id, data),
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['disputes'] });
-            queryClient.invalidateQueries({ queryKey: ['dispute-stats'] });
-            toast.success("Dispute updated successfully");
-        },
-        onError: (error) => {
-            toast.error(error.response?.data?.message || "Failed to update dispute");
-        }
-    });
+    // Note: Vendors can only view disputes, not update them
+    // All status changes and escalations are handled by admins only
 
     const disputes = disputesData?.data?.disputes || [];
-    const stats = statsData || {};
+    const stats = disputesData?.data?.summary || {}; // Extract stats from disputes response
 
     const getStatusBadge = (status) => {
         switch (status) {
@@ -162,8 +143,8 @@ export default function Disputes() {
             "Description",
             "Status",
             "Priority",
+            "Disputed Amount",
             "Created Date",
-            "Assigned To",
             "Resolution Notes",
         ];
 
@@ -180,8 +161,8 @@ export default function Disputes() {
             dispute.description || 'N/A',
             dispute.status,
             dispute.priority,
+            dispute.disputed_amount ? formatINR(dispute.disputed_amount) : 'N/A',
             formatDateSafe(dispute.created_at, "en-IN"),
-            dispute.assigned_to?.name || 'Unassigned',
             dispute.resolution_notes || 'N/A',
         ]);
 
@@ -198,17 +179,8 @@ export default function Disputes() {
         window.URL.revokeObjectURL(url);
     };
 
-    const handleUpdateDispute = (disputeId, updateData) => {
-        updateDisputeMutation.mutate({ id: disputeId, data: updateData });
-    };
-
-    const handleMarkResolved = (disputeId) => {
-        handleUpdateDispute(disputeId, { status: 'resolved' });
-    };
-
-    const handleEscalate = (disputeId) => {
-        handleUpdateDispute(disputeId, { priority: 'urgent' });
-    };
+    // Note: All dispute management actions are restricted to admins only
+    // Vendors can only view dispute information
 
     const openDisputeDialog = (dispute) => {
         setSelectedDispute(dispute);
@@ -234,7 +206,7 @@ export default function Disputes() {
                     </p>
                     <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
                         <div className="flex items-center gap-2">
-                            <CheckCircle className="h-5 w-5 text-green-600" />
+                            <AlertTriangle className="h-5 w-5 text-green-600" />
                             <span className="font-medium text-green-800">
                                 Live System
                             </span>
@@ -538,14 +510,19 @@ export default function Disputes() {
                                             </td>
                                             <td className="p-4 text-right">
                                                 <div>
-                                                    <p className="font-medium text-red-600">
-                                                        {formatINR(
-                                                            dispute.booking_info?.final_amount || 0
-                                                        )}
-                                                    </p>
-                                                    <p className="text-sm text-muted-foreground">
-                                                        Booking Amount
-                                                    </p>
+                                                    {dispute.disputed_amount != null && !isNaN(parseFloat(dispute.disputed_amount)) ? (
+                                                        <>
+                                                            <p className="font-medium text-red-600">
+                                                                {formatINR(parseFloat(dispute.disputed_amount))}
+                                                            </p>
+                                                            <p className="text-sm text-muted-foreground">Disputed Amount</p>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <p className="font-medium text-muted-foreground">—</p>
+                                                            <p className="text-sm text-muted-foreground">Disputed Amount</p>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </td>
                                             <td className="p-4">
@@ -560,14 +537,6 @@ export default function Disputes() {
                                                         }
                                                     >
                                                         <Eye className="h-3 w-3" />
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => handleMarkResolved(dispute.id)}
-                                                        disabled={updateDisputeMutation.isPending}
-                                                    >
-                                                        <CheckCircle className="h-3 w-3" />
                                                     </Button>
                                                 </div>
                                             </td>
@@ -703,10 +672,10 @@ export default function Disputes() {
                                         </div>
                                         <div className="flex items-center justify-between">
                                             <span className="text-sm font-medium">
-                                                Assigned To:
+                                                Disputed Amount:
                                             </span>
-                                            <span className="text-sm">
-                                                {selectedDispute.assigned_to?.name || 'Unassigned'}
+                                            <span className="text-sm font-bold text-red-600">
+                                                {formatINR(selectedDispute.disputed_amount || 0)}
                                             </span>
                                         </div>
                                         {selectedDispute.description && (
@@ -732,12 +701,20 @@ export default function Disputes() {
                                     <CardContent className="space-y-3">
                                         <div className="flex justify-between">
                                             <span className="text-sm text-muted-foreground">
-                                                Booking Amount:
+                                                {selectedDispute.disputed_amount ? 'Disputed Amount:' : 'Booking Amount:'}
                                             </span>
                                             <span className="font-medium">
                                                 {formatINR(
-                                                    selectedDispute.booking_info?.final_amount || 0
+                                                    selectedDispute.disputed_amount || selectedDispute.booking_info?.final_amount || 0
                                                 )}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-sm text-muted-foreground">
+                                                Original Booking Amount:
+                                            </span>
+                                            <span className="font-medium">
+                                                {formatINR(selectedDispute.booking_info?.final_amount || 0)}
                                             </span>
                                         </div>
                                         <div className="flex justify-between">
@@ -770,32 +747,26 @@ export default function Disputes() {
                                     </Card>
                                 )}
 
-                                {/* Action Buttons */}
-                                <div className="flex gap-2 pt-4">
-                                    <Button 
-                                        size="sm" 
-                                        className="flex-1"
-                                        onClick={() => handleMarkResolved(selectedDispute.id)}
-                                        disabled={updateDisputeMutation.isPending || selectedDispute.status === 'resolved'}
-                                    >
-                                        <CheckCircle className="h-4 w-4 mr-2" />
-                                        Mark Resolved
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        className="flex-1 bg-transparent"
-                                        onClick={() => handleEscalate(selectedDispute.id)}
-                                        disabled={updateDisputeMutation.isPending || selectedDispute.priority === 'urgent'}
-                                    >
-                                        <XCircle className="h-4 w-4 mr-2" />
-                                        Escalate
-                                    </Button>
+                                {/* Note: Action buttons removed for vendors - only admins can change dispute status */}
+                                <div className="pt-4">
+                                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                        <div className="flex items-center gap-2">
+                                            <AlertTriangle className="h-4 w-4 text-blue-600" />
+                                            <span className="text-sm font-medium text-blue-800">
+                                                View Only Mode
+                                            </span>
+                                        </div>
+                                        <p className="text-sm text-blue-700 mt-1">
+                                            Vendors can only view dispute information. All status changes and escalations are handled by administrators.
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         )}
                     </DialogContent>
                 </Dialog>
+
+                {/* Escalate Dialog removed - vendors cannot escalate disputes */}
             </main>
         </div>
     );

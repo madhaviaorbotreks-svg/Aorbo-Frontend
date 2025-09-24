@@ -80,6 +80,7 @@ import AdminCommunicationAlerts from "./pages/admin/communications/Alerts";
 import AdminSupport from "./pages/admin/Support";
 import AdminSupportComplaints from "./pages/admin/support/Complaints";
 import AdminSupportVendorIssues from "./pages/admin/support/VendorIssues";
+import AdminDisputes from "./pages/admin/support/Disputes";
 import AdminSupportRefunds from "./pages/admin/support/Refunds";
 import AdminSupportRouting from "./pages/admin/support/Routing";
 import AdminLocations from "./pages/admin/Locations";
@@ -295,6 +296,10 @@ function App() {
                                 <Route
                                     path="support/vendor-issues"
                                     element={<AdminSupportVendorIssues />}
+                                />
+                                <Route
+                                    path="support/disputes"
+                                    element={<AdminDisputes />}
                                 />
                                 <Route
                                     path="support/refunds"
