@@ -5,22 +5,34 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Search, Filter, X } from "lucide-react";
+import { Search, Filter, X, Settings, History } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Save, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { apiAdmin } from "@/lib/api";
 
 const AdminBookingCancellations = () => {
-    const [refundSettings, setRefundSettings] = useState({
-        sevenDays: 90,
-        threeDays: 50,
-        twentyFourHours: 10
+    
+    // New state for configurable policy settings
+    const [policySettings, setPolicySettings] = useState({
+        flexible: {
+            advance_non_refundable: true,
+            full_payment_24h_deduction: 100
+        },
+        standard: {
+            standard_72h_plus_deduction: 20,
+            standard_48_72h_deduction: 50,
+            standard_24_48h_deduction: 70,
+            standard_under_24h_deduction: 100
+        }
     });
-    const [loading, setLoading] = useState(false);
-    const [saving, setSaving] = useState(false);
+    const [policyLoading, setPolicyLoading] = useState(false);
+    const [policySaving, setPolicySaving] = useState(false);
+    const [policyHistory, setPolicyHistory] = useState([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
     const [cancellationData, setCancellationData] = useState([]);
     const [cancellationLoading, setCancellationLoading] = useState(false);
     const [confirmDialog, setConfirmDialog] = useState({
@@ -40,23 +52,51 @@ const AdminBookingCancellations = () => {
     });
     const [showFilters, setShowFilters] = useState(false);
 
-    // Fetch refund settings from API
-    const fetchRefundSettings = async () => {
+
+    // Fetch policy settings from API
+    const fetchPolicySettings = async () => {
         try {
-            setLoading(true);
-            const response = await apiAdmin.get("/api/admin/refund-settings");
-            if (response.success) {
-                setRefundSettings({
-                    sevenDays: response.data.seven_days_percentage,
-                    threeDays: response.data.three_days_percentage,
-                    twentyFourHours: response.data.twenty_four_hours_percentage
+            setPolicyLoading(true);
+            const [flexibleResponse, standardResponse] = await Promise.all([
+                apiAdmin.get("/api/admin/cancellation-policy-settings/flexible"),
+                apiAdmin.get("/api/admin/cancellation-policy-settings/standard")
+            ]);
+
+            if (flexibleResponse.success && standardResponse.success) {
+                setPolicySettings({
+                    flexible: {
+                        advance_non_refundable: flexibleResponse.data.flexible_advance_non_refundable,
+                        full_payment_24h_deduction: flexibleResponse.data.flexible_full_payment_24h_deduction
+                    },
+                    standard: {
+                        standard_72h_plus_deduction: standardResponse.data.standard_72h_plus_deduction,
+                        standard_48_72h_deduction: standardResponse.data.standard_48_72h_deduction,
+                        standard_24_48h_deduction: standardResponse.data.standard_24_48h_deduction,
+                        standard_under_24h_deduction: standardResponse.data.standard_under_24h_deduction
+                    }
                 });
             }
         } catch (error) {
-            console.error("Error fetching refund settings:", error);
-            toast.error("Failed to fetch refund settings");
+            console.error("Error fetching policy settings:", error);
+            toast.error("Failed to fetch policy settings");
         } finally {
-            setLoading(false);
+            setPolicyLoading(false);
+        }
+    };
+
+    // Fetch policy settings history
+    const fetchPolicyHistory = async () => {
+        try {
+            setHistoryLoading(true);
+            const response = await apiAdmin.get("/api/admin/cancellation-policy-settings/history/records");
+            if (response.success) {
+                setPolicyHistory(response.data);
+            }
+        } catch (error) {
+            console.error("Error fetching policy history:", error);
+            toast.error("Failed to fetch policy history");
+        } finally {
+            setHistoryLoading(false);
         }
     };
 
@@ -187,53 +227,48 @@ const AdminBookingCancellations = () => {
         return () => clearTimeout(timeoutId);
     }, [filters]);
 
-    // Load refund settings on component mount
+    // Load settings on component mount
     useEffect(() => {
-        fetchRefundSettings();
+        fetchPolicySettings();
+        fetchPolicyHistory();
         fetchCancellationBookings(); // Fetch cancellation data when component mounts
     }, []);
 
-    const handleRefundChange = (field, value) => {
-        const numValue = parseInt(value) || 0;
-        if (numValue >= 0 && numValue <= 100) {
-            setRefundSettings(prev => ({
-                ...prev,
-                [field]: numValue
-            }));
+
+    // Save policy settings
+    const handleSavePolicySettings = async (policyType) => {
+        try {
+            setPolicySaving(true);
+            const settings = policySettings[policyType];
+            
+            const response = await apiAdmin.put(`/api/admin/cancellation-policy-settings/${policyType}`, settings);
+            
+            if (response.success) {
+                toast.success(`${policyType} policy settings saved successfully!`);
+                // Refresh settings to get the latest data
+                fetchPolicySettings();
+                // Refresh history
+                fetchPolicyHistory();
+            } else {
+                throw new Error(response.message || "Failed to save policy settings");
+            }
+        } catch (error) {
+            console.error("Error saving policy settings:", error);
+            toast.error(`Failed to save ${policyType} policy settings`);
+        } finally {
+            setPolicySaving(false);
         }
     };
 
-    const handleSaveSettings = async () => {
-        try {
-            setSaving(true);
-            console.log("Sending refund settings:", {
-                seven_days_percentage: refundSettings.sevenDays,
-                three_days_percentage: refundSettings.threeDays,
-                twenty_four_hours_percentage: refundSettings.twentyFourHours
-            });
-
-            const response = await apiAdmin.put("/api/admin/refund-settings", {
-                seven_days_percentage: refundSettings.sevenDays,
-                three_days_percentage: refundSettings.threeDays,
-                twenty_four_hours_percentage: refundSettings.twentyFourHours
-            });
-
-            console.log("API Response:", response);
-
-            if (response.success) {
-                console.log("Success! Showing toast...");
-                toast.success("Refund chnages saved successfully!");
-                console.log("Toast should be displayed now");
-            } else {
-                console.log("Response not successful:", response);
-                throw new Error(response.message || "Failed to save settings");
+    // Handle policy setting changes
+    const handlePolicySettingChange = (policyType, field, value) => {
+        setPolicySettings(prev => ({
+            ...prev,
+            [policyType]: {
+                ...prev[policyType],
+                [field]: value
             }
-        } catch (error) {
-            console.error("Error saving refund settings:", error);
-            toast.error("Failed to save refund settings");
-        } finally {
-            setSaving(false);
-        }
+        }));
     };
 
 
@@ -285,71 +320,231 @@ const AdminBookingCancellations = () => {
                 <div className="flex items-center gap-3">
                     <h1 className="text-2xl font-bold text-gray-900">Booking Cancellations</h1>
                 </div>
-                <p className="text-gray-600 text-base">Manage cancellation requests and refund processing</p>
+                <p className="text-gray-600 text-base">Manage cancellation policies and refund processing</p>
             </div>
             
-            <Tabs defaultValue="refund" className="w-full">
+            <Tabs defaultValue="policy-settings" className="w-full">
                 <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="refund">Refund</TabsTrigger>
+                    <TabsTrigger value="policy-settings">Policy Settings</TabsTrigger>
                     <TabsTrigger value="overview">Overview</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="refund" className="space-y-6">
+
+                <TabsContent value="policy-settings" className="space-y-6">
+                    {/* Flexible Policy Settings */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Refund Settings</CardTitle>
+                            <CardTitle className="flex items-center gap-2">
+                                <Settings className="h-5 w-5" />
+                                Flexible Policy Settings
+                            </CardTitle>
+                            <p className="text-sm text-gray-600">
+                                Configure refund rules for flexible cancellation policy
+                            </p>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="sevenDays">7 Days Refund (%)</Label>
-                                    <Input
-                                        id="sevenDays"
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        value={refundSettings.sevenDays}
-                                        onChange={(e) => handleRefundChange('sevenDays', e.target.value)}
-                                    />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="space-y-4">
+                                    <div className="flex items-center space-x-2">
+                                        <Switch
+                                            id="advance-non-refundable"
+                                            checked={policySettings.flexible.advance_non_refundable}
+                                            onCheckedChange={(checked) => 
+                                                handlePolicySettingChange('flexible', 'advance_non_refundable', checked)
+                                            }
+                                        />
+                                        <Label htmlFor="advance-non-refundable">
+                                            Advance payment is non-refundable
+                                        </Label>
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="threeDays">3 Days Refund (%)</Label>
+                                    <Label htmlFor="flexible-24h-deduction">
+                                        24h Deduction Percentage (%)
+                                    </Label>
                                     <Input
-                                        id="threeDays"
+                                        id="flexible-24h-deduction"
                                         type="number"
                                         min="0"
                                         max="100"
-                                        value={refundSettings.threeDays}
-                                        onChange={(e) => handleRefundChange('threeDays', e.target.value)}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label htmlFor="twentyFourHours">24 Hours Refund (%)</Label>
-                                    <Input
-                                        id="twentyFourHours"
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        value={refundSettings.twentyFourHours}
-                                        onChange={(e) => handleRefundChange('twentyFourHours', e.target.value)}
+                                        value={policySettings.flexible.full_payment_24h_deduction}
+                                        onChange={(e) => 
+                                            handlePolicySettingChange('flexible', 'full_payment_24h_deduction', parseInt(e.target.value) || 0)
+                                        }
                                     />
                                 </div>
                             </div>
                             <Button 
-                                onClick={handleSaveSettings} 
-                                disabled={saving || loading}
+                                onClick={() => handleSavePolicySettings('flexible')}
+                                disabled={policySaving || policyLoading}
                                 className="flex items-center gap-2"
                             >
-                                {saving ? (
+                                {policySaving ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
                                     <Save className="h-4 w-4" />
                                 )}
-                                {saving ? "Saving..." : "Save Settings"}
+                                {policySaving ? "Saving..." : "Save Flexible Policy"}
                             </Button>
                         </CardContent>
                     </Card>
 
+                    {/* Standard Policy Settings */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <Settings className="h-5 w-5" />
+                                Standard Policy Settings
+                            </CardTitle>
+                            <p className="text-sm text-gray-600">
+                                Configure time-based deduction percentages for standard cancellation policy
+                            </p>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="standard-72h-plus">72h+ Deduction (%)</Label>
+                                    <Input
+                                        id="standard-72h-plus"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={policySettings.standard.standard_72h_plus_deduction}
+                                        onChange={(e) => 
+                                            handlePolicySettingChange('standard', 'standard_72h_plus_deduction', parseInt(e.target.value) || 0)
+                                        }
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="standard-48-72h">48-72h Deduction (%)</Label>
+                                    <Input
+                                        id="standard-48-72h"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={policySettings.standard.standard_48_72h_deduction}
+                                        onChange={(e) => 
+                                            handlePolicySettingChange('standard', 'standard_48_72h_deduction', parseInt(e.target.value) || 0)
+                                        }
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="standard-24-48h">24-48h Deduction (%)</Label>
+                                    <Input
+                                        id="standard-24-48h"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={policySettings.standard.standard_24_48h_deduction}
+                                        onChange={(e) => 
+                                            handlePolicySettingChange('standard', 'standard_24_48h_deduction', parseInt(e.target.value) || 0)
+                                        }
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="standard-under-24h">Under 24h Deduction (%)</Label>
+                                    <Input
+                                        id="standard-under-24h"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={policySettings.standard.standard_under_24h_deduction}
+                                        onChange={(e) => 
+                                            handlePolicySettingChange('standard', 'standard_under_24h_deduction', parseInt(e.target.value) || 0)
+                                        }
+                                    />
+                                </div>
+                            </div>
+                            <Button 
+                                onClick={() => handleSavePolicySettings('standard')}
+                                disabled={policySaving || policyLoading}
+                                className="flex items-center gap-2"
+                            >
+                                {policySaving ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Save className="h-4 w-4" />
+                                )}
+                                {policySaving ? "Saving..." : "Save Standard Policy"}
+                            </Button>
+                        </CardContent>
+                    </Card>
+
+                    {/* Policy History */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <History className="h-5 w-5" />
+                                Policy Settings History
+                            </CardTitle>
+                            <p className="text-sm text-gray-600">
+                                View recent changes to policy settings
+                            </p>
+                        </CardHeader>
+                        <CardContent>
+                            {historyLoading ? (
+                                <div className="flex items-center justify-center py-8">
+                                    <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                                    <span>Loading policy history...</span>
+                                </div>
+                            ) : (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Date</TableHead>
+                                            <TableHead>Policy Type</TableHead>
+                                            <TableHead>Settings</TableHead>
+                                            <TableHead>Status</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {policyHistory.length > 0 ? (
+                                            policyHistory.slice(0, 10).map((record, index) => (
+                                                <TableRow key={index}>
+                                                    <TableCell>
+                                                        {new Date(record.created_at).toLocaleDateString()}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline">
+                                                            {record.policy_type}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-sm">
+                                                        {record.policy_type === 'flexible' ? (
+                                                            <>
+                                                                Advance: {record.flexible_advance_non_refundable ? 'Non-refundable' : 'Refundable'}<br/>
+                                                                24h Deduction: {record.flexible_full_payment_24h_deduction}%
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                72h+: {record.standard_72h_plus_deduction}%<br/>
+                                                                48-72h: {record.standard_48_72h_deduction}%<br/>
+                                                                24-48h: {record.standard_24_48h_deduction}%<br/>
+                                                                &lt;24h: {record.standard_under_24h_deduction}%
+                                                            </>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge 
+                                                            className={record.is_active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"}
+                                                        >
+                                                            {record.is_active ? "Active" : "Inactive"}
+                                                        </Badge>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center py-8 text-gray-500">
+                                                    No policy history found
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </CardContent>
+                    </Card>
                 </TabsContent>
 
                 <TabsContent value="overview" className="space-y-6">
