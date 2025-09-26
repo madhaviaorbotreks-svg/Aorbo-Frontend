@@ -32,11 +32,6 @@ import {
 import { format } from "date-fns";
 import { Link } from "react-router-dom";
 import {
-    mockCustomers,
-    mockTrekInstances,
-    mockDisputes,
-} from "@/lib/mock-data";
-import {
     getCustomerOverview,
     getAllCustomers,
     getAvailableTreks,
@@ -94,25 +89,15 @@ export default function Customers() {
             } catch (err) {
                 console.error("Error fetching customer data:", err);
                 setError(err.message);
-                // Fallback to mock data
                 setCustomerOverview({
-                    totalCustomers: mockCustomers.length,
-                    fullPaidCount: mockCustomers.filter(
-                        (c) => c.paymentStatus === "full"
-                    ).length,
-                    partialPaidCount: mockCustomers.filter(
-                        (c) => c.paymentStatus === "partial"
-                    ).length,
-                    cancelledCount: mockCustomers.filter(
-                        (c) => c.paymentStatus === "cancelled"
-                    ).length,
-                    totalRevenue: mockCustomers.reduce(
-                        (sum, c) => sum + c.paidAmount,
-                        0
-                    ),
+                    totalCustomers: 0,
+                    fullPaidCount: 0,
+                    partialPaidCount: 0,
+                    cancelledCount: 0,
+                    totalRevenue: 0,
                 });
-                setCustomers(mockCustomers);
-                setAvailableTreks(mockTrekInstances);
+                setCustomers([]);
+                setAvailableTreks([]);
             } finally {
                 setLoading(false);
             }
@@ -138,7 +123,7 @@ export default function Customers() {
     };
 
     const customersByTrek = useMemo(() => {
-        const grouped = mockCustomers.reduce((acc, customer) => {
+        const grouped = customers.reduce((acc, customer) => {
             if (!acc[customer.trekId]) {
                 acc[customer.trekId] = [];
             }
@@ -146,89 +131,24 @@ export default function Customers() {
             return acc;
         }, {});
         return grouped;
-    }, []);
+    }, [customers]);
 
-    const uniqueTreks = mockTrekInstances.map((trek) => ({
+    const uniqueTreks = availableTreks.map((trek) => ({
         id: trek.id,
-        name: trek.trekName,
+        name: trek.title || trek.name,
         date: trek.date,
         captain: trek.captain,
         customerCount: customersByTrek[trek.id]?.length || 0,
     }));
 
+    // Since filtering is now done server-side, we just use customers directly
     const filteredCustomers = useMemo(() => {
-        return mockCustomers
-            .filter((customer) => {
-                const matchesSearch =
-                    includesCI(customer.name, searchLower) ||
-                    includesCI(customer.phone, searchLower) ||
-                    includesCI(customer.email, searchLower) ||
-                    includesCI(customer.id, searchLower) ||
-                    includesCI(customer.trekName, searchLower);
-
-                const matchesTrek =
-                    trekFilter === "all" || customer.trekId === trekFilter;
-
-                const matchesPayment =
-                    paymentFilter === "all" ||
-                    customer.paymentStatus === paymentFilter;
-
-                const matchesDate =
-                    dateFilter === "all" ||
-                    (() => {
-                        const bookingDate = new Date(
-                            customer.bookingTime || ""
-                        );
-                        const now = new Date();
-
-                        switch (dateFilter) {
-                            case "this-week": {
-                                const weekAgo = new Date(
-                                    now.getTime() - 7 * 24 * 60 * 60 * 1000
-                                );
-                                return bookingDate >= weekAgo;
-                            }
-                            case "this-month": {
-                                const monthStart = new Date(
-                                    now.getFullYear(),
-                                    now.getMonth(),
-                                    1
-                                );
-                                return bookingDate >= monthStart;
-                            }
-                            case "custom": {
-                                if (!customFromDate || !customToDate)
-                                    return true;
-                                return (
-                                    bookingDate >= customFromDate &&
-                                    bookingDate <= customToDate
-                                );
-                            }
-                            default:
-                                return true;
-                        }
-                    })();
-
-                return (
-                    matchesSearch &&
-                    matchesTrek &&
-                    matchesPayment &&
-                    matchesDate
-                );
-            })
-            .sort(
-                (a, b) =>
-                    new Date(b.bookingTime || "").getTime() -
-                    new Date(a.bookingTime || "").getTime()
-            );
-    }, [
-        searchLower,
-        trekFilter,
-        paymentFilter,
-        dateFilter,
-        customFromDate,
-        customToDate,
-    ]);
+        return customers.sort(
+            (a, b) =>
+                new Date(b.createdAt || "").getTime() -
+                new Date(a.createdAt || "").getTime()
+        );
+    }, [customers]);
 
     const filteredCustomersByTrek = useMemo(() => {
         const grouped = filteredCustomers.reduce((acc, customer) => {
@@ -289,7 +209,7 @@ export default function Customers() {
             "Captain",
             "Dispute Status",
         ];
-        const csvData = filteredCustomers.map((customer) => {
+        const csvData = customers.map((customer) => {
             const disputeMeta = disputesByCustomer[customer.id] || {
                 total: 0,
                 active: 0,
@@ -353,16 +273,8 @@ export default function Customers() {
         customers.reduce((sum, c) => sum + c.paidAmount, 0);
 
     const disputesByCustomer = useMemo(() => {
-        const map = {};
-        (mockDisputes || []).forEach((d) => {
-            const id = d.customerId;
-            if (!map[id]) map[id] = { total: 0, active: 0, latestStatus: null };
-            map[id].total++;
-            if (d.status !== "resolved" && d.status !== "closed")
-                map[id].active++;
-            map[id].latestStatus = d.status;
-        });
-        return map;
+        // For now, return empty disputes map as we'll implement disputes API later
+        return {};
     }, []);
 
     const renderCustomerDisputeBadge = (customerId) => {
@@ -396,10 +308,9 @@ export default function Customers() {
                         Global view of all customers across all treks
                     </p>
                     {error && (
-                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <p className="text-yellow-700 text-sm">
-                                Using demo data due to API connection issue:{" "}
-                                {error}
+                        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                            <p className="text-red-700 text-sm">
+                                Error loading data: {error}
                             </p>
                         </div>
                     )}

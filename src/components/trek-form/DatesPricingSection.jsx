@@ -89,12 +89,16 @@ const DatesPricingSection = () => {
 
             // If we have dates to check, create batch objects
             if (datesToCheck.length > 0) {
-                const batches = datesToCheck.map(startDate => {
-                    const endDate = addDaysIST(startDate, (parseInt(formData.duration_days) || 1) - 1);
-                    
+                const batches = datesToCheck.map(departureDate => {
+                    // Day-0 travel logic: departureDate is customer departure (Day-0)
+                    // For 5D trek: depart on selected date, trek starts next day, returns on Day 5
+                    const customerDepartureDate = departureDate; // Selected date = Day-0 (departure)
+                    const trekStartDate = addDaysIST(departureDate, 1); // Day 1 = departure + 1 day
+                    const trekEndDate = addDaysIST(departureDate, parseInt(formData.duration_days)); // Day 5 = departure + 5 days
+
                     return {
-                        start_date: formatISTDate(startDate),
-                        end_date: formatISTDate(endDate),
+                        start_date: formatISTDate(trekStartDate), // Backend expects trek start date
+                        end_date: formatISTDate(trekEndDate),
                         capacity: formData.max_participants || 20,
                         booked_slots: 0,
                         available_slots: formData.max_participants || 20
@@ -255,11 +259,14 @@ const DatesPricingSection = () => {
                 const dayName = dayNames[currentDate.getDay()];
 
                 if (serviceDays.includes(dayName)) {
-                    const endDate = addDaysIST(currentDate, trekDuration - 1);
+                    // Day-0 travel logic: currentDate is customer departure (Day-0)
+                    // For 5D trek: depart on currentDate, trek starts next day, returns on Day 5
+                    const customerDepartureDate = currentDate; // Selected date = Day-0 (departure)
+                    const trekEndDate = addDaysIST(currentDate, trekDuration); // Day 5 = departure + 5 days
 
                     slots.push({
-                        startDate: format(currentDate, 'dd MMM yyyy'),
-                        endDate: format(endDate, 'dd MMM yyyy'),
+                        startDate: format(customerDepartureDate, 'dd MMM yyyy'), // Show departure date
+                        endDate: format(trekEndDate, 'dd MMM yyyy'),
                         duration: `${trekDuration} day${trekDuration > 1 ? 's' : ''}`,
                         dayName: dayName,
                     });
@@ -404,7 +411,7 @@ const DatesPricingSection = () => {
                 {/* Trek Duration Section */}
                 <div>
                     <h4 className="text-md font-medium mb-4">Trek Duration</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
                             <Label htmlFor="durationDays">
                                 Number of Days *
@@ -446,6 +453,16 @@ const DatesPricingSection = () => {
                             <p className="text-xs text-gray-500 mt-1">
                                 Automatically calculated (Days - 1)
                             </p>
+                        </div>
+                        <div className="md:col-span-1">
+                            <div className="p-3 bg-blue-50 border border-blue-200 rounded-md">
+                                <h6 className="text-xs font-medium text-blue-800 mb-1">Day-0 Travel Logic</h6>
+                                <div className="text-xs text-blue-700">
+                                    <div>• <strong>Day-0</strong>: Travel day (departure)</div>
+                                    <div>• <strong>Day-1</strong>: Trek start date</div>
+                                    <div>• <strong>Nights</strong>: {formData.duration_nights || 0} total</div>
+                                </div>
+                            </div>
                         </div>
                         <div>
                             <Label htmlFor="duration">
@@ -895,11 +912,14 @@ const DatesPricingSection = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                     {getNextOccurrences(formData.selectedServiceDays).map((date, index) => {
-                                        const startDate = format(date, 'dd MMM yyyy');
-                                        const endDate = format(
-                                            addDaysIST(date, parseInt(formData.duration_days) - 1),
-                                            'dd MMM yyyy'
-                                        );
+                                        // Day-0 travel logic: date is customer departure (Day-0)
+                                        // For 5D trek: depart on selected date, trek starts next day, returns on Day 5
+                                        const customerDepartureDate = date; // Selected date = Day-0 (departure)
+                                        const trekStartDate = addDaysIST(date, 1); // Day 1 = departure + 1 day
+                                        const trekEndDate = addDaysIST(date, parseInt(formData.duration_days)); // Day 5 = departure + 5 days
+                                        const startDate = format(customerDepartureDate, 'dd MMM yyyy'); // Show departure date
+                                        const trekStartDateFormatted = format(trekStartDate, 'dd MMM yyyy');
+                                        const endDate = format(trekEndDate, 'dd MMM yyyy');
                                         const duration = `${parseInt(formData.duration_days)} day${parseInt(formData.duration_days) > 1 ? 's' : ''}`;
 
                                         return (
@@ -910,13 +930,16 @@ const DatesPricingSection = () => {
                                                 <div className="flex items-center justify-between">
                                                     <div>
                                                         <p className="font-medium text-gray-800">
-                                                            {startDate}
+                                                            🚌 {startDate} <span className="text-xs text-gray-500">(Departure)</span>
                                                         </p>
                                                         <p className="text-sm text-gray-600">
-                                                            to {endDate}
+                                                            🏔️ {trekStartDateFormatted} <span className="text-xs text-gray-500">(Trek Start)</span>
+                                                        </p>
+                                                        <p className="text-sm text-gray-600">
+                                                            🏠 {endDate} <span className="text-xs text-gray-500">(Return)</span>
                                                         </p>
                                                         <p className="text-xs text-blue-700">
-                                                            {duration}
+                                                            {duration} trek + 1 travel day
                                                         </p>
                                                     </div>
                                                     <Badge className="bg-green-100 text-green-800 text-xs">
@@ -941,10 +964,37 @@ const DatesPricingSection = () => {
                          formData.autoSelectWeekendsEnabled && (
                             <div className="border-2 border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50 rounded-lg p-4">
                                 {(() => {
-                                    const upcomingSlots = getUpcomingSlots(
+                                    // Combine auto-generated slots with manually selected dates
+                                    const autoGeneratedSlots = getUpcomingSlots(
                                         formData.selectedServiceDays,
                                         parseInt(formData.duration_days) || 1
-                                    ).slice(0, 6);
+                                    );
+
+                                    // Convert manually selected dates to slot format
+                                    const manuallySelectedSlots = (formData.selectedServiceDates || []).map(dateStr => {
+                                        const departureDate = toISTDate(dateStr);
+                                        const trekEndDate = addDaysIST(departureDate, parseInt(formData.duration_days) || 1);
+
+                                        return {
+                                            startDate: format(departureDate, 'dd MMM yyyy'),
+                                            endDate: format(trekEndDate, 'dd MMM yyyy'),
+                                            duration: `${parseInt(formData.duration_days) || 1} day${(parseInt(formData.duration_days) || 1) > 1 ? 's' : ''}`,
+                                            dayName: 'manual',
+                                            isManual: true
+                                        };
+                                    });
+
+                                    // Combine and remove duplicates, prioritize manual selections
+                                    const allSlots = [...manuallySelectedSlots, ...autoGeneratedSlots];
+                                    const uniqueSlots = allSlots.reduce((acc, slot) => {
+                                        const key = `${slot.startDate}-${slot.endDate}`;
+                                        if (!acc.find(s => `${s.startDate}-${s.endDate}` === key)) {
+                                            acc.push(slot);
+                                        }
+                                        return acc;
+                                    }, []);
+
+                                    const upcomingSlots = uniqueSlots.slice(0, 6);
                                     
                                     return (
                                         <>
@@ -998,13 +1048,13 @@ const DatesPricingSection = () => {
                                                         <div className="flex items-center justify-between">
                                                             <div>
                                                                 <p className="font-medium text-gray-800">
-                                                                    {slot.startDate}
+                                                                    🚌 {slot.startDate} <span className="text-xs text-gray-500">(Departure)</span>
                                                                 </p>
                                                                 <p className="text-sm text-gray-600">
-                                                                    to {slot.endDate}
+                                                                    🏠 {slot.endDate} <span className="text-xs text-gray-500">(Return)</span>
                                                                 </p>
                                                                 <p className="text-xs text-orange-700">
-                                                                    {slot.duration}
+                                                                    {slot.duration} trek + 1 travel day
                                                                 </p>
                                                             </div>
                                                             <Badge className="bg-green-100 text-green-800 text-xs">
@@ -1015,7 +1065,7 @@ const DatesPricingSection = () => {
                                                 ))}
                                             </div>
                                             <p className="text-xs text-gray-500 mt-3">
-                                                * Slots are automatically created for the next 8 weeks based on your selected service days
+                                                * Includes manually selected dates and auto-generated slots from your service days.
                                             </p>
                                         </>
                                     );

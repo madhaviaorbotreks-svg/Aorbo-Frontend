@@ -554,7 +554,7 @@ const TrekFormContent = () => {
                     return { status: "Not Started", percentage: 0 };
                 }
 
-                // Check if each day has at least one activity filled (one activity per day is sufficient)
+                // All days in the itinerary are trek days (Day-0 travel is handled separately)
                 const completedDays = itineraryDays.filter(
                     (day) =>
                         day.activities &&

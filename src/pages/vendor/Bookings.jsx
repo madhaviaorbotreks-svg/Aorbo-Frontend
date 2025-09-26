@@ -10,9 +10,17 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import {
+    Pagination,
+    PaginationContent,
+    PaginationItem,
+    PaginationLink,
+    PaginationNext,
+    PaginationPrevious,
+    PaginationEllipsis,
+} from "@/components/ui/pagination";
 import { Calendar, Download, Eye, Search } from "lucide-react";
 import { Link } from "react-router-dom";
-import { mockTrekInstances } from "@/lib/mock-data";
 import { parseDateSafe, formatDateSafe } from "@/lib/date-utils";
 import { formatINR } from "@/lib/currency";
 import { getTrekInstances } from "@/services/bookingService";
@@ -24,6 +32,12 @@ export default function Bookings() {
     const [trekInstances, setTrekInstances] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [pagination, setPagination] = useState({
+        currentPage: 1,
+        totalPages: 1,
+        totalItems: 0,
+        itemsPerPage: 10,
+    });
 
     useEffect(() => {
         const fetchTrekInstances = async () => {
@@ -33,28 +47,89 @@ export default function Bookings() {
                     search: searchTerm,
                     status: statusFilter,
                     dateFilter: dateFilter,
+                    page: pagination.currentPage,
+                    limit: pagination.itemsPerPage,
                 };
 
-                const data = await getTrekInstances(filters);
-                setTrekInstances(data);
+                const response = await getTrekInstances(filters);
+
+                // Handle the new paginated response format
+                setTrekInstances(response.data || []);
+
+                if (response.pagination) {
+                    setPagination({
+                        currentPage: response.pagination.currentPage,
+                        totalPages: response.pagination.totalPages,
+                        totalItems: response.pagination.totalItems,
+                        itemsPerPage: response.pagination.itemsPerPage,
+                    });
+                } else {
+                    // Fallback for non-paginated responses
+                    setPagination((prev) => ({
+                        ...prev,
+                        totalItems: response.data?.length || 0,
+                        totalPages: Math.ceil(
+                            (response.data?.length || 0) / prev.itemsPerPage
+                        ),
+                    }));
+                }
                 setError(null);
             } catch (err) {
                 console.error("Error fetching trek instances:", err);
                 setError(err.message);
-                // Fallback to mock data
-                setTrekInstances(mockTrekInstances);
+                setTrekInstances([]);
             } finally {
                 setLoading(false);
             }
         };
 
         fetchTrekInstances();
-    }, [searchTerm, statusFilter, dateFilter]);
+    }, [
+        searchTerm,
+        statusFilter,
+        dateFilter,
+        pagination.currentPage,
+        pagination.itemsPerPage,
+    ]);
 
     const filteredTreks = useMemo(() => {
         // Since we're filtering on the server side, we can use the data directly
         return trekInstances;
     }, [trekInstances]);
+
+    // Handle pagination changes
+    const handlePageChange = (page) => {
+        setPagination((prev) => ({ ...prev, currentPage: page }));
+    };
+
+    // Reset pagination when filters change
+    const resetPagination = () => {
+        setPagination((prev) => ({ ...prev, currentPage: 1 }));
+    };
+
+    // Handle filter changes
+    const handleSearchChange = (value) => {
+        setSearchTerm(value);
+        resetPagination();
+    };
+
+    const handleStatusFilterChange = (value) => {
+        setStatusFilter(value);
+        resetPagination();
+    };
+
+    const handleDateFilterChange = (value) => {
+        setDateFilter(value);
+        resetPagination();
+    };
+
+    const handleItemsPerPageChange = (newItemsPerPage) => {
+        setPagination((prev) => ({
+            ...prev,
+            itemsPerPage: newItemsPerPage,
+            currentPage: 1, // Reset to first page when changing items per page
+        }));
+    };
 
     const getStatusBadge = (status) => {
         switch (status) {
@@ -133,10 +208,9 @@ export default function Bookings() {
                         Manage all trek instances and customer bookings
                     </p>
                     {error && (
-                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <p className="text-yellow-700 text-sm">
-                                Using demo data due to API connection issue:{" "}
-                                {error}
+                        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                            <p className="text-red-700 text-sm">
+                                Error loading data: {error}
                             </p>
                         </div>
                     )}
@@ -152,7 +226,7 @@ export default function Bookings() {
                                     placeholder="Search by Trek ID, Name, or Captain..."
                                     value={searchTerm}
                                     onChange={(e) =>
-                                        setSearchTerm(e.target.value)
+                                        handleSearchChange(e.target.value)
                                     }
                                     className="w-64"
                                 />
@@ -160,7 +234,7 @@ export default function Bookings() {
 
                             <Select
                                 value={statusFilter}
-                                onValueChange={setStatusFilter}
+                                onValueChange={handleStatusFilterChange}
                             >
                                 <SelectTrigger className="w-40">
                                     <SelectValue placeholder="Status" />
@@ -183,7 +257,7 @@ export default function Bookings() {
 
                             <Select
                                 value={dateFilter}
-                                onValueChange={setDateFilter}
+                                onValueChange={handleDateFilterChange}
                             >
                                 <SelectTrigger className="w-40">
                                     <SelectValue placeholder="Date Range" />
@@ -208,11 +282,41 @@ export default function Bookings() {
                                     setSearchTerm("");
                                     setStatusFilter("all");
                                     setDateFilter("all");
+                                    resetPagination();
                                 }}
                             >
                                 <Search className="h-4 w-4 mr-2" />
                                 Clear Filters
                             </Button>
+
+                            <Select
+                                value={pagination.itemsPerPage.toString()}
+                                onValueChange={(value) => {
+                                    setPagination((prev) => ({
+                                        ...prev,
+                                        itemsPerPage: parseInt(value),
+                                        currentPage: 1,
+                                    }));
+                                }}
+                            >
+                                <SelectTrigger className="w-32">
+                                    <SelectValue placeholder="Per page" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="5">
+                                        5 per page
+                                    </SelectItem>
+                                    <SelectItem value="10">
+                                        10 per page
+                                    </SelectItem>
+                                    <SelectItem value="20">
+                                        20 per page
+                                    </SelectItem>
+                                    <SelectItem value="50">
+                                        50 per page
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
 
                             <Button onClick={exportToCSV} variant="outline">
                                 <Download className="h-4 w-4 mr-2" />
@@ -225,9 +329,45 @@ export default function Bookings() {
                 {/* Trek Instances Table */}
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-                        <CardTitle className="text-lg font-semibold">
-                            Trek Instances ({filteredTreks.length})
-                        </CardTitle>
+                        <div>
+                            <CardTitle className="text-lg font-semibold">
+                                Trek Instances
+                            </CardTitle>
+                            <p className="text-sm text-muted-foreground mt-1">
+                                Showing{" "}
+                                {(pagination.currentPage - 1) *
+                                    pagination.itemsPerPage +
+                                    1}{" "}
+                                to{" "}
+                                {Math.min(
+                                    pagination.currentPage *
+                                        pagination.itemsPerPage,
+                                    pagination.totalItems
+                                )}{" "}
+                                of {pagination.totalItems} results
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-sm text-muted-foreground">
+                                Items per page:
+                            </span>
+                            <Select
+                                value={pagination.itemsPerPage.toString()}
+                                onValueChange={(value) =>
+                                    handleItemsPerPageChange(parseInt(value))
+                                }
+                            >
+                                <SelectTrigger className="w-20">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="5">5</SelectItem>
+                                    <SelectItem value="10">10</SelectItem>
+                                    <SelectItem value="20">20</SelectItem>
+                                    <SelectItem value="50">50</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto">
@@ -384,6 +524,112 @@ export default function Bookings() {
                                 </p>
                             </div>
                         ) : null}
+
+                        {/* Pagination */}
+                        {pagination.totalPages > 1 && (
+                            <div className="mt-6">
+                                <Pagination>
+                                    <PaginationContent>
+                                        <PaginationItem>
+                                            <PaginationPrevious
+                                                onClick={() =>
+                                                    handlePageChange(
+                                                        pagination.currentPage -
+                                                            1
+                                                    )
+                                                }
+                                                className={
+                                                    pagination.currentPage <= 1
+                                                        ? "pointer-events-none opacity-50"
+                                                        : "cursor-pointer"
+                                                }
+                                            />
+                                        </PaginationItem>
+
+                                        {/* Page numbers */}
+                                        {Array.from(
+                                            {
+                                                length: Math.min(
+                                                    5,
+                                                    pagination.totalPages
+                                                ),
+                                            },
+                                            (_, i) => {
+                                                let pageNum;
+                                                if (
+                                                    pagination.totalPages <= 5
+                                                ) {
+                                                    pageNum = i + 1;
+                                                } else if (
+                                                    pagination.currentPage <= 3
+                                                ) {
+                                                    pageNum = i + 1;
+                                                } else if (
+                                                    pagination.currentPage >=
+                                                    pagination.totalPages - 2
+                                                ) {
+                                                    pageNum =
+                                                        pagination.totalPages -
+                                                        4 +
+                                                        i;
+                                                } else {
+                                                    pageNum =
+                                                        pagination.currentPage -
+                                                        2 +
+                                                        i;
+                                                }
+
+                                                return (
+                                                    <PaginationItem
+                                                        key={pageNum}
+                                                    >
+                                                        <PaginationLink
+                                                            onClick={() =>
+                                                                handlePageChange(
+                                                                    pageNum
+                                                                )
+                                                            }
+                                                            isActive={
+                                                                pagination.currentPage ===
+                                                                pageNum
+                                                            }
+                                                            className="cursor-pointer"
+                                                        >
+                                                            {pageNum}
+                                                        </PaginationLink>
+                                                    </PaginationItem>
+                                                );
+                                            }
+                                        )}
+
+                                        {pagination.totalPages > 5 &&
+                                            pagination.currentPage <
+                                                pagination.totalPages - 2 && (
+                                                <PaginationItem>
+                                                    <PaginationEllipsis />
+                                                </PaginationItem>
+                                            )}
+
+                                        <PaginationItem>
+                                            <PaginationNext
+                                                onClick={() =>
+                                                    handlePageChange(
+                                                        pagination.currentPage +
+                                                            1
+                                                    )
+                                                }
+                                                className={
+                                                    pagination.currentPage >=
+                                                    pagination.totalPages
+                                                        ? "pointer-events-none opacity-50"
+                                                        : "cursor-pointer"
+                                                }
+                                            />
+                                        </PaginationItem>
+                                    </PaginationContent>
+                                </Pagination>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
             </main>

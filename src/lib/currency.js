@@ -9,3 +9,4 @@ export function formatINR(amount, withSymbol = true) {
     // remove leading currency symbol while keeping local digit formatting
     return formatted.replace(/^₹\s?/, "");
 }
+

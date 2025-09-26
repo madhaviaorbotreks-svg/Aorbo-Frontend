@@ -1,6 +1,5 @@
 // API service for booking-related operations
-const API_BASE_URL =
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 // Helper function to get auth headers
 const getAuthHeaders = () => {
@@ -30,7 +29,7 @@ export const isAuthenticated = () => {
 // API health check function
 export const checkApiHealth = async () => {
     try {
-        const healthUrl = `${API_BASE_URL}/test`;
+        const healthUrl = `${API_BASE_URL}/health`;
         console.log("API Health Check URL:", healthUrl);
         console.log("API Base URL:", API_BASE_URL);
 
@@ -104,6 +103,8 @@ export const getTrekInstances = async (filters = {}) => {
         if (filters.status) queryParams.append("status", filters.status);
         if (filters.dateFilter)
             queryParams.append("dateFilter", filters.dateFilter);
+        if (filters.page) queryParams.append("page", filters.page);
+        if (filters.limit) queryParams.append("limit", filters.limit);
 
         const response = await fetch(
             `${API_BASE_URL}/api/vendor/bookings/trek-instances?${queryParams}`,
@@ -126,7 +127,7 @@ export const getTrekInstances = async (filters = {}) => {
         }
 
         const data = await response.json();
-        return data.success ? data.data : [];
+        return data.success ? data : { data: [], pagination: null };
     } catch (error) {
         console.error("Error fetching trek instances:", error);
         throw error;

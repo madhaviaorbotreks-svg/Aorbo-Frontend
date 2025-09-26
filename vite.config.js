@@ -19,18 +19,18 @@ export default defineConfig({
         port: 8080,
         host: true,
         proxy: {
-            '/api': {
-                target: 'http://localhost:3001',
+            "/api": {
+                target: "http://localhost:5050",
                 changeOrigin: true,
                 secure: false,
-            }
-        }
+            },
+        },
     },
     optimizeDeps: {
         include: ["react", "react-dom"],
     },
     define: {
-        'process.env.APP_TYPE': '"default"',
-        'process.env.DEFAULT_LOGIN': '"/login"',
+        "process.env.APP_TYPE": '"default"',
+        "process.env.DEFAULT_LOGIN": '"/login"',
     },
 });

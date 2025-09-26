@@ -8,7 +8,6 @@ import {
     TrendingUp,
     AlertTriangle,
 } from "lucide-react";
-import { getDashboardStats, mockTrekInstances } from "@/lib/mock-data";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
 import {
@@ -17,7 +16,6 @@ import {
     checkApiHealth,
     isAuthenticated,
 } from "@/services/bookingService";
-import AuthStatus from "@/components/AuthStatus";
 
 export default function Overview() {
     const [dashboardStats, setDashboardStats] = useState(null);
@@ -47,24 +45,31 @@ export default function Overview() {
                 }
 
                 // Fetch dashboard overview and upcoming treks in parallel
-                const [overviewData, trekData] = await Promise.all([
+                const [overviewData, trekResponse] = await Promise.all([
                     getDashboardOverview(),
                     getTrekInstances({ status: "upcoming" }),
                 ]);
 
                 setDashboardStats(overviewData);
+                // Ensure trekData is an array before calling slice
+                const trekData = Array.isArray(trekResponse)
+                    ? trekResponse
+                    : trekResponse?.data || [];
                 setUpcomingTreks(trekData.slice(0, 3)); // Show only first 3
             } catch (err) {
                 console.error("Error fetching overview data:", err);
                 setError(err.message);
 
-                // Fallback to mock data
-                setDashboardStats(getDashboardStats());
-                setUpcomingTreks(
-                    mockTrekInstances
-                        .filter((trek) => trek.status === "upcoming")
-                        .slice(0, 3)
-                );
+                // Set empty data instead of fallback to mock data
+                setDashboardStats({
+                    totalTreks: 0,
+                    totalCustomers: 0,
+                    totalEarnings: 0,
+                    pendingBookings: 0,
+                    completedTreks: 0,
+                    activeDisputes: 0,
+                });
+                setUpcomingTreks([]);
             } finally {
                 setLoading(false);
             }
@@ -83,13 +88,11 @@ export default function Overview() {
                     <p className="text-muted-foreground">
                         Welcome to your trek booking & Customers management
                     </p>
-                    <AuthStatus />
 
                     {error && (
-                        <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <p className="text-yellow-700 text-sm">
-                                Using demo data due to API connection issue:{" "}
-                                {error}
+                        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                            <p className="text-red-700 text-sm">
+                                Error loading data: {error}
                             </p>
                         </div>
                     )}
