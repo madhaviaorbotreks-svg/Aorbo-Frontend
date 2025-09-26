@@ -16,7 +16,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Search, Filter, X, Plus, Mountain, Loader2, Save, GripVertical, Trash2 } from "lucide-react";
+import { Search, Filter, X, Plus, Mountain, Loader2, Save, GripVertical, Trash2, Edit } from "lucide-react";
 import { toast } from "sonner";
 import { apiAdmin } from "@/lib/api";
 import {
@@ -39,7 +39,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 // Sortable Row Component
-const SortableRow = ({ item, getStatusBadge, onDelete, isDeleting }) => {
+const SortableRow = ({ item, getStatusBadge, onDelete, onEdit, isDeleting }) => {
     const {
         attributes,
         listeners,
@@ -57,13 +57,15 @@ const SortableRow = ({ item, getStatusBadge, onDelete, isDeleting }) => {
 
     return (
         <TableRow ref={setNodeRef} style={style} className={isDragging ? 'shadow-lg' : ''}>
-            <TableCell className="flex items-center gap-2 font-medium">
-                <GripVertical 
-                    className="h-4 w-4 cursor-grab text-gray-400 hover:text-gray-600" 
-                    {...attributes} 
-                    {...listeners}
-                />
-                {item.order}
+            <TableCell className="font-medium">
+                <div className="flex items-center gap-2">
+                    <GripVertical 
+                        className="h-4 w-4 cursor-grab text-gray-400 hover:text-gray-600" 
+                        {...attributes} 
+                        {...listeners}
+                    />
+                    {item.order}
+                </div>
             </TableCell>
             <TableCell>{item.name}</TableCell>
             <TableCell>{item.description}</TableCell>
@@ -74,19 +76,29 @@ const SortableRow = ({ item, getStatusBadge, onDelete, isDeleting }) => {
             </TableCell>
             <TableCell>{new Date(item.created_at).toLocaleDateString()}</TableCell>
             <TableCell>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onDelete(item.id)}
-                    disabled={isDeleting}
-                    className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                >
-                    {isDeleting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                        <Trash2 className="h-4 w-4" />
-                    )}
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onEdit(item)}
+                        className="h-8 w-8 p-0"
+                    >
+                        <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onDelete(item.id)}
+                        disabled={isDeleting}
+                        className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                    >
+                        {isDeleting ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <Trash2 className="h-4 w-4" />
+                        )}
+                    </Button>
+                </div>
             </TableCell>
         </TableRow>
     );
@@ -109,6 +121,19 @@ const AdminBannerType = () => {
     const [deletingId, setDeletingId] = useState(null);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [bannerTypeToDelete, setBannerTypeToDelete] = useState(null);
+    
+    // Edit dialog states
+    const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [editFormData, setEditFormData] = useState({
+        name: "",
+        description: "",
+        card_width: "fixed",
+        card_height: "fixed",
+        order: "",
+        status: "inactive",
+    });
+    const [updating, setUpdating] = useState(false);
 
     // Drag and drop sensors
     const sensors = useSensors(
@@ -178,6 +203,46 @@ const AdminBannerType = () => {
         }
     };
 
+    // Handle edit button click
+    const handleEdit = (item) => {
+        setEditingItem(item);
+        setEditFormData({
+            name: item.name || "",
+            description: item.description || "",
+            card_width: item.card_width || "fixed",
+            card_height: item.card_height || "fixed",
+            order: item.order || "",
+            status: item.status || "inactive",
+        });
+        setEditDialogOpen(true);
+    };
+
+    // Handle edit form submission
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        
+        if (!editingItem) return;
+        
+        try {
+            setUpdating(true);
+            const response = await apiAdmin.put(`/api/admin/banner-types/${editingItem.id}`, editFormData);
+            
+            if (response.success) {
+                toast.success("Banner type updated successfully!");
+                setEditDialogOpen(false);
+                setEditingItem(null);
+                fetchBannerTypes(); // Refresh the list
+            } else {
+                toast.error(response.message || "Failed to update banner type");
+            }
+        } catch (error) {
+            console.error("Error updating banner type:", error);
+            toast.error("Failed to update banner type. Please try again.");
+        } finally {
+            setUpdating(false);
+        }
+    };
+
     // Reorder banner types API call
     const reorderBannerTypes = async (reorderedItems) => {
         try {
@@ -226,16 +291,17 @@ const AdminBannerType = () => {
                 queryParams.append('status', filters.status);
             }
             
-            if (filters.name) {
-                queryParams.append('name', filters.name);
+            if (filters.name && filters.name.trim()) {
+                queryParams.append('search', filters.name.trim());
             }
             
             // Always sort by order (ascending) to show data in proper order
             queryParams.append('sortBy', 'order');
             queryParams.append('sortOrder', 'ASC');
             
-            // Set a high limit to get all banner types (remove pagination limit)
-            queryParams.append('limit', '1000');
+            // Add pagination parameters to show more items
+            queryParams.append('limit', '50');
+            queryParams.append('page', '1');
             
             const url = `/api/admin/banner-types${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
             const response = await apiAdmin.get(url);
@@ -586,6 +652,7 @@ const AdminBannerType = () => {
                                                             item={item}
                                                             getStatusBadge={getStatusBadge}
                                                             onDelete={openDeleteDialog}
+                                                            onEdit={handleEdit}
                                                             isDeleting={deletingId === item.id}
                                                         />
                                                     ))}
@@ -656,6 +723,141 @@ const AdminBannerType = () => {
                             )}
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Edit Dialog */}
+            <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Edit className="h-5 w-5 text-blue-600" />
+                            Edit Banner Type
+                        </DialogTitle>
+                        <DialogDescription>
+                            Update the banner type information below.
+                        </DialogDescription>
+                    </DialogHeader>
+                    
+                    <form onSubmit={handleEditSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-name">Name *</Label>
+                            <Input
+                                id="edit-name"
+                                value={editFormData.name}
+                                onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                                placeholder="Enter banner type name"
+                                required
+                            />
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-description">Description</Label>
+                            <Textarea
+                                id="edit-description"
+                                value={editFormData.description}
+                                onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                                placeholder="Enter description"
+                                rows={3}
+                            />
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="edit-card-width">Card Width</Label>
+                                <Select
+                                    value={editFormData.card_width}
+                                    onValueChange={(value) => setEditFormData({ ...editFormData, card_width: value })}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select width" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {/* Card Width Options - Updated */}
+                                        <SelectItem value="fixed">Fixed Width</SelectItem>
+                                        <SelectItem value="fluid">Fluid Width</SelectItem>
+                                        <SelectItem value="responsive">Responsive</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            
+                            <div className="space-y-2">
+                                <Label htmlFor="edit-card-height">Card Height</Label>
+                                <Select
+                                    value={editFormData.card_height}
+                                    onValueChange={(value) => setEditFormData({ ...editFormData, card_height: value })}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select height" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {/* Card Height Options - Updated */}
+                                        <SelectItem value="fixed">Fixed Height</SelectItem>
+                                        <SelectItem value="auto">Auto Height</SelectItem>
+                                        <SelectItem value="aspect-ratio">Aspect Ratio</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-order">Order</Label>
+                            <Input
+                                id="edit-order"
+                                type="number"
+                                value={editFormData.order}
+                                onChange={(e) => setEditFormData({ ...editFormData, order: e.target.value })}
+                                placeholder="Enter order number"
+                            />
+                        </div>
+                        
+                        <div className="space-y-2">
+                            <Label htmlFor="edit-status">Status</Label>
+                            <Select
+                                value={editFormData.status}
+                                onValueChange={(value) => setEditFormData({ ...editFormData, status: value })}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="active">Active</SelectItem>
+                                    <SelectItem value="inactive">Inactive</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        
+                        <DialogFooter className="flex gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                    setEditDialogOpen(false);
+                                    setEditingItem(null);
+                                }}
+                                disabled={updating}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={updating}
+                                className="bg-blue-600 hover:bg-blue-700"
+                            >
+                                {updating ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                        Updating...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Save className="h-4 w-4 mr-2" />
+                                        Update
+                                    </>
+                                )}
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
         </div>

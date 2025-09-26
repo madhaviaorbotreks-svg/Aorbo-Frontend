@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Search, Filter, X, Plus, Image, Palette, ExternalLink, Loader2, Trash2, GripVertical, Upload, Eye, Edit, MoreHorizontal, AlertTriangle } from "lucide-react";
+import IconSelector from "@/components/ui/icon-selector";
 import { toast } from "sonner";
 import { apiAdmin } from "@/lib/api";
 import {
@@ -50,13 +51,15 @@ const SortableRow = ({ item, bannerTypes, getStatusBadge, onEdit, onDelete, isDe
 
     return (
         <TableRow ref={setNodeRef} style={style} className={isDragging ? 'shadow-lg' : ''}>
-            <TableCell className="flex items-center gap-2 font-medium">
-                <GripVertical 
-                    className="h-4 w-4 cursor-grab text-gray-400 hover:text-gray-600" 
-                    {...attributes} 
-                    {...listeners}
-                />
-                {item.priority}
+            <TableCell className="font-medium">
+                <div className="flex items-center gap-2">
+                    <GripVertical 
+                        className="h-4 w-4 cursor-grab text-gray-400 hover:text-gray-600" 
+                        {...attributes} 
+                        {...listeners}
+                    />
+                    {item.priority}
+                </div>
             </TableCell>
             <TableCell>{item.title}</TableCell>
             <TableCell>{item.subtitle}</TableCell>
@@ -155,11 +158,8 @@ const AdminBannerItems = () => {
     const [itemToDelete, setItemToDelete] = useState(null);
     
     // File upload states
-    const [iconFile, setIconFile] = useState(null);
     const [mainImageFile, setMainImageFile] = useState(null);
-    const [iconPreview, setIconPreview] = useState(null);
     const [mainImagePreview, setMainImagePreview] = useState(null);
-    const iconFileInputRef = useRef(null);
     const mainImageFileInputRef = useRef(null);
 
     // Drag and drop functionality removed
@@ -268,13 +268,17 @@ const AdminBannerItems = () => {
                 queryParams.append('banner_type_id', filters.banner_type_id);
             }
             
-            if (filters.title) {
-                queryParams.append('title', filters.title);
+            if (filters.title && filters.title.trim()) {
+                queryParams.append('search', filters.title.trim());
             }
             
             // Always sort by priority (ascending) to show data in proper order
             queryParams.append('sortBy', 'priority');
             queryParams.append('sortOrder', 'ASC');
+            
+            // Add pagination parameters to show more items
+            queryParams.append('limit', '50');
+            queryParams.append('page', '1');
             
             const url = `/api/admin/banner-items${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
             const response = await apiAdmin.get(url);
@@ -294,6 +298,7 @@ const AdminBannerItems = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        e.stopPropagation();
         
         // Client-side validation
         if (!formData.title || formData.title.trim() === '') {
@@ -334,10 +339,18 @@ const AdminBannerItems = () => {
             }
             submitData.append('status', formData.status || 'active');
             
-            // Add files if selected
-            if (iconFile) {
-                submitData.append('icon_image', iconFile);
+            // Handle icon - could be emoji string or file object
+            if (formData.icon_url) {
+                if (formData.icon_url instanceof File) {
+                    // It's a file object, add it as icon_image
+                    submitData.append('icon_image', formData.icon_url);
+                } else if (typeof formData.icon_url === 'string' && formData.icon_url.trim()) {
+                    // It's a string (emoji), add it as icon_url
+                    submitData.append('icon_url', formData.icon_url.trim());
+                }
             }
+            
+            // Add files if selected
             if (mainImageFile) {
                 submitData.append('main_image', mainImageFile);
             }
@@ -390,7 +403,6 @@ const AdminBannerItems = () => {
                 });
                 
                 // Reset file uploads
-                removeIconFile();
                 removeMainImageFile();
                 setPreviewStyle({
                     background_type: "gradient",
@@ -507,8 +519,57 @@ const AdminBannerItems = () => {
         );
     };
 
+    // Reset form to initial state
+    const resetForm = () => {
+        setFormData({
+            banner_type_id: 1,
+            title: "",
+            subtitle: "",
+            icon_url: "",
+            image_url: "",
+            background_image: "",
+            main_descriptions: [
+                {
+                    id: 1,
+                    description: ""
+                }
+            ],
+            dynamic_rows: [
+                {
+                    id: 1,
+                    title: "",
+                    description: "",
+                    section: ""
+                }
+            ],
+            style: {
+                background_type: "gradient",
+                background_colors: ["#1E90FF", "#00BFFF"],
+                text_color: "#FFFFFF",
+                alignment: "left",
+            },
+            cta: {
+                text: "View More",
+                link: "",
+            },
+            priority: "",
+            status: "active",
+        });
+        setPreviewStyle({
+            background_type: "gradient",
+            background_colors: ["#1E90FF", "#00BFFF"],
+            text_color: "#FFFFFF",
+            alignment: "left",
+        });
+    };
+
     // Edit banner item
     const handleEdit = (item) => {
+        // Only proceed if we're actually editing (not just switching tabs)
+        if (!item || !item.id) {
+            return;
+        }
+        
         setSelectedItem(item);
         
         // Ensure main_descriptions is always an array
@@ -584,6 +645,7 @@ const AdminBannerItems = () => {
     // Update banner item
     const handleUpdate = async (e) => {
         e.preventDefault();
+        e.stopPropagation();
         
         if (!selectedItem) return;
         
@@ -615,10 +677,18 @@ const AdminBannerItems = () => {
             }
             submitData.append('status', formData.status || 'active');
             
-            // Add files if selected
-            if (iconFile) {
-                submitData.append('icon_image', iconFile);
+            // Handle icon - could be emoji string or file object
+            if (formData.icon_url) {
+                if (formData.icon_url instanceof File) {
+                    // It's a file object, add it as icon_image
+                    submitData.append('icon_image', formData.icon_url);
+                } else if (typeof formData.icon_url === 'string' && formData.icon_url.trim()) {
+                    // It's a string (emoji), add it as icon_url
+                    submitData.append('icon_url', formData.icon_url.trim());
+                }
             }
+            
+            // Add files if selected
             if (mainImageFile) {
                 submitData.append('main_image', mainImageFile);
             }
@@ -696,31 +766,6 @@ const AdminBannerItems = () => {
     };
 
     // File upload handlers
-    const handleIconFileChange = (event) => {
-        const file = event.target.files[0];
-        if (file) {
-            // Validate file type
-            if (!file.type.startsWith('image/')) {
-                toast.error('Please select a valid image file');
-                return;
-            }
-            
-            // Validate file size (5MB)
-            if (file.size > 5 * 1024 * 1024) {
-                toast.error('File size must be less than 5MB');
-                return;
-            }
-            
-            setIconFile(file);
-            
-            // Create preview URL
-            const preview = URL.createObjectURL(file);
-            setIconPreview(preview);
-            
-            toast.success('Icon image selected successfully');
-        }
-    };
-
     const handleMainImageFileChange = (event) => {
         const file = event.target.files[0];
         if (file) {
@@ -746,17 +791,6 @@ const AdminBannerItems = () => {
         }
     };
 
-    const removeIconFile = () => {
-        if (iconPreview) {
-            URL.revokeObjectURL(iconPreview);
-        }
-        setIconFile(null);
-        setIconPreview(null);
-        if (iconFileInputRef.current) {
-            iconFileInputRef.current.value = '';
-        }
-    };
-
     const removeMainImageFile = () => {
         if (mainImagePreview) {
             URL.revokeObjectURL(mainImagePreview);
@@ -775,10 +809,11 @@ const AdminBannerItems = () => {
         }, 500); // Debounce for 500ms
 
         return () => clearTimeout(timeoutId);
-    }, [filters]);
+    }, [filters.title, filters.banner_type_id, filters.status]);
 
     // Load banner types and items on component mount
     useEffect(() => {
+        resetForm(); // Reset form to clean state
         fetchBannerTypes();
         fetchBannerItems();
     }, []);
@@ -793,7 +828,10 @@ const AdminBannerItems = () => {
                 <p className="text-gray-600 text-base">Create and manage individual banner items</p>
             </div>
             
-            <Tabs defaultValue="form" className="w-full">
+            <Tabs defaultValue="form" className="w-full" onValueChange={(value) => {
+                // Prevent any form submission when switching tabs
+                console.log('Tab switched to:', value);
+            }}>
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="form">Form</TabsTrigger>
                     <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -809,7 +847,12 @@ const AdminBannerItems = () => {
                             <p className="text-sm text-muted-foreground">Add individual trek cards to your banner groups</p>
                         </CardHeader>
                         <CardContent>
-                            <form onSubmit={handleSubmit} className="space-y-6">
+                            <form onSubmit={handleSubmit} className="space-y-6" onKeyDown={(e) => {
+                                // Prevent form submission on Enter key in non-submit elements
+                                if (e.key === 'Enter' && e.target.type !== 'submit') {
+                                    e.preventDefault();
+                                }
+                            }}>
                                 {/* Basic Information */}
                                 <div className="space-y-4">
                                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -844,50 +887,12 @@ const AdminBannerItems = () => {
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div className="space-y-2">
-                                            <Label htmlFor="icon_image">Icon Image</Label>
-                                            <div className="space-y-2">
-                                                <input
-                                                    ref={iconFileInputRef}
-                                                    type="file"
-                                                    id="icon_image"
-                                                    accept="image/*"
-                                                    onChange={handleIconFileChange}
-                                                    className="hidden"
-                                                />
-                                                <div className="flex items-center gap-2">
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() => iconFileInputRef.current?.click()}
-                                                        className="flex items-center gap-2"
-                                                    >
-                                                        <Upload className="h-4 w-4" />
-                                                        Choose Icon
-                                                    </Button>
-                                                    {iconFile && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            size="sm"
-                                                            onClick={removeIconFile}
-                                                            className="text-red-600 hover:text-red-700"
-                                                        >
-                                                            <X className="h-4 w-4" />
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                                {iconPreview && (
-                                                    <div className="mt-2">
-                                                        <img
-                                                            src={iconPreview}
-                                                            alt="Icon preview"
-                                                            className="h-16 w-16 object-cover rounded border"
-                                                        />
-                                                    </div>
-                                                )}
-                                                <p className="text-xs text-gray-500">Upload an icon image (max 5MB)</p>
-                                            </div>
+                                            <IconSelector
+                                                value={formData.icon_url}
+                                                onChange={(value) => setFormData({ ...formData, icon_url: value })}
+                                                placeholder="Choose an icon"
+                                                className="w-full"
+                                            />
                                         </div>
                                         
                                         <div className="space-y-2">
@@ -1003,6 +1008,7 @@ const AdminBannerItems = () => {
                                             </Select>
                                         </div>
                                     </div>
+
 
                                     {formData.style.background_type === "image" ? (
                                         <div className="space-y-2">
@@ -1321,12 +1327,22 @@ const AdminBannerItems = () => {
                                     }}
                                 >
                                     <div className="space-y-3">
-                                        {(iconPreview || formData.icon_url) && (
-                                            <img 
-                                                src={iconPreview || formData.icon_url} 
-                                                alt="Icon" 
-                                                className="h-8 w-8" 
-                                            />
+                                        {formData.icon_url && (
+                                            <div className="flex items-center">
+                                                {formData.icon_url instanceof File ? (
+                                                    <div className="h-8 w-8 bg-gray-200 rounded flex items-center justify-center">
+                                                        <span className="text-xs">📁</span>
+                                                    </div>
+                                                ) : typeof formData.icon_url === 'string' && (formData.icon_url.startsWith('data:image/') || formData.icon_url.startsWith('http')) ? (
+                                                    <img 
+                                                        src={formData.icon_url} 
+                                                        alt="Icon" 
+                                                        className="h-8 w-8 object-contain" 
+                                                    />
+                                                ) : (
+                                                    <span className="text-2xl">{formData.icon_url}</span>
+                                                )}
+                                            </div>
                                         )}
                                         <h3 className="text-lg font-bold">{formData.title || "Your Title Here"}</h3>
                                         <p className="text-sm opacity-90">{formData.subtitle || "Your subtitle here"}</p>
@@ -1449,7 +1465,12 @@ const AdminBannerItems = () => {
                                     <span>{isReordering ? "Reordering..." : "Loading banner items..."}</span>
                                 </div>
                             ) : (
-                                <Table>
+                                <DndContext
+                                    sensors={sensors}
+                                    collisionDetection={closestCenter}
+                                    onDragEnd={handleDragEnd}
+                                >
+                                    <Table>
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>Priority</TableHead>
@@ -1463,28 +1484,22 @@ const AdminBannerItems = () => {
                                     </TableHeader>
                                     <TableBody>
                                         {bannerItems.length > 0 ? (
-                                            <DndContext
-                                                sensors={sensors}
-                                                collisionDetection={closestCenter}
-                                                onDragEnd={handleDragEnd}
+                                            <SortableContext
+                                                items={bannerItems.map(item => item.id)}
+                                                strategy={verticalListSortingStrategy}
                                             >
-                                                <SortableContext
-                                                    items={bannerItems.map(item => item.id)}
-                                                    strategy={verticalListSortingStrategy}
-                                                >
-                                                    {bannerItems.map((item) => (
-                                                        <SortableRow
-                                                            key={item.id}
-                                                            item={item}
-                                                            bannerTypes={bannerTypes}
-                                                            getStatusBadge={getStatusBadge}
-                                                            onEdit={handleEdit}
-                                                            onDelete={openDeleteDialog}
-                                                            isDeleting={deletingId === item.id}
-                                                        />
-                                                    ))}
-                                                </SortableContext>
-                                            </DndContext>
+                                                {bannerItems.map((item) => (
+                                                    <SortableRow
+                                                        key={item.id}
+                                                        item={item}
+                                                        bannerTypes={bannerTypes}
+                                                        getStatusBadge={getStatusBadge}
+                                                        onEdit={handleEdit}
+                                                        onDelete={openDeleteDialog}
+                                                        isDeleting={deletingId === item.id}
+                                                    />
+                                                ))}
+                                            </SortableContext>
                                         ) : (
                                             <TableRow>
                                                 <TableCell colSpan={7} className="text-center py-8 text-gray-500">
@@ -1494,6 +1509,7 @@ const AdminBannerItems = () => {
                                         )}
                                     </TableBody>
                                 </Table>
+                                </DndContext>
                             )}
                         </CardContent>
                     </Card>
@@ -1507,7 +1523,12 @@ const AdminBannerItems = () => {
                         <DialogTitle>Edit Banner Item</DialogTitle>
                     </DialogHeader>
                     
-                    <form onSubmit={handleUpdate} className="space-y-6">
+                    <form onSubmit={handleUpdate} className="space-y-6" onKeyDown={(e) => {
+                        // Prevent form submission on Enter key in non-submit elements
+                        if (e.key === 'Enter' && e.target.type !== 'submit') {
+                            e.preventDefault();
+                        }
+                    }}>
                         {/* Basic Information */}
                         <div className="space-y-4">
                             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -1542,59 +1563,12 @@ const AdminBannerItems = () => {
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
-                                    <Label htmlFor="edit-icon_image">Icon Image</Label>
-                                    <div className="space-y-2">
-                                        <input
-                                            ref={iconFileInputRef}
-                                            type="file"
-                                            id="edit-icon_image"
-                                            accept="image/*"
-                                            onChange={handleIconFileChange}
-                                            className="hidden"
-                                        />
-                                        <div className="flex items-center gap-2">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => iconFileInputRef.current?.click()}
-                                                className="flex items-center gap-2"
-                                            >
-                                                <Upload className="h-4 w-4" />
-                                                Choose Icon
-                                            </Button>
-                                            {iconFile && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={removeIconFile}
-                                                    className="text-red-600 hover:text-red-700"
-                                                >
-                                                    <X className="h-4 w-4" />
-                                                </Button>
-                                            )}
-                                        </div>
-                                        {iconPreview && (
-                                            <div className="mt-2">
-                                                <img
-                                                    src={iconPreview}
-                                                    alt="Icon preview"
-                                                    className="h-16 w-16 object-cover rounded border"
-                                                />
-                                            </div>
-                                        )}
-                                        {formData.icon_url && !iconPreview && (
-                                            <div className="mt-2">
-                                                <img
-                                                    src={formData.icon_url}
-                                                    alt="Current icon"
-                                                    className="h-16 w-16 object-cover rounded border"
-                                                />
-                                            </div>
-                                        )}
-                                        <p className="text-xs text-gray-500">Upload an icon image (max 5MB)</p>
-                                    </div>
+                                    <IconSelector
+                                        value={formData.icon_url}
+                                        onChange={(value) => setFormData({ ...formData, icon_url: value })}
+                                        placeholder="Choose an icon"
+                                        className="w-full"
+                                    />
                                 </div>
                                 
                                 <div className="space-y-2">
@@ -1640,7 +1614,7 @@ const AdminBannerItems = () => {
                                                 />
                                             </div>
                                         )}
-                                        {formData.image_url && !mainImagePreview && (
+                                        {formData.image_url && !mainImageFile && (
                                             <div className="mt-2">
                                                 <img
                                                     src={formData.image_url}
@@ -1719,6 +1693,7 @@ const AdminBannerItems = () => {
                                     </Select>
                                 </div>
                             </div>
+
 
                             {/* Background Color Fields - Conditional Rendering */}
                             {formData.style.background_type === "image" ? (
