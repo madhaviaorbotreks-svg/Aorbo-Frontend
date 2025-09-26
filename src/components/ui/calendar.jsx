@@ -19,10 +19,10 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }) {
                     buttonVariants({
                         variant: "outline",
                     }),
-                    "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100"
+                    "h-8 w-8 bg-transparent p-0 opacity-50 hover:opacity-100 flex items-center justify-center cursor-pointer"
                 ),
-                nav_button_previous: "absolute left-1",
-                nav_button_next: "absolute right-1",
+                nav_button_previous: "absolute left-1 top-1/2 -translate-y-1/2",
+                nav_button_next: "absolute right-1 top-1/2 -translate-y-1/2",
                 table: "w-full border-collapse space-y-1",
                 head_row: "flex",
                 head_cell:
@@ -48,11 +48,11 @@ function Calendar({ className, classNames, showOutsideDays = true, ...props }) {
                 ...classNames,
             }}
             components={{
-                IconLeft: ({ ..._props }) => (
-                    <ChevronLeft className="h-4 w-4" />
+                IconLeft: ({ ...props }) => (
+                    <ChevronLeft className="h-4 w-4" {...props} />
                 ),
-                IconRight: ({ ..._props }) => (
-                    <ChevronRight className="h-4 w-4" />
+                IconRight: ({ ...props }) => (
+                    <ChevronRight className="h-4 w-4" {...props} />
                 ),
             }}
             {...props}
