@@ -93,7 +93,13 @@ export function DateTimePicker({
                             onSelect={handleDateSelect}
                             fromDate={minDate ? new Date(minDate) : undefined}
                             toDate={maxDate ? new Date(maxDate) : undefined}
-                            disabled={disabled}
+                            disabled={(date) => {
+                                // Additional date restriction logic
+                                if (disabled) return disabled(date);
+                                if (minDate && date < new Date(minDate)) return true;
+                                if (maxDate && date > new Date(maxDate)) return true;
+                                return false;
+                            }}
                             initialFocus
                         />
                         <div className="mt-3 pt-3 border-t">

@@ -563,7 +563,7 @@ const TrekStagesSection = () => {
 
             // Calculate end date based on duration
             const endDateObj = new Date(startDateObj);
-            endDateObj.setDate(endDateObj.getDate() + duration - 1); // -1 because duration includes start day
+            endDateObj.setDate(endDateObj.getDate() + duration); // Allow full duration + departure day
 
             if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
                 console.error(
@@ -672,7 +672,7 @@ const TrekStagesSection = () => {
 
             // Calculate end date based on duration
             const endDateObj = new Date(startDateObj);
-            endDateObj.setDate(endDateObj.getDate() + duration - 1); // -1 because duration includes start day
+            endDateObj.setDate(endDateObj.getDate() + duration); // Allow full duration + departure day
 
             if (
                 !isNaN(startDateObj.getTime()) &&
@@ -1332,12 +1332,8 @@ const TrekStagesSection = () => {
                                                                 }}
                                                                 placeholder="Auto-selected from first batch"
                                                                 className="w-full"
-                                                                minDate={
-                                                                    exactBatchDateRange?.startDate
-                                                                }
-                                                                maxDate={
-                                                                    exactBatchDateRange?.endDate
-                                                                }
+                                                                minDate={exactBatchDateRange?.startDate || null}
+                                                                maxDate={exactBatchDateRange?.endDate || null}
                                                             />
                                                         </div>
                                                         {/* Boarding Points */}
@@ -1597,12 +1593,8 @@ const TrekStagesSection = () => {
                                                     ? "return"
                                                     : "meeting"
                                             } date and time`}
-                                            minDate={
-                                                exactBatchDateRange?.startDate
-                                            }
-                                            maxDate={
-                                                exactBatchDateRange?.endDate
-                                            }
+                                            minDate={exactBatchDateRange?.startDate || null}
+                                            maxDate={exactBatchDateRange?.endDate || null}
                                             className="w-full"
                                         />
                                     </div>
