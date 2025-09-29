@@ -65,6 +65,7 @@ const Reviews = () => {
     const [expandedPlaces, setExpandedPlaces] = useState(new Set());
     const [reportDialogOpen, setReportDialogOpen] = useState(false);
     const [reviewToReport, setReviewToReport] = useState(null);
+    const [placesSortBy, setPlacesSortBy] = useState('rating');
 
     const reviewsPerPage = 10;
 
@@ -77,6 +78,8 @@ const Reviews = () => {
             customer: { name: "John D." },
             created_at: "2024-01-15",
             averageRating: 5,
+            rating_value: 5,
+            total_traveller: 2,
             content: "Absolutely incredible experience! The guide was knowledgeable and the views were breathtaking. Highly recommend this trek to anyone looking for adventure.",
             status: "approved",
             flagged: false,
@@ -89,6 +92,8 @@ const Reviews = () => {
             customer: { name: "Sarah M." },
             created_at: "2024-01-12",
             averageRating: 4,
+            rating_value: 4,
+            total_traveller: 1,
             content: "Great trek with stunning mountain views. The accommodation was good and food was delicious. Only minor issue was some delays in the schedule.",
             status: "approved",
             flagged: false,
@@ -101,6 +106,8 @@ const Reviews = () => {
             customer: { name: "Mike R." },
             created_at: "2024-01-10",
             averageRating: 2,
+            rating_value: 2,
+            total_traveller: 3,
             content: "The trek was okay but not as advertised. Guide seemed inexperienced and we faced several issues with logistics.",
             status: "approved",
             flagged: false,
@@ -113,6 +120,8 @@ const Reviews = () => {
             customer: { name: "Emma L." },
             created_at: "2024-01-08",
             averageRating: 5,
+            rating_value: 5,
+            total_traveller: 4,
             content: "Life-changing experience! Everything was perfectly organized. The team was professional and caring throughout the journey.",
             status: "approved",
             flagged: false,
@@ -125,6 +134,8 @@ const Reviews = () => {
             customer: { name: "David K." },
             created_at: "2024-01-05",
             averageRating: 4,
+            rating_value: 4,
+            total_traveller: 2,
             content: "Excellent trek through remote areas. Loved the cultural interactions and pristine nature. Would definitely book again.",
             status: "approved",
             flagged: false,
@@ -137,6 +148,8 @@ const Reviews = () => {
             customer: { name: "Lisa P." },
             created_at: "2024-01-03",
             averageRating: 3,
+            rating_value: 3,
+            total_traveller: 1,
             content: "Average experience. The trek itself was beautiful but service could be improved. Food quality was inconsistent.",
             status: "approved",
             flagged: false,
@@ -149,6 +162,8 @@ const Reviews = () => {
             customer: { name: "Olivia H." },
             created_at: "2024-01-20",
             averageRating: 4,
+            rating_value: 4,
+            total_traveller: 2,
             content: "Great trip overall, some minor delays but the guide handled it well.",
             status: "approved",
             flagged: false,
@@ -161,6 +176,8 @@ const Reviews = () => {
             customer: { name: "Liam S." },
             created_at: "2024-02-02",
             averageRating: 4,
+            rating_value: 4,
+            total_traveller: 1,
             content: "Amazing scenery and supportive team. Food could be better.",
             status: "approved",
             flagged: false,
@@ -173,6 +190,8 @@ const Reviews = () => {
             customer: { name: "Sophia K." },
             created_at: "2024-02-10",
             averageRating: 3,
+            rating_value: 3,
+            total_traveller: 3,
             content: "Good experience but some logistics could improve.",
             status: "approved",
             flagged: false,
@@ -193,6 +212,7 @@ const Reviews = () => {
                     count: 0, 
                     sum: 0, 
                     avg: 0, 
+                    totalTravelers: 0,
                     endorsements: { 
                         safety: 0, 
                         organizer: 0, 
@@ -204,6 +224,7 @@ const Reviews = () => {
             }
             map[pid].count += 1;
             map[pid].sum += parseFloat(r.rating_value) || 0;
+            map[pid].totalTravelers += parseInt(r.total_traveller) || 1;
             
             // Use actual endorsements if available, otherwise mock based on rating
             if (r.category_endorsements) {
@@ -233,6 +254,22 @@ const Reviews = () => {
 
         return map;
     }, [reviews]);
+
+    // Sort places based on selected criteria
+    const sortedPlaces = useMemo(() => {
+        const entries = Object.entries(placeStats);
+        
+        switch (placesSortBy) {
+            case 'rating':
+                return entries.sort(([, a], [, b]) => b.avg - a.avg);
+            case 'travelers':
+                return entries.sort(([, a], [, b]) => (b.totalTravelers || b.count) - (a.totalTravelers || a.count));
+            case 'reviews':
+                return entries.sort(([, a], [, b]) => b.count - a.count);
+            default:
+                return entries.sort(([, a], [, b]) => b.avg - a.avg);
+        }
+    }, [placeStats, placesSortBy]);
 
     // Fetch reviews (dynamic table data)
     const fetchReviews = async (
@@ -616,9 +653,41 @@ const Reviews = () => {
                     </CardHeader>
                     <CardContent className="pt-0 px-6 pb-6">
                         <p className="text-sm text-gray-600 mb-4 text-left">At a glance: see place averages and what people liked most. "New" means fewer than 5 reviews.</p>
+                        
+                        {/* Sorting Options */}
+                        <div className="flex flex-wrap gap-2 mb-4">
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setPlacesSortBy('rating')}
+                                className={placesSortBy === 'rating' ? 'bg-blue-50 border-blue-200' : ''}
+                            >
+                                <Star className="h-4 w-4 mr-1" />
+                                Sort by Rating
+                            </Button>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setPlacesSortBy('travelers')}
+                                className={placesSortBy === 'travelers' ? 'bg-blue-50 border-blue-200' : ''}
+                            >
+                                <Users className="h-4 w-4 mr-1" />
+                                Sort by Most Travelers
+                            </Button>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={() => setPlacesSortBy('reviews')}
+                                className={placesSortBy === 'reviews' ? 'bg-blue-50 border-blue-200' : ''}
+                            >
+                                <MessageSquare className="h-4 w-4 mr-1" />
+                                Sort by Most Reviews
+                            </Button>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                            {Object.entries(placeStats).map(([placeId, stats]) => (
-                                <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[250px] w-full">
+                            {sortedPlaces.map(([placeId, stats]) => (
+                                <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[280px] w-full hover:shadow-md transition-shadow">
                                     <div className="flex items-start justify-between mb-3">
                                         <div className="flex-1 min-w-0">
                                             <div className="text-xs text-gray-500">{placeId}</div>
@@ -631,11 +700,13 @@ const Reviews = () => {
                                                 <>
                                                     {renderRatingBadge(stats.avg, true)}
                                                     <div className="text-xs text-gray-500 whitespace-nowrap">{stats.count} reviews</div>
+                                                    <div className="text-xs text-gray-500 whitespace-nowrap">{stats.totalTravelers || stats.count} travelers</div>
                                                 </>
                                             ) : (
                                                 <>
                                                     <Badge className="bg-blue-50 text-blue-700 border-blue-100 text-xs px-2 py-1">New</Badge>
                                                     <div className="text-xs text-gray-500 whitespace-nowrap">{stats.count} reviews</div>
+                                                    <div className="text-xs text-gray-500 whitespace-nowrap">{stats.totalTravelers || stats.count} travelers</div>
                                                 </>
                                             )}
                                         </div>
@@ -662,7 +733,12 @@ const Reviews = () => {
                                         </div>
 
                                         <div className="mt-3 flex items-center justify-between">
-                                            <div className="text-xs text-gray-500">Quick: Green ≥4, Yellow 3–3.9, Red &lt;3</div>
+                                            <div className="text-xs text-gray-500">
+                                                {stats.count >= 5 ? 
+                                                    `Avg: ${stats.avg.toFixed(1)}⭐ • ${stats.totalTravelers || stats.count} travelers` : 
+                                                    `New place • ${stats.totalTravelers || stats.count} travelers`
+                                                }
+                                            </div>
                                             <Button variant="ghost" size="sm" onClick={() => togglePlaceDetails(placeId)}>Details</Button>
                                         </div>
 
