@@ -490,7 +490,7 @@ export default function Bookings() {
                                                 </td>
                                                 <td className="p-4 text-center">
                                                     <Link
-                                                        to={`/vendor/bookings/${trek.id}`}
+                                                        to={`/vendor/bookings/batch/${trek.id}`}
                                                     >
                                                         <Button
                                                             size="sm"

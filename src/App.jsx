@@ -19,6 +19,7 @@ import VendorTreks from "./pages/vendor/Treks";
 import CreateTrek from "./pages/vendor/CreateTrek";
 
 import BookingsCustomers from "./pages/vendor/BookingsCustomers";
+import BookingDetails from "./pages/vendor/BookingDetails";
 import ManageLocations from "./pages/vendor/ManageLocations";
 import Payments from "./pages/vendor/Payments";
 import Reviews from "./pages/vendor/Reviews";
@@ -448,6 +449,14 @@ function App() {
                                 <Route
                                     path="bookings-customers"
                                     element={<BookingsCustomers />}
+                                />
+                                <Route
+                                    path="bookings/batch/:batchId"
+                                    element={<BookingDetails />}
+                                />
+                                <Route
+                                    path="bookings/:id"
+                                    element={<BookingDetails />}
                                 />
                                 <Route
                                     path="manage-locations"

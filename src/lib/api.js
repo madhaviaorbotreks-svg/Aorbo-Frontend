@@ -434,6 +434,7 @@ export const apiVendor = {
         );
     },
     getBookingById: (id) => apiCall(`/api/vendor/bookings/${id}`),
+    getBatchDetails: (batchId) => apiCall(`/api/vendor/bookings/batch/${batchId}`),
     updateBookingStatus: (id, status) =>
         apiCall(`/api/vendor/bookings/${id}/status`, {
             method: "PATCH",
