@@ -274,8 +274,8 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
           Request Custom Coupon
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle>Request Custom Coupon</DialogTitle>
           <DialogDescription>
             Submit a request for a custom coupon. This will be reviewed by our team.
@@ -286,7 +286,8 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
             )}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="flex-1 overflow-y-auto pr-2">
+          <form onSubmit={handleSubmit} className="space-y-4 pb-4">
           <div className="space-y-2">
             <Label htmlFor="title">Coupon Title</Label>
             <Input
@@ -481,15 +482,16 @@ export function CustomCouponRequest({ vendorId, onSuccess }) {
               <p className="text-sm text-red-500">{errors.terms_and_conditions}</p>
             )}
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Submitting..." : "Submit Request"}
-            </Button>
-          </DialogFooter>
-        </form>
+          </form>
+        </div>
+        <DialogFooter className="flex-shrink-0 border-t pt-4 mt-4">
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={loading} onClick={handleSubmit}>
+            {loading ? "Submitting..." : "Submit Request"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
