@@ -95,14 +95,11 @@ const getPaymentStatusVariant = (status) => {
 const PendingBalanceCollection = () => {
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
-    const [destinations, setDestinations] = useState([]);
-    const [cities, setCities] = useState([]);
 
     // Filters state
     const [filters, setFilters] = useState({
         search: "",
-        destination: "all",
-        sourceCities: [],
+        endDate: "",
         paymentStatus: "all",
     });
 
@@ -130,7 +127,7 @@ const PendingBalanceCollection = () => {
     // Load data on component mount and filter changes
     useEffect(() => {
         loadPendingBalanceData();
-    }, [filters]);
+    }, [filters, pagination.currentPage]);
 
     // Load initial dropdown data
     useEffect(() => {
@@ -144,15 +141,18 @@ const PendingBalanceCollection = () => {
 
             const params = {
                 search: filters.search,
-                destination: filters.destination,
-                sourceCities: filters.sourceCities.join(","),
+                endDate: filters.endDate,
                 paymentStatus: filters.paymentStatus,
+                page: pagination.currentPage,
+                limit: 10,
             };
 
             // Remove empty params and "all" values
             Object.keys(params).forEach((key) => {
                 if (!params[key] || params[key] === "all") delete params[key];
             });
+
+            console.log("🔍 Filter params being sent:", params);
 
             const response = await apiVendor.getPendingBalanceCollection(
                 params
@@ -161,10 +161,10 @@ const PendingBalanceCollection = () => {
             if (response.success) {
                 setData(response.data.records);
                 setPagination({
-                    currentPage: 1,
-                    totalPages: 1,
+                    currentPage: response.data.currentPage,
+                    totalPages: response.data.totalPages,
                     totalRecords: response.data.totalRecords,
-                    hasMore: false,
+                    hasMore: response.data.hasMore,
                 });
             } else {
                 throw new Error(
@@ -259,23 +259,124 @@ const PendingBalanceCollection = () => {
     const clearFilters = () => {
         setFilters({
             search: "",
-            destination: "",
-            sourceCities: [],
-            paymentStatus: "",
+            endDate: "",
+            paymentStatus: "all",
         });
         setPagination((prev) => ({ ...prev, currentPage: 1 }));
     };
 
     const getSelectedCityNames = () => {
-        if (!Array.isArray(cities)) return "";
-        return cities
-            .filter((city) => filters.sourceCities.includes(city.id))
-            .map((city) => city.cityName)
-            .join(", ");
+        return ""; // No longer needed
     };
 
     return (
         <div className="space-y-6">
+            {/* Filters Card */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                        <Filter className="h-5 w-5" />
+                        Filters
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {/* First Row: Search, End Date, Payment Status */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Search */}
+                        <div className="space-y-2">
+                            <Label
+                                htmlFor="search"
+                                className="text-sm font-medium"
+                            >
+                                Search
+                            </Label>
+                            <div className="relative">
+                                <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                                <Input
+                                    id="search"
+                                    placeholder="Name, trek, TBR ID..."
+                                    value={filters.search}
+                                    onChange={(e) =>
+                                        handleFilterChange(
+                                            "search",
+                                            e.target.value
+                                        )
+                                    }
+                                    className="pl-10"
+                                />
+                            </div>
+                        </div>
+
+                        {/* End Date */}
+                        <div className="space-y-2">
+                            <Label className="text-sm font-medium">
+                                End Date
+                            </Label>
+                            <Input
+                                type="date"
+                                value={filters.endDate}
+                                onChange={(e) =>
+                                    handleFilterChange("endDate", e.target.value)
+                                }
+                            />
+                        </div>
+
+                        {/* Payment Status */}
+                        <div className="space-y-2">
+                            <Label className="text-sm font-medium">
+                                Payment Status
+                            </Label>
+                            <Select
+                                value={filters.paymentStatus}
+                                onValueChange={(value) =>
+                                    handleFilterChange("paymentStatus", value)
+                                }
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="All statuses" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All Statuses
+                                    </SelectItem>
+                                    <SelectItem value="partial">
+                                        Partial
+                                    </SelectItem>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+
+                    {/* Second Row: Action Buttons */}
+                    <div className="flex justify-end gap-2 pt-4 border-t">
+                        <Button
+                            variant="outline"
+                            onClick={clearFilters}
+                            className="flex items-center gap-2"
+                        >
+                            <X className="h-4 w-4" />
+                            Clear
+                        </Button>
+                        <Button
+                            onClick={loadPendingBalanceData}
+                            disabled={loading}
+                            className="flex items-center gap-2"
+                        >
+                            <RefreshCw
+                                className={cn(
+                                    "h-4 w-4",
+                                    loading && "animate-spin"
+                                )}
+                            />
+                            Refresh
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Results Card */}
             <Card>
                 <CardHeader>
@@ -455,6 +556,51 @@ const PendingBalanceCollection = () => {
                                     </TableBody>
                                 </Table>
                             </div>
+
+                            {/* Pagination */}
+                            {pagination.totalPages > 1 && (
+                                <div className="flex items-center justify-between p-4 border-t bg-muted/30">
+                                    <div className="text-sm text-gray-600">
+                                        Page {pagination.currentPage} of{" "}
+                                        {pagination.totalPages} ({pagination.totalRecords} total records)
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setPagination((prev) => ({
+                                                    ...prev,
+                                                    currentPage:
+                                                        prev.currentPage - 1,
+                                                }))
+                                            }
+                                            disabled={
+                                                pagination.currentPage === 1
+                                            }
+                                        >
+                                            Previous
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setPagination((prev) => ({
+                                                    ...prev,
+                                                    currentPage:
+                                                        prev.currentPage + 1,
+                                                }))
+                                            }
+                                            disabled={
+                                                pagination.currentPage ===
+                                                pagination.totalPages
+                                            }
+                                        >
+                                            Next
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div className="text-center py-12">
