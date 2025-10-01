@@ -11,7 +11,7 @@ import {
     Phone,
     Mail,
     Check,
-    MessageSquare,
+    Upload,
     RefreshCw,
     ChevronDown,
     X,
@@ -54,7 +54,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { apiVendor } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import CustomerRemarkPopup from "./CustomerRemarkPopup";
 
 // Helper function to format currency
 const formatCurrency = (amount) => {
@@ -117,7 +116,12 @@ const PendingBalanceCollection = () => {
 
     // UI state
     const [sourceCitiesOpen, setSourceCitiesOpen] = useState(false);
-    const [remarkPopup, setRemarkPopup] = useState({
+    const [markAsPaidDialog, setMarkAsPaidDialog] = useState({
+        isOpen: false,
+        bookingId: null,
+        customerName: "",
+    });
+    const [uploadEvidencePopup, setUploadEvidencePopup] = useState({
         isOpen: false,
         bookingId: null,
         customerName: "",
@@ -126,7 +130,7 @@ const PendingBalanceCollection = () => {
     // Load data on component mount and filter changes
     useEffect(() => {
         loadPendingBalanceData();
-    }, [filters, pagination.currentPage]);
+    }, [filters]);
 
     // Load initial dropdown data
     useEffect(() => {
@@ -143,8 +147,6 @@ const PendingBalanceCollection = () => {
                 destination: filters.destination,
                 sourceCities: filters.sourceCities.join(","),
                 paymentStatus: filters.paymentStatus,
-                page: pagination.currentPage,
-                limit: 10,
             };
 
             // Remove empty params and "all" values
@@ -159,10 +161,10 @@ const PendingBalanceCollection = () => {
             if (response.success) {
                 setData(response.data.records);
                 setPagination({
-                    currentPage: response.data.currentPage,
-                    totalPages: response.data.totalPages,
+                    currentPage: 1,
+                    totalPages: 1,
                     totalRecords: response.data.totalRecords,
-                    hasMore: response.data.hasMore,
+                    hasMore: false,
                 });
             } else {
                 throw new Error(
@@ -213,37 +215,45 @@ const PendingBalanceCollection = () => {
         setPagination((prev) => ({ ...prev, currentPage: 1 }));
     };
 
-    const handleMarkCompleted = async (bookingId, customerName) => {
-        if (!confirm(`Mark payment as completed for ${customerName}?`)) {
-            return;
-        }
-
-        try {
-            const response = await apiVendor.markPaymentCompleted(bookingId);
-
-            if (response.success) {
-                toast.success("Payment marked as completed successfully");
-                loadPendingBalanceData(); // Refresh data
-            } else {
-                throw new Error(
-                    response.message || "Failed to mark payment as completed"
-                );
-            }
-        } catch (error) {
-            toast.error(error.message || "Failed to mark payment as completed");
-        }
-    };
-
-    const handleAddRemark = (bookingId, customerName) => {
-        setRemarkPopup({
+    const handleMarkAsPaidClick = (bookingId, customerName) => {
+        // Open dialog box
+        setMarkAsPaidDialog({
             isOpen: true,
             bookingId,
             customerName,
         });
     };
 
-    const handleRemarkSuccess = () => {
-        loadPendingBalanceData(); // Refresh data after adding remark
+    const handleConfirmPaid = () => {
+        // Static - just show success message
+        toast.success(`Payment marked as paid for ${markAsPaidDialog.customerName}`);
+        
+        // Close dialog
+        setMarkAsPaidDialog({
+            isOpen: false,
+            bookingId: null,
+            customerName: "",
+        });
+    };
+
+    const handleUploadEvidence = (bookingId, customerName) => {
+        setUploadEvidencePopup({
+            isOpen: true,
+            bookingId,
+            customerName,
+        });
+    };
+
+    const handleEvidenceUploadSuccess = () => {
+        // Static - just show success message
+        toast.success(`Evidence uploaded successfully for ${uploadEvidencePopup.customerName}`);
+        
+        // Close dialog
+        setUploadEvidencePopup({
+            isOpen: false,
+            bookingId: null,
+            customerName: "",
+        });
     };
 
     const clearFilters = () => {
@@ -623,7 +633,7 @@ const PendingBalanceCollection = () => {
                                                             <Button
                                                                 size="sm"
                                                                 onClick={() =>
-                                                                    handleMarkCompleted(
+                                                                    handleMarkAsPaidClick(
                                                                         record.bookingId,
                                                                         record.customerName
                                                                     )
@@ -631,20 +641,20 @@ const PendingBalanceCollection = () => {
                                                                 className="bg-green-600 hover:bg-green-700 text-white"
                                                             >
                                                                 <Check className="h-3 w-3 mr-1" />
-                                                                Completed
+                                                                Mark as Paid
                                                             </Button>
                                                             <Button
                                                                 size="sm"
                                                                 variant="outline"
                                                                 onClick={() =>
-                                                                    handleAddRemark(
+                                                                    handleUploadEvidence(
                                                                         record.bookingId,
                                                                         record.customerName
                                                                     )
                                                                 }
                                                             >
-                                                                <MessageSquare className="h-3 w-3 mr-1" />
-                                                                Remark
+                                                                <Upload className="h-3 w-3 mr-1" />
+                                                                Upload Evidence
                                                             </Button>
                                                         </div>
                                                     </TableCell>
@@ -653,51 +663,6 @@ const PendingBalanceCollection = () => {
                                     </TableBody>
                                 </Table>
                             </div>
-
-                            {/* Pagination */}
-                            {pagination.totalPages > 1 && (
-                                <div className="flex items-center justify-between">
-                                    <div className="text-sm text-gray-600">
-                                        Page {pagination.currentPage} of{" "}
-                                        {pagination.totalPages}
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                setPagination((prev) => ({
-                                                    ...prev,
-                                                    currentPage:
-                                                        prev.currentPage - 1,
-                                                }))
-                                            }
-                                            disabled={
-                                                pagination.currentPage === 1
-                                            }
-                                        >
-                                            Previous
-                                        </Button>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                setPagination((prev) => ({
-                                                    ...prev,
-                                                    currentPage:
-                                                        prev.currentPage + 1,
-                                                }))
-                                            }
-                                            disabled={
-                                                pagination.currentPage ===
-                                                pagination.totalPages
-                                            }
-                                        >
-                                            Next
-                                        </Button>
-                                    </div>
-                                </div>
-                            )}
                         </div>
                     ) : (
                         <div className="text-center py-12">
@@ -713,20 +678,87 @@ const PendingBalanceCollection = () => {
                 </CardContent>
             </Card>
 
-            {/* Customer Remark Popup */}
-            <CustomerRemarkPopup
-                bookingId={remarkPopup.bookingId}
-                customerName={remarkPopup.customerName}
-                isOpen={remarkPopup.isOpen}
-                onClose={() =>
-                    setRemarkPopup({
-                        isOpen: false,
-                        bookingId: null,
-                        customerName: "",
-                    })
-                }
-                onSuccess={handleRemarkSuccess}
-            />
+            {/* Mark as Paid Confirmation Dialog */}
+            {markAsPaidDialog.isOpen && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 max-w-md w-full">
+                        <h3 className="text-lg font-semibold mb-4">
+                            Confirm Payment
+                        </h3>
+                        <p className="text-gray-700 mb-6">
+                            Are you sure you want to mark the payment as paid for <strong>{markAsPaidDialog.customerName}</strong>?
+                        </p>
+                        <div className="flex gap-3 justify-end">
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    setMarkAsPaidDialog({
+                                        isOpen: false,
+                                        bookingId: null,
+                                        customerName: "",
+                                    })
+                                }
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                onClick={handleConfirmPaid}
+                                className="bg-green-600 hover:bg-green-700 text-white"
+                            >
+                                <Check className="h-4 w-4 mr-2" />
+                                Paid
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Upload Evidence Popup */}
+            {uploadEvidencePopup.isOpen && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 max-w-md w-full">
+                        <h3 className="text-lg font-semibold mb-4">
+                            Upload Payment Evidence
+                        </h3>
+                        <p className="text-sm text-gray-600 mb-4">
+                            Customer: <strong>{uploadEvidencePopup.customerName}</strong>
+                        </p>
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium mb-2">
+                                    Select File (Image or PDF)
+                                </label>
+                                <input
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    className="w-full border rounded px-3 py-2"
+                                />
+                            </div>
+                            <div className="flex gap-2 justify-end">
+                                <Button
+                                    variant="outline"
+                                    onClick={() =>
+                                        setUploadEvidencePopup({
+                                            isOpen: false,
+                                            bookingId: null,
+                                            customerName: "",
+                                        })
+                                    }
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    onClick={handleEvidenceUploadSuccess}
+                                    className="bg-blue-600 hover:bg-blue-700"
+                                >
+                                    <Upload className="h-4 w-4 mr-2" />
+                                    Upload
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
