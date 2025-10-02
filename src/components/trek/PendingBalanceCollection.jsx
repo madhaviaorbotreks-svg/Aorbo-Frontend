@@ -319,7 +319,7 @@ const PendingBalanceCollection = () => {
                                     handleFilterChange("endDate", e.target.value)
                                 }
                             />
-                        </div>
+                    </div>
 
                         {/* Payment Status */}
                         <div className="space-y-2">
@@ -348,31 +348,31 @@ const PendingBalanceCollection = () => {
                                 </SelectContent>
                             </Select>
                         </div>
-                    </div>
+                        </div>
 
                     {/* Second Row: Action Buttons */}
                     <div className="flex justify-end gap-2 pt-4 border-t">
-                        <Button
-                            variant="outline"
-                            onClick={clearFilters}
-                            className="flex items-center gap-2"
-                        >
-                            <X className="h-4 w-4" />
-                            Clear
-                        </Button>
-                        <Button
-                            onClick={loadPendingBalanceData}
-                            disabled={loading}
-                            className="flex items-center gap-2"
-                        >
-                            <RefreshCw
-                                className={cn(
-                                    "h-4 w-4",
-                                    loading && "animate-spin"
-                                )}
-                            />
-                            Refresh
-                        </Button>
+                            <Button
+                                variant="outline"
+                                onClick={clearFilters}
+                                className="flex items-center gap-2"
+                            >
+                                <X className="h-4 w-4" />
+                                Clear
+                            </Button>
+                            <Button
+                                onClick={loadPendingBalanceData}
+                                disabled={loading}
+                                className="flex items-center gap-2"
+                            >
+                                <RefreshCw
+                                    className={cn(
+                                        "h-4 w-4",
+                                        loading && "animate-spin"
+                                    )}
+                                />
+                                Refresh
+                            </Button>
                     </div>
                 </CardContent>
             </Card>
@@ -631,11 +631,11 @@ const PendingBalanceCollection = () => {
                                 variant="outline"
                                 onClick={() =>
                                     setMarkAsPaidDialog({
-                                        isOpen: false,
-                                        bookingId: null,
-                                        customerName: "",
-                                    })
-                                }
+                        isOpen: false,
+                        bookingId: null,
+                        customerName: "",
+                    })
+                }
                             >
                                 Cancel
                             </Button>

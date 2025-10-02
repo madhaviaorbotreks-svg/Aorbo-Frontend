@@ -3,7 +3,9 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
     ArrowLeft, 
     Calendar, 
@@ -17,12 +19,15 @@ import {
     CreditCard,
     CheckCircle,
     XCircle,
-    AlertCircle
+    AlertCircle,
+    Search,
+    Download,
+    Edit,
+    Trash2
 } from "lucide-react";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
 import { apiVendor } from "@/lib/api";
-import { DashboardHeader } from "@/components/ui/dashboard-header";
 
 const BookingDetails = () => {
     const { id, batchId } = useParams();
@@ -33,9 +38,20 @@ const BookingDetails = () => {
     const [error, setError] = useState(null);
     const [isBatchView, setIsBatchView] = useState(false);
 
-    useEffect(() => {
-        fetchDetails();
-    }, [id, batchId]);
+    // Search and filter state
+    const [searchTerm, setSearchTerm] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
+    
+    // Delete dialog state
+    const [deleteDialog, setDeleteDialog] = useState({
+        isOpen: false,
+        bookingId: null,
+        customerName: "",
+    });
+    
+    // Cancellations state
+    const [cancellations, setCancellations] = useState([]);
+    const [cancellationsLoading, setCancellationsLoading] = useState(false);
 
     const fetchDetails = async () => {
         try {
@@ -54,6 +70,17 @@ const BookingDetails = () => {
             }
             
             if (response.success) {
+                console.log("🔍 Frontend received batch data:", response.data);
+                console.log("🔍 Bookings data:", response.data.bookings?.map(b => ({
+                    id: b.id,
+                    customer_id: b.customer_id,
+                    customer_name: b.customer?.name,
+                    remaining_amount: b.remaining_amount,
+                    payment_status: b.payment_status,
+                    status: b.status,
+                    created_at: b.created_at,
+                    final_amount: b.final_amount
+                })));
                 setData(response.data);
             } else {
                 setError(response.message || "Failed to fetch details");
@@ -65,6 +92,33 @@ const BookingDetails = () => {
             setLoading(false);
         }
     };
+
+    const fetchCancellations = async () => {
+        try {
+            setCancellationsLoading(true);
+            const response = await apiVendor.getBatchCancellations(batchId);
+            
+            if (response.success) {
+                setCancellations(response.data || []);
+                console.log("🔍 Cancellations data:", response.data);
+            } else {
+                console.error("Failed to fetch cancellations:", response.message);
+                setCancellations([]);
+            }
+        } catch (error) {
+            console.error("Error fetching cancellations:", error);
+            setCancellations([]);
+        } finally {
+            setCancellationsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchDetails();
+        if (batchId) {
+            fetchCancellations();
+        }
+    }, [id, batchId]);
 
     const getStatusBadge = (status) => {
         const statusConfig = {
@@ -110,10 +164,20 @@ const BookingDetails = () => {
     if (loading) {
         return (
             <div className="space-y-6">
-                <DashboardHeader
-                    title={isBatchView ? "Batch Details" : "Booking Details"}
-                    description="Loading information..."
-                />
+                {/* Header Section */}
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Button onClick={() => navigate(-1)} variant="outline" size="sm">
+                            <ArrowLeft className="h-4 w-4 mr-2" />
+                            Back to Bookings
+                        </Button>
+                        <div>
+                            <h1 className="text-3xl font-bold text-gray-900">Loading...</h1>
+                            <p className="text-sm text-gray-600">Please wait</p>
+                        </div>
+                    </div>
+                </div>
+                
                 <div className="flex items-center justify-center h-64">
                     <div className="text-center">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
@@ -127,14 +191,24 @@ const BookingDetails = () => {
     if (error) {
         return (
             <div className="space-y-6">
-                <DashboardHeader
-                    title={isBatchView ? "Batch Details" : "Booking Details"}
-                    description="Error loading information"
-                />
+                {/* Header Section */}
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Button onClick={() => navigate(-1)} variant="outline" size="sm">
+                            <ArrowLeft className="h-4 w-4 mr-2" />
+                            Back to Bookings
+                        </Button>
+                        <div>
+                            <h1 className="text-3xl font-bold text-gray-900">Error</h1>
+                            <p className="text-sm text-gray-600">Failed to load details</p>
+                        </div>
+                    </div>
+                </div>
+                
                 <Card>
                     <CardContent className="p-8 text-center">
                         <XCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Error Loading {isBatchView ? "Batch" : "Booking"}</h3>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Error Loading Details</h3>
                         <p className="text-gray-600 mb-4">{error}</p>
                         <Button onClick={() => navigate(-1)} variant="outline">
                             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -149,10 +223,20 @@ const BookingDetails = () => {
     if (!data) {
         return (
             <div className="space-y-6">
-                <DashboardHeader
-                    title={isBatchView ? "Batch Details" : "Booking Details"}
-                    description={isBatchView ? "Batch not found" : "Booking not found"}
-                />
+                {/* Header Section */}
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Button onClick={() => navigate(-1)} variant="outline" size="sm">
+                            <ArrowLeft className="h-4 w-4 mr-2" />
+                            Back to Bookings
+                        </Button>
+                        <div>
+                            <h1 className="text-3xl font-bold text-gray-900">Not Found</h1>
+                            <p className="text-sm text-gray-600">Details not available</p>
+                        </div>
+                    </div>
+                </div>
+                
                 <Card>
                     <CardContent className="p-8 text-center">
                         <AlertCircle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
@@ -177,323 +261,601 @@ const BookingDetails = () => {
     const bookings = isBatchView ? data.bookings : [data];
     const statistics = isBatchView ? data.statistics : null;
 
+    // Filter bookings based on search and status
+    const filteredBookings = bookings?.filter(booking => {
+        const matchesSearch = !searchTerm || 
+            booking.customer?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            booking.id.toString().includes(searchTerm);
+        
+        const matchesStatus = statusFilter === "all" || booking.payment_status === statusFilter;
+        
+        return matchesSearch && matchesStatus;
+    }) || [];
+
+    // Helper functions for cancellations
+    const formatDateSafe = (dateString) => {
+        if (!dateString) return "N/A";
+        try {
+            return new Date(dateString).toLocaleDateString('en-GB');
+        } catch (error) {
+            return "Invalid Date";
+        }
+    };
+
+    const formatCancellationDate = (dateString) => {
+        if (!dateString) return "N/A";
+        try {
+            const date = new Date(dateString);
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            return `${day}-${month}-${year}`;
+        } catch (error) {
+            return "Invalid Date";
+        }
+    };
+
+    const getCancellationStatusBadge = (status) => {
+        const statusConfig = {
+            confirmed: { className: "bg-green-100 text-green-800 border-green-200", label: "Confirmed" },
+            processed: { className: "bg-blue-100 text-blue-800 border-blue-200", label: "Processed" },
+            pending: { className: "bg-yellow-100 text-yellow-800 border-yellow-200", label: "Pending" },
+            completed: { className: "bg-green-100 text-green-800 border-green-200", label: "Completed" },
+            rejected: { className: "bg-red-100 text-red-800 border-red-200", label: "Rejected" },
+        };
+        
+        const config = statusConfig[status] || statusConfig.pending;
+        return (
+            <Badge className={config.className}>
+                {config.label}
+            </Badge>
+        );
+    };
+
+    // Function to determine trek status based on start date
+    const getTrekStatus = (startDate) => {
+        if (!startDate) return "Unknown";
+        
+        const today = new Date();
+        const trekStartDate = new Date(startDate);
+        
+        // Set time to start of day for accurate comparison
+        today.setHours(0, 0, 0, 0);
+        trekStartDate.setHours(0, 0, 0, 0);
+        
+        console.log("🔍 Date comparison:", {
+            today: today.toDateString(),
+            trekStartDate: trekStartDate.toDateString(),
+            startDate: startDate,
+            isUpcoming: trekStartDate > today
+        });
+        
+        if (trekStartDate > today) {
+            return "Upcoming";
+        } else {
+            return "Completed";
+        }
+    };
+
+    // Delete booking functions
+    const handleDeleteClick = (bookingId, customerName) => {
+        setDeleteDialog({
+            isOpen: true,
+            bookingId,
+            customerName,
+        });
+    };
+
+    const handleConfirmDelete = async () => {
+        try {
+            setLoading(true);
+            
+            // Call API to delete booking
+            const response = await apiVendor.deleteBooking(deleteDialog.bookingId);
+            
+            if (response.success) {
+                // Refresh the data
+                await fetchDetails();
+                
+                // Close dialog
+                setDeleteDialog({
+                    isOpen: false,
+                    bookingId: null,
+                    customerName: "",
+                });
+                
+                // Show success message
+                console.log("✅ Booking deleted successfully");
+            } else {
+                throw new Error(response.message || "Failed to delete booking");
+            }
+        } catch (error) {
+            console.error("❌ Error deleting booking:", error);
+            // Show error message
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleCancelDelete = () => {
+        setDeleteDialog({
+            isOpen: false,
+            bookingId: null,
+            customerName: "",
+        });
+    };
+
+    // Export customers to CSV
+    const handleExportCustomers = () => {
+        if (!data?.bookings || data.bookings.length === 0) {
+            alert("No customer data to export");
+            return;
+        }
+
+        // Prepare CSV data
+        const csvHeaders = [
+            "Customer ID",
+            "Name", 
+            "Phone",
+            "Email",
+            "Booking Time",
+            "Payment Status",
+            "Amount",
+            "Paid Amount"
+        ];
+
+        const csvData = data.bookings.map((booking) => {
+            const finalAmount = parseFloat(booking.final_amount || 0);
+            const remainingAmount = parseFloat(booking.remaining_amount || 0);
+            const paidAmount = finalAmount - remainingAmount;
+            
+            return [
+                `CUST${booking.customer_id}`,
+                booking.customer?.name || "N/A",
+                booking.customer?.phone || "N/A",
+                booking.customer?.email || "N/A",
+                formatDateSafe(booking.created_at),
+                booking.payment_status || "N/A",
+                finalAmount, // Raw number without currency symbol
+                paidAmount   // Raw number without currency symbol
+            ];
+        });
+
+        // Create CSV content
+        const csvContent = [
+            csvHeaders.join(","),
+            ...csvData.map(row => row.map((field, index) => {
+                // Don't quote numbers (Amount and Paid Amount columns)
+                if (index === 6 || index === 7) {
+                    return field;
+                }
+                return `"${field}"`;
+            }).join(","))
+        ].join("\n");
+
+        // Create and download file
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `customers_${mainData?.tbr_id || 'batch'}_${new Date().toISOString().split('T')[0]}.csv`);
+        link.style.visibility = "hidden";
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
     return (
         <div className="space-y-6">
-            <DashboardHeader
-                title={isBatchView ? "Batch Details" : "Booking Details"}
-                description={isBatchView ? 
-                    `Batch: ${batchId || id} - ${bookings?.length || 0} bookings` : 
-                    `Booking ID: ${mainData?.id || id}`
-                }
-            />
-
-            {/* Back Button */}
-            <div className="flex items-center">
+            {/* Header Section */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
                 <Button onClick={() => navigate(-1)} variant="outline" size="sm">
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Bookings
                 </Button>
-            </div>
+                                <div>
+                        <h1 className="text-3xl font-bold text-gray-900">
+                            {mainData?.trek?.title || "Trek Details"}
+                        </h1>
+                                                        <p className="text-sm text-gray-600">
+                            TBR ID: {isBatchView ? mainData?.tbr_id : mainData?.batch?.tbr_id || "N/A"}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                    </div>
 
-            {isBatchView && statistics && (
+            {/* Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                {/* Trek Date Card */}
                 <Card>
-                    <CardHeader>
-                        <CardTitle>Batch Statistics</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            <div className="text-center">
-                                <div className="text-2xl font-bold">{statistics.totalBookings}</div>
-                                <div className="text-sm text-gray-500">Total Bookings</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-green-600">{statistics.confirmed}</div>
-                                <div className="text-sm text-gray-500">Confirmed</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold text-blue-600">{statistics.fullPaid}</div>
-                                <div className="text-sm text-gray-500">Fully Paid</div>
-                            </div>
-                            <div className="text-center">
-                                <div className="text-2xl font-bold">{formatINR(statistics.actualRevenue)}</div>
-                                <div className="text-sm text-gray-500">Revenue</div>
-                            </div>
-                        </div>
+                    <CardContent className="p-6">
+                        <div className="flex items-center justify-between">
+                                            <div>
+                                <p className="text-sm font-medium text-gray-600">Trek Date</p>
+                                <p className="text-2xl font-bold text-gray-900">
+                                    {isBatchView ? formatDateSafe(mainData?.start_date) : "N/A"}
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    Captain: {mainData?.captain?.name || mainData?.trek?.captain?.name || "N/A"}
+                                                </p>
+                                            </div>
+                            <Calendar className="h-8 w-8 text-gray-400" />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                {/* Customers Card */}
+                        <Card>
+                    <CardContent className="p-6">
+                        <div className="flex items-center justify-between">
+                                                <div>
+                                <p className="text-sm font-medium text-gray-600">Customers</p>
+                                <p className="text-2xl font-bold text-gray-900">
+                                    {isBatchView ? `${statistics?.totalBookings || 0}/${mainData?.capacity || 0}` : "1/1"}
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    {isBatchView ? 
+                                        `${statistics?.fullPaid || 0} full, ${statistics?.partialPaid || 0} partial` : 
+                                        "1 booking"
+                                    }
+                                </p>
+                                                </div>
+                            <Users className="h-8 w-8 text-gray-400" />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                {/* Collected Card */}
+                        <Card>
+                    <CardContent className="p-6">
+                        <div className="flex items-center justify-between">
+                                        <div>
+                                <p className="text-sm font-medium text-gray-600">Collected</p>
+                                <p className="text-2xl font-bold text-gray-900">
+                                    {isBatchView ? formatINR(statistics?.actualRevenue || 0) : formatINR(mainData?.final_amount || 0)}
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    {isBatchView ? 
+                                        `${formatINR((statistics?.totalRevenue || 0) - (statistics?.actualRevenue || 0))} pending` : 
+                                        "Fully paid"
+                                    }
+                                            </p>
+                                        </div>
+                            <DollarSign className="h-8 w-8 text-gray-400" />
+                                    </div>
                     </CardContent>
                 </Card>
-            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Main Information */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Trek/Batch Information */}
-                    {mainData?.trek && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>
-                                    {isBatchView ? "Batch & Trek Information" : "Trek Information"}
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div>
-                                    <h4 className="font-semibold text-gray-900 mb-2">
-                                        {mainData.trek.title}
-                                    </h4>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        {isBatchView && (
-                                            <>
-                                                <div className="flex items-center space-x-3">
-                                                    <Calendar className="h-5 w-5 text-gray-400" />
-                                                    <div>
-                                                        <p className="text-sm font-medium text-gray-900">Start Date</p>
-                                                        <p className="text-sm text-gray-600">
-                                                            {formatDateSafe(mainData.start_date)}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center space-x-3">
-                                                    <Calendar className="h-5 w-5 text-gray-400" />
-                                                    <div>
-                                                        <p className="text-sm font-medium text-gray-900">End Date</p>
-                                                        <p className="text-sm text-gray-600">
-                                                            {formatDateSafe(mainData.end_date)}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </>
-                                        )}
-                                        <div className="flex items-center space-x-3">
-                                            <Clock className="h-5 w-5 text-gray-400" />
-                                            <div>
-                                                <p className="text-sm font-medium text-gray-900">Duration</p>
-                                                <p className="text-sm text-gray-600">
-                                                    {mainData.trek.duration_days || "N/A"} days
-                                                </p>
-                                            </div>
+                {/* Status Card */}
+                <Card>
+                    <CardContent className="p-6">
+                        <div className="flex items-center justify-between">
+                                        <div>
+                                <p className="text-sm font-medium text-gray-600">Status</p>
+                                <p className={`text-2xl font-bold ${
+                                    isBatchView ? 
+                                        (getTrekStatus(mainData?.start_date) === "Upcoming" ? "text-blue-600" : "text-green-600") :
+                                        "text-gray-900"
+                                }`}>
+                                    {isBatchView ? getTrekStatus(mainData?.start_date) : (mainData?.status || "N/A")}
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    {isBatchView ? 
+                                        `${statistics?.cancelled || 0} cancellations` : 
+                                        "Active booking"
+                                    }
+                                            </p>
                                         </div>
-                                        <div className="flex items-center space-x-3">
-                                            <Users className="h-5 w-5 text-gray-400" />
-                                            <div>
-                                                <p className="text-sm font-medium text-gray-900">Capacity</p>
-                                                <p className="text-sm text-gray-600">
-                                                    {isBatchView ? mainData.capacity : mainData.trek.max_participants || "N/A"} people
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
+                            <CheckCircle className={`h-8 w-8 ${
+                                isBatchView ? 
+                                    (getTrekStatus(mainData?.start_date) === "Upcoming" ? "text-blue-400" : "text-green-400") :
+                                    "text-gray-400"
+                            }`} />
                                 </div>
                             </CardContent>
                         </Card>
-                    )}
-
-                    {/* Bookings List for Batch View */}
-                    {isBatchView && bookings.length > 0 && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Bookings ({bookings.length})</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="space-y-4">
-                                    {bookings.map((booking) => (
-                                        <div key={booking.id} className="border rounded-lg p-4">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-medium">Booking #{booking.id}</span>
-                                                    <div className="flex gap-1">
-                                                        {getStatusBadge(booking.status)}
-                                                        {getPaymentStatusBadge(booking.payment_status)}
-                                                    </div>
-                                                </div>
-                                                <span className="text-sm text-gray-500">
-                                                    {formatDateSafe(booking.created_at)}
-                                                </span>
-                                            </div>
-                                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                                                <div>
-                                                    <span className="text-gray-500">Customer:</span>
-                                                    <span className="ml-1 font-medium">
-                                                        {booking.customer?.name || "N/A"}
-                                                    </span>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-500">Amount:</span>
-                                                    <span className="ml-1 font-medium">
-                                                        {formatINR(booking.final_amount)}
-                                                    </span>
-                                                </div>
-                                                <div>
-                                                    <span className="text-gray-500">Travelers:</span>
-                                                    <span className="ml-1 font-medium">
-                                                        {booking.total_travelers || 1}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    {/* Individual Booking Overview */}
-                    {!isBatchView && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center justify-between">
-                                    <span>Booking Overview</span>
-                                    <div className="flex gap-2">
-                                        {getStatusBadge(mainData.status)}
-                                        {getPaymentStatusBadge(mainData.payment_status)}
-                                    </div>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div className="flex items-center space-x-3">
-                                        <Calendar className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Booking Date</p>
-                                            <p className="text-sm text-gray-600">
-                                                {formatDateSafe(mainData.created_at)}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center space-x-3">
-                                        <Users className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Travelers</p>
-                                            <p className="text-sm text-gray-600">
-                                                {mainData.total_travelers || 1} person(s)
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center space-x-3">
-                                        <DollarSign className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Total Amount</p>
-                                            <p className="text-sm text-gray-600">
-                                                {formatINR(mainData.total_amount)}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center space-x-3">
-                                        <CreditCard className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Final Amount</p>
-                                            <p className="text-sm text-gray-600">
-                                                {formatINR(mainData.final_amount)}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
                 </div>
 
-                {/* Right Sidebar */}
-                <div className="space-y-6">
-                    {/* Customer Information for Individual Booking */}
-                    {!isBatchView && mainData?.customer && (
+            {/* Customer Management Section */}
                         <Card>
                             <CardHeader>
-                                <CardTitle>Customer Information</CardTitle>
+                    <div className="flex items-center justify-between">
+                        <CardTitle>Customer Management</CardTitle>
+                        <Button variant="outline" size="sm" onClick={handleExportCustomers}>
+                            <Download className="h-4 w-4 mr-2" />
+                            Export Customers
+                        </Button>
+                    </div>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex items-center space-x-3">
-                                    <User className="h-5 w-5 text-gray-400" />
+                <CardContent>
+                    {/* Search and Filter Bar */}
+                    <div className="flex items-center gap-4 mb-6">
+                        <div className="relative flex-1 max-w-md">
+                            <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                            <Input
+                                placeholder="Search customers..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-10"
+                            />
+                        </div>
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger className="w-40">
+                                <SelectValue placeholder="All Status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Status</SelectItem>
+                                <SelectItem value="completed">Full Paid</SelectItem>
+                                <SelectItem value="partial">Partial Paid</SelectItem>
+                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="cancelled">Cancelled</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <Button variant="outline" size="sm" onClick={() => {
+                            setSearchTerm("");
+                            setStatusFilter("all");
+                        }}>
+                            Clear Filters
+                        </Button>
+                    </div>
+
+                    {/* Customer Table */}
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Customer Details</TableHead>
+                                <TableHead>Contact</TableHead>
+                                <TableHead>Booking Time</TableHead>
+                                <TableHead>Payment</TableHead>
+                                <TableHead>Amount</TableHead>
+                                <TableHead>Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {filteredBookings.map((booking) => (
+                                <TableRow key={booking.id}>
+                                    <TableCell>
                                     <div>
-                                        <p className="text-sm font-medium text-gray-900">Name</p>
-                                        <p className="text-sm text-gray-600">
-                                            {mainData.customer.name}
-                                        </p>
+                                            <div className="font-medium">{booking.customer?.name || "N/A"}</div>
+                                            <div className="text-sm text-gray-500">ID: CUST{booking.customer?.id || booking.id}</div>
+                                            <div className="text-sm text-gray-500">
+                                                Booked on: {formatDateSafe(booking.created_at)}
                                     </div>
                                 </div>
-                                {mainData.customer.email && (
-                                    <div className="flex items-center space-x-3">
-                                        <Mail className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Email</p>
-                                            <p className="text-sm text-gray-600">
-                                                {mainData.customer.email}
-                                            </p>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="space-y-1">
+                                            {booking.customer?.phone && (
+                                                <div className="flex items-center gap-2 text-sm">
+                                                    <Phone className="h-3 w-3 text-gray-400" />
+                                                    {booking.customer.phone}
                                         </div>
+                                            )}
+                                            {booking.customer?.email && (
+                                                <div className="flex items-center gap-2 text-sm">
+                                                    <Mail className="h-3 w-3 text-gray-400" />
+                                                    {booking.customer.email}
                                     </div>
                                 )}
-                                {mainData.customer.phone && (
-                                    <div className="flex items-center space-x-3">
-                                        <Phone className="h-5 w-5 text-gray-400" />
-                                        <div>
-                                            <p className="text-sm font-medium text-gray-900">Phone</p>
-                                            <p className="text-sm text-gray-600">
-                                                {mainData.customer.phone}
-                                            </p>
                                         </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2 text-sm">
+                                            <Clock className="h-3 w-3 text-gray-400" />
+                                            {formatDateSafe(booking.created_at)}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        {getPaymentStatusBadge(booking.payment_status)}
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="text-sm">
+                                            {(() => {
+                                                const finalAmount = parseFloat(booking.final_amount || 0);
+                                                const remainingAmount = parseFloat(booking.remaining_amount || 0);
+                                                const paidAmount = finalAmount - remainingAmount;
+                                                
+                                                console.log("🔍 Amount calculation:", {
+                                                    bookingId: booking.id,
+                                                    finalAmount: booking.final_amount,
+                                                    remainingAmount: booking.remaining_amount,
+                                                    finalAmountParsed: finalAmount,
+                                                    remainingAmountParsed: remainingAmount,
+                                                    paidAmount: paidAmount
+                                                });
+                                                
+                                                return (
+                                                    <>
+                                                        <div className="font-medium text-green-600">
+                                                            {formatINR(paidAmount)}
+                                                        </div>
+                                                        <div className="text-gray-500">
+                                                            / {formatINR(finalAmount)}
+                                                        </div>
+                                                    </>
+                                                );
+                                            })()}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant="ghost" size="sm">
+                                                <Edit className="h-4 w-4" />
+                                            </Button>
+                                            <Button 
+                                                variant="ghost" 
+                                                size="sm"
+                                                onClick={() => handleDeleteClick(booking.id, booking.customer?.name || "Unknown")}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+
+                    {filteredBookings.length === 0 && (
+                        <div className="text-center py-8">
+                            <Users className="h-12 w-12 text-gray-300 mx-auto mb-4" />
+                            <p className="text-gray-500">No customers found</p>
                                     </div>
                                 )}
                             </CardContent>
                         </Card>
-                    )}
 
-                    {/* Payment Details for Individual Booking */}
-                    {!isBatchView && (
+            {/* Cancellations Section */}
                         <Card>
                             <CardHeader>
-                                <CardTitle>Payment Details</CardTitle>
+                    <CardTitle>Cancellations</CardTitle>
+                    <p className="text-sm text-gray-600">
+                        Refunds depend on policy and timing: Flexible (₹999 non-refundable if ≥24h before), 
+                        Standard (up to 80% if ≥72h), or 100% if trek cancelled by vendor.
+                    </p>
                             </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="space-y-3">
-                                    <div className="flex justify-between">
-                                        <span className="text-sm text-gray-600">Total Amount:</span>
-                                        <span className="text-sm font-medium">{formatINR(mainData.total_amount)}</span>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Customer Details</TableHead>
+                                <TableHead>Cancellation Date</TableHead>
+                                <TableHead>Reason</TableHead>
+                                <TableHead>Refund Amount</TableHead>
+                                <TableHead>Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {cancellationsLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center py-8">
+                                        <div className="flex items-center justify-center">
+                                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 mr-2"></div>
+                                            <span className="text-gray-500">Loading cancellations...</span>
                                     </div>
-                                    {mainData.discount_amount > 0 && (
-                                        <div className="flex justify-between">
-                                            <span className="text-sm text-gray-600">Discount:</span>
-                                            <span className="text-sm font-medium text-green-600">
-                                                -{formatINR(mainData.discount_amount)}
-                                            </span>
+                                    </TableCell>
+                                </TableRow>
+                            ) : cancellations.length > 0 ? (
+                                cancellations.map((cancellation) => (
+                                    <TableRow key={cancellation.id}>
+                                        <TableCell>
+                                            <div>
+                                                <div className="font-medium">{cancellation.customerName}</div>
+                                                <div className="text-sm text-gray-500">{cancellation.customerPhone}</div>
+                                                <div className="text-sm text-gray-500">
+                                                    Booked on: {formatDateSafe(cancellation.bookingDate)}
                                         </div>
-                                    )}
-                                    <Separator />
-                                    <div className="flex justify-between">
-                                        <span className="text-sm font-medium text-gray-900">Final Amount:</span>
-                                        <span className="text-sm font-bold">{formatINR(mainData.final_amount)}</span>
                                     </div>
-                                    {mainData.advance_amount > 0 && (
-                                        <div className="flex justify-between">
-                                            <span className="text-sm text-gray-600">Advance Paid:</span>
-                                            <span className="text-sm font-medium">{formatINR(mainData.advance_amount)}</span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="text-sm">{formatCancellationDate(cancellation.cancellationDate)}</div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="text-sm">{cancellation.reason}</div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="text-sm font-medium">
+                                                {formatINR(cancellation.refundAmount)}
                                         </div>
-                                    )}
-                                    {mainData.remaining_amount > 0 && (
-                                        <div className="flex justify-between">
-                                            <span className="text-sm text-gray-600">Remaining:</span>
-                                            <span className="text-sm font-medium text-orange-600">
-                                                {formatINR(mainData.remaining_amount)}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            {getCancellationStatusBadge(cancellation.status)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center py-8">
+                                        <div className="text-gray-500">No cancellations found</div>
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                             </CardContent>
                         </Card>
-                    )}
 
-                    {/* Special Requests for Individual Booking */}
-                    {!isBatchView && mainData?.special_requests && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Special Requests</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-sm text-gray-600">
-                                    {mainData.special_requests}
-                                </p>
-                            </CardContent>
-                        </Card>
-                    )}
+            {/* Earnings Summary Section */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Earnings Summary</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* Expected Earnings */}
+                        <div className="text-center p-4">
+                            <div className="text-sm text-gray-600 mb-2">Expected Earnings</div>
+                            <div className="text-2xl font-bold text-gray-900">
+                                {statistics?.totalRevenue ? formatINR(statistics.totalRevenue) : "₹0"}
+                            </div>
+                        </div>
+                        
+                        {/* Collected Amount */}
+                        <div className="text-center p-4 bg-green-50 rounded-lg">
+                            <div className="text-sm text-gray-600 mb-2">Collected Amount</div>
+                            <div className="text-2xl font-bold text-green-600">
+                                {statistics?.actualRevenue ? formatINR(statistics.actualRevenue) : "₹0"}
+                            </div>
+                        </div>
+                        
+                        {/* Pending Amount */}
+                        <div className="text-center p-4 bg-yellow-50 rounded-lg">
+                            <div className="text-sm text-gray-600 mb-2">Pending Amount</div>
+                            <div className="text-2xl font-bold text-yellow-600">
+                                {statistics?.totalRevenue && statistics?.actualRevenue 
+                                    ? formatINR(statistics.totalRevenue - statistics.actualRevenue)
+                                    : "₹0"
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Delete Confirmation Dialog */}
+            {deleteDialog.isOpen && (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 max-w-md w-full">
+                        <h3 className="text-lg font-semibold mb-4">
+                            Confirm Delete
+                        </h3>
+                        <p className="text-gray-700 mb-6">
+                            Are you sure you want to delete the booking for <strong>{deleteDialog.customerName}</strong>?
+                            <br />
+                            <span className="text-sm text-red-600 mt-2 block">
+                                This action cannot be undone.
+                            </span>
+                        </p>
+                        <div className="flex gap-3 justify-end">
+                            <Button
+                                variant="outline"
+                                onClick={handleCancelDelete}
+                                disabled={loading}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                onClick={handleConfirmDelete}
+                                disabled={loading}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                            >
+                                {loading ? (
+                                    <>
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent mr-2"></div>
+                                        Deleting...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Trash2 className="h-4 w-4 mr-2" />
+                                        Delete
+                                    </>
+                                )}
+                            </Button>
                 </div>
             </div>
+                </div>
+            )}
         </div>
     );
 };
