@@ -23,9 +23,6 @@ import {
     Phone,
     Mail,
     CalendarIcon,
-    Edit,
-    Trash2,
-    Eye,
     Users,
     MapPin,
 } from "lucide-react";
@@ -79,6 +76,7 @@ export default function Customers() {
                                 dateFilter,
                                 customFromDate,
                                 customToDate,
+                                viewMode,
                             },
                             {
                                 page: currentPage,
@@ -671,9 +669,7 @@ export default function Customers() {
                                                             <th className="text-right p-3 font-medium">
                                                                 Amount
                                                             </th>
-                                                            <th className="text-center p-3 font-medium">
-                                                                Actions
-                                                            </th>
+{/* Actions column header - Hidden as per user request */}
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -768,32 +764,7 @@ export default function Customers() {
                                                                                 </p>
                                                                             </div>
                                                                         </td>
-                                                                        <td className="p-3">
-                                                                            <div className="flex gap-1 justify-center">
-                                                                                <Link
-                                                                                    to={`/vendor/bookings/${customer.trekId}`}
-                                                                                >
-                                                                                    <Button
-                                                                                        size="sm"
-                                                                                        variant="outline"
-                                                                                    >
-                                                                                        <Eye className="h-3 w-3" />
-                                                                                    </Button>
-                                                                                </Link>
-                                                                                <Button
-                                                                                    size="sm"
-                                                                                    variant="outline"
-                                                                                >
-                                                                                    <Edit className="h-3 w-3" />
-                                                                                </Button>
-                                                                                <Button
-                                                                                    size="sm"
-                                                                                    variant="outline"
-                                                                                >
-                                                                                    <Trash2 className="h-3 w-3" />
-                                                                                </Button>
-                                                                            </div>
-                                                                        </td>
+{/* Actions column - Hidden as per user request */}
                                                                     </tr>
                                                                 );
                                                             }
@@ -841,16 +812,14 @@ export default function Customers() {
                                             <th className="text-right p-4 font-medium">
                                                 Amount
                                             </th>
-                                            <th className="text-center p-4 font-medium">
-                                                Actions
-                                            </th>
+{/* Actions column header - Hidden as per user request */}
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {loading ? (
                                             <tr>
                                                 <td
-                                                    colSpan="8"
+                                                    colSpan="7"
                                                     className="text-center py-8"
                                                 >
                                                     <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
@@ -964,32 +933,7 @@ export default function Customers() {
                                                                 </p>
                                                             </div>
                                                         </td>
-                                                        <td className="p-4">
-                                                            <div className="flex gap-1 justify-center">
-                                                                <Link
-                                                                    to={`/vendor/bookings/${customer.trekId}`}
-                                                                >
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                    >
-                                                                        <Eye className="h-3 w-3" />
-                                                                    </Button>
-                                                                </Link>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                >
-                                                                    <Edit className="h-3 w-3" />
-                                                                </Button>
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                >
-                                                                    <Trash2 className="h-3 w-3" />
-                                                                </Button>
-                                                            </div>
-                                                        </td>
+{/* Actions column - Hidden as per user request */}
                                                     </tr>
                                                 );
                                             })

@@ -182,6 +182,8 @@ export const getAllCustomers = async (filters = {}, pagination = {}) => {
             queryParams.append("customFromDate", filters.customFromDate);
         if (filters.customToDate)
             queryParams.append("customToDate", filters.customToDate);
+        if (filters.viewMode)
+            queryParams.append("viewMode", filters.viewMode);
 
         // Add pagination
         if (pagination.page) queryParams.append("page", pagination.page);
