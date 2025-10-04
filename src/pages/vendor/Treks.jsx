@@ -299,6 +299,56 @@ const Treks = () => {
     const [selectedTbrForBookings, setSelectedTbrForBookings] = useState(null);
     const [isBatchCancellationOpen, setIsBatchCancellationOpen] = useState(false);
     const [selectedRecordForCancellation, setSelectedRecordForCancellation] = useState(null);
+    
+    // Inclusion/Exclusion lookup data for resolving IDs
+    const [availableInclusions, setAvailableInclusions] = useState([]);
+    const [availableExclusions, setAvailableExclusions] = useState([]);
+
+    // Fetch available inclusions and exclusions for ID resolution
+    useEffect(() => {
+        const fetchInclusionExclusionData = async () => {
+            try {
+                // Fetch inclusions
+                const inclusionsResponse = await apiVendor.getInclusions();
+                if (inclusionsResponse.success) {
+                    setAvailableInclusions(inclusionsResponse.data || []);
+                }
+                
+                // Fetch exclusions
+                const exclusionsResponse = await apiVendor.getExclusions();
+                if (exclusionsResponse.success) {
+                    setAvailableExclusions(exclusionsResponse.data || []);
+                }
+            } catch (error) {
+                console.error('Error fetching inclusion/exclusion data:', error);
+            }
+        };
+
+        fetchInclusionExclusionData();
+    }, []);
+
+    // Helper functions to resolve inclusion/exclusion IDs to names
+    const resolveInclusionName = (inclusionValue) => {
+        // Check if it's a numeric ID
+        const numericId = parseInt(inclusionValue);
+        if (!isNaN(numericId)) {
+            const inclusion = availableInclusions.find(inc => inc.id === numericId);
+            return inclusion ? inclusion.name : `Inclusion ${numericId}`;
+        }
+        // If it's not a number, return as is (could be custom text)
+        return inclusionValue;
+    };
+
+    const resolveExclusionName = (exclusionValue) => {
+        // Check if it's a numeric ID
+        const numericId = parseInt(exclusionValue);
+        if (!isNaN(numericId)) {
+            const exclusion = availableExclusions.find(exc => exc.id === numericId);
+            return exclusion ? exclusion.name : `Exclusion ${numericId}`;
+        }
+        // If it's not a number, return as is (could be custom text)
+        return exclusionValue;
+    };
 
     // Set default dates for past period (January 1 to yesterday)
     const setDefaultPastDates = () => {
@@ -1722,8 +1772,7 @@ const Treks = () => {
                                                     >
                                                         <Check className="h-4 w-4 text-green-600" />
                                                         <span className="text-muted-foreground">
-                                                            {inclusion.description ||
-                                                                inclusion}
+                                                            {resolveInclusionName(inclusion)}
                                                         </span>
                                                     </li>
                                                 )
@@ -1748,8 +1797,7 @@ const Treks = () => {
                                                     >
                                                         <X className="h-4 w-4 text-red-600" />
                                                         <span className="text-muted-foreground">
-                                                            {exclusion.description ||
-                                                                exclusion}
+                                                            {resolveExclusionName(exclusion)}
                                                         </span>
                                                     </li>
                                                 )

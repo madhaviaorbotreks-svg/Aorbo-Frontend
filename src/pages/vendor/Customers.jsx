@@ -54,6 +54,12 @@ export default function Customers() {
     const [availableTreks, setAvailableTreks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [pagination, setPagination] = useState({
+        currentPage: 1,
+        totalPages: 1,
+        totalCount: 0,
+        limit: 20,
+    });
 
     // Fetch dynamic data
     useEffect(() => {
@@ -85,6 +91,10 @@ export default function Customers() {
                 setCustomerOverview(overviewData);
                 setCustomers(customersData.customers);
                 setAvailableTreks(treksData);
+                // Set pagination data from API response
+                if (customersData.pagination) {
+                    setPagination(customersData.pagination);
+                }
                 setError(null);
             } catch (err) {
                 console.error("Error fetching customer data:", err);
@@ -145,8 +155,8 @@ export default function Customers() {
     const filteredCustomers = useMemo(() => {
         return customers.sort(
             (a, b) =>
-                new Date(b.createdAt || "").getTime() -
-                new Date(a.createdAt || "").getTime()
+                new Date(b.bookingTime || "").getTime() -
+                new Date(a.bookingTime || "").getTime()
         );
     }, [customers]);
 
@@ -161,12 +171,9 @@ export default function Customers() {
         return grouped;
     }, [filteredCustomers]);
 
-    const paginatedCustomers = useMemo(() => {
-        const startIndex = (currentPage - 1) * recordsPerPage;
-        return filteredCustomers.slice(startIndex, startIndex + recordsPerPage);
-    }, [filteredCustomers, currentPage]);
-
-    const totalPages = Math.ceil(filteredCustomers.length / recordsPerPage);
+    // Use server-side pagination data instead of calculating locally
+    const totalPages = pagination.totalPages;
+    const totalCustomers = pagination.totalCount;
 
     const getPaymentStatusBadge = (status) => {
         switch (status) {
@@ -258,7 +265,7 @@ export default function Customers() {
         setCurrentPage(1);
     };
 
-    const totalCustomers = customerOverview?.totalCustomers || customers.length;
+    const overviewTotalCustomers = customerOverview?.uniqueCustomers || customerOverview?.totalCustomers || pagination.totalCount;
     const fullPaidCount =
         customerOverview?.fullPaidCount ||
         customers.filter((c) => c.paymentStatus === "full").length;
@@ -326,7 +333,7 @@ export default function Customers() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold">
-                                {loading ? "..." : totalCustomers}
+                                {loading ? "..." : overviewTotalCustomers}
                             </div>
                         </CardContent>
                     </Card>
@@ -912,17 +919,9 @@ export default function Customers() {
                                                                     }
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">
-                                                                    {
+                                                                    TBR ID: {customer.tbrId || customer.trekId} • Trek ID: {
                                                                         customer.trekId
-                                                                    }{" "}
-                                                                    •{" "}
-                                                                    {customer.trekDate
-                                                                        ? new Date(
-                                                                              customer.trekDate
-                                                                          ).toLocaleDateString(
-                                                                              "en-IN"
-                                                                          )
-                                                                        : "-"}
+                                                                    }
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">
                                                                     Captain:{" "}
@@ -1007,9 +1006,9 @@ export default function Customers() {
                                         to{" "}
                                         {Math.min(
                                             currentPage * recordsPerPage,
-                                            filteredCustomers.length
+                                            totalCustomers
                                         )}{" "}
-                                        of {filteredCustomers.length} customers
+                                        of {totalCustomers} customers
                                     </p>
                                     <div className="flex gap-2">
                                         <Button
