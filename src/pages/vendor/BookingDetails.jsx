@@ -609,7 +609,7 @@ const BookingDetails = () => {
                                 <TableHead>Booking Time</TableHead>
                                 <TableHead>Payment</TableHead>
                                 <TableHead>Amount</TableHead>
-                                <TableHead>Actions</TableHead>
+                                {/* <TableHead>Actions</TableHead> */}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -678,7 +678,7 @@ const BookingDetails = () => {
                                             })()}
                                         </div>
                                     </TableCell>
-                                    <TableCell>
+                                    {/* <TableCell>
                                         <div className="flex items-center gap-2">
                                             <Button variant="ghost" size="sm">
                                                 <Edit className="h-4 w-4" />
@@ -691,7 +691,7 @@ const BookingDetails = () => {
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
-                                    </TableCell>
+                                    </TableCell> */}
                                 </TableRow>
                             ))}
                         </TableBody>

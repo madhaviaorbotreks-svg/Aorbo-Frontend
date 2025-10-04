@@ -753,15 +753,28 @@ export default function Customers() {
                                                                         </td>
                                                                         <td className="p-3 text-right">
                                                                             <div>
-                                                                                <p className="font-medium">
-                                                                                    ₹
-                                                                                    {customer.paidAmount.toLocaleString()}
-                                                                                </p>
-                                                                                <p className="text-sm text-muted-foreground">
-                                                                                    /
-                                                                                    ₹
-                                                                                    {customer.amount.toLocaleString()}
-                                                                                </p>
+                                                                                {customer.paymentStatus === "advance_only" ? (
+                                                                                    <>
+                                                                                        <p className="font-medium">
+                                                                                            ₹{customer.advanceAmount?.toLocaleString() || customer.paidAmount.toLocaleString()}
+                                                                                        </p>
+                                                                                        <p className="text-sm text-muted-foreground">
+                                                                                            / ₹
+                                                                                            {customer.amount.toLocaleString()}
+                                                                                        </p>
+                                                                                    </>
+                                                                                ) : (
+                                                                                    <>
+                                                                                        <p className="font-medium">
+                                                                                            ₹
+                                                                                            {customer.paidAmount.toLocaleString()}
+                                                                                        </p>
+                                                                                        <p className="text-sm text-muted-foreground">
+                                                                                            / ₹
+                                                                                            {customer.amount.toLocaleString()}
+                                                                                        </p>
+                                                                                    </>
+                                                                                )}
                                                                             </div>
                                                                         </td>
 {/* Actions column - Hidden as per user request */}
@@ -923,14 +936,29 @@ export default function Customers() {
                                                         </td>
                                                         <td className="p-4 text-right">
                                                             <div>
-                                                                <p className="font-medium">
-                                                                    ₹
-                                                                    {customer.paidAmount.toLocaleString()}
-                                                                </p>
-                                                                <p className="text-sm text-muted-foreground">
-                                                                    / ₹
-                                                                    {customer.amount.toLocaleString()}
-                                                                </p>
+                                                                {customer.paymentStatus === "advance_only" ? (
+                                                                    <>
+                                                                        <p className="font-medium">
+
+                                                                            ₹{customer.advanceAmount?.toLocaleString() || customer.paidAmount.toLocaleString()}
+                                                                        </p>
+                                                                        <p className="text-sm text-muted-foreground">
+                                                                            / ₹
+                                                                            {customer.amount.toLocaleString()}
+                                                                        </p>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <p className="font-medium">
+                                                                            ₹
+                                                                            {customer.paidAmount.toLocaleString()}
+                                                                        </p>
+                                                                        <p className="text-sm text-muted-foreground">
+                                                                            / ₹
+                                                                            {customer.amount.toLocaleString()}
+                                                                        </p>
+                                                                    </>
+                                                                )}
                                                             </div>
                                                         </td>
 {/* Actions column - Hidden as per user request */}
