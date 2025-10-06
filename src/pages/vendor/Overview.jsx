@@ -7,6 +7,7 @@ import {
     DollarSign,
     TrendingUp,
     AlertTriangle,
+    User,
 } from "lucide-react";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
@@ -20,6 +21,8 @@ import {
 export default function Overview() {
     const [dashboardStats, setDashboardStats] = useState(null);
     const [upcomingTreks, setUpcomingTreks] = useState([]);
+    const [allUpcomingTreks, setAllUpcomingTreks] = useState([]);
+    const [showAllTreks, setShowAllTreks] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
@@ -55,6 +58,8 @@ export default function Overview() {
                 const trekData = Array.isArray(trekResponse)
                     ? trekResponse
                     : trekResponse?.data || [];
+                console.log("Fetched upcoming treks:", trekData.length, trekData);
+                setAllUpcomingTreks(trekData); // Store all treks
                 setUpcomingTreks(trekData.slice(0, 3)); // Show only first 3
             } catch (err) {
                 console.error("Error fetching overview data:", err);
@@ -70,6 +75,7 @@ export default function Overview() {
                     activeDisputes: 0,
                 });
                 setUpcomingTreks([]);
+                setAllUpcomingTreks([]);
             } finally {
                 setLoading(false);
             }
@@ -219,7 +225,7 @@ export default function Overview() {
 
                 {/* Quick Actions */}
                 <div className="grid gap-6 md:grid-cols-2">
-                    <Card>
+                    <Card className="self-start">
                         <CardHeader>
                             <CardTitle>Recent Activity</CardTitle>
                         </CardHeader>
@@ -274,43 +280,70 @@ export default function Overview() {
                                             Loading upcoming treks...
                                         </p>
                                     </div>
-                                ) : upcomingTreks.length > 0 ? (
-                                    upcomingTreks.map((trek) => (
-                                        <div
-                                            key={trek.id}
-                                            className="flex justify-between items-center"
-                                        >
-                                            <div>
-                                                <p className="text-sm font-medium">
-                                                    {trek.trekName}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {formatDateSafe(
-                                                        trek.date,
-                                                        "en-IN",
-                                                        {
-                                                            day: "numeric",
-                                                            month: "long",
-                                                            year: "numeric",
-                                                        }
-                                                    )}
-                                                </p>
+                                ) : (showAllTreks ? allUpcomingTreks : upcomingTreks).length > 0 ? (
+                                    <>
+                                        {(showAllTreks ? allUpcomingTreks : upcomingTreks).map((trek) => (
+                                            <div
+                                                key={trek.id}
+                                                className="border-b pb-3 mb-3 last:border-b-0  hover:bg-gray-50 transition-colors duration-150 ease-in-out px-2 py-2 rounded-sm"
+                                            >
+                                                {/* Main Info */}
+                                                <div className="flex justify-between items-center mb-2">
+                                                    <div className="flex-1">
+                                                        <p className="text-sm font-medium text-gray-900">
+                                                            {trek.trekName}
+                                                        </p>
+
+                                                        {trek.captain && trek.captain !== "Not Assigned" && (
+                                                            <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                                                                <User className="h-3 w-3" />
+                                                                <span>Captain: {trek.captain}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <p className="text-sm font-medium text-gray-900">
+                                                            {formatINR(parseFloat(trek.basePrice) || 0)}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {/* Stats Row */}
+                                                <div className="flex justify-between items-center text-xs text-muted-foreground">
+                                                    <div className="flex items-center gap-3">
+                                                        <span>
+                                                            📅 {formatDateSafe(
+                                                                trek.date,
+                                                                "en-IN",
+                                                                {
+                                                                    day: "numeric",
+                                                                    month: "short",
+                                                                    year: "numeric",
+                                                                }
+                                                            )}
+                                                        </span>
+                                                        <span>⏱️ {trek.duration}</span>
+                                                        <span>🎯 {trek.difficulty}</span>
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <span>
+                                                            {trek.bookedSlots || 0}/{trek.capacity || trek.totalSlots} slots
+                                                        </span>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div className="text-right">
-                                                <p className="text-sm font-medium">
-                                                    {trek.customers.fullPaid +
-                                                        trek.customers
-                                                            .partialPaid}
-                                                    /{trek.totalSlots} slots
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {formatINR(
-                                                        trek.actualEarnings
-                                                    )}
-                                                </p>
+                                        ))}
+                                        {allUpcomingTreks.length > 3 && (
+                                            <div className="text-center pt-4">
+                                                <button
+                                                    className="text-sm text-blue-600 hover:text-blue-800 font-medium underline"
+                                                    onClick={() => setShowAllTreks(!showAllTreks)}
+                                                >
+                                                    {showAllTreks ? "Show Less" : `View More (${allUpcomingTreks.length - 3} more)`}
+                                                </button>
                                             </div>
-                                        </div>
-                                    ))
+                                        )}
+                                    </>
                                 ) : (
                                     <div className="text-center py-4">
                                         <p className="text-sm text-muted-foreground">

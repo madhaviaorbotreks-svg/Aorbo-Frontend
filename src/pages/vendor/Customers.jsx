@@ -389,7 +389,7 @@ export default function Customers() {
                             <div className="text-lg font-bold">
                                 {loading
                                     ? "..."
-                                    : `₹${totalRevenue.toLocaleString()}`}
+                                    : `₹${totalRevenue.toLocaleString('en-IN')}`}
                             </div>
                         </CardContent>
                     </Card>
@@ -637,7 +637,7 @@ export default function Customers() {
                                                     <div className="text-center">
                                                         <div className="font-semibold">
                                                             ₹
-                                                            {totalRevenue.toLocaleString()}
+                                                            {totalRevenue.toLocaleString('en-IN')}
                                                         </div>
                                                         <div className="text-muted-foreground">
                                                             Revenue
@@ -756,22 +756,22 @@ export default function Customers() {
                                                                                 {customer.paymentStatus === "advance_only" ? (
                                                                                     <>
                                                                                         <p className="font-medium">
-                                                                                            ₹{customer.advanceAmount?.toLocaleString() || customer.paidAmount.toLocaleString()}
+                                                                                            ₹{customer.advanceAmount?.toLocaleString('en-IN') || customer.paidAmount.toLocaleString('en-IN')}
                                                                                         </p>
                                                                                         <p className="text-sm text-muted-foreground">
                                                                                             / ₹
-                                                                                            {customer.amount.toLocaleString()}
+                                                                                            {customer.amount.toLocaleString('en-IN')}
                                                                                         </p>
                                                                                     </>
                                                                                 ) : (
                                                                                     <>
                                                                                         <p className="font-medium">
                                                                                             ₹
-                                                                                            {customer.paidAmount.toLocaleString()}
+                                                                                            {customer.paidAmount.toLocaleString('en-IN')}
                                                                                         </p>
                                                                                         <p className="text-sm text-muted-foreground">
                                                                                             / ₹
-                                                                                            {customer.amount.toLocaleString()}
+                                                                                            {customer.amount.toLocaleString('en-IN')}
                                                                                         </p>
                                                                                     </>
                                                                                 )}
@@ -940,22 +940,22 @@ export default function Customers() {
                                                                     <>
                                                                         <p className="font-medium">
 
-                                                                            ₹{customer.advanceAmount?.toLocaleString() || customer.paidAmount.toLocaleString()}
+                                                                            ₹{customer.advanceAmount?.toLocaleString('en-IN') || customer.paidAmount.toLocaleString('en-IN')}
                                                                         </p>
                                                                         <p className="text-sm text-muted-foreground">
                                                                             / ₹
-                                                                            {customer.amount.toLocaleString()}
+                                                                            {customer.amount.toLocaleString('en-IN')}
                                                                         </p>
                                                                     </>
                                                                 ) : (
                                                                     <>
                                                                         <p className="font-medium">
                                                                             ₹
-                                                                            {customer.paidAmount.toLocaleString()}
+                                                                            {customer.paidAmount.toLocaleString('en-IN')}
                                                                         </p>
                                                                         <p className="text-sm text-muted-foreground">
                                                                             / ₹
-                                                                            {customer.amount.toLocaleString()}
+                                                                            {customer.amount.toLocaleString('en-IN')}
                                                                         </p>
                                                                     </>
                                                                 )}

@@ -273,7 +273,7 @@ export default function Bookings() {
                             <div className="flex items-center gap-2">
                                 <Search className="h-4 w-4 text-muted-foreground" />
                                 <Input
-                                    placeholder="Search by Trek ID, Name, or Captain..."
+                                    placeholder="Search by TBR ID, Trek Name, or Captain..."
                                     value={searchTerm}
                                     onChange={(e) =>
                                         handleSearchChange(e.target.value)
@@ -453,7 +453,7 @@ export default function Bookings() {
                                                             {trek.trekName}
                                                         </p>
                                                         <p className="text-sm text-muted-foreground">
-                                                            ID: {trek.id}
+                                                            TBR ID: {trek.tbrId || trek.id}
                                                         </p>
                                                     </div>
                                                 </td>
