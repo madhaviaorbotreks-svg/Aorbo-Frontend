@@ -42,6 +42,7 @@ import PoliciesSection from "./PoliciesSection";
 import ReviewPublishSection from "./ReviewPublishSection";
 
 import { apiVendor } from "@/lib/api";
+import { apiTrekUnified } from "@/lib/apiTrekUnified";
 import { toast } from "sonner";
 import {
     extractStageTemplate,
@@ -480,8 +481,8 @@ const TrekFormContent = () => {
                 status: "active",
             };
 
-            // Single API call for complete trek creation
-            const response = await apiVendor.createTrek(finalPayload);
+            // Single API call for complete trek creation using unified API
+            const response = await apiTrekUnified.createCompleteTrek(finalPayload);
 
             if (response.success) {
                 // Show enhanced success message based on what was created
@@ -509,7 +510,7 @@ const TrekFormContent = () => {
 
                     toast.success(successMessage);
                 } else {
-                    toast.success("Trek submitted for review successfully!");
+                    toast.success("Trek created successfully with all components!");
                 }
 
                 navigate("/vendor/treks");

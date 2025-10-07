@@ -362,7 +362,7 @@ const DatesPricingSection = () => {
         // The useEffect will automatically handle date population based on switch state
     };
 
-    // Generate weekends for a specific year (future dates only) - RETURNS FORMATTED STRINGS
+    // Generate weekends for current month only of current year (future dates only) - RETURNS FORMATTED STRINGS
     const generateWeekendsOfYear = (year = getCurrentISTDate().getFullYear(), dayNumbers = []) => {
         // Return empty array if no day numbers provided
         if (!dayNumbers || dayNumbers.length === 0) {
@@ -371,11 +371,21 @@ const DatesPricingSection = () => {
 
         const weekends = [];
         const today = getCurrentISTDate();
-        const startDate = startOfYear(new Date(year, 0, 1));
-        const endDate = endOfYear(new Date(year, 0, 1));
-
+        const currentYear = today.getFullYear();
+        
+        // Only generate dates if the requested year matches current year
+        if (year !== currentYear) {
+            console.log(`Requested year ${year} is not current year ${currentYear}, returning empty dates`);
+            return [];
+        }
+        
+        // Only generate dates for the current month
+        const currentMonth = today.getMonth();
+        const startDate = new Date(year, currentMonth, 1);
+        const endDate = new Date(year, currentMonth + 1, 0); // Last day of current month
+        
         const allDays = eachDayOfInterval({ start: startDate, end: endDate });
-
+        
         allDays.forEach((date) => {
             const dayOfWeek = getDay(date);
             // Only include future dates (not past dates)

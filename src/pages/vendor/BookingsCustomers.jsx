@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Overview from "./Overview";
 import Bookings from "./Bookings";
@@ -6,7 +6,24 @@ import Customers from "./Customers";
 import Disputes from "./Disputes";
 
 const BookingsCustomers = () => {
-    const [activeTab, setActiveTab] = useState("overview");
+    const STORAGE_KEY = "vendor_bookings_customers_active_tab";
+
+    // Initialize from storage to persist across refreshes
+    const [activeTab, setActiveTab] = useState(() => {
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            return saved || "overview";
+        } catch (e) {
+            return "overview";
+        }
+    });
+
+    // Persist changes to storage
+    useEffect(() => {
+        try {
+            localStorage.setItem(STORAGE_KEY, activeTab);
+        } catch (e) {}
+    }, [activeTab]);
 
     return (
         <div className="space-y-6">

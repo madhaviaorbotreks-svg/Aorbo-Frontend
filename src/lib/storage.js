@@ -100,3 +100,21 @@ export const safeStorage = {
         }
     },
 };
+
+// Get vendor authentication headers for API calls
+export const getVendorAuthHeaders = () => {
+    const token = localStorage.getItem("aorboToken");
+    const tempToken = localStorage.getItem("tempToken");
+
+    const headers = {
+        "Content-Type": "application/json",
+    };
+
+    if (token && token !== "null" && token !== "undefined") {
+        headers["Authorization"] = `Bearer ${token}`;
+    } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
+        headers["Authorization"] = `Bearer ${tempToken}`;
+    }
+
+    return headers;
+};

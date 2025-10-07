@@ -110,7 +110,10 @@ const InclusionsSection = () => {
                 toast.success('Custom inclusion added and saved to database');
                 
                 // Refresh available inclusions to include the new one
-                fetchInclusions();
+                const inclusionsResponse = await apiVendor.getInclusions();
+                if (inclusionsResponse.success) {
+                    setAvailableInclusions(inclusionsResponse.data || []);
+                }
             } else {
                 toast.error(response.message || 'Failed to save inclusion to database');
             }
