@@ -383,9 +383,9 @@ const DatesPricingSection = () => {
         const currentMonth = today.getMonth();
         const startDate = new Date(year, currentMonth, 1);
         const endDate = new Date(year, currentMonth + 1, 0); // Last day of current month
-        
+
         const allDays = eachDayOfInterval({ start: startDate, end: endDate });
-        
+
         allDays.forEach((date) => {
             const dayOfWeek = getDay(date);
             // Only include future dates (not past dates)

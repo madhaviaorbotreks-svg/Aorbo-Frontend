@@ -647,7 +647,14 @@ const BookingDetails = () => {
                                         </div>
                                     </TableCell>
                                     <TableCell>
-                                        {getPaymentStatusBadge(booking.payment_status)}
+                                        <div className="space-y-1">
+                                            {getPaymentStatusBadge(booking.payment_status)}
+                                            {booking.status === "cancelled" && (
+                                                <div className="text-xs text-red-600 font-medium">
+                                                    Cancelled
+                                                </div>
+                                            )}
+                                        </div>
                                     </TableCell>
                                     <TableCell>
                                         <div className="text-sm">
@@ -787,7 +794,13 @@ const BookingDetails = () => {
                         <div className="text-center p-4">
                             <div className="text-sm text-gray-600 mb-2">Expected Earnings</div>
                             <div className="text-2xl font-bold text-gray-900">
-                                {statistics?.totalRevenue ? formatINR(statistics.totalRevenue) : "₹0"}
+                                {(() => {
+                                    // Calculate expected earnings from customer management table (excluding cancelled)
+                                    const expectedAmount = bookings
+                                        ?.filter(b => b.status !== "cancelled")
+                                        ?.reduce((sum, b) => sum + parseFloat(b.final_amount || 0), 0) || 0;
+                                    return formatINR(expectedAmount);
+                                })()}
                             </div>
                         </div>
                         
@@ -795,7 +808,23 @@ const BookingDetails = () => {
                         <div className="text-center p-4 bg-green-50 rounded-lg">
                             <div className="text-sm text-gray-600 mb-2">Collected Amount</div>
                             <div className="text-2xl font-bold text-green-600">
-                                {statistics?.actualRevenue ? formatINR(statistics.actualRevenue) : "₹0"}
+                                {(() => {
+                                    // Calculate collected amount from customer management table (partial collected + full paid + completed amounts)
+                                    const collectedAmount = bookings
+                                        ?.filter(b => b.status !== "cancelled")
+                                        ?.reduce((sum, b) => {
+                                            const finalAmount = parseFloat(b.final_amount || 0);
+                                            const remainingAmount = parseFloat(b.remaining_amount || 0);
+                                            const paidAmount = finalAmount - remainingAmount;
+                                            return sum + paidAmount;
+                                        }, 0) || 0;
+                                    
+                                    // Subtract cancellation refunds
+                                    const refundAmount = cancellations
+                                        ?.reduce((sum, c) => sum + parseFloat(c.refundAmount || 0), 0) || 0;
+                                    
+                                    return formatINR(Math.max(0, collectedAmount - refundAmount));
+                                })()}
                             </div>
                         </div>
                         
@@ -803,10 +832,13 @@ const BookingDetails = () => {
                         <div className="text-center p-4 bg-yellow-50 rounded-lg">
                             <div className="text-sm text-gray-600 mb-2">Pending Amount</div>
                             <div className="text-2xl font-bold text-yellow-600">
-                                {statistics?.totalRevenue && statistics?.actualRevenue 
-                                    ? formatINR(statistics.totalRevenue - statistics.actualRevenue)
-                                    : "₹0"
-                                }
+                                {(() => {
+                                    // Calculate pending amount from customer management table (remaining amounts)
+                                    const pendingAmount = bookings
+                                        ?.filter(b => b.status !== "cancelled")
+                                        ?.reduce((sum, b) => sum + parseFloat(b.remaining_amount || 0), 0) || 0;
+                                    return formatINR(pendingAmount);
+                                })()}
                             </div>
                         </div>
                     </div>
