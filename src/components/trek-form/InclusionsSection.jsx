@@ -62,6 +62,10 @@ const InclusionsSection = () => {
 
     const [newExclusion, setNewExclusion] = useState('');
 
+    // Track newly created items for auto-selection
+
+    const [newlyCreatedExclusionName, setNewlyCreatedExclusionName] = useState(null);
+
     
 
     // Fetch available inclusions and exclusions on mount
@@ -117,6 +121,31 @@ const InclusionsSection = () => {
         fetchData();
 
     }, []);
+
+
+
+
+
+
+    // Auto-select newly created exclusions
+
+    useEffect(() => {
+
+        if (newlyCreatedExclusionName) {
+
+            const currentExclusions = formData.customExclusions || [];
+
+            if (!currentExclusions.includes(newlyCreatedExclusionName)) {
+
+                updateField('customExclusions', [...currentExclusions, newlyCreatedExclusionName]);
+
+            }
+
+            setNewlyCreatedExclusionName(null);
+
+        }
+
+    }, [newlyCreatedExclusionName, formData.customExclusions, updateField]);
 
 
 
@@ -416,11 +445,11 @@ const InclusionsSection = () => {
 
                 if (response.isExisting) {
 
-                    toast.success('Inclusion already exists and has been added');
+                    toast.success('Inclusion already exists and has been selected');
 
                 } else {
 
-                    toast.success('Inclusion added successfully');
+                    toast.success('Inclusion added and selected successfully');
 
                 }
 
@@ -433,6 +462,13 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
+                    
+                    // Add to custom inclusions (same as search function)
+                    const inclusionName = newInclusion.trim();
+                    const currentCustomInclusions = formData.customInclusions || [];
+                    if (!currentCustomInclusions.includes(inclusionName)) {
+                        updateField('customInclusions', [...currentCustomInclusions, inclusionName]);
+                    }
 
                 }
 
@@ -492,11 +528,11 @@ const InclusionsSection = () => {
 
                 if (response.isExisting) {
 
-                    toast.success('Exclusion already exists and has been added');
+                    toast.success('Exclusion already exists and has been selected');
 
                 } else {
 
-                    toast.success('Exclusion added successfully');
+                    toast.success('Exclusion added and selected successfully');
 
                 }
 
@@ -509,6 +545,9 @@ const InclusionsSection = () => {
                 if (exclusionsResponse.success) {
 
                     setAvailableExclusions(exclusionsResponse.data || []);
+                    
+                // Set the newly created exclusion name for auto-selection
+                setNewlyCreatedExclusionName(newExclusion.trim());
 
                 }
 
@@ -1002,12 +1041,13 @@ const InclusionsSection = () => {
 
                                                                 handleInclusionSelect(inclusion.id, checked);
 
-                                                                // Clear search input when item is selected
-
+                                                                // Ensure the selected inclusion is in availableInclusions
                                                                 if (checked) {
-
+                                                                    const inclusionExists = availableInclusions.find(inc => inc.id === inclusion.id);
+                                                                    if (!inclusionExists) {
+                                                                        setAvailableInclusions(prev => [...prev, inclusion]);
+                                                                    }
                                                                     setCustomInclusionInput('');
-
                                                                 }
 
                                                             }}
