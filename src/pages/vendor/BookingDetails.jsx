@@ -454,16 +454,16 @@ const BookingDetails = () => {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4 md:space-y-6 px-4 md:px-0">
             {/* Header Section */}
             <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                <Button onClick={() => navigate(-1)} variant="outline" size="sm">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <Button onClick={() => navigate(-1)} variant="outline" size="sm" className="w-full sm:w-auto">
                     <ArrowLeft className="h-4 w-4 mr-2" />
                     Back to Bookings
                 </Button>
-                                <div>
-                        <h1 className="text-3xl font-bold text-gray-900">
+                                <div className="flex-1">
+                        <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
                             {mainData?.trek?.title || "Trek Details"}
                         </h1>
                                                         <p className="text-sm text-gray-600">
@@ -474,10 +474,10 @@ const BookingDetails = () => {
                                                     </div>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6">
                 {/* Trek Date Card */}
                 <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 md:p-6">
                         <div className="flex items-center justify-between">
                                             <div>
                                 <p className="text-sm font-medium text-gray-600">Trek Date</p>
@@ -495,7 +495,7 @@ const BookingDetails = () => {
 
                 {/* Customers Card */}
                         <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 md:p-6">
                         <div className="flex items-center justify-between">
                                                 <div>
                                 <p className="text-sm font-medium text-gray-600">Customers</p>
@@ -516,7 +516,7 @@ const BookingDetails = () => {
 
                 {/* Pricing & Discount Card */}
                 <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 md:p-6">
                         <div className="flex items-start justify-between">
                             <div className="flex-1">
                                 <div>
@@ -567,7 +567,7 @@ const BookingDetails = () => {
 
                 {/* Collected Card */}
                         <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 md:p-6">
                         <div className="flex items-center justify-between">
                                         <div>
                                 <p className="text-sm font-medium text-gray-600">Collected</p>
@@ -588,7 +588,7 @@ const BookingDetails = () => {
 
                 {/* Status Card */}
                 <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 md:p-6">
                         <div className="flex items-center justify-between">
                                         <div>
                                 <p className="text-sm font-medium text-gray-600">Status</p>
@@ -619,9 +619,9 @@ const BookingDetails = () => {
             {/* Customer Management Section */}
                         <Card>
                             <CardHeader>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <CardTitle>Customer Management</CardTitle>
-                        <Button variant="outline" size="sm" onClick={handleExportCustomers}>
+                        <Button variant="outline" size="sm" onClick={handleExportCustomers} className="w-full sm:w-auto">
                             <Download className="h-4 w-4 mr-2" />
                             Export Customers
                         </Button>
@@ -629,8 +629,8 @@ const BookingDetails = () => {
                             </CardHeader>
                 <CardContent>
                     {/* Search and Filter Bar */}
-                    <div className="flex items-center gap-4 mb-6">
-                        <div className="relative flex-1 max-w-md">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 mb-6">
+                        <div className="relative flex-1">
                             <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                             <Input
                                 placeholder="Search customers..."
@@ -640,7 +640,7 @@ const BookingDetails = () => {
                             />
                         </div>
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="w-40">
+                            <SelectTrigger className="w-full sm:w-40">
                                 <SelectValue placeholder="All Status" />
                             </SelectTrigger>
                             <SelectContent>
@@ -654,13 +654,14 @@ const BookingDetails = () => {
                         <Button variant="outline" size="sm" onClick={() => {
                             setSearchTerm("");
                             setStatusFilter("all");
-                        }}>
+                        }} className="w-full sm:w-auto">
                             Clear Filters
                         </Button>
                     </div>
 
                     {/* Customer Table */}
-                    <Table>
+                    <div className="overflow-x-auto">
+                        <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Customer Details</TableHead>
@@ -782,6 +783,7 @@ const BookingDetails = () => {
                             ))}
                         </TableBody>
                     </Table>
+                    </div>
 
                     {filteredBookings.length === 0 && (
                         <div className="text-center py-8">
@@ -868,7 +870,7 @@ const BookingDetails = () => {
                     <CardTitle>Earnings Summary</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                         {/* Expected Earnings */}
                         <div className="text-center p-4">
                             <div className="text-sm text-gray-600 mb-2">Expected Earnings</div>
