@@ -215,8 +215,7 @@ export default function Bookings() {
             "Full Paid",
             "Partial Paid",
             "Cancelled",
-            "Expected Earnings",
-            "Actual Earnings",
+            "Total Earnings",
             "Status",
         ];
         const csvData = filteredTreks.map((trek) => {
@@ -228,8 +227,7 @@ export default function Bookings() {
                 trek.customers.fullPaid,
                 trek.customers.partialPaid,
                 trek.customers.cancelled,
-                trek.expectedEarnings,
-                trek.actualEarnings,
+                trek.totalEarnings || trek.actualEarnings,
                 trek.status,
             ];
         });
@@ -518,13 +516,7 @@ export default function Bookings() {
                                                     <div>
                                                         <p className="font-medium text-foreground">
                                                             {formatINR(
-                                                                trek.actualEarnings
-                                                            )}
-                                                        </p>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            /{" "}
-                                                            {formatINR(
-                                                                trek.expectedEarnings
+                                                                trek.totalEarnings || trek.actualEarnings
                                                             )}
                                                         </p>
                                                     </div>

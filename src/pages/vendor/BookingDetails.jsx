@@ -401,7 +401,9 @@ const BookingDetails = () => {
             "Booking Time",
             "Payment Status",
             "Amount",
-            "Paid Amount"
+            "Paid Amount",
+            "Coupon Code",
+            "Coupon Discount"
         ];
 
         const csvData = data.bookings.map((booking) => {
@@ -417,7 +419,13 @@ const BookingDetails = () => {
                 formatDateSafe(booking.created_at),
                 booking.payment_status || "N/A",
                 finalAmount, // Raw number without currency symbol
-                paidAmount   // Raw number without currency symbol
+                paidAmount,   // Raw number without currency symbol
+                booking.coupon?.code || "N/A",
+                booking.coupon ? 
+                    (booking.coupon.discount_type === "percentage" 
+                        ? `${booking.coupon.discount_value}%`
+                        : booking.coupon.discount_value
+                    ) : "N/A"
             ];
         });
 
@@ -466,17 +474,17 @@ const BookingDetails = () => {
                                                     </div>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
                 {/* Trek Date Card */}
                 <Card>
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                                             <div>
                                 <p className="text-sm font-medium text-gray-600">Trek Date</p>
-                                <p className="text-2xl font-bold text-gray-900">
+                                <p className="text-2xl font-bold text-gray-900 mt-2">
                                     {isBatchView ? formatDateSafe(mainData?.start_date) : "N/A"}
                                 </p>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-gray-500 mt-1">
                                     Captain: {mainData?.captain?.name || mainData?.trek?.captain?.name || "N/A"}
                                                 </p>
                                             </div>
@@ -491,10 +499,10 @@ const BookingDetails = () => {
                         <div className="flex items-center justify-between">
                                                 <div>
                                 <p className="text-sm font-medium text-gray-600">Customers</p>
-                                <p className="text-2xl font-bold text-gray-900">
+                                <p className="text-2xl font-bold text-gray-900 mt-2">
                                     {isBatchView ? `${statistics?.totalBookings || 0}/${mainData?.capacity || 0}` : "1/1"}
                                 </p>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-gray-500 mt-1">
                                     {isBatchView ? 
                                         `${statistics?.fullPaid || 0} full, ${statistics?.partialPaid || 0} partial` : 
                                         "1 booking"
@@ -506,18 +514,69 @@ const BookingDetails = () => {
                             </CardContent>
                         </Card>
 
+                {/* Pricing & Discount Card */}
+                <Card>
+                    <CardContent className="p-6">
+                        <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                                <div>
+                                    {/* First line: Base price: */}
+                                    <p className="text-sm text-gray-700">Base price:</p>
+                                    
+                                    {/* Second line: Amount and per person on right */}
+                                    <div className="flex items-center mt-1">
+                                        <span className="text-lg font-bold text-gray-900">{formatINR(parseFloat(mainData?.trek?.base_price || 0))}</span>
+                                        <span className="text-xs text-gray-500 ml-2">per person</span>
+                                    </div>
+                                    
+                                    {/* Third line: Space */}
+                                    <div className="mt-3"></div>
+                                    
+                                    {/* Fourth line: Vendor discount: */}
+                                    <p className="text-sm text-gray-700">Vendor discount:</p>
+                                    
+                                    {/* Fifth line: Amount/No discount and per treks on right */}
+                                    <div className="flex items-center mt-1">
+                                        <span className={`text-lg font-bold whitespace-nowrap ${(() => {
+                                            const trek = mainData?.trek;
+                                            if (trek?.discount_value && parseFloat(trek.discount_value) > 0) {
+                                                return 'text-green-600';
+                                            }
+                                            return 'text-gray-900';
+                                        })()}`}>
+                                            {(() => {
+                                                const trek = mainData?.trek;
+                                                if (trek?.discount_value && parseFloat(trek.discount_value) > 0) {
+                                                    return `₹${parseInt(trek.discount_value)}`;
+                                                }
+                                                return "No Discount";
+                                            })()}
+                                        </span>
+                                        <span className="text-xs text-gray-500 ml-2">per treks</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="ml-4 text-gray-400 flex items-center" style={{marginTop: '20px'}}>
+                                <svg className="h-8 w-8" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
                 {/* Collected Card */}
                         <Card>
                     <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                                         <div>
                                 <p className="text-sm font-medium text-gray-600">Collected</p>
-                                <p className="text-2xl font-bold text-gray-900">
-                                    {isBatchView ? formatINR(statistics?.actualRevenue || 0) : formatINR(mainData?.final_amount || 0)}
+                                <p className="text-2xl font-bold text-gray-900 mt-2">
+                                    {isBatchView ? formatINR(statistics?.totalEarnings || statistics?.actualRevenue || 0) : formatINR(mainData?.final_amount || 0)}
                                 </p>
-                                <p className="text-sm text-gray-500">
+                                <p className={`text-sm mt-1 ${isBatchView && (statistics?.totalPendingAmount || 0) > 0 ? 'text-red-600' : 'text-gray-500'}`}>
                                     {isBatchView ? 
-                                        `${formatINR((statistics?.totalRevenue || 0) - (statistics?.actualRevenue || 0))} pending` : 
+                                        `${formatINR(statistics?.totalPendingAmount || 0)} total pending` : 
                                         "Fully paid"
                                     }
                                             </p>
@@ -533,14 +592,14 @@ const BookingDetails = () => {
                         <div className="flex items-center justify-between">
                                         <div>
                                 <p className="text-sm font-medium text-gray-600">Status</p>
-                                <p className={`text-2xl font-bold ${
+                                <p className={`text-2xl font-bold mt-2 ${
                                     isBatchView ? 
                                         (getTrekStatus(mainData?.start_date) === "Upcoming" ? "text-blue-600" : "text-green-600") :
                                         "text-gray-900"
                                 }`}>
                                     {isBatchView ? getTrekStatus(mainData?.start_date) : (mainData?.status || "N/A")}
                                 </p>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-gray-500 mt-1">
                                     {isBatchView ? 
                                         `${statistics?.cancelled || 0} cancellations` : 
                                         "Active booking"
@@ -553,8 +612,8 @@ const BookingDetails = () => {
                                     "text-gray-400"
                             }`} />
                                 </div>
-                            </CardContent>
-                        </Card>
+                    </CardContent>
+                </Card>
                 </div>
 
             {/* Customer Management Section */}
@@ -608,6 +667,7 @@ const BookingDetails = () => {
                                 <TableHead>Contact</TableHead>
                                 <TableHead>Booking Time</TableHead>
                                 <TableHead>Payment</TableHead>
+                                <TableHead>Coupon Details</TableHead>
                                 <TableHead>Amount</TableHead>
                                 {/* <TableHead>Actions</TableHead> */}
                             </TableRow>
@@ -658,29 +718,48 @@ const BookingDetails = () => {
                                     </TableCell>
                                     <TableCell>
                                         <div className="text-sm">
+                                            {booking.coupon ? (
+                                                <div>
+                                                    <div className="font-medium text-gray-900">
+                                                        {booking.coupon.code}
+                                                    </div>
+                                                    <div className="text-xs text-gray-500">
+                                                        {booking.coupon.discount_type === "percentage" 
+                                                            ? `${booking.coupon.discount_value}%`
+                                                            : formatINR(parseFloat(booking.coupon.discount_value))
+                                                        }
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <span className="text-gray-400 text-sm">No coupon</span>
+                                            )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div>
                                             {(() => {
                                                 const finalAmount = parseFloat(booking.final_amount || 0);
                                                 const remainingAmount = parseFloat(booking.remaining_amount || 0);
-                                                const paidAmount = finalAmount - remainingAmount;
                                                 
-                                                console.log("🔍 Amount calculation:", {
-                                                    bookingId: booking.id,
-                                                    finalAmount: booking.final_amount,
-                                                    remainingAmount: booking.remaining_amount,
-                                                    finalAmountParsed: finalAmount,
-                                                    remainingAmountParsed: remainingAmount,
-                                                    paidAmount: paidAmount
-                                                });
+                                                // Calculate earning entity
+                                                const platformFees = parseFloat(booking.platform_fees || 0);
+                                                const gstAmount = parseFloat(booking.gst_amount || 0);
+                                                const insuranceAmount = parseFloat(booking.insurance_amount || 0);
+                                                const freeCancellationAmount = parseFloat(booking.free_cancellation_amount || 0);
+                                                
+                                                const earningEntity = Math.max(0, finalAmount - platformFees - gstAmount - insuranceAmount - freeCancellationAmount);
                                                 
                                                 return (
-                                                    <>
-                                                        <div className="font-medium text-green-600">
-                                                            {formatINR(paidAmount)}
+                                                    <div>
+                                                        <div className="text-lg font-bold text-green-600">
+                                                            {formatINR(earningEntity)}
                                                         </div>
-                                                        <div className="text-gray-500">
-                                                            / {formatINR(finalAmount)}
-                                                        </div>
-                                                    </>
+                                                        {booking.payment_status === "partial" && remainingAmount > 0 && (
+                                                            <div className="text-xs text-red-600 mt-1">
+                                                                Pending: {formatINR(remainingAmount)}
+                                                            </div>
+                                                        )}
+                                                    </div>
                                                 );
                                             })()}
                                         </div>
@@ -795,10 +874,10 @@ const BookingDetails = () => {
                             <div className="text-sm text-gray-600 mb-2">Expected Earnings</div>
                             <div className="text-2xl font-bold text-gray-900">
                                 {(() => {
-                                    // Calculate expected earnings from customer management table (excluding cancelled)
-                                    const expectedAmount = bookings
-                                        ?.filter(b => b.status !== "cancelled")
-                                        ?.reduce((sum, b) => sum + parseFloat(b.final_amount || 0), 0) || 0;
+                                    // Expected Earnings = Collected Amount + Pending Amount
+                                    const collectedAmount = statistics?.totalEarnings || 0;
+                                    const pendingAmount = statistics?.totalPendingAmount || 0;
+                                    const expectedAmount = collectedAmount + pendingAmount;
                                     return formatINR(expectedAmount);
                                 })()}
                             </div>
@@ -808,23 +887,7 @@ const BookingDetails = () => {
                         <div className="text-center p-4 bg-green-50 rounded-lg">
                             <div className="text-sm text-gray-600 mb-2">Collected Amount</div>
                             <div className="text-2xl font-bold text-green-600">
-                                {(() => {
-                                    // Calculate collected amount from customer management table (partial collected + full paid + completed amounts)
-                                    const collectedAmount = bookings
-                                        ?.filter(b => b.status !== "cancelled")
-                                        ?.reduce((sum, b) => {
-                                            const finalAmount = parseFloat(b.final_amount || 0);
-                                            const remainingAmount = parseFloat(b.remaining_amount || 0);
-                                            const paidAmount = finalAmount - remainingAmount;
-                                            return sum + paidAmount;
-                                        }, 0) || 0;
-                                    
-                                    // Subtract cancellation refunds
-                                    const refundAmount = cancellations
-                                        ?.reduce((sum, c) => sum + parseFloat(c.refundAmount || 0), 0) || 0;
-                                    
-                                    return formatINR(Math.max(0, collectedAmount - refundAmount));
-                                })()}
+                                {formatINR(statistics?.totalEarnings || 0)}
                             </div>
                         </div>
                         
@@ -832,18 +895,13 @@ const BookingDetails = () => {
                         <div className="text-center p-4 bg-yellow-50 rounded-lg">
                             <div className="text-sm text-gray-600 mb-2">Pending Amount</div>
                             <div className="text-2xl font-bold text-yellow-600">
-                                {(() => {
-                                    // Calculate pending amount from customer management table (remaining amounts)
-                                    const pendingAmount = bookings
-                                        ?.filter(b => b.status !== "cancelled")
-                                        ?.reduce((sum, b) => sum + parseFloat(b.remaining_amount || 0), 0) || 0;
-                                    return formatINR(pendingAmount);
-                                })()}
+                                {formatINR(statistics?.totalPendingAmount || 0)}
                             </div>
                         </div>
                     </div>
                 </CardContent>
             </Card>
+
 
             {/* Delete Confirmation Dialog */}
             {deleteDialog.isOpen && (
