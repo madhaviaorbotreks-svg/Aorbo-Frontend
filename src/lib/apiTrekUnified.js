@@ -96,59 +96,15 @@ export const apiTrekUnified = {
                 batches: []
             };
 
-            // Log what we're sending
-            console.log('📦 Request data before image processing:', {
-                inclusions: requestData.inclusions,
-                exclusions: requestData.exclusions,
-                hasMedia: trekData.media && trekData.media.length > 0
-            });
-
-            // Process images - convert File objects to base64
-            if (trekData.media && trekData.media.length > 0) {
-                console.log('Processing images, count:', trekData.media.length);
-                
-                const processedImages = await Promise.all(
-                    trekData.media.map(async (image, index) => {
-                        console.log(`Processing image ${index}:`, {
-                            hasFile: !!image.file,
-                            fileType: image.file ? image.file.type : 'N/A',
-                            hasPreview: !!image.preview,
-                            hasData: !!image.data
-                        });
-
-                        if (image.file instanceof File) {
-                            // Convert File to base64
-                            console.log(`Converting file ${index} to base64...`);
-                            const base64 = await fileToBase64(image.file);
-                            console.log(`File ${index} converted, base64 length:`, base64.length);
-                            return {
-                                data: base64,
-                                caption: image.caption || `Image ${index + 1}`,
-                                isCover: image.isCover || index === 0
-                            };
-                        }
-                        
-                        // If no file but has preview, use preview
-                        const imageData = image.data || image.preview || '';
-                        console.log(`Image ${index} using ${image.data ? 'data' : 'preview'}, length:`, imageData.length);
-                        
-                        return {
-                            data: imageData,
-                            caption: image.caption || `Image ${index + 1}`,
-                            isCover: image.isCover || index === 0
-                        };
-                    })
-                );
-                
-                requestData.images = processedImages;
-                console.log('All images processed, final count:', processedImages.length);
-                console.log('Images data lengths:', processedImages.map(img => img.data.length));
-            } else {
-                console.log('No images to process');
-            }
-
-            // Process batches from selected service dates
-            if (trekData.selectedServiceDates && trekData.selectedServiceDates.length > 0) {
+            // ⚡ CRITICAL: Process batches BEFORE creating FormData!
+            // Process batches from selected service dates OR from trekData.batches
+            if (trekData.batches && trekData.batches.length > 0) {
+                // Use batches directly if already provided
+                console.log('✅ Using provided batches:', trekData.batches.length);
+                requestData.batches = trekData.batches;
+            } else if (trekData.selectedServiceDates && trekData.selectedServiceDates.length > 0) {
+                // Generate batches from service dates
+                console.log('📅 Generating batches from service dates:', trekData.selectedServiceDates.length);
                 requestData.batches = trekData.selectedServiceDates.map(date => {
                     const startDate = new Date(date);
                     const endDate = new Date(date);
@@ -163,16 +119,55 @@ export const apiTrekUnified = {
                         capacity: parseInt(trekData.max_participants) || 20
                     };
                 });
+                console.log('✅ Batches generated:', requestData.batches.length);
+            } else {
+                console.warn('⚠️ No batches or service dates provided!');
             }
 
-            // Make API call
+            // Log what we're sending
+            console.log('📦 Request data ready:', {
+                inclusions: requestData.inclusions,
+                exclusions: requestData.exclusions,
+                batches: requestData.batches?.length || 0,
+                trekStages: requestData.trekStages?.length || 0,
+                hasMedia: trekData.media && trekData.media.length > 0
+            });
+
+            // ✅ Create FormData AFTER all data is ready
+            console.log('📸 Preparing to upload images via FormData (no base64 conversion)');
+            
+            const formData = new FormData();
+            
+            // Add all non-file data as JSON (batches are now included!)
+            formData.append('trekData', JSON.stringify(requestData));
+            
+            // Add image files directly (no base64 conversion!)
+            if (trekData.media && trekData.media.length > 0) {
+                console.log(`📤 Adding ${trekData.media.length} images to FormData...`);
+                
+                trekData.media.forEach((image, index) => {
+                    if (image.file instanceof File) {
+                        formData.append('images', image.file);
+                        formData.append(`caption_${index}`, image.caption || `Image ${index + 1}`);
+                        formData.append(`isCover_${index}`, image.isCover || index === 0);
+                        console.log(`✅ Image ${index}: ${image.file.name} (${(image.file.size / 1024).toFixed(2)} KB)`);
+                    }
+                });
+            }
+            
+            // Make API call with FormData (for direct file upload)
+            console.log('🚀 Sending trek data with images via FormData...');
+            
+            // Get auth headers but REMOVE Content-Type for FormData
+            const authHeaders = getVendorAuthHeaders();
+            delete authHeaders['Content-Type'];  // ✅ Let browser set multipart/form-data automatically
+            
+            console.log('📤 Headers (no Content-Type):', Object.keys(authHeaders));
+            
             const response = await fetch(`${API_BASE_URL}/api/vendor/treks/create-complete`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...getVendorAuthHeaders()
-                },
-                body: JSON.stringify(requestData)
+                headers: authHeaders,  // Only Authorization, NO Content-Type
+                body: formData
             });
 
             const data = await response.json();
