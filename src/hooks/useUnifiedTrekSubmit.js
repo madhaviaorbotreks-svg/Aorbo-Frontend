@@ -132,11 +132,9 @@ export const useUnifiedTrekSubmit = () => {
             }
         }
 
-        // Validate inclusions
-        const totalInclusions = [
-            ...(formData.selectedInclusions || []),
-            ...(formData.customInclusions || [])
-        ].filter(item => item && item.trim() !== '');
+        // Validate inclusions (all are IDs now)
+        const totalInclusions = (formData.selectedInclusions || [])
+            .filter(id => id && (typeof id === 'number' || typeof id === 'string'));
 
         // Note: We now provide a default inclusion in apiTrekUnified.js if none are provided
         // But we still warn the user about this
@@ -221,14 +219,12 @@ export const useUnifiedTrekSubmit = () => {
                 typeof a === 'object' ? a.id : a
             ),
             
-            // Combine inclusions - ensure at least one exists
+            // Inclusions - all are IDs now (both predefined and custom)
             inclusions: (() => {
-                const allInclusions = [
-                    ...(formData.selectedInclusions || []),
-                    ...(formData.customInclusions || [])
-                ].filter(item => item && item.trim() !== '');
+                const inclusionIds = (formData.selectedInclusions || [])
+                    .filter(id => id && (typeof id === 'number' || typeof id === 'string'));
                 
-                return allInclusions.length > 0 ? allInclusions : ['Basic trekking support'];
+                return inclusionIds.length > 0 ? inclusionIds : ['Basic trekking support'];
             })(),
             
             // Process exclusions

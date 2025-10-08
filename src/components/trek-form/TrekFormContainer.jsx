@@ -369,8 +369,21 @@ const TrekFormContent = () => {
 
     // Handle submit for review
     const handleSubmitForReview = async () => {
+        // Debug: Check formData before transformation
+        console.log('=== FORM DATA BEFORE TRANSFORMATION ===');
+        console.log('selectedInclusions (all IDs now):', formData.selectedInclusions);
+        console.log('customInclusions (DEPRECATED - should be empty):', formData.customInclusions);
+        console.log('customExclusions:', formData.customExclusions);
+        console.log('media:', formData.media);
+        
         // Use optimized payload transformation
         const optimizedPayload = transformTrekFormToApiPayload(formData);
+        
+        // Debug: Check optimized payload after transformation
+        console.log('=== OPTIMIZED PAYLOAD AFTER TRANSFORMATION ===');
+        console.log('inclusions:', optimizedPayload.inclusions);
+        console.log('exclusions:', optimizedPayload.exclusions);
+        console.log('media:', optimizedPayload.media);
 
         // Validate the optimized payload
         const validation = validateTrekPayload(optimizedPayload);
@@ -480,6 +493,13 @@ const TrekFormContent = () => {
                 batches: batches,
                 status: "active",
             };
+            
+            // Debug: Check final payload before API call
+            console.log('=== FINAL PAYLOAD BEFORE API CALL ===');
+            console.log('inclusions:', finalPayload.inclusions);
+            console.log('exclusions:', finalPayload.exclusions);
+            console.log('media:', finalPayload.media);
+            console.log('Full finalPayload:', finalPayload);
 
             // Single API call for complete trek creation using unified API
             const response = await apiTrekUnified.createCompleteTrek(finalPayload);

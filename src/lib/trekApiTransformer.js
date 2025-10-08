@@ -63,11 +63,11 @@ export const transformTrekFormToApiPayload = (formData) => {
         customActivities: (formData.customActivities || []).filter(activity => activity.trim()),
         
         // ===== INCLUSIONS & EXCLUSIONS =====
-        inclusions: [
-            ...(formData.selectedInclusions || []), // Include IDs
-            ...(formData.customInclusions || []).filter(inclusion => inclusion.trim()) // Include custom strings
-        ],
-        exclusions: (formData.customExclusions || []).filter(exclusion => exclusion.trim()),
+        // All inclusions are now IDs (both predefined and custom ones)
+        inclusions: (formData.selectedInclusions || [])
+            .filter(id => id && (typeof id === 'number' || typeof id === 'string')),
+        exclusions: (formData.customExclusions || [])
+            .filter(item => item && typeof item === 'string' && item.trim() !== ''),
 
         // ===== POLICIES =====
         cancellation_policy_id: parseInt(formData.cancellation_policy_id) || null,
@@ -85,13 +85,9 @@ export const transformTrekFormToApiPayload = (formData) => {
         // ===== BATCH GENERATION =====
         selectedServiceDates: formData.selectedServiceDates || [],
 
-        // ===== MEDIA (Transform base64 content) =====
+        // ===== MEDIA (Pass as-is for unified API to process) =====
         ...(formData.media && formData.media.length > 0 && {
-            media: formData.media.map(mediaItem => ({
-                type: mediaItem.type || "image",
-                content: mediaItem.url || mediaItem.content, // Handle both url and content fields
-                ...(mediaItem.caption && { caption: mediaItem.caption })
-            }))
+            media: formData.media  // Pass raw media array with File objects
         }),
         
         ...(formData.coverImage && {

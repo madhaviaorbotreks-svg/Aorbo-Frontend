@@ -358,12 +358,16 @@ const InclusionsSection = () => {
                 }
 
                 
-
-                // Add to local state
-
-                const updatedCustomInclusions = [...currentCustomInclusions, input];
-
-                updateField('customInclusions', updatedCustomInclusions);
+                // ✅ Add the ID to selectedInclusions, not the text to customInclusions
+                const inclusionId = response.data.id;
+                const currentSelected = formData.selectedInclusions || [];
+                
+                // Only add if not already selected
+                if (!currentSelected.includes(inclusionId)) {
+                    const updatedSelected = [...currentSelected, inclusionId];
+                    updateField('selectedInclusions', updatedSelected);
+                    console.log('✅ Added custom inclusion ID to selected:', inclusionId);
+                }
 
                 setCustomInclusionInput('');
 
@@ -454,6 +458,16 @@ const InclusionsSection = () => {
                 }
 
                 
+                // ✅ Add the ID to selectedInclusions, not the text
+                const inclusionId = response.data.id;
+                const currentSelected = formData.selectedInclusions || [];
+                
+                // Only add if not already selected
+                if (!currentSelected.includes(inclusionId)) {
+                    const updatedSelected = [...currentSelected, inclusionId];
+                    updateField('selectedInclusions', updatedSelected);
+                    console.log('✅ Added modal inclusion ID to selected:', inclusionId);
+                }
 
                 // Refresh inclusions list
 
@@ -462,13 +476,6 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
-                    
-                    // Add to custom inclusions (same as search function)
-                    const inclusionName = newInclusion.trim();
-                    const currentCustomInclusions = formData.customInclusions || [];
-                    if (!currentCustomInclusions.includes(inclusionName)) {
-                        updateField('customInclusions', [...currentCustomInclusions, inclusionName]);
-                    }
 
                 }
 

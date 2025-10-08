@@ -30,17 +30,32 @@ export const apiTrekUnified = {
                 trekking_rules: trekData.trekking_rules || '',
                 emergency_protocols: trekData.emergency_protocols || '',
                 organizer_notes: trekData.organizer_notes || '',
+                // Inclusions - all are IDs now (both predefined and custom)
                 inclusions: (() => {
-                    const allInclusions = [
-                        ...(trekData.selectedInclusions || []),
-                        ...(trekData.customInclusions || [])
-                    ].filter(item => item && item.trim() !== '');
+                    // If already processed by transformer, use as-is
+                    if (trekData.inclusions && Array.isArray(trekData.inclusions) && trekData.inclusions.length > 0) {
+                        console.log('✅ Using pre-processed inclusions (all IDs):', trekData.inclusions);
+                        return trekData.inclusions;
+                    }
                     
-                    // Ensure at least one inclusion exists
-                    return allInclusions.length > 0 ? allInclusions : ['Basic trekking support'];
+                    // Otherwise use selectedInclusions directly (backward compatibility)
+                    const inclusionIds = (trekData.selectedInclusions || [])
+                        .filter(id => id && (typeof id === 'number' || typeof id === 'string'));
+                    
+                    console.log('✅ Using selectedInclusions (all IDs):', inclusionIds);
+                    return inclusionIds.length > 0 ? inclusionIds : ['Basic trekking support'];
                 })(),
-                exclusions: (trekData.customExclusions || [])
-                    .filter(item => item && item.trim() !== ''),
+                exclusions: (() => {
+                    // If already processed by transformer, use as-is
+                    if (trekData.exclusions && Array.isArray(trekData.exclusions)) {
+                        console.log('Using pre-processed exclusions:', trekData.exclusions);
+                        return trekData.exclusions;
+                    }
+                    
+                    // Otherwise process from raw field (backward compatibility)
+                    return (trekData.customExclusions || [])
+                        .filter(item => item && typeof item === 'string' && item.trim() !== '');
+                })(),
                 status: (trekData.status === 'pending_approval' || !trekData.status) ? 'deactive' : trekData.status,
                 has_discount: trekData.has_discount || false,
                 discount_type: trekData.discount_type || null,
@@ -74,38 +89,62 @@ export const apiTrekUnified = {
                     type: acc.type || ''
                 })),
 
-                // Images (Base64 data)
-                images: (trekData.media || []).map((image, index) => ({
-                    data: image.file ? '' : image.data, // If file exists, we need to convert to base64
-                    caption: image.caption || '',
-                    isCover: image.isCover || index === 0
-                })),
+                // Images - will be processed below
+                images: [],
 
                 // Batches (Service Dates)
                 batches: []
             };
 
-            // Process images if they are File objects
+            // Log what we're sending
+            console.log('📦 Request data before image processing:', {
+                inclusions: requestData.inclusions,
+                exclusions: requestData.exclusions,
+                hasMedia: trekData.media && trekData.media.length > 0
+            });
+
+            // Process images - convert File objects to base64
             if (trekData.media && trekData.media.length > 0) {
+                console.log('Processing images, count:', trekData.media.length);
+                
                 const processedImages = await Promise.all(
                     trekData.media.map(async (image, index) => {
+                        console.log(`Processing image ${index}:`, {
+                            hasFile: !!image.file,
+                            fileType: image.file ? image.file.type : 'N/A',
+                            hasPreview: !!image.preview,
+                            hasData: !!image.data
+                        });
+
                         if (image.file instanceof File) {
                             // Convert File to base64
+                            console.log(`Converting file ${index} to base64...`);
                             const base64 = await fileToBase64(image.file);
+                            console.log(`File ${index} converted, base64 length:`, base64.length);
                             return {
                                 data: base64,
                                 caption: image.caption || `Image ${index + 1}`,
                                 isCover: image.isCover || index === 0
                             };
                         }
+                        
+                        // If no file but has preview, use preview
+                        const imageData = image.data || image.preview || '';
+                        console.log(`Image ${index} using ${image.data ? 'data' : 'preview'}, length:`, imageData.length);
+                        
                         return {
-                            data: image.data || image.preview || '',
+                            data: imageData,
                             caption: image.caption || `Image ${index + 1}`,
                             isCover: image.isCover || index === 0
                         };
                     })
                 );
+                
                 requestData.images = processedImages;
+                console.log('All images processed, final count:', processedImages.length);
+                console.log('Images data lengths:', processedImages.map(img => img.data.length));
+            } else {
+                console.log('No images to process');
             }
 
             // Process batches from selected service dates
