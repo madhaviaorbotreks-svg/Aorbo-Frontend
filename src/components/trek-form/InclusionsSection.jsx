@@ -65,6 +65,7 @@ const InclusionsSection = () => {
     // Track newly created items for auto-selection
 
     const [newlyCreatedExclusionName, setNewlyCreatedExclusionName] = useState(null);
+    const [newlyCreatedInclusionName, setNewlyCreatedInclusionName] = useState(null);
 
     
 
@@ -146,6 +147,26 @@ const InclusionsSection = () => {
         }
 
     }, [newlyCreatedExclusionName, formData.customExclusions, updateField]);
+
+    // Auto-select newly created inclusions
+
+    useEffect(() => {
+
+        if (newlyCreatedInclusionName) {
+
+            const currentInclusions = formData.customInclusions || [];
+
+            if (!currentInclusions.includes(newlyCreatedInclusionName)) {
+
+                updateField('customInclusions', [...currentInclusions, newlyCreatedInclusionName]);
+
+            }
+
+            setNewlyCreatedInclusionName(null);
+
+        }
+
+    }, [newlyCreatedInclusionName, formData.customInclusions, updateField]);
 
 
 
@@ -380,6 +401,9 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
+                    
+                    // Set the newly created inclusion name for auto-selection
+                    setNewlyCreatedInclusionName(input.trim());
 
                 }
 
@@ -476,6 +500,9 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
+                    
+                    // Set the newly created inclusion name for auto-selection
+                    setNewlyCreatedInclusionName(newInclusion.trim());
 
                 }
 
