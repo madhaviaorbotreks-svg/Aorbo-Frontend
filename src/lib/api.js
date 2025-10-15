@@ -1062,6 +1062,22 @@ export const apiVendor = {
     },
     getRealTimeAnalytics: () => apiCall("/api/vendor/analytics/realtime"),
 
+    // Wallet endpoints
+    getLockedBalanceDetails: () => apiCall("/api/vendor/wallet/locked-balance-details"),
+    getAvailableBalanceDetails: () => apiCall("/api/vendor/wallet/available-balance-details"),
+    getTotalEarningsDetails: () => apiCall("/api/vendor/wallet/total-earnings-details"),
+    getPendingRefundsDetails: () => apiCall("/api/vendor/wallet/pending-refunds-details"),
+    getWalletTransactions: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/wallet/transactions${queryString ? `?${queryString}` : ""}`);
+    },
+    getAnalytics7Days: () => apiCall("/api/vendor/wallet/analytics-7days"),
+    getAnalytics30Days: () => apiCall("/api/vendor/wallet/analytics-30days"),
+    getAnalyticsYearly: () => apiCall("/api/vendor/wallet/analytics-yearly"),
+    getTbrBreakdownDetailed: (page = 1, limit = 10) => apiCall(`/api/vendor/wallet/tbr-breakdown-detailed?page=${page}&limit=${limit}`),
+    createWithdrawalRequest: (data) => apiCall("/api/vendor/wallet/withdrawal-request", { method: "POST", body: JSON.stringify(data) }),
+    getWithdrawalHistoryNew: (page = 1, limit = 10) => apiCall(`/api/vendor/wallet/withdrawal-history-new?page=${page}&limit=${limit}`),
+
     // KYC endpoints
     sendOTP: (data) =>
         apiCall("/api/vendor/kyc/send-otp", {

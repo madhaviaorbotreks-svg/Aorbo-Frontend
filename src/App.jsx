@@ -32,6 +32,7 @@ import VendorLayout from "./layouts/VendorLayout";
 import RegistrationFlow from "./pages/auth/RegistrationFlow";
 import RegistrationSuccess from "./pages/auth/RegistrationSuccess";
 import VendorWithdrawals from "./pages/vendor/Withdrawals";
+import VendorWallets from "./pages/vendor/Wallets";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Analytics from "./pages/admin/Analytics";
@@ -473,6 +474,10 @@ function App() {
                                 <Route
                                     path="withdrawals"
                                     element={<VendorWithdrawals />}
+                                />
+                                <Route
+                                    path="wallets"
+                                    element={<VendorWallets />}
                                 />
                                 <Route
                                     path="coupons"

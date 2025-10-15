@@ -165,6 +165,19 @@ const VendorLayout = () => {
                         <span>Coupons Management</span>
                     </Link>
 
+                    {/* Wallets & Withdrawals */}
+                    <Link
+                        to="/vendor/wallets"
+                        className={`group flex items-center px-4 py-3 rounded-md transition-all ${
+                            isActive("/vendor/wallets")
+                                ? "bg-white bg-opacity-20 text-white"
+                                : "text-white hover:bg-white hover:bg-opacity-10"
+                        }`}
+                    >
+                        <CreditCard className="mr-3 h-5 w-5" />
+                        <span>Wallets & Withdrawals</span>
+                    </Link>
+
                     {/* Service Locations */}
                     <Link
                         to="/vendor/service-locations"

@@ -106,17 +106,29 @@ export const apiTrekUnified = {
                 // Generate batches from service dates
                 console.log('📅 Generating batches from service dates:', trekData.selectedServiceDates.length);
                 requestData.batches = trekData.selectedServiceDates.map(date => {
-                    const startDate = new Date(date);
-                    const endDate = new Date(date);
-                    
-                    // Add duration days to get end date
+                    // The selected date is the departure date (Day 0)
+                    const departureDate = new Date(date);
                     const durationDays = parseInt(trekData.duration_days) || 1;
+                    
+                    // Calculate proper start and end dates:
+                    // - Start date: departure date (Day 0)
+                    // - End date: departure date + duration days
+                    const startDate = new Date(departureDate);
+                    const endDate = new Date(departureDate);
                     endDate.setDate(endDate.getDate() + durationDays - 1);
+
+                    console.log(`📅 Batch for departure ${startDate.toISOString().split('T')[0]}:`, {
+                        departureDate: startDate.toISOString().split('T')[0],
+                        trekDuration: durationDays,
+                        endDate: endDate.toISOString().split('T')[0]
+                    });
 
                     return {
                         start_date: startDate.toISOString().split('T')[0],
                         end_date: endDate.toISOString().split('T')[0],
-                        capacity: parseInt(trekData.max_participants) || 20
+                        capacity: parseInt(trekData.max_participants) || 20,
+                        booked_slots: 0,
+                        available_slots: parseInt(trekData.max_participants) || 20
                     };
                 });
                 console.log('✅ Batches generated:', requestData.batches.length);

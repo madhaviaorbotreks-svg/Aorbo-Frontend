@@ -690,15 +690,19 @@ const Reviews = () => {
                                 <div key={placeId} className="border rounded-lg p-4 bg-white min-h-[280px] w-full hover:shadow-md transition-shadow">
                                     <div className="flex items-start justify-between mb-3">
                                         <div className="flex-1 min-w-0">
-                                            <div className="text-xs text-gray-500">{placeId}</div>
-                                            <div className="text-sm font-semibold text-gray-900 mt-1">
+                                            {/* Show trek name first (smaller size) */}
+                                            <div className="text-lg md:text-xl font-bold text-gray-900 mb-2 leading-tight break-words">
                                                 {stats.name || placeId}
+                                            </div>
+                                            {/* Show average rating below (even smaller) */}
+                                            <div className="text-sm md:text-base font-semibold text-gray-700">
+                                                {stats.avg > 0 ? `${stats.avg.toFixed(1)}⭐` : 'No Rating'}
                                             </div>
                                         </div>
                                         <div className="flex flex-col items-end gap-1 ml-2">
                                             {stats.count >= 5 ? (
                                                 <>
-                                                    {renderRatingBadge(stats.avg, true)}
+                                                    <Badge className="bg-green-100 text-green-800 border-green-200 text-xs px-2 py-1">Established</Badge>
                                                     <div className="text-xs text-gray-500 whitespace-nowrap">{stats.count} reviews</div>
                                                     <div className="text-xs text-gray-500 whitespace-nowrap">{stats.totalTravelers || stats.count} travelers</div>
                                                 </>

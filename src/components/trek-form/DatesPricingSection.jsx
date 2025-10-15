@@ -217,10 +217,12 @@ const DatesPricingSection = () => {
         updateField(field, value);
     };
 
-    // Helper function to get next occurrence of each selected operating day
+    // Helper function to get next occurrence of each selected operating day (current month only)
     const getNextOccurrences = (serviceDays) => {
         const today = getCurrentISTDate();
         const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+        const currentMonth = today.getMonth();
+        const currentYear = today.getFullYear();
 
         const nextDates = [];
 
@@ -228,17 +230,17 @@ const DatesPricingSection = () => {
             const dayIndex = dayNames.indexOf(dayName);
             if (dayIndex === -1) return;
 
-            const currentDay = today.getDay();
-            let daysToAdd = dayIndex - currentDay;
+            // Generate dates only for current month
+            const startDate = new Date(currentYear, currentMonth, 1);
+            const endDate = new Date(currentYear, currentMonth + 1, 0);
 
-            // If the day is today or has passed this week, get next week's occurrence
-            if (daysToAdd <= 0) {
-                daysToAdd += 7;
+            // Find all occurrences of this day in current month
+            for (let day = 1; day <= endDate.getDate(); day++) {
+                const date = new Date(currentYear, currentMonth, day);
+                if (date.getDay() === dayIndex && date >= today) {
+                    nextDates.push(addDaysIST(date, 0));
+                }
             }
-
-            const nextDate = addDaysIST(today, daysToAdd);
-
-            nextDates.push(nextDate);
         });
 
         // Sort dates chronologically
@@ -362,7 +364,7 @@ const DatesPricingSection = () => {
         // The useEffect will automatically handle date population based on switch state
     };
 
-    // Generate weekends for current month only of current year (future dates only) - RETURNS FORMATTED STRINGS
+    // Generate dates for current month only (future dates only) - RETURNS FORMATTED STRINGS
     const generateWeekendsOfYear = (year = getCurrentISTDate().getFullYear(), dayNumbers = []) => {
         // Return empty array if no day numbers provided
         if (!dayNumbers || dayNumbers.length === 0) {
@@ -372,16 +374,16 @@ const DatesPricingSection = () => {
         const weekends = [];
         const today = getCurrentISTDate();
         const currentYear = today.getFullYear();
+        const currentMonth = today.getMonth();
         
-        // Only generate dates if the requested year matches current year
+        // Only generate dates for current month if the selected year matches current year
         if (year !== currentYear) {
             console.log(`Requested year ${year} is not current year ${currentYear}, returning empty dates`);
             return [];
         }
         
-        // Only generate dates for the current month
-        const currentMonth = today.getMonth();
-        const startDate = new Date(year, currentMonth, 1);
+        // Generate dates only for current month
+        const startDate = new Date(year, currentMonth, 1); // First day of current month
         const endDate = new Date(year, currentMonth + 1, 0); // Last day of current month
 
         const allDays = eachDayOfInterval({ start: startDate, end: endDate });
@@ -395,6 +397,7 @@ const DatesPricingSection = () => {
             }
         });
 
+        console.log(`📅 Generated ${weekends.length} dates for current month (${currentMonth + 1}/${year}) on days:`, dayNumbers);
         return weekends;
     };
 
