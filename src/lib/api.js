@@ -1077,6 +1077,7 @@ export const apiVendor = {
     getTotalEarnings7Days: () => apiCall("/api/vendor/wallet/total-earnings-7days"),
     getTotalEarnings30Days: () => apiCall("/api/vendor/wallet/total-earnings-30days"),
     getTotalEarningsYearly: () => apiCall("/api/vendor/wallet/total-earnings-yearly"),
+    getDisputesData: () => apiCall("/api/vendor/wallet/disputes"),
     getTbrBreakdownDetailed: (page = 1, limit = 10) => apiCall(`/api/vendor/wallet/tbr-breakdown-detailed?page=${page}&limit=${limit}`),
     createWithdrawalRequest: (data) => apiCall("/api/vendor/wallet/withdrawal-request", { method: "POST", body: JSON.stringify(data) }),
     getWithdrawalHistoryNew: (page = 1, limit = 10) => apiCall(`/api/vendor/wallet/withdrawal-history-new?page=${page}&limit=${limit}`),

@@ -90,7 +90,9 @@ const Wallets = () => {
     const [analyticsError, setAnalyticsError] = useState(null);
 
     // State for disputes
-    const [disputes, setDisputes] = useState([]);
+    const [disputesData, setDisputesData] = useState(null);
+    const [disputesLoading, setDisputesLoading] = useState(false);
+    const [disputesError, setDisputesError] = useState(null);
 
     // State for TBR breakdown
     const [tbrBreakdownData, setTbrBreakdownData] = useState(null);
@@ -316,6 +318,30 @@ const Wallets = () => {
         }
     };
 
+    // Function to fetch disputes data
+    const fetchDisputesData = async () => {
+        try {
+            setDisputesLoading(true);
+            setDisputesError(null);
+            
+            const response = await apiVendor.getDisputesData();
+            
+            if (!response.success) {
+                throw new Error(response.message || "Failed to fetch disputes data");
+            }
+            
+            console.log("Disputes API Response:", response.data);
+            setDisputesData(response.data);
+            
+        } catch (error) {
+            console.error("Disputes fetch error:", error);
+            setDisputesError(error.message);
+            toast.error("Failed to load disputes data");
+        } finally {
+            setDisputesLoading(false);
+        }
+    };
+
     // Function to fetch analytics data
     const fetchAnalyticsData = async (timeRangeValue) => {
         try {
@@ -424,6 +450,7 @@ const Wallets = () => {
             fetchTbrBreakdownData();
             fetchWithdrawalHistory(); // For display (paginated)
             fetchWalletTransactions(); // Fetch real transaction data
+            fetchDisputesData(); // Fetch disputes data
         };
         
         loadInitialData();
@@ -512,7 +539,6 @@ const Wallets = () => {
             
             // Keep mock data for other sections for now
             setWithdrawals(mockWithdrawals);
-            setDisputes(mockDisputes);
             
         } catch (error) {
             console.error("Wallet data fetch error:", error);
@@ -523,7 +549,6 @@ const Wallets = () => {
             setWalletBalance(mockWalletBalance);
             setWithdrawals(mockWithdrawals);
             setTransactions(mockTransactions);
-            setDisputes(mockDisputes);
         } finally {
             setIsLoading(false);
         }
@@ -1692,15 +1717,27 @@ const Wallets = () => {
                                 <CardTitle>Disputes & Locking</CardTitle>
                                 <CardDescription>Manage disputes and locked funds</CardDescription>
                             </div>
-                            {disputes.filter(d => d.status === "UnderReview" || d.status === "Open").length > 0 && (
+                            {disputesData?.active?.count > 0 && (
                                 <Badge variant="destructive" className="text-xs">
-                                    {disputes.filter(d => d.status === "UnderReview" || d.status === "Open").length} Active
+                                    {disputesData.active.count} Active
                                 </Badge>
                             )}
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {disputes.length === 0 ? (
+                        {disputesLoading ? (
+                            <div className="flex items-center justify-center py-12">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                            </div>
+                        ) : disputesError ? (
+                            <div className="flex flex-col items-center justify-center py-12 text-center">
+                                <AlertCircle className="h-16 w-16 text-red-600 mb-4" />
+                                <h3 className="text-lg font-semibold text-foreground mb-2">Error Loading Disputes</h3>
+                                <p className="text-sm text-muted-foreground max-w-md">
+                                    {disputesError}
+                                </p>
+                            </div>
+                        ) : !disputesData || (disputesData.active.count === 0 && disputesData.resolved.count === 0) ? (
                             <div className="flex flex-col items-center justify-center py-12 text-center">
                                 <CheckCircle2 className="h-16 w-16 text-green-600 mb-4" />
                                 <h3 className="text-lg font-semibold text-foreground mb-2">No Disputes</h3>
@@ -1711,7 +1748,7 @@ const Wallets = () => {
                         ) : (
                             <>
                                 {/* Active Disputes */}
-                                {disputes.filter(d => d.status === "UnderReview" || d.status === "Open").length > 0 && (
+                                {disputesData.active.count > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Active Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1728,12 +1765,10 @@ const Wallets = () => {
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {disputes.filter(d => d.status === "UnderReview" || d.status === "Open").map((dispute) => {
-                                                        const sla = getSLAProgress(dispute.slaDeadline);
-                                                        return (
+                                                    {disputesData.active.disputes.map((dispute) => (
                                                             <TableRow key={dispute.id} className="hover:bg-muted/50">
-                                                                <TableCell className="font-mono text-xs">{dispute.id}</TableCell>
-                                                                <TableCell className="font-mono text-xs">{dispute.bookingId}</TableCell>
+                                                                <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
+                                                                <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
                                                                 <TableCell className="text-right font-semibold text-red-600 dark:text-red-400">
                                                                     ₹{dispute.amount.toLocaleString("en-IN")}
                                                                 </TableCell>
@@ -1742,8 +1777,19 @@ const Wallets = () => {
                                                                 </TableCell>
                                                                 <TableCell>
                                                                     <div className="flex items-center gap-2">
-                                                                        {getDisputeStatusIcon(dispute.status)}
-                                                                        <Badge variant="secondary" className={cn("text-xs", getDisputeStatusColor(dispute.status))}>
+                                                                        <Clock className="h-3 w-3" />
+                                                                        <Badge 
+                                                                            variant="secondary" 
+                                                                            className={`text-xs ${
+                                                                                dispute.status === 'in_progress' 
+                                                                                    ? 'bg-yellow-100 text-yellow-800 border-yellow-200' 
+                                                                                    : dispute.status === 'open' 
+                                                                                        ? 'bg-green-100 text-green-800 border-green-200'
+                                                                                        : dispute.status === 'pending'
+                                                                                            ? 'bg-red-100 text-red-800 border-red-200'
+                                                                                            : 'bg-gray-100 text-gray-800 border-gray-200'
+                                                                            }`}
+                                                                        >
                                                                             {dispute.status}
                                                                         </Badge>
                                                                     </div>
@@ -1751,30 +1797,11 @@ const Wallets = () => {
                                                                 <TableCell>
                                                                     <div className="space-y-1 min-w-[120px]">
                                                                         <div className="flex items-center justify-between text-xs">
-                                                                            <span
-                                                                                className={cn(
-                                                                                    "font-medium",
-                                                                                    sla.isOverdue
-                                                                                        ? "text-red-600"
-                                                                                        : sla.hoursRemaining < 24
-                                                                                            ? "text-orange-600"
-                                                                                            : "text-muted-foreground",
-                                                                                )}
-                                                                            >
-                                                                                {sla.isOverdue ? "Overdue" : `${sla.hoursRemaining}h left`}
+                                                                            <span className="font-medium text-muted-foreground">
+                                                                                24h left
                                                                             </span>
                                                                         </div>
-                                                                        <Progress
-                                                                            value={sla.progress}
-                                                                            className={cn(
-                                                                                "h-1",
-                                                                                sla.isOverdue
-                                                                                    ? "[&>div]:bg-red-600"
-                                                                                    : sla.hoursRemaining < 24
-                                                                                        ? "[&>div]:bg-orange-600"
-                                                                                        : "",
-                                                                            )}
-                                                                        />
+                                                                        <Progress value={75} className="h-1" />
                                                                     </div>
                                                                 </TableCell>
                                                                 <TableCell>
@@ -1791,8 +1818,7 @@ const Wallets = () => {
                                                                     </div>
                                                                 </TableCell>
                                                             </TableRow>
-                                                        );
-                                                    })}
+                                                    ))}
                                                 </TableBody>
                                             </Table>
                                         </div>
@@ -1800,7 +1826,7 @@ const Wallets = () => {
                                 )}
 
                                 {/* Resolved Disputes */}
-                                {disputes.filter(d => d.status === "Resolved").length > 0 && (
+                                {disputesData.resolved.count > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Resolved Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1816,20 +1842,20 @@ const Wallets = () => {
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {disputes.filter(d => d.status === "Resolved").map((dispute) => (
+                                                    {disputesData.resolved.disputes.map((dispute) => (
                                                         <TableRow key={dispute.id} className="hover:bg-muted/50">
-                                                            <TableCell className="font-mono text-xs">{dispute.id}</TableCell>
-                                                            <TableCell className="font-mono text-xs">{dispute.bookingId}</TableCell>
-                                                            <TableCell className="text-right font-semibold">
+                                                            <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
+                                                            <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
+                                                            <TableCell className="text-right font-semibold text-green-600 dark:text-green-400">
                                                                 ₹{dispute.amount.toLocaleString("en-IN")}
                                                             </TableCell>
                                                             <TableCell className="max-w-[200px]">
                                                                 <span className="text-xs text-muted-foreground line-clamp-2">
-                                                                    {dispute.resolution || "Resolved in vendor favor"}
+                                                                    {dispute.resolution_notes || "Resolved in vendor favor"}
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="font-mono text-xs">
-                                                                {dispute.resolvedAt ? new Date(dispute.resolvedAt).toLocaleDateString("en-IN") : "-"}
+                                                                {dispute.resolved_at ? new Date(dispute.resolved_at).toLocaleDateString("en-IN") : "-"}
                                                             </TableCell>
                                                             <TableCell>
                                                                 <div className="flex items-center justify-center">
