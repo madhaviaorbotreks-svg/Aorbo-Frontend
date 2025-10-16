@@ -322,27 +322,64 @@ const Wallets = () => {
             setAnalyticsLoading(true);
             setAnalyticsError(null);
             
-            let response;
-            switch (timeRangeValue) {
-                case "7days":
-                    response = await apiVendor.getAnalytics7Days();
-                    break;
-                case "30days":
-                    response = await apiVendor.getAnalytics30Days();
-                    break;
-                case "yearly":
-                    response = await apiVendor.getAnalyticsYearly();
-                    break;
-                default:
-                    response = await apiVendor.getAnalytics7Days();
+            // Fetch both analytics data and total earnings data in parallel
+            const [analyticsResponse, totalEarningsResponse] = await Promise.all([
+                // Analytics data (refunds and cancellations)
+                (async () => {
+                    let response;
+                    switch (timeRangeValue) {
+                        case "7days":
+                            response = await apiVendor.getAnalytics7Days();
+                            break;
+                        case "30days":
+                            response = await apiVendor.getAnalytics30Days();
+                            break;
+                        case "yearly":
+                            response = await apiVendor.getAnalyticsYearly();
+                            break;
+                        default:
+                            response = await apiVendor.getAnalytics7Days();
+                    }
+                    return response;
+                })(),
+                // Total earnings data
+                (async () => {
+                    let response;
+                    switch (timeRangeValue) {
+                        case "7days":
+                            response = await apiVendor.getTotalEarnings7Days();
+                            break;
+                        case "30days":
+                            response = await apiVendor.getTotalEarnings30Days();
+                            break;
+                        case "yearly":
+                            response = await apiVendor.getTotalEarningsYearly();
+                            break;
+                        default:
+                            response = await apiVendor.getTotalEarnings7Days();
+                    }
+                    return response;
+                })()
+            ]);
+            
+            if (!analyticsResponse.success) {
+                throw new Error(analyticsResponse.message || "Failed to fetch analytics data");
             }
             
-            if (!response.success) {
-                throw new Error(response.message || "Failed to fetch analytics data");
+            if (!totalEarningsResponse.success) {
+                throw new Error(totalEarningsResponse.message || "Failed to fetch total earnings data");
             }
             
-            console.log("Analytics API Response:", response.data);
-            setAnalyticsData(response.data);
+            console.log("Analytics API Response:", analyticsResponse.data);
+            console.log("Total Earnings API Response:", totalEarningsResponse.data);
+            
+            // Combine both responses
+            const combinedData = {
+                ...analyticsResponse.data,
+                totalEarnings: totalEarningsResponse.data.totalEarnings
+            };
+            
+            setAnalyticsData(combinedData);
             
         } catch (error) {
             console.error("Analytics fetch error:", error);
