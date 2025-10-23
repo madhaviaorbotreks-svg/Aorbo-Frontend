@@ -1055,8 +1055,12 @@ const DatesPricingSection = () => {
                                                                         {slot.duration} trek + 1 travel day
                                                                     </p>
                                                                 </div>
-                                                                <Badge className="bg-green-100 text-green-800 text-xs">
-                                                                    Available
+                                                                <Badge className={`text-xs ${
+                                                                    formData.autoSelectWeekendsEnabled 
+                                                                        ? 'bg-blue-100 text-blue-800' 
+                                                                        : 'bg-green-100 text-green-800'
+                                                                }`}>
+                                                                    {formData.autoSelectWeekendsEnabled ? 'Selected' : 'Available'}
                                                                 </Badge>
                                                             </div>
                                                         </div>
