@@ -941,6 +941,9 @@ export default function Customers() {
                                             <th className="text-center p-4 font-medium">
                                                 Payment
                                             </th>
+                                            <th className="text-left p-4 font-medium">
+                                                Cancellation Details
+                                            </th>
                                             <th className="text-right p-4 font-medium">
                                                 Amount
                                             </th>
@@ -951,7 +954,7 @@ export default function Customers() {
                                         {loading ? (
                                             <tr>
                                                 <td
-                                                    colSpan="6"
+                                                    colSpan="7"
                                                     className="text-center py-8"
                                                 >
                                                     <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
@@ -976,7 +979,8 @@ export default function Customers() {
                                                                 hasDispute
                                                                     ? "bg-red-50 "
                                                                     : ""
-                                                            }border-b hover:bg-muted/30 transition-colors`}
+                                                            }border-b hover:bg-muted/30 transition-colors cursor-pointer`}
+                                                            onClick={() => handleDropdownToggle(customer.id, customer.bookingId)}
                                                         >
                                                         <td className="p-4">
                                                             <div className="flex items-center gap-2">
@@ -988,18 +992,13 @@ export default function Customers() {
                                                                         ID: {customer.id}
                                                                     </p>
                                                                 </div>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    onClick={() => handleDropdownToggle(customer.id, customer.bookingId)}
-                                                                    className="h-8 w-8 p-0 hover:bg-muted/50"
-                                                                >
+                                                                <div className="h-8 w-8 flex items-center justify-center">
                                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) ? (
-                                                                        <ChevronDown className="h-4 w-4" />
+                                                                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
                                                                     ) : (
-                                                                        <ChevronRight className="h-4 w-4" />
+                                                                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
                                                                     )}
-                                                                </Button>
+                                                                </div>
                                                             </div>
                                                         </td>
                                                         <td className="p-4">
@@ -1066,6 +1065,36 @@ export default function Customers() {
                                                                 customer.paymentStatus
                                                             )}
                                                         </td>
+                                                        <td className="p-4">
+                                                            {customer.cancellationDate ? (
+                                                                <div>
+                                                                    <p className="text-sm font-medium text-red-700">
+                                                                        {new Date(customer.cancellationDate).toLocaleString(
+                                                                            "en-IN",
+                                                                            {
+                                                                                year: 'numeric',
+                                                                                month: 'short',
+                                                                                day: 'numeric',
+                                                                                hour: '2-digit',
+                                                                                minute: '2-digit'
+                                                                            }
+                                                                        )}
+                                                                    </p>
+                                                                    {customer.cancellationReason && (
+                                                                        <p className="text-xs text-red-600 mt-1">
+                                                                            Reason: {customer.cancellationReason}
+                                                                        </p>
+                                                                    )}
+                                                                    {customer.refundAmount && (
+                                                                        <p className="text-xs text-green-600 mt-1">
+                                                                            Refund: ₹{customer.refundAmount.toLocaleString('en-IN')}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-sm text-gray-500">—</span>
+                                                            )}
+                                                        </td>
                                                         <td className="p-4 text-right">
                                                             <div>
                                                                 {customer.paymentStatus === "advance_only" ? (
@@ -1099,7 +1128,7 @@ export default function Customers() {
                                                     {/* Collapsible traveler details row */}
                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
                                                         <tr className="bg-muted/20">
-                                                            <td colSpan="6" className="p-4">
+                                                            <td colSpan="7" className="p-4">
                                                                 <div className="bg-white rounded-lg border p-4">
                                                                     <h4 className="font-medium text-sm mb-3 text-muted-foreground">
                                                                         Traveler Details
