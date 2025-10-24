@@ -23,8 +23,11 @@ import {
     Search,
     Download,
     Edit,
-    Trash2
+    Trash2,
+    ChevronDown,
+    ChevronRight
 } from "lucide-react";
+import { getBookingTravelers } from "@/services/bookingService";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
 import { apiVendor } from "@/lib/api";
@@ -52,6 +55,19 @@ const BookingDetails = () => {
     // Cancellations state
     const [cancellations, setCancellations] = useState([]);
     const [cancellationsLoading, setCancellationsLoading] = useState(false);
+    
+    // Dropdown state for booking details
+    const [expandedRows, setExpandedRows] = useState(new Set());
+    
+    // Dropdown state for traveler details
+    const [travelerData, setTravelerData] = useState({});
+    const [loadingTravelers, setLoadingTravelers] = useState(new Set());
+    
+    // Dropdown state for cancellations traveler details
+    const [expandedCancellationRows, setExpandedCancellationRows] = useState(new Set());
+    const [cancellationTravelerData, setCancellationTravelerData] = useState({});
+    const [loadingCancellationTravelers, setLoadingCancellationTravelers] = useState(new Set());
+    
 
     const fetchDetails = async () => {
         try {
@@ -70,17 +86,6 @@ const BookingDetails = () => {
             }
             
             if (response.success) {
-                console.log("🔍 Frontend received batch data:", response.data);
-                console.log("🔍 Bookings data:", response.data.bookings?.map(b => ({
-                    id: b.id,
-                    customer_id: b.customer_id,
-                    customer_name: b.customer?.name,
-                    remaining_amount: b.remaining_amount,
-                    payment_status: b.payment_status,
-                    status: b.status,
-                    created_at: b.created_at,
-                    final_amount: b.final_amount
-                })));
                 setData(response.data);
             } else {
                 setError(response.message || "Failed to fetch details");
@@ -385,6 +390,90 @@ const BookingDetails = () => {
         });
     };
 
+    // Handle dropdown toggle
+    const toggleRowExpansion = async (bookingId) => {
+        const isExpanded = expandedRows.has(bookingId);
+        
+        if (isExpanded) {
+            // Collapse
+            setExpandedRows(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(bookingId);
+                return newSet;
+            });
+        } else {
+            // Expand and fetch traveler data
+            setExpandedRows(prev => new Set(prev).add(bookingId));
+            
+            if (!travelerData[bookingId] && !loadingTravelers.has(bookingId)) {
+                setLoadingTravelers(prev => new Set(prev).add(bookingId));
+                
+                try {
+                    const data = await getBookingTravelers(bookingId);
+                    setTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: data?.travelers || []
+                    }));
+                } catch (error) {
+                    console.error("Error fetching travelers:", error);
+                    setTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: []
+                    }));
+                } finally {
+                    setLoadingTravelers(prev => {
+                        const newSet = new Set(prev);
+                        newSet.delete(bookingId);
+                        return newSet;
+                    });
+                }
+            }
+        }
+    };
+
+
+    // Handle traveler dropdown toggle for Cancellations
+    const handleCancellationTravelerDropdownToggle = async (customerId, bookingId) => {
+        const uniqueKey = `${customerId}-${bookingId}`;
+        const isExpanded = expandedCancellationRows.has(uniqueKey);
+        
+        if (isExpanded) {
+            // Collapse
+            setExpandedCancellationRows(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(uniqueKey);
+                return newSet;
+            });
+        } else {
+            // Expand and fetch traveler data
+            setExpandedCancellationRows(prev => new Set(prev).add(uniqueKey));
+            
+            if (!cancellationTravelerData[bookingId] && !loadingCancellationTravelers.has(bookingId)) {
+                setLoadingCancellationTravelers(prev => new Set(prev).add(bookingId));
+                
+                try {
+                    const data = await getBookingTravelers(bookingId);
+                    setCancellationTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: data?.travelers || []
+                    }));
+                } catch (error) {
+                    console.error("Error fetching travelers:", error);
+                    setCancellationTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: []
+                    }));
+                } finally {
+                    setLoadingCancellationTravelers(prev => {
+                        const newSet = new Set(prev);
+                        newSet.delete(bookingId);
+                        return newSet;
+                    });
+                }
+            }
+        }
+    };
+
     // Export customers to CSV
     const handleExportCustomers = () => {
         if (!data?.bookings || data.bookings.length === 0) {
@@ -500,13 +589,19 @@ const BookingDetails = () => {
                                                 <div>
                                 <p className="text-sm font-medium text-gray-600">Customers</p>
                                 <p className="text-2xl font-bold text-gray-900 mt-2">
-                                    {isBatchView ? `${statistics?.totalBookings || 0}/${mainData?.capacity || 0}` : "1/1"}
+                                    {isBatchView ? `${mainData?.booked_slots || 0}/${mainData?.capacity || 0}` : "1/1"}
                                 </p>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    {isBatchView ? 
-                                        `${statistics?.fullPaid || 0} full, ${statistics?.partialPaid || 0} partial` : 
-                                        "1 booking"
-                                    }
+                                    {isBatchView ? (() => {
+                                        // Calculate total travelers for full-paid and partial-paid bookings
+                                        const fullPaidTravelers = bookings
+                                            ?.filter(booking => booking.payment_status === 'full_paid')
+                                            .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
+                                        const partialPaidTravelers = bookings
+                                            ?.filter(booking => booking.payment_status === 'partial')
+                                            .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
+                                        return `${fullPaidTravelers} full, ${partialPaidTravelers} partial`;
+                                    })() : "1 booking"}
                                 </p>
                                                 </div>
                             <Users className="h-8 w-8 text-gray-400" />
@@ -601,10 +696,10 @@ const BookingDetails = () => {
                                 </p>
                                 <p className="text-sm text-gray-500 mt-1">
                                     {isBatchView ? 
-                                        `${statistics?.cancelled || 0} cancellations` : 
+                                        `${cancellations?.length || 0} cancellations` : 
                                         "Active booking"
                                     }
-                                            </p>
+                                </p>
                                         </div>
                             <CheckCircle className={`h-8 w-8 ${
                                 isBatchView ? 
@@ -666,120 +761,218 @@ const BookingDetails = () => {
                             <TableRow>
                                 <TableHead>Customer Details</TableHead>
                                 <TableHead>Contact</TableHead>
-                                <TableHead>Booking Time</TableHead>
+                                <TableHead>Booking Date</TableHead>
                                 <TableHead>Payment</TableHead>
                                 <TableHead>Coupon Details</TableHead>
                                 <TableHead>Amount</TableHead>
-                                {/* <TableHead>Actions</TableHead> */}
+                                <TableHead className="w-12"></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {filteredBookings.map((booking) => (
-                                <TableRow key={booking.id}>
-                                    <TableCell>
-                                    <div>
-                                            <div className="font-medium">{booking.customer?.name || "N/A"}</div>
-                                            <div className="text-sm text-gray-500">ID: CUST{booking.customer?.id || booking.id}</div>
-                                            <div className="text-sm text-gray-500">
-                                                Booked on: {formatDateSafe(booking.created_at)}
-                                    </div>
-                                </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="space-y-1">
-                                            {booking.customer?.phone && (
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <Phone className="h-3 w-3 text-gray-400" />
-                                                    {booking.customer.phone}
-                                        </div>
-                                            )}
-                                            {booking.customer?.email && (
-                                                <div className="flex items-center gap-2 text-sm">
-                                                    <Mail className="h-3 w-3 text-gray-400" />
-                                                    {booking.customer.email}
-                                    </div>
-                                )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex items-center gap-2 text-sm">
-                                            <Clock className="h-3 w-3 text-gray-400" />
-                                            {formatDateSafe(booking.created_at)}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="space-y-1">
-                                            {getPaymentStatusBadge(booking.payment_status)}
-                                            {booking.status === "cancelled" && (
-                                                <div className="text-xs text-red-600 font-medium">
-                                                    Cancelled
+                                <React.Fragment key={booking.id}>
+                                    <TableRow>
+                                        <TableCell>
+                                            <div>
+                                                <div className="font-medium">{booking.customer?.name || "N/A"}</div>
+                                                <div className="text-sm text-gray-500">ID: CUST{booking.customer?.id || booking.id}</div>
+                                                <div className="text-sm text-gray-500">
+                                                    Booked on: {formatDateSafe(booking.created_at)}
                                                 </div>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="text-sm">
-                                            {booking.coupon ? (
-                                                <div>
-                                                    <div className="font-medium text-gray-900">
-                                                        {booking.coupon.code}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="space-y-1">
+                                                {booking.customer?.phone && (
+                                                    <div className="flex items-center gap-2 text-sm">
+                                                        <Phone className="h-3 w-3 text-gray-400" />
+                                                        {booking.customer.phone}
                                                     </div>
-                                                    <div className="text-xs text-gray-500">
-                                                        {booking.coupon.discount_type === "percentage" 
-                                                            ? `${booking.coupon.discount_value}%`
-                                                            : formatINR(parseFloat(booking.coupon.discount_value))
-                                                        }
+                                                )}
+                                                {booking.customer?.email && (
+                                                    <div className="flex items-center gap-2 text-sm">
+                                                        <Mail className="h-3 w-3 text-gray-400" />
+                                                        {booking.customer.email}
                                                     </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-gray-400 text-sm">No coupon</span>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div>
-                                            {(() => {
-                                                const finalAmount = parseFloat(booking.final_amount || 0);
-                                                const remainingAmount = parseFloat(booking.remaining_amount || 0);
-                                                
-                                                // Calculate earning entity
-                                                const platformFees = parseFloat(booking.platform_fees || 0);
-                                                const gstAmount = parseFloat(booking.gst_amount || 0);
-                                                const insuranceAmount = parseFloat(booking.insurance_amount || 0);
-                                                const freeCancellationAmount = parseFloat(booking.free_cancellation_amount || 0);
-                                                
-                                                const earningEntity = Math.max(0, finalAmount - platformFees - gstAmount - insuranceAmount - freeCancellationAmount);
-                                                
-                                                return (
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div>
+                                                <p className="text-sm font-medium">
+                                                    {formatDateSafe(booking.created_at)}
+                                                </p>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="space-y-1">
+                                                {getPaymentStatusBadge(booking.payment_status)}
+                                                {booking.status === "cancelled" && (
+                                                    <div className="text-xs text-red-600 font-medium">
+                                                        Cancelled
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="text-sm">
+                                                {booking.coupon ? (
                                                     <div>
-                                                        <div className="text-lg font-bold text-green-600">
-                                                            {formatINR(earningEntity)}
+                                                        <div className="font-medium text-gray-900">
+                                                            {booking.coupon.code}
                                                         </div>
-                                                        {booking.payment_status === "partial" && remainingAmount > 0 && (
-                                                            <div className="text-xs text-red-600 mt-1">
-                                                                Pending: {formatINR(remainingAmount)}
+                                                        <div className="text-xs text-gray-500">
+                                                            {booking.coupon.discount_type === "percentage" 
+                                                                ? `${booking.coupon.discount_value}%`
+                                                                : formatINR(parseFloat(booking.coupon.discount_value))
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-gray-400 text-sm">No coupon</span>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div>
+                                                {(() => {
+                                                    const finalAmount = parseFloat(booking.final_amount || 0);
+                                                    const remainingAmount = parseFloat(booking.remaining_amount || 0);
+                                                    
+                                                    // Calculate earning entity
+                                                    const platformFees = parseFloat(booking.platform_fees || 0);
+                                                    const gstAmount = parseFloat(booking.gst_amount || 0);
+                                                    const insuranceAmount = parseFloat(booking.insurance_amount || 0);
+                                                    const freeCancellationAmount = parseFloat(booking.free_cancellation_amount || 0);
+                                                    
+                                                    const earningEntity = Math.max(0, finalAmount - platformFees - gstAmount - insuranceAmount - freeCancellationAmount);
+                                                    
+                                                    return (
+                                                        <div>
+                                                            <div className="text-lg font-bold text-green-600">
+                                                                {formatINR(earningEntity)}
                                                             </div>
+                                                            {booking.payment_status === "partial" && remainingAmount > 0 && (
+                                                                <div className="text-xs text-red-600 mt-1">
+                                                                    Pending: {formatINR(remainingAmount)}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })()}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => toggleRowExpansion(booking.id)}
+                                                className="p-1"
+                                            >
+                                                {expandedRows.has(booking.id) ? (
+                                                    <ChevronDown className="h-4 w-4" />
+                                                ) : (
+                                                    <ChevronRight className="h-4 w-4" />
+                                                )}
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                    {/* Expanded details row */}
+                                    {expandedRows.has(booking.id) && (
+                                        <TableRow>
+                                            <TableCell colSpan={7} className="p-0">
+                                                <div className="bg-gray-50 p-3 border-l-4 border-blue-500">
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                                                        {/* Booking ID */}
+                                                        <div className="bg-white p-2 rounded-lg shadow-sm">
+                                                            <div className="text-xs text-gray-600 mb-1">Booking ID</div>
+                                                            <div className="text-sm font-bold text-gray-900">
+                                                                BK-{booking.id}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Booking Date */}
+                                                        <div className="bg-white p-2 rounded-lg shadow-sm">
+                                                            <div className="text-xs text-gray-600 mb-1">Booking Date</div>
+                                                            <div className="text-sm font-bold text-gray-900">
+                                                                {formatDateSafe(booking.booking_date || booking.created_at)}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Slots Booked */}
+                                                        <div className="bg-white p-2 rounded-lg shadow-sm">
+                                                            <div className="text-xs text-gray-600 mb-1">Slots Booked</div>
+                                                            <div className="text-sm font-bold text-gray-900">
+                                                                {booking.total_travelers || 1}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Payment Status */}
+                                                        <div className="bg-white p-2 rounded-lg shadow-sm">
+                                                            <div className="text-xs text-gray-600 mb-1">Payment Status</div>
+                                                            <div className="text-sm font-bold">
+                                                                {booking.payment_status === 'full_paid' ? (
+                                                                    <span className="text-green-600">Full Paid</span>
+                                                                ) : booking.payment_status === 'partial' ? (
+                                                                    <span className="text-yellow-600">Partial Paid</span>
+                                                                ) : (
+                                                                    <span className="text-red-600">Pending</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    {/* Traveler Details Section */}
+                                                    <div className="mt-4">
+                                                        <h4 className="font-medium text-sm mb-3 text-gray-600">
+                                                            Traveler Details
+                                                        </h4>
+                                                        {loadingTravelers.has(booking.id) ? (
+                                                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+                                                                Loading travelers...
+                                                            </div>
+                                                        ) : travelerData[booking.id]?.length > 0 ? (
+                                                            <div className="space-y-2">
+                                                                {travelerData[booking.id].map((traveler, index) => (
+                                                                    <div key={`traveler-${booking.id}-${traveler.id || index}`} className="flex items-center justify-between p-3 bg-white rounded-lg border">
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div className="w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                                                                                <span className="text-xs font-medium text-blue-600">
+                                                                                    {index + 1}
+                                                                                </span>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className="font-medium text-sm text-gray-900">{traveler.name}</p>
+                                                                                <p className="text-xs text-gray-500">
+                                                                                    ID: {traveler.id}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-4 text-sm">
+                                                                            <div className="text-center">
+                                                                                <p className="font-medium text-gray-900">{traveler.age || 'N/A'}</p>
+                                                                                <p className="text-xs text-gray-500">Age</p>
+                                                                            </div>
+                                                                            <div className="text-center">
+                                                                                <p className="font-medium text-gray-900">{traveler.gender || 'N/A'}</p>
+                                                                                <p className="text-xs text-gray-500">Gender</p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-sm text-gray-500">
+                                                                No traveler details available
+                                                            </p>
                                                         )}
                                                     </div>
-                                                );
-                                            })()}
-                                        </div>
-                                    </TableCell>
-                                    {/* <TableCell>
-                                        <div className="flex items-center gap-2">
-                                            <Button variant="ghost" size="sm">
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
-                                            <Button 
-                                                variant="ghost" 
-                                                size="sm"
-                                                onClick={() => handleDeleteClick(booking.id, booking.customer?.name || "Unknown")}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </div>
-                                    </TableCell> */}
-                                </TableRow>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </React.Fragment>
                             ))}
                         </TableBody>
                     </Table>
@@ -826,31 +1019,102 @@ const BookingDetails = () => {
                                 </TableRow>
                             ) : cancellations.length > 0 ? (
                                 cancellations.map((cancellation) => (
-                                    <TableRow key={cancellation.id}>
-                                        <TableCell>
-                                            <div>
-                                                <div className="font-medium">{cancellation.customerName}</div>
-                                                <div className="text-sm text-gray-500">{cancellation.customerPhone}</div>
-                                                <div className="text-sm text-gray-500">
-                                                    Booked on: {formatDateSafe(cancellation.bookingDate)}
-                                        </div>
-                                    </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="text-sm">{formatCancellationDate(cancellation.cancellationDate)}</div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="text-sm">{cancellation.reason}</div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="text-sm font-medium">
-                                                {formatINR(cancellation.refundAmount)}
-                                        </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            {getCancellationStatusBadge(cancellation.status)}
-                                        </TableCell>
-                                    </TableRow>
+                                    <React.Fragment key={cancellation.id}>
+                                        <TableRow>
+                                            <TableCell>
+                                                <div>
+                                                    <div className="font-medium">{cancellation.customerName}</div>
+                                                    <div className="text-sm text-gray-500">{cancellation.customerPhone}</div>
+                                                    <div className="text-sm text-gray-500">
+                                                        Booked on: {formatDateSafe(cancellation.bookingDate)}
+                                                    </div>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="text-sm">{formatCancellationDate(cancellation.cancellationDate)}</div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="text-sm">{cancellation.reason}</div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="text-sm font-medium">
+                                                    {formatINR(cancellation.refundAmount)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="flex-1">
+                                                        {getCancellationStatusBadge(cancellation.status)}
+                                                    </div>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => handleCancellationTravelerDropdownToggle(cancellation.customerId || cancellation.id, cancellation.bookingId)}
+                                                        className="h-8 w-8 p-0 hover:bg-muted/50"
+                                                    >
+                                                        {expandedCancellationRows.has(`${cancellation.customerId || cancellation.id}-${cancellation.bookingId}`) ? (
+                                                            <ChevronDown className="h-4 w-4" />
+                                                        ) : (
+                                                            <ChevronRight className="h-4 w-4" />
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                        
+                                        {/* Traveler details row for cancellations */}
+                                        {expandedCancellationRows.has(`${cancellation.customerId || cancellation.id}-${cancellation.bookingId}`) && (
+                                            <TableRow>
+                                                <TableCell colSpan={5} className="p-4">
+                                                    <div className="bg-white rounded-lg border p-4">
+                                                        <h4 className="font-medium text-sm mb-3 text-muted-foreground">
+                                                            Traveler Details
+                                                        </h4>
+                                                        {loadingCancellationTravelers.has(cancellation.bookingId) ? (
+                                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                                                                Loading travelers...
+                                                            </div>
+                                                        ) : cancellationTravelerData[cancellation.bookingId]?.length > 0 ? (
+                                                            <div className="space-y-2">
+                                                                {cancellationTravelerData[cancellation.bookingId].map((traveler, index) => (
+                                                                    <div key={`cancellation-traveler-${cancellation.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                                                                                <span className="text-xs font-medium text-primary">
+                                                                                    {index + 1}
+                                                                                </span>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className="font-medium text-sm">{traveler.name}</p>
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    ID: {traveler.id}
+                                                                                </p>
+                                                                            </div>
+                                                                        </div>
+                                                                        <div className="flex items-center gap-4 text-sm">
+                                                                            <div className="text-center">
+                                                                                <p className="font-medium">{traveler.age || 'N/A'}</p>
+                                                                                <p className="text-xs text-muted-foreground">Age</p>
+                                                                            </div>
+                                                                            <div className="text-center">
+                                                                                <p className="font-medium">{traveler.gender || 'N/A'}</p>
+                                                                                <p className="text-xs text-muted-foreground">Gender</p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-sm text-muted-foreground">
+                                                                No traveler details available
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </React.Fragment>
                                 ))
                             ) : (
                                 <TableRow>

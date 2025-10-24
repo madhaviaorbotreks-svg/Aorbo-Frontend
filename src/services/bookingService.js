@@ -222,6 +222,37 @@ export const getAllCustomers = async (filters = {}, pagination = {}) => {
     }
 };
 
+// Get traveler details for a specific booking
+export const getBookingTravelers = async (bookingId) => {
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/vendor/customers/booking/${bookingId}/travelers`,
+            {
+                headers: getAuthHeaders(),
+            }
+        );
+
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error("API Error Response:", errorText);
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const contentType = response.headers.get("content-type");
+        if (!contentType || !contentType.includes("application/json")) {
+            const responseText = await response.text();
+            console.error("Non-JSON response:", responseText);
+            throw new Error("Server returned non-JSON response");
+        }
+
+        const data = await response.json();
+        return data.success ? data.data : null;
+    } catch (error) {
+        console.error("Error fetching booking travelers:", error);
+        throw error;
+    }
+};
+
 // Get available treks for filtering
 export const getAvailableTreks = async () => {
     try {

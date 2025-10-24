@@ -154,7 +154,7 @@ const BookingDetailsPopup = ({ tbrId, isOpen, onClose }) => {
                     ) : bookingData ? (
                         <div className="space-y-6">
                             {/* Summary Cards */}
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                                 <Card>
                                     <CardContent className="p-4">
                                         <div className="flex items-center gap-2">
@@ -200,6 +200,18 @@ const BookingDetailsPopup = ({ tbrId, isOpen, onClose }) => {
                                                 <p className="text-lg font-semibold">
                                                     {formatCurrency(bookingData.customerBookings.reduce((sum, booking) => sum + booking.totalAmount, 0))}
                                                 </p>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardContent className="p-4">
+                                        <div className="flex items-center gap-2">
+                                            <X className="h-4 w-4 text-red-600" />
+                                            <div>
+                                                <p className="text-sm text-gray-600">Total Cancellations</p>
+                                                <p className="text-lg font-semibold">{bookingData.totalCancellations || 0}</p>
                                             </div>
                                         </div>
                                     </CardContent>

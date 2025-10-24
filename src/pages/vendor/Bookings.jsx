@@ -503,11 +503,7 @@ export default function Bookings() {
                                                             </Badge>
                                                         </div>
                                                         <p className="text-xs text-muted-foreground">
-                                                            {trek.customers
-                                                                .fullPaid +
-                                                                trek.customers
-                                                                    .partialPaid}
-                                                            /{trek.totalSlots}{" "}
+                                                            {String(trek.bookedSlots || 0).padStart(2, '0')}/{trek.capacity}{" "}
                                                             slots
                                                         </p>
                                                     </div>

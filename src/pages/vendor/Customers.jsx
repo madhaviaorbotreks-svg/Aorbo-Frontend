@@ -17,6 +17,11 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
     Download,
     Search,
     Filter,
@@ -25,6 +30,8 @@ import {
     CalendarIcon,
     Users,
     MapPin,
+    ChevronDown,
+    ChevronRight,
 } from "lucide-react";
 import { format } from "date-fns";
 import { Link } from "react-router-dom";
@@ -32,6 +39,7 @@ import {
     getCustomerOverview,
     getAllCustomers,
     getAvailableTreks,
+    getBookingTravelers,
 } from "@/services/bookingService";
 
 export default function Customers() {
@@ -57,6 +65,11 @@ export default function Customers() {
         totalCount: 0,
         limit: 20,
     });
+
+    // Dropdown state
+    const [expandedRows, setExpandedRows] = useState(new Set());
+    const [travelerData, setTravelerData] = useState({});
+    const [loadingTravelers, setLoadingTravelers] = useState(new Set());
 
     // Fetch dynamic data
     useEffect(() => {
@@ -208,11 +221,12 @@ export default function Customers() {
             "Trek Name",
             "Trek Date",
             "Booking Time",
+            "Booking ID",
+            "Slots Booked",
             "Payment Status",
             "Amount",
             "Paid Amount",
             "Captain",
-            "Dispute Status",
         ];
         const csvData = customers.map((customer) => {
             const disputeMeta = disputesByCustomer[customer.id] || {
@@ -232,11 +246,12 @@ export default function Customers() {
                 customer.trekName ?? "",
                 customer.trekDate ?? "",
                 booking,
+                customer.bookingId ?? "N/A",
+                customer.totalTravelers || customer.slotsBooked || "N/A",
                 customer.paymentStatus ?? "",
                 customer.amount ?? "",
                 customer.paidAmount ?? "",
                 customer.captain ?? "",
-                disputeMeta.latestStatus || "—",
             ];
         });
 
@@ -281,6 +296,49 @@ export default function Customers() {
         // For now, return empty disputes map as we'll implement disputes API later
         return {};
     }, []);
+
+    // Handle dropdown toggle
+    const handleDropdownToggle = async (customerId, bookingId) => {
+        // Use bookingId as the unique key since it's unique per booking
+        const uniqueKey = `${customerId}-${bookingId}`;
+        const isExpanded = expandedRows.has(uniqueKey);
+        
+        if (isExpanded) {
+            // Collapse
+            setExpandedRows(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(uniqueKey);
+                return newSet;
+            });
+        } else {
+            // Expand and fetch traveler data
+            setExpandedRows(prev => new Set(prev).add(uniqueKey));
+            
+            if (!travelerData[bookingId] && !loadingTravelers.has(bookingId)) {
+                setLoadingTravelers(prev => new Set(prev).add(bookingId));
+                
+                try {
+                    const data = await getBookingTravelers(bookingId);
+                    setTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: data?.travelers || []
+                    }));
+                } catch (error) {
+                    console.error("Error fetching travelers:", error);
+                    setTravelerData(prev => ({
+                        ...prev,
+                        [bookingId]: []
+                    }));
+                } finally {
+                    setLoadingTravelers(prev => {
+                        const newSet = new Set(prev);
+                        newSet.delete(bookingId);
+                        return newSet;
+                    });
+                }
+            }
+        }
+    };
 
     const renderCustomerDisputeBadge = (customerId) => {
         const meta = disputesByCustomer[customerId];
@@ -655,16 +713,13 @@ export default function Customers() {
                                                                 Customer Details
                                                             </th>
                                                             <th className="text-left p-3 font-medium">
-                                                                Contact Info
+                                                                Booking Details
                                                             </th>
                                                             <th className="text-left p-3 font-medium">
-                                                                Booking Date
+                                                                Contact Info
                                                             </th>
                                                             <th className="text-center p-3 font-medium">
                                                                 Payment
-                                                            </th>
-                                                            <th className="text-center p-3 font-medium">
-                                                                Dispute
                                                             </th>
                                                             <th className="text-right p-3 font-medium">
                                                                 Amount
@@ -685,28 +740,57 @@ export default function Customers() {
                                                                     meta.total >
                                                                         0;
                                                                 return (
-                                                                    <tr
-                                                                        key={
-                                                                            customer.id
-                                                                        }
-                                                                        className={`${
-                                                                            hasDispute
-                                                                                ? "bg-red-50 "
-                                                                                : ""
-                                                                        }border-b hover:bg-muted/20 transition-colors`}
-                                                                    >
+                                                                    <>
+                                                                        <tr
+                                                                            key={
+                                                                                customer.id
+                                                                            }
+                                                                            className={`${
+                                                                                hasDispute
+                                                                                    ? "bg-red-50 "
+                                                                                    : ""
+                                                                            }border-b hover:bg-muted/20 transition-colors`}
+                                                                        >
+                                                                        <td className="p-3">
+                                                                            <div className="flex items-center gap-2">
+                                                                                <div className="flex-1">
+                                                                                    <p className="font-medium text-foreground">
+                                                                                        {customer.name}
+                                                                                    </p>
+                                                                                    <p className="text-sm text-muted-foreground">
+                                                                                        ID: {customer.id}
+                                                                                    </p>
+                                                                                </div>
+                                                                                <Button
+                                                                                    variant="ghost"
+                                                                                    size="sm"
+                                                                                    onClick={() => handleDropdownToggle(customer.id, customer.bookingId)}
+                                                                                    className="h-8 w-8 p-0 hover:bg-muted/50"
+                                                                                >
+                                                                                    {expandedRows.has(`${customer.id}-${customer.bookingId}`) ? (
+                                                                                        <ChevronDown className="h-4 w-4" />
+                                                                                    ) : (
+                                                                                        <ChevronRight className="h-4 w-4" />
+                                                                                    )}
+                                                                                </Button>
+                                                                            </div>
+                                                                        </td>
                                                                         <td className="p-3">
                                                                             <div>
-                                                                                <p className="font-medium text-foreground">
-                                                                                    {
-                                                                                        customer.name
-                                                                                    }
+                                                                                <p className="text-sm font-medium">
+                                                                                    {customer.bookingTime
+                                                                                        ? new Date(
+                                                                                              customer.bookingTime
+                                                                                          ).toLocaleDateString(
+                                                                                              "en-IN"
+                                                                                          )
+                                                                                        : "-"}
                                                                                 </p>
-                                                                                <p className="text-sm text-muted-foreground">
-                                                                                    ID:{" "}
-                                                                                    {
-                                                                                        customer.id
-                                                                                    }
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    Booking ID: {customer.bookingId || "N/A"}
+                                                                                </p>
+                                                                                <p className="text-xs text-muted-foreground">
+                                                                                    Slots: {customer.totalTravelers || customer.slotsBooked || "N/A"}
                                                                                 </p>
                                                                             </div>
                                                                         </td>
@@ -730,25 +814,9 @@ export default function Customers() {
                                                                                 </div>
                                                                             </div>
                                                                         </td>
-                                                                        <td className="p-3">
-                                                                            <span className="text-sm">
-                                                                                {customer.bookingTime
-                                                                                    ? new Date(
-                                                                                          customer.bookingTime
-                                                                                      ).toLocaleDateString(
-                                                                                          "en-IN"
-                                                                                      )
-                                                                                    : "-"}
-                                                                            </span>
-                                                                        </td>
                                                                         <td className="p-3 text-center">
                                                                             {getPaymentStatusBadge(
                                                                                 customer.paymentStatus
-                                                                            )}
-                                                                        </td>
-                                                                        <td className="p-3 text-center">
-                                                                            {renderCustomerDisputeBadge(
-                                                                                customer.id
                                                                             )}
                                                                         </td>
                                                                         <td className="p-3 text-right">
@@ -779,6 +847,60 @@ export default function Customers() {
                                                                         </td>
 {/* Actions column - Hidden as per user request */}
                                                                     </tr>
+                                                                    
+                                                                    {/* Collapsible traveler details row for grouped view */}
+                                                                    {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
+                                                                        <tr className="bg-muted/20">
+                                                                            <td colSpan="5" className="p-3">
+                                                                                <div className="bg-white rounded-lg border p-3">
+                                                                                    <h4 className="font-medium text-sm mb-3 text-muted-foreground">
+                                                                                        Traveler Details
+                                                                                    </h4>
+                                                                                    {loadingTravelers.has(customer.bookingId) ? (
+                                                                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                                                                                            Loading travelers...
+                                                                                        </div>
+                                                                                    ) : travelerData[customer.bookingId]?.length > 0 ? (
+                                                                                        <div className="space-y-2">
+                                                                                            {travelerData[customer.bookingId].map((traveler, index) => (
+                                                                                                <div key={`traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
+                                                                                                    <div className="flex items-center gap-2">
+                                                                                                        <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
+                                                                                                            <span className="text-xs font-medium text-primary">
+                                                                                                                {index + 1}
+                                                                                                            </span>
+                                                                                                        </div>
+                                                                                                        <div>
+                                                                                                            <p className="font-medium text-sm">{traveler.name}</p>
+                                                                                                            <p className="text-xs text-muted-foreground">
+                                                                                                                ID: {traveler.id}
+                                                                                                            </p>
+                                                                                                        </div>
+                                                                                                    </div>
+                                                                                                    <div className="flex items-center gap-3 text-sm">
+                                                                                                        <div className="text-center">
+                                                                                                            <p className="font-medium">{traveler.age || 'N/A'}</p>
+                                                                                                            <p className="text-xs text-muted-foreground">Age</p>
+                                                                                                        </div>
+                                                                                                        <div className="text-center">
+                                                                                                            <p className="font-medium">{traveler.gender || 'N/A'}</p>
+                                                                                                            <p className="text-xs text-muted-foreground">Gender</p>
+                                                                                                        </div>
+                                                                                                    </div>
+                                                                                                </div>
+                                                                                            ))}
+                                                                                        </div>
+                                                                                    ) : (
+                                                                                        <p className="text-sm text-muted-foreground">
+                                                                                            No traveler details available
+                                                                                        </p>
+                                                                                    )}
+                                                                                </div>
+                                                                            </td>
+                                                                        </tr>
+                                                                    )}
+                                                                    </>
                                                                 );
                                                             }
                                                         )}
@@ -808,19 +930,16 @@ export default function Customers() {
                                                 Customer Details
                                             </th>
                                             <th className="text-left p-4 font-medium">
+                                                Booking Details
+                                            </th>
+                                            <th className="text-left p-4 font-medium">
                                                 Contact Info
                                             </th>
                                             <th className="text-left p-4 font-medium">
                                                 Trek Details
                                             </th>
-                                            <th className="text-left p-4 font-medium">
-                                                Booking Date
-                                            </th>
                                             <th className="text-center p-4 font-medium">
                                                 Payment
-                                            </th>
-                                            <th className="text-center p-4 font-medium">
-                                                Dispute
                                             </th>
                                             <th className="text-right p-4 font-medium">
                                                 Amount
@@ -832,7 +951,7 @@ export default function Customers() {
                                         {loading ? (
                                             <tr>
                                                 <td
-                                                    colSpan="7"
+                                                    colSpan="6"
                                                     className="text-center py-8"
                                                 >
                                                     <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
@@ -850,26 +969,55 @@ export default function Customers() {
                                                 const hasDispute =
                                                     !!meta && meta.total > 0;
                                                 return (
-                                                    <tr
-                                                        key={customer.id}
-                                                        className={`${
-                                                            hasDispute
-                                                                ? "bg-red-50 "
-                                                                : ""
-                                                        }border-b hover:bg-muted/30 transition-colors`}
-                                                    >
+                                                    <>
+                                                        <tr
+                                                            key={customer.id}
+                                                            className={`${
+                                                                hasDispute
+                                                                    ? "bg-red-50 "
+                                                                    : ""
+                                                            }border-b hover:bg-muted/30 transition-colors`}
+                                                        >
+                                                        <td className="p-4">
+                                                            <div className="flex items-center gap-2">
+                                                                <div className="flex-1">
+                                                                    <p className="font-medium text-foreground">
+                                                                        {customer.name}
+                                                                    </p>
+                                                                    <p className="text-sm text-muted-foreground">
+                                                                        ID: {customer.id}
+                                                                    </p>
+                                                                </div>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    onClick={() => handleDropdownToggle(customer.id, customer.bookingId)}
+                                                                    className="h-8 w-8 p-0 hover:bg-muted/50"
+                                                                >
+                                                                    {expandedRows.has(`${customer.id}-${customer.bookingId}`) ? (
+                                                                        <ChevronDown className="h-4 w-4" />
+                                                                    ) : (
+                                                                        <ChevronRight className="h-4 w-4" />
+                                                                    )}
+                                                                </Button>
+                                                            </div>
+                                                        </td>
                                                         <td className="p-4">
                                                             <div>
-                                                                <p className="font-medium text-foreground">
-                                                                    {
-                                                                        customer.name
-                                                                    }
+                                                                <p className="text-sm font-medium">
+                                                                    {customer.bookingTime
+                                                                        ? new Date(
+                                                                              customer.bookingTime
+                                                                          ).toLocaleDateString(
+                                                                              "en-IN"
+                                                                          )
+                                                                        : "-"}
                                                                 </p>
-                                                                <p className="text-sm text-muted-foreground">
-                                                                    ID:{" "}
-                                                                    {
-                                                                        customer.id
-                                                                    }
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Booking ID: {customer.bookingId || "N/A"}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Slots: {customer.totalTravelers || customer.slotsBooked || "N/A"}
                                                                 </p>
                                                             </div>
                                                         </td>
@@ -913,25 +1061,9 @@ export default function Customers() {
                                                                 </p>
                                                             </div>
                                                         </td>
-                                                        <td className="p-4">
-                                                            <span className="text-sm">
-                                                                {customer.bookingTime
-                                                                    ? new Date(
-                                                                          customer.bookingTime
-                                                                      ).toLocaleDateString(
-                                                                          "en-IN"
-                                                                      )
-                                                                    : "-"}
-                                                            </span>
-                                                        </td>
                                                         <td className="p-4 text-center">
                                                             {getPaymentStatusBadge(
                                                                 customer.paymentStatus
-                                                            )}
-                                                        </td>
-                                                        <td className="p-4 text-center">
-                                                            {renderCustomerDisputeBadge(
-                                                                customer.id
                                                             )}
                                                         </td>
                                                         <td className="p-4 text-right">
@@ -963,6 +1095,60 @@ export default function Customers() {
                                                         </td>
 {/* Actions column - Hidden as per user request */}
                                                     </tr>
+                                                    
+                                                    {/* Collapsible traveler details row */}
+                                                    {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
+                                                        <tr className="bg-muted/20">
+                                                            <td colSpan="6" className="p-4">
+                                                                <div className="bg-white rounded-lg border p-4">
+                                                                    <h4 className="font-medium text-sm mb-3 text-muted-foreground">
+                                                                        Traveler Details
+                                                                    </h4>
+                                                                    {loadingTravelers.has(customer.bookingId) ? (
+                                                                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                                                                            Loading travelers...
+                                                                        </div>
+                                                                    ) : travelerData[customer.bookingId]?.length > 0 ? (
+                                                                        <div className="space-y-2">
+                                                                            {travelerData[customer.bookingId].map((traveler, index) => (
+                                                                                <div key={`traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
+                                                                                    <div className="flex items-center gap-3">
+                                                                                        <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                                                                                            <span className="text-xs font-medium text-primary">
+                                                                                                {index + 1}
+                                                                                            </span>
+                                                                                        </div>
+                                                                                        <div>
+                                                                                            <p className="font-medium text-sm">{traveler.name}</p>
+                                                                                            <p className="text-xs text-muted-foreground">
+                                                                                                ID: {traveler.id}
+                                                                                            </p>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                    <div className="flex items-center gap-4 text-sm">
+                                                                                        <div className="text-center">
+                                                                                            <p className="font-medium">{traveler.age || 'N/A'}</p>
+                                                                                            <p className="text-xs text-muted-foreground">Age</p>
+                                                                                        </div>
+                                                                                        <div className="text-center">
+                                                                                            <p className="font-medium">{traveler.gender || 'N/A'}</p>
+                                                                                            <p className="text-xs text-muted-foreground">Gender</p>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <p className="text-sm text-muted-foreground">
+                                                                            No traveler details available
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                    </>
                                                 );
                                             })
                                         )}
