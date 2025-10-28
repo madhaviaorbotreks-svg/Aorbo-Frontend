@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Crown, Zap, Loader2, Calendar, AlertTriangle } from 'lucide-react';
+import { Crown, Zap, Loader2, Calendar, AlertTriangle, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { format, startOfYear, endOfYear, eachDayOfInterval, getDay, addDays } from 'date-fns';
 import { formatISTDate, createDateRange, addDaysIST, getCurrentISTDate, toISTDate } from '@/lib/istDateUtils';
@@ -28,6 +28,7 @@ const DatesPricingSection = () => {
     const [duplicateChecking, setDuplicateChecking] = useState(false);
     const [isManuallyUpdating, setIsManuallyUpdating] = useState(false);
     const [hasManualOverrides, setHasManualOverrides] = useState(false);
+    const [discountError, setDiscountError] = useState(null);
 
     // Fetch badges on mount
     useEffect(() => {
@@ -215,6 +216,45 @@ const DatesPricingSection = () => {
     // Handle select changes
     const handleSelectChange = (field, value) => {
         updateField(field, value);
+
+        // Clear discount error when discount type changes
+        if (field === 'discount_type') {
+            setDiscountError(null);
+        }
+    };
+
+    // Handle discount value changes with validation
+    const handleDiscountValueChange = (value) => {
+        // Allow empty field (when user clears the input)
+        if (value === '' || value === null || value === undefined) {
+            setDiscountError(null);
+            updateField('discount_value', '');
+            return;
+        }
+
+        const discountValue = parseFloat(value);
+
+        // If not a valid number, don't update
+        if (isNaN(discountValue)) {
+            return;
+        }
+
+        // Validate based on discount type
+        if (formData.discount_type === 'percentage') {
+            if (discountValue > 20) {
+                setDiscountError('Percentage discount cannot exceed 20%. This policy ensures fair pricing across all vendors.');
+                return; // Don't update the value
+            }
+        } else if (formData.discount_type === 'fixed') {
+            if (discountValue > 1000) {
+                setDiscountError('Flat discount cannot exceed ₹1,000. This policy ensures fair pricing across all vendors.');
+                return; // Don't update the value
+            }
+        }
+
+        // Clear error if validation passes
+        setDiscountError(null);
+        updateField('discount_value', discountValue);
     };
 
     // Helper function to get next occurrence of each selected operating day (current month only)
@@ -560,9 +600,13 @@ const DatesPricingSection = () => {
                             <Checkbox
                                 id="hasDiscount"
                                 checked={formData.has_discount}
-                                onCheckedChange={(checked) =>
-                                    handleInputChange('has_discount', checked)
-                                }
+                                onCheckedChange={(checked) => {
+                                    handleInputChange('has_discount', checked);
+                                    // Clear discount error when unchecking
+                                    if (!checked) {
+                                        setDiscountError(null);
+                                    }
+                                }}
                             />
                             <Label htmlFor="hasDiscount">
                                 Has Discount
@@ -607,27 +651,31 @@ const DatesPricingSection = () => {
                                         id="discountValue"
                                         name="discountValue"
                                         type="number"
-                                        value={formData.discount_value}
-                                        onChange={(e) =>
-                                            handleInputChange(
-                                                'discount_value',
-                                                parseFloat(e.target.value) || 0
-                                            )
-                                        }
+                                        value={formData.discount_value === '' || formData.discount_value === null || formData.discount_value === undefined ? '' : formData.discount_value}
+                                        onChange={(e) => handleDiscountValueChange(e.target.value)}
                                         placeholder={
                                             formData.discount_type === 'percentage'
-                                                ? 'Enter percentage'
-                                                : 'Enter amount'
+                                                ? 'Enter percentage (max 20%)'
+                                                : 'Enter amount (max ₹1,000)'
                                         }
                                         min="0"
-                                        max={formData.discount_type === 'percentage' ? '100' : undefined}
+                                        max={formData.discount_type === 'percentage' ? '20' : '1000'}
                                         step="0.01"
+                                        className={discountError || validationErrors.discount_value ? 'border-red-500' : ''}
                                     />
                                     <p className="text-xs text-gray-500 mt-1">
                                         {formData.discount_type === 'percentage'
-                                            ? 'Enter percentage (0-100)'
-                                            : 'Enter discount amount in ₹'}
+                                            ? 'Maximum: 20% (Policy: Fair pricing across vendors)'
+                                            : 'Maximum: ₹1,000 (Policy: Fair pricing across vendors)'}
                                     </p>
+                                    {discountError && (
+                                        <Alert variant="destructive" className="mt-2">
+                                            <AlertCircle className="h-4 w-4" />
+                                            <AlertDescription className="text-sm">
+                                                {discountError}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
                                     {validationErrors.discount_value && (
                                         <p className="text-red-500 text-xs mt-1">
                                             {validationErrors.discount_value}

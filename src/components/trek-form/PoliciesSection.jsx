@@ -5,7 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Shield, FileText, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Shield, FileText, AlertTriangle, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useTrekForm } from '@/contexts/TrekFormContext';
 import { useTrekFormValidation } from '@/hooks/useTrekFormValidation';
 import { apiVendor } from '@/lib/api';
@@ -52,6 +53,24 @@ const PoliciesSection = () => {
         }
     }, [formData, updateField]);
 
+    // Auto-deselect Flexible Policy if price exceeds ₹8,000
+    useEffect(() => {
+        const basePrice = parseFloat(formData.base_price) || 0;
+        const selectedPolicyId = formData.cancellation_policy_id;
+
+        if (basePrice > 8000 && selectedPolicyId) {
+            const selectedPolicy = cancellationPolicies.find(
+                policy => policy.id.toString() === selectedPolicyId
+            );
+
+            // If Flexible Policy is selected and price > 8000, deselect it
+            if (selectedPolicy && selectedPolicy.title === "Flexible Policy") {
+                updateField('cancellation_policy_id', '');
+                toast.warning('Flexible Policy has been deselected as the base price exceeds ₹8,000. Please select Standard or Strict Policy.');
+            }
+        }
+    }, [formData.base_price, formData.cancellation_policy_id, cancellationPolicies, updateField]);
+
     // Handle policy field changes with validation
     const handlePolicyChange = (field, value) => {
         // Real-time length validation (but allow typing)
@@ -94,6 +113,10 @@ const PoliciesSection = () => {
 
     const policiesStatus = getPoliciesStatus();
     const selectedPolicy = getSelectedPolicyDetails();
+
+    // Check if base price exceeds ₹8,000 limit for Flexible Policy
+    const basePrice = parseFloat(formData.base_price) || 0;
+    const basePriceExceedsLimit = basePrice > 8000;
 
     if (loading) {
         return (
@@ -150,25 +173,52 @@ const PoliciesSection = () => {
                                 onValueChange={handleCancellationPolicyChange}
                                 className="space-y-3"
                             >
-                                {cancellationPolicies.map(policy => (
-                                    <div key={policy.id} className="flex items-start space-x-3">
-                                        <RadioGroupItem 
-                                            value={policy.id.toString()} 
-                                            id={`policy-${policy.id}`}
-                                        />
-                                        <div className="flex-1">
-                                            <Label 
-                                                htmlFor={`policy-${policy.id}`}
-                                                className="text-sm font-medium text-red-800 cursor-pointer"
-                                            >
-                                                {policy.title}
-                                            </Label>
-                                            <p className="text-xs text-red-700 mt-1">
-                                                {policy.description}
-                                            </p>
+                                {cancellationPolicies.map(policy => {
+                                    const isFlexible = policy.title === "Flexible Policy";
+                                    const shouldDisable = isFlexible && basePriceExceedsLimit;
+
+                                    return (
+                                        <div key={policy.id}>
+                                            <div className="flex items-start space-x-3">
+                                                <RadioGroupItem
+                                                    value={policy.id.toString()}
+                                                    id={`policy-${policy.id}`}
+                                                    disabled={shouldDisable}
+                                                />
+                                                <div className="flex-1">
+                                                    <Label
+                                                        htmlFor={`policy-${policy.id}`}
+                                                        className={`text-sm font-medium cursor-pointer ${
+                                                            shouldDisable
+                                                                ? 'text-gray-400 cursor-not-allowed'
+                                                                : 'text-red-800'
+                                                        }`}
+                                                    >
+                                                        {policy.title}
+                                                    </Label>
+                                                    <p className={`text-xs mt-1 ${
+                                                        shouldDisable ? 'text-gray-400' : 'text-red-700'
+                                                    }`}>
+                                                        {policy.description}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {/* Warning message for disabled Flexible Policy */}
+                                            {shouldDisable && (
+                                                <Alert variant="destructive" className="mt-2 ml-7">
+                                                    <AlertCircle className="h-4 w-4" />
+                                                    <AlertTitle>Policy Not Available</AlertTitle>
+                                                    <AlertDescription>
+                                                        Flexible Policy is not available for treks priced above ₹8,000.
+                                                        Current price: ₹{basePrice.toLocaleString('en-IN')}.
+                                                        Please select Standard Policy or reduce the base price to ₹8,000 or below.
+                                                    </AlertDescription>
+                                                </Alert>
+                                            )}
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </RadioGroup>
                         )}
                         
