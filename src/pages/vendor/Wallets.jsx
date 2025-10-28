@@ -1332,13 +1332,31 @@ const Wallets = () => {
                                             open={expandedTbr === tbr.batch_id}
                                             onOpenChange={(open) => setExpandedTbr(open ? tbr.batch_id : null)}
                                         >
-                                            <Card className="overflow-hidden">
+                                            <Card className={`overflow-hidden border-l-4 ${
+                                                tbr.cancellation_policy_type === 'flexible' 
+                                                    ? 'border-l-orange-400 hover:shadow-orange-100 dark:hover:shadow-orange-900/20' 
+                                                    : 'border-l-blue-400 hover:shadow-blue-100 dark:hover:shadow-blue-900/20'
+                                            } hover:shadow-lg transition-all duration-200`}>
                                                 <CollapsibleTrigger className="w-full">
                                                     <div className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                                                         <div className="flex items-center gap-4">
                                                             <div className="text-left">
                                                                 <p className="font-semibold text-sm text-foreground">{tbr.tbr_id}</p>
                                                                 <p className="text-xs text-muted-foreground">{tbr.trek_name}</p>
+                                                                
+                                                                {/* Policy Badge */}
+                                                                <div className="mt-2">
+                                                                    <Badge 
+                                                                        variant={tbr.cancellation_policy_type === 'flexible' ? 'default' : 'secondary'} 
+                                                                        className={`text-xs ${
+                                                                            tbr.cancellation_policy_type === 'flexible' 
+                                                                                ? 'bg-orange-100 text-orange-800 border-orange-200 hover:bg-orange-200 dark:bg-orange-900/20 dark:text-orange-300 dark:border-orange-600' 
+                                                                                : 'bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-200'
+                                                                        }`}
+                                                                    >
+                                                                        {tbr.cancellation_policy_name || 'Standard Policy'}
+                                                                    </Badge>
+                                                                </div>
                                                             </div>
                                                         </div>
 
@@ -1361,7 +1379,7 @@ const Wallets = () => {
 
                                                 <CollapsibleContent>
                                                     <div className="border-t border-border p-4 bg-muted/30 space-y-3">
-                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Bookings Amount</p>
                                                                 <p className="text-sm font-semibold text-green-600 dark:text-green-400">
@@ -1376,6 +1394,71 @@ const Wallets = () => {
                                                                     -₹{tbr.total_cancellation_amount.toLocaleString("en-IN")}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">{tbr.total_cancellations} cancellations</p>
+                                                            </div>
+
+                                                            <div>
+                                                                <p className="text-xs text-muted-foreground mb-1">Disputes Amount</p>
+                                                                <div className="space-y-1">
+                                                                    {/* In Progress - Yellow */}
+                                                                    {tbr.disputes_by_status?.in_progress > 0 && (
+                                                                        <div className="text-xs">
+                                                                            <span className="text-yellow-600 dark:text-yellow-400 font-semibold">
+                                                                                ₹{tbr.disputes_by_status.in_progress.toLocaleString("en-IN")}
+                                                                            </span>
+                                                                            <span className="text-muted-foreground ml-1">(In Progress)</span>
+                                                                        </div>
+                                                                    )}
+                                                                    
+                                                                    {/* Resolved/Refunded - Red */}
+                                                                    {tbr.disputes_by_status?.resolved > 0 && (
+                                                                        <div className="text-xs">
+                                                                            <span className="text-red-600 dark:text-red-400 font-semibold">
+                                                                                ₹{tbr.disputes_by_status.resolved.toLocaleString("en-IN")}
+                                                                            </span>
+                                                                            <span className="text-muted-foreground ml-1">(Refunded)</span>
+                                                                        </div>
+                                                                    )}
+                                                                    
+                                                                    {/* Closed/Released - Green */}
+                                                                    {tbr.disputes_by_status?.closed > 0 && (
+                                                                        <div className="text-xs">
+                                                                            <span className="text-green-600 dark:text-green-400 font-semibold">
+                                                                                ₹{tbr.disputes_by_status.closed.toLocaleString("en-IN")}
+                                                                            </span>
+                                                                            <span className="text-muted-foreground ml-1">(Released)</span>
+                                                                        </div>
+                                                                    )}
+                                                                    
+                                                                    {/* Other statuses */}
+                                                                    {tbr.disputes_by_status?.other > 0 && (
+                                                                        <div className="text-xs">
+                                                                            <span className="text-gray-600 dark:text-gray-400 font-semibold">
+                                                                                ₹{tbr.disputes_by_status.other.toLocaleString("en-IN")}
+                                                                            </span>
+                                                                            <span className="text-muted-foreground ml-1">(Other)</span>
+                                                                        </div>
+                                                                    )}
+                                                                    
+                                                                    {/* Total or No Disputes */}
+                                                                    {(tbr.total_dispute_amount || 0) > 0 ? (
+                                                                        <div className="text-sm font-semibold text-purple-600 dark:text-purple-400 border-t pt-1">
+                                                                            Total: ₹{(tbr.total_dispute_amount || 0).toLocaleString("en-IN")}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <div className="text-sm font-semibold text-gray-500 dark:text-gray-400">
+                                                                            ₹0 (No Disputes)
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                <p className="text-xs text-muted-foreground mt-1">Status-wise breakdown (Reference)</p>
+                                                            </div>
+
+                                                            <div>
+                                                                <p className="text-xs text-muted-foreground mb-1">Paybacks Amount</p>
+                                                                <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+                                                                    ₹{(tbr.total_payback_amount || 0).toLocaleString("en-IN")}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">Vendor share (Reference)</p>
                                                             </div>
 
                                                             <div>
@@ -1395,21 +1478,8 @@ const Wallets = () => {
                                                             </div>
                                                         </div>
 
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center justify-between text-xs">
-                                                                <span className="text-muted-foreground">Calculation</span>
-                                                                <span className="font-mono text-foreground">
-                                                                    ₹{tbr.total_booking_amount.toLocaleString("en-IN")} - ₹
-                                                                    {tbr.total_cancellation_amount.toLocaleString("en-IN")} - ₹
-                                                                    {tbr.platform_commission.toLocaleString("en-IN")} = ₹
-                                                                    {tbr.net_amount.toLocaleString("en-IN")}
-                                                                </span>
-                                                            </div>
-                                                            <Progress value={tbr.total_booking_amount > 0 ? (tbr.net_amount / tbr.total_booking_amount) * 100 : 0} className="h-2" />
-                                                        </div>
-
-                                                        {/* Booking Details */}
-                                                        {tbr.bookings && tbr.bookings.length > 0 && (
+                                                        {/* Booking Details - Only show for Flexible policies */}
+                                                        {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
                                                             <div className="mt-4 pt-4 border-t border-border">
                                                                 <p className="text-xs font-medium text-muted-foreground mb-2">Booking Details</p>
                                                                 <div className="space-y-1">
@@ -1502,208 +1572,6 @@ const Wallets = () => {
                             </div>
                         )}
 
-                    </CardContent>
-                </Card>
-            </section>
-
-
-            {/* Transaction History */}
-            <section className="space-y-4">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Transaction History</CardTitle>
-                        <CardDescription>Complete ledger of all financial transactions</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        {/* Filters */}
-                        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                            <div className="relative flex-1 max-w-sm">
-                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search by Booking ID, Trek, or TBR..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-9"
-                                />
-                            </div>
-
-                            <div className="flex flex-wrap gap-2">
-                                <Select value={filterType} onValueChange={setFilterType}>
-                                    <SelectTrigger className="w-[180px]">
-                                        <SelectValue placeholder="Transaction Type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Types</SelectItem>
-                                        <SelectItem value="BookingPayment">Booking Payment</SelectItem>
-                                        <SelectItem value="Commission">Commission</SelectItem>
-                                        <SelectItem value="PartialPayment">Partial Payment</SelectItem>
-                                        <SelectItem value="Refund">Refund</SelectItem>
-                                        <SelectItem value="Withdrawal">Withdrawal</SelectItem>
-                                        <SelectItem value="DisputeAdjustment">Dispute Adjustment</SelectItem>
-                                    </SelectContent>
-                                </Select>
-
-                                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                                    <SelectTrigger className="w-[150px]">
-                                        <SelectValue placeholder="Status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All Status</SelectItem>
-                                        <SelectItem value="Success">Success</SelectItem>
-                                        <SelectItem value="Processing">Processing</SelectItem>
-                                        <SelectItem value="Failed">Failed</SelectItem>
-                                    </SelectContent>
-                                </Select>
-
-                                <Button variant="outline" size="icon" onClick={exportToCSV}>
-                                    <Download className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </div>
-
-                        {/* Table */}
-                        <div className="rounded-md border border-border overflow-hidden">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow className="bg-muted/50">
-                                        <TableHead>Date & Time</TableHead>
-                                        <TableHead>Booking ID</TableHead>
-                                        <TableHead>TBR ID</TableHead>
-                                        <TableHead className="text-right">Amount</TableHead>
-                                        <TableHead>Type</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead>Description</TableHead>
-                                        <TableHead className="text-center">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {paginatedTransactions.length === 0 ? (
-                                        <TableRow>
-                                            <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                                                No transactions found
-                                            </TableCell>
-                                        </TableRow>
-                                    ) : (
-                                        paginatedTransactions.map((transaction) => (
-                                            <TableRow key={transaction.id} className="group hover:bg-muted/50 transition-colors">
-                                                <TableCell className="font-mono text-xs">
-                                                    {(() => {
-                                                        console.log("Rendering date for transaction:", transaction.id, "createdAt:", transaction.createdAt);
-                                                        // Use booking_date first, then fallback to other fields
-                                                        const dateValue = transaction.bookingDate || transaction.createdAt || transaction.date_time || transaction.transaction_date;
-                                                        console.log("Date value found:", dateValue);
-                                                        
-                                                        if (dateValue) {
-                                                            const date = new Date(dateValue);
-                                                            console.log("Parsed date:", date);
-                                                            if (!isNaN(date.getTime())) {
-                                                                return date.toLocaleString('en-IN', {
-                                                                    year: 'numeric',
-                                                                    month: '2-digit',
-                                                                    day: '2-digit',
-                                                                    hour: '2-digit',
-                                                                    minute: '2-digit',
-                                                                    second: '2-digit',
-                                                                    hour12: true
-                                                                });
-                                                            }
-                                                        }
-                                                        return '-';
-                                                    })()}
-                                                </TableCell>
-                                                <TableCell className="font-mono text-xs">{transaction.bookingId || "-"}</TableCell>
-                                                <TableCell className="font-mono text-xs">{transaction.tbrId || "-"}</TableCell>
-                                                <TableCell className="text-right font-semibold">
-                                                    <span
-                                                        className={cn(
-                                                            transaction.isCredit
-                                                                ? "text-green-600 dark:text-green-400"
-                                                                : "text-red-600 dark:text-red-400",
-                                                        )}
-                                                    >
-                                                        {transaction.isCredit ? "+" : "-"}₹{transaction.amount.toLocaleString("en-IN")}
-                                                    </span>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <span className="text-xs">{transaction.type}</span>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="secondary" className={cn("text-xs", getStatusColor(transaction.status))}>
-                                                        {transaction.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell className="max-w-[200px]">
-                                                    <span className="text-xs text-muted-foreground line-clamp-2">{transaction.description}</span>
-                                                </TableCell>
-                                                <TableCell className="text-center">
-                                                    <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                            <Eye className="h-3 w-3" />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-
-                        {/* Pagination */}
-                        {totalPages > 1 && (
-                            <div className="flex items-center justify-between">
-                                <p className="text-sm text-muted-foreground">
-                                    Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                                    {Math.min(currentPage * itemsPerPage, filteredTransactions.length)} of {filteredTransactions.length}{" "}
-                                    transactions
-                                </p>
-                                <div className="flex items-center gap-2">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-                                        disabled={currentPage === 1}
-                                    >
-                                        <ChevronLeft className="h-4 w-4" />
-                                        Previous
-                                    </Button>
-                                    <div className="flex items-center gap-1">
-                                        {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                                            let page;
-                                            if (totalPages <= 5) {
-                                                page = i + 1;
-                                            } else if (currentPage <= 3) {
-                                                page = i + 1;
-                                            } else if (currentPage >= totalPages - 2) {
-                                                page = totalPages - 4 + i;
-                                            } else {
-                                                page = currentPage - 2 + i;
-                                            }
-                                            return (
-                                                <Button
-                                                    key={page}
-                                                    variant={currentPage === page ? "default" : "outline"}
-                                                    size="sm"
-                                                    onClick={() => setCurrentPage(page)}
-                                                    className="h-8 w-8 p-0"
-                                                >
-                                                    {page}
-                                                </Button>
-                                            );
-                                        })}
-                                    </div>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-                                        disabled={currentPage === totalPages}
-                                    >
-                                        Next
-                                        <ChevronRight className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
                     </CardContent>
                 </Card>
             </section>
