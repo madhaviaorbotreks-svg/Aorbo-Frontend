@@ -1004,13 +1004,14 @@ const BookingDetails = () => {
                                 <TableHead>Cancellation Date</TableHead>
                                 <TableHead>Reason</TableHead>
                                 <TableHead>Refund Amount</TableHead>
+                                <TableHead>Payback Amount</TableHead>
                                 <TableHead>Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {cancellationsLoading ? (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center py-8">
+                                    <TableCell colSpan={6} className="text-center py-8">
                                         <div className="flex items-center justify-center">
                                             <div className="h-6 w-6 animate-spin rounded-full border-2 border-gray-300 border-t-blue-600 mr-2"></div>
                                             <span className="text-gray-500">Loading cancellations...</span>
@@ -1042,6 +1043,11 @@ const BookingDetails = () => {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
+                                                <div className="text-sm font-medium text-green-600">
+                                                    {formatINR(cancellation.paybackAmount || 0)}
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <div className="flex-1">
                                                         {getCancellationStatusBadge(cancellation.status)}
@@ -1065,7 +1071,7 @@ const BookingDetails = () => {
                                         {/* Traveler details row for cancellations */}
                                         {expandedCancellationRows.has(`${cancellation.customerId || cancellation.id}-${cancellation.bookingId}`) && (
                                             <TableRow>
-                                                <TableCell colSpan={5} className="p-4">
+                                                <TableCell colSpan={6} className="p-4">
                                                     <div className="bg-white rounded-lg border p-4">
                                                         <h4 className="font-medium text-sm mb-3 text-muted-foreground">
                                                             Traveler Details
@@ -1118,7 +1124,7 @@ const BookingDetails = () => {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center py-8">
+                                    <TableCell colSpan={6} className="text-center py-8">
                                         <div className="text-gray-500">No cancellations found</div>
                                     </TableCell>
                                 </TableRow>
@@ -1134,7 +1140,7 @@ const BookingDetails = () => {
                     <CardTitle>Earnings Summary</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                         {/* Expected Earnings */}
                         <div className="text-center p-4">
                             <div className="text-sm text-gray-600 mb-2">Expected Earnings</div>
@@ -1162,6 +1168,20 @@ const BookingDetails = () => {
                             <div className="text-sm text-gray-600 mb-2">Pending Amount</div>
                             <div className="text-2xl font-bold text-yellow-600">
                                 {formatINR(statistics?.totalPendingAmount || 0)}
+                            </div>
+                        </div>
+                        
+                        {/* Refund Amount */}
+                        <div className="text-center p-4 bg-blue-50 rounded-lg">
+                            <div className="text-sm text-gray-600 mb-2">Refund Amount</div>
+                            <div className="text-2xl font-bold text-blue-600">
+                                {(() => {
+                                    // Calculate total payback amount from cancellations
+                                    const totalPaybackAmount = cancellations.reduce((sum, cancellation) => {
+                                        return sum + (cancellation.paybackAmount || 0);
+                                    }, 0);
+                                    return formatINR(totalPaybackAmount);
+                                })()}
                             </div>
                         </div>
                     </div>
