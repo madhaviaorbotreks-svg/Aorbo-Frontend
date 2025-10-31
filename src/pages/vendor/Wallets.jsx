@@ -764,7 +764,18 @@ const Wallets = () => {
     };
 
     // Helper function to calculate remaining SLA time for disputes
-    const calculateRemainingSLA = (createdAt, slaHours = 72) => {
+    const calculateRemainingSLA = (createdAt, slaHours) => {
+        // If slaHours is null or undefined, return null/not applicable
+        if (slaHours === null || slaHours === undefined) {
+            return {
+                remainingHours: null,
+                remainingMinutes: null,
+                progress: 0,
+                isOverdue: false,
+                displayText: 'N/A'
+            };
+        }
+
         const now = new Date();
         const disputeRaisedTime = new Date(createdAt);
         const totalSlaMs = slaHours * 60 * 60 * 1000; // Convert hours to milliseconds
@@ -1625,14 +1636,8 @@ const Wallets = () => {
                                 <CardTitle>Disputes & Locking</CardTitle>
                                 <CardDescription>Manage disputes and locked funds</CardDescription>
                             </div>
-                            {disputesData?.active?.disputes && (() => {
-                                const activeCount = disputesData.active.disputes.filter(dispute => {
-                                    const slaInfo = calculateRemainingSLA(
-                                        dispute.created_at || dispute.createdAt,
-                                        dispute.sla_hours || 72
-                                    );
-                                    return !slaInfo.isOverdue;
-                                }).length;
+                            {disputesData?.active?.disputes && disputesData.active.disputes.length > 0 && (() => {
+                                const activeCount = disputesData.active.disputes.length;
                                 return activeCount > 0 ? (
                                     <Badge variant="destructive" className="text-xs">
                                         {activeCount} Active
@@ -1662,38 +1667,10 @@ const Wallets = () => {
                                     You have no active or past disputes. Keep providing excellent service to maintain this status!
                                 </p>
                             </div>
-                        ) : (() => {
-                            // Filter active disputes based on SLA status
-                            const activeDisputes = disputesData.active.disputes.filter(dispute => {
-                                const slaInfo = calculateRemainingSLA(
-                                    dispute.created_at || dispute.createdAt,
-                                    dispute.sla_hours || 72
-                                );
-                                return !slaInfo.isOverdue; // Only keep non-overdue disputes as active
-                            });
-
-                            // Move overdue disputes to resolved in customer's favor (SLA expired)
-                            const overdueDisputes = disputesData.active.disputes.filter(dispute => {
-                                const slaInfo = calculateRemainingSLA(
-                                    dispute.created_at || dispute.createdAt,
-                                    dispute.sla_hours || 72
-                                );
-                                return slaInfo.isOverdue;
-                            }).map(dispute => ({
-                                ...dispute,
-                                amount: 0, // Set amount to 0 since resolved in customer's favor
-                                resolution_notes: "Resolution completed after expiry",
-                                resolved_at: new Date().toISOString(),
-                                status: 'resolved'
-                            }));
-
-                            // Combine with existing resolved disputes
-                            const allResolvedDisputes = [...(disputesData.resolved.disputes || []), ...overdueDisputes];
-
-                            return (
+                        ) : (
                             <>
-                                {/* Active Disputes */}
-                                {activeDisputes.length > 0 && (
+                                {/* Active Disputes - Backend already handles auto-resolution */}
+                                {disputesData.active.disputes.length > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Active Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1706,11 +1683,10 @@ const Wallets = () => {
                                                         <TableHead>Reason</TableHead>
                                                         <TableHead>Status</TableHead>
                                                         <TableHead>SLA*</TableHead>
-                                                        <TableHead className="text-center">Actions</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {activeDisputes.map((dispute) => (
+                                                    {disputesData.active.disputes.map((dispute) => (
                                                             <TableRow key={dispute.id} className="hover:bg-muted/50">
                                                                 <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
                                                                 <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
@@ -1743,7 +1719,7 @@ const Wallets = () => {
                                                                     {(() => {
                                                                         const slaInfo = calculateRemainingSLA(
                                                                             dispute.created_at || dispute.createdAt,
-                                                                            dispute.sla_hours || 72
+                                                                            dispute.sla_hours
                                                                         );
                                                                         return (
                                                                             <div className="space-y-1 min-w-[120px]">
@@ -1770,19 +1746,6 @@ const Wallets = () => {
                                                                         );
                                                                     })()}
                                                                 </TableCell>
-                                                                <TableCell>
-                                                                    <div className="flex items-center justify-center gap-1">
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                            <Eye className="h-3 w-3" />
-                                                                        </Button>
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                            <MessageSquare className="h-3 w-3" />
-                                                                        </Button>
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                            <Upload className="h-3 w-3" />
-                                                                        </Button>
-                                                                    </div>
-                                                                </TableCell>
                                                             </TableRow>
                                                     ))}
                                                 </TableBody>
@@ -1792,7 +1755,7 @@ const Wallets = () => {
                                 )}
 
                                 {/* Resolved Disputes */}
-                                {allResolvedDisputes.length > 0 && (
+                                {disputesData.resolved.disputes.length > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Resolved Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1804,11 +1767,10 @@ const Wallets = () => {
                                                         <TableHead className="text-right">Amount</TableHead>
                                                         <TableHead>Resolution</TableHead>
                                                         <TableHead>Resolved Date</TableHead>
-                                                        <TableHead className="text-center">Actions</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {allResolvedDisputes.map((dispute) => (
+                                                    {disputesData.resolved.disputes.map((dispute) => (
                                                         <TableRow key={dispute.id} className="hover:bg-muted/50">
                                                             <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
                                                             <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
@@ -1823,13 +1785,6 @@ const Wallets = () => {
                                                             <TableCell className="font-mono text-xs">
                                                                 {dispute.resolved_at ? new Date(dispute.resolved_at).toLocaleDateString("en-IN") : "-"}
                                                             </TableCell>
-                                                            <TableCell>
-                                                                <div className="flex items-center justify-center">
-                                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                                        <Eye className="h-3 w-3" />
-                                                                    </Button>
-                                                                </div>
-                                                            </TableCell>
                                                         </TableRow>
                                                     ))}
                                                 </TableBody>
@@ -1838,8 +1793,7 @@ const Wallets = () => {
                                     </div>
                                 )}
                             </>
-                        );
-                        })()}
+                        )}
                     </CardContent>
                 </Card>
             </section>
