@@ -1491,16 +1491,24 @@ const Wallets = () => {
                                                                             <div className="flex items-center gap-2">
                                                                                 <span className="font-mono">BK-{booking.booking_id}</span>
                                                                                 <Badge variant="outline" className="text-xs">
-                                                                                    {booking.payment_status === 'full_paid' ? 'Full Pay' : booking.payment_status === 'partial_paid' ? 'Partial Pay' : booking.payment_status}
+                                                                                    {booking.payment_status === 'full_paid'
+                                                                                        ? 'Full Pay'
+                                                                                        : booking.payment_status === 'partial'
+                                                                                        ? 'Partial Pay'
+                                                                                        : booking.payment_status}
                                                                                 </Badge>
                                                                             </div>
                                                                             <div className="flex items-center gap-3">
-                                                                                <span className="text-muted-foreground">
-                                                                                    ₹{booking.total_amount.toLocaleString("en-IN")}
-                                                                                </span>
-                                                                                <span className="font-semibold text-green-600">
-                                                                                    ₹{booking.final_amount.toLocaleString("en-IN")}
-                                                                                </span>
+                                                                                {(() => {
+                                                                                    const netAmount =
+                                                                                        booking?.calculation?.net_amount ?? booking.final_amount ?? 0;
+
+                                                                                    return (
+                                                                                        <span className="font-semibold text-green-600">
+                                                                                            ₹{Number(netAmount).toLocaleString("en-IN")}
+                                                                                        </span>
+                                                                                    );
+                                                                                })()}
                                                                             </div>
                                                                         </div>
                                                                     ))}
