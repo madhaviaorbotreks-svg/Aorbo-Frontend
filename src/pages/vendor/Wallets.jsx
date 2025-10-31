@@ -763,6 +763,38 @@ const Wallets = () => {
         };
     };
 
+    // Helper function to calculate remaining SLA time for disputes
+    const calculateRemainingSLA = (createdAt, slaHours = 72) => {
+        const now = new Date();
+        const disputeRaisedTime = new Date(createdAt);
+        const totalSlaMs = slaHours * 60 * 60 * 1000; // Convert hours to milliseconds
+        const elapsedMs = now.getTime() - disputeRaisedTime.getTime();
+        const remainingMs = totalSlaMs - elapsedMs;
+
+        const remainingHours = Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60)));
+        const remainingMinutes = Math.max(0, Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60)));
+        const progress = Math.max(0, Math.min(100, (elapsedMs / totalSlaMs) * 100));
+        const isOverdue = remainingMs < 0;
+
+        // Format display text to show both hours and minutes
+        let displayText;
+        if (isOverdue) {
+            displayText = 'Overdue';
+        } else if (remainingHours > 0) {
+            displayText = `${remainingHours}h ${remainingMinutes}m left`;
+        } else {
+            displayText = `${remainingMinutes}m left`;
+        }
+
+        return {
+            remainingHours,
+            remainingMinutes,
+            progress,
+            isOverdue,
+            displayText
+        };
+    };
+
     // Filter transactions
     const filteredTransactions = transactions.filter(transaction => {
         const matchesSearch = !searchTerm || 
@@ -1593,11 +1625,20 @@ const Wallets = () => {
                                 <CardTitle>Disputes & Locking</CardTitle>
                                 <CardDescription>Manage disputes and locked funds</CardDescription>
                             </div>
-                            {disputesData?.active?.count > 0 && (
-                                <Badge variant="destructive" className="text-xs">
-                                    {disputesData.active.count} Active
-                                </Badge>
-                            )}
+                            {disputesData?.active?.disputes && (() => {
+                                const activeCount = disputesData.active.disputes.filter(dispute => {
+                                    const slaInfo = calculateRemainingSLA(
+                                        dispute.created_at || dispute.createdAt,
+                                        dispute.sla_hours || 72
+                                    );
+                                    return !slaInfo.isOverdue;
+                                }).length;
+                                return activeCount > 0 ? (
+                                    <Badge variant="destructive" className="text-xs">
+                                        {activeCount} Active
+                                    </Badge>
+                                ) : null;
+                            })()}
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
@@ -1621,10 +1662,38 @@ const Wallets = () => {
                                     You have no active or past disputes. Keep providing excellent service to maintain this status!
                                 </p>
                             </div>
-                        ) : (
+                        ) : (() => {
+                            // Filter active disputes based on SLA status
+                            const activeDisputes = disputesData.active.disputes.filter(dispute => {
+                                const slaInfo = calculateRemainingSLA(
+                                    dispute.created_at || dispute.createdAt,
+                                    dispute.sla_hours || 72
+                                );
+                                return !slaInfo.isOverdue; // Only keep non-overdue disputes as active
+                            });
+
+                            // Move overdue disputes to resolved in customer's favor (SLA expired)
+                            const overdueDisputes = disputesData.active.disputes.filter(dispute => {
+                                const slaInfo = calculateRemainingSLA(
+                                    dispute.created_at || dispute.createdAt,
+                                    dispute.sla_hours || 72
+                                );
+                                return slaInfo.isOverdue;
+                            }).map(dispute => ({
+                                ...dispute,
+                                amount: 0, // Set amount to 0 since resolved in customer's favor
+                                resolution_notes: "Resolution completed after expiry",
+                                resolved_at: new Date().toISOString(),
+                                status: 'resolved'
+                            }));
+
+                            // Combine with existing resolved disputes
+                            const allResolvedDisputes = [...(disputesData.resolved.disputes || []), ...overdueDisputes];
+
+                            return (
                             <>
                                 {/* Active Disputes */}
-                                {disputesData.active.count > 0 && (
+                                {activeDisputes.length > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Active Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1636,12 +1705,12 @@ const Wallets = () => {
                                                         <TableHead className="text-right">Amount</TableHead>
                                                         <TableHead>Reason</TableHead>
                                                         <TableHead>Status</TableHead>
-                                                        <TableHead>SLA</TableHead>
+                                                        <TableHead>SLA*</TableHead>
                                                         <TableHead className="text-center">Actions</TableHead>
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {disputesData.active.disputes.map((dispute) => (
+                                                    {activeDisputes.map((dispute) => (
                                                             <TableRow key={dispute.id} className="hover:bg-muted/50">
                                                                 <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
                                                                 <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
@@ -1671,14 +1740,35 @@ const Wallets = () => {
                                                                     </div>
                                                                 </TableCell>
                                                                 <TableCell>
-                                                                    <div className="space-y-1 min-w-[120px]">
-                                                                        <div className="flex items-center justify-between text-xs">
-                                                                            <span className="font-medium text-muted-foreground">
-                                                                                24h left
-                                                                            </span>
-                                                                        </div>
-                                                                        <Progress value={75} className="h-1" />
-                                                                    </div>
+                                                                    {(() => {
+                                                                        const slaInfo = calculateRemainingSLA(
+                                                                            dispute.created_at || dispute.createdAt,
+                                                                            dispute.sla_hours || 72
+                                                                        );
+                                                                        return (
+                                                                            <div className="space-y-1 min-w-[120px]">
+                                                                                <div className="flex items-center justify-between text-xs">
+                                                                                    <span className={`font-medium ${
+                                                                                        slaInfo.isOverdue
+                                                                                            ? 'text-red-600 dark:text-red-400'
+                                                                                            : 'text-muted-foreground'
+                                                                                    }`}>
+                                                                                        {slaInfo.displayText}
+                                                                                    </span>
+                                                                                </div>
+                                                                                <Progress
+                                                                                    value={slaInfo.progress}
+                                                                                    className={`h-1 ${
+                                                                                        slaInfo.isOverdue
+                                                                                            ? '[&>div]:bg-red-600'
+                                                                                            : slaInfo.progress > 75
+                                                                                                ? '[&>div]:bg-orange-600'
+                                                                                                : '[&>div]:bg-green-600'
+                                                                                    }`}
+                                                                                />
+                                                                            </div>
+                                                                        );
+                                                                    })()}
                                                                 </TableCell>
                                                                 <TableCell>
                                                                     <div className="flex items-center justify-center gap-1">
@@ -1702,7 +1792,7 @@ const Wallets = () => {
                                 )}
 
                                 {/* Resolved Disputes */}
-                                {disputesData.resolved.count > 0 && (
+                                {allResolvedDisputes.length > 0 && (
                                     <div className="space-y-3">
                                         <h3 className="text-lg font-semibold text-foreground">Resolved Disputes</h3>
                                         <div className="rounded-md border border-border overflow-hidden">
@@ -1718,7 +1808,7 @@ const Wallets = () => {
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
-                                                    {disputesData.resolved.disputes.map((dispute) => (
+                                                    {allResolvedDisputes.map((dispute) => (
                                                         <TableRow key={dispute.id} className="hover:bg-muted/50">
                                                             <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
                                                             <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
@@ -1748,7 +1838,8 @@ const Wallets = () => {
                                     </div>
                                 )}
                             </>
-                        )}
+                        );
+                        })()}
                     </CardContent>
                 </Card>
             </section>

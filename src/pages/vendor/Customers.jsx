@@ -211,59 +211,96 @@ export default function Customers() {
         }
     };
 
-    const exportToCSV = () => {
-        const headers = [
-            "Customer ID",
-            "Name",
-            "Phone",
-            "Email",
-            "Trek ID",
-            "Trek Name",
-            "Trek Date",
-            "Booking Time",
-            "Booking ID",
-            "Slots Booked",
-            "Payment Status",
-            "Amount",
-            "Captain",
-        ];
-        const csvData = customers.map((customer) => {
-            const disputeMeta = disputesByCustomer[customer.id] || {
-                total: 0,
-                active: 0,
-                latestStatus: null,
-            };
-            const booking = customer.bookingTime
-                ? new Date(customer.bookingTime).toLocaleString("en-IN")
-                : "-";
-            return [
-                customer.id ?? "",
-                customer.name ?? "",
-                customer.phone ?? "",
-                customer.email ?? "",
-                customer.trekId ?? "",
-                customer.trekName ?? "",
-                customer.trekDate ?? "",
-                booking,
-                customer.bookingId ?? "N/A",
-                customer.totalTravelers || customer.slotsBooked || "N/A",
-                customer.paymentStatus ?? "",
-                customer.amount ?? "",
-                customer.captain ?? "",
+    const exportToCSV = async () => {
+        try {
+            // Fetch travelers for all bookings
+            const customersWithTravelers = await Promise.all(
+                customers.map(async (customer) => {
+                    try {
+                        const travelersData = await getBookingTravelers(customer.bookingId);
+                        return {
+                            ...customer,
+                            travelers: travelersData?.travelers || []
+                        };
+                    } catch (error) {
+                        console.error(`Error fetching travelers for booking ${customer.bookingId}:`, error);
+                        return {
+                            ...customer,
+                            travelers: []
+                        };
+                    }
+                })
+            );
+
+            const headers = [
+                "Booking ID",
+                "Trek Name",
+                "TBR ID",
+                "Trek Date",
+                "Booking Date",
+                "Booking Time",
+                "Slots Booked",
+                "Payment Status",
+                "Amount",
+                "Customer ID",
+                "Customer Name",
+                "Customer Phone",
+                "Customer Email",
+                "Captain",
+                "Traveler Details"
             ];
-        });
 
-        const csvContent = [headers, ...csvData]
-            .map((row) => row.map((field) => `"${field}"`).join(","))
-            .join("\n");
+            const csvData = customersWithTravelers.map((customer) => {
+                const bookingDate = customer.bookingTime ? new Date(customer.bookingTime) : null;
+                const dateStr = bookingDate ? bookingDate.toLocaleDateString("en-IN") : "-";
+                const timeStr = bookingDate ? bookingDate.toLocaleTimeString("en-IN", {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                }) : "-";
 
-        const blob = new Blob([csvContent], { type: "text/csv" });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "all-customers-export.csv";
-        a.click();
-        window.URL.revokeObjectURL(url);
+                // Format traveler details as a single string
+                let travelerDetails = "No travelers";
+                if (customer.travelers && customer.travelers.length > 0) {
+                    travelerDetails = customer.travelers.map((traveler, index) =>
+                        `${index + 1}. ${traveler.name || 'N/A'} (Age: ${traveler.age || 'N/A'}, Gender: ${traveler.gender || 'N/A'})`
+                    ).join('; ');
+                }
+
+                return [
+                    customer.bookingId ?? "N/A",
+                    customer.trekName ?? "",
+                    customer.tbrId || customer.trekId || "N/A",
+                    customer.trekDate ?? "",
+                    dateStr,
+                    timeStr,
+                    customer.totalTravelers || customer.slotsBooked || "N/A",
+                    customer.paymentStatus ?? "",
+                    customer.amount ?? "",
+                    customer.id ?? "",
+                    customer.name ?? "",
+                    customer.phone ?? "",
+                    customer.email ?? "",
+                    customer.captain ?? "",
+                    travelerDetails
+                ];
+            });
+
+            const csvContent = [headers, ...csvData]
+                .map((row) => row.map((field) => `"${field}"`).join(","))
+                .join("\n");
+
+            const blob = new Blob([csvContent], { type: "text/csv" });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "all-customers-export.csv";
+            a.click();
+            window.URL.revokeObjectURL(url);
+        } catch (error) {
+            console.error("Error exporting customers:", error);
+            alert("Failed to export data. Please try again.");
+        }
     };
 
     const clearAllFilters = () => {
@@ -785,6 +822,15 @@ export default function Customers() {
                                                                                         : "-"}
                                                                                 </p>
                                                                                 <p className="text-xs text-muted-foreground">
+                                                                                    {customer.bookingTime
+                                                                                        ? new Date(customer.bookingTime).toLocaleTimeString('en-IN', {
+                                                                                            hour: '2-digit',
+                                                                                            minute: '2-digit',
+                                                                                            hour12: true
+                                                                                        })
+                                                                                        : "-"}
+                                                                                </p>
+                                                                                <p className="text-xs text-muted-foreground">
                                                                                     Booking ID: {customer.bookingId || "N/A"}
                                                                                 </p>
                                                                                 <p className="text-xs text-muted-foreground">
@@ -989,6 +1035,15 @@ export default function Customers() {
                                                                           ).toLocaleDateString(
                                                                               "en-IN"
                                                                           )
+                                                                        : "-"}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {customer.bookingTime
+                                                                        ? new Date(customer.bookingTime).toLocaleTimeString('en-IN', {
+                                                                            hour: '2-digit',
+                                                                            minute: '2-digit',
+                                                                            hour12: true
+                                                                        })
                                                                         : "-"}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">

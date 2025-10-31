@@ -266,15 +266,18 @@ const BookingDetails = () => {
     const bookings = isBatchView ? data.bookings : [data];
     const statistics = isBatchView ? data.statistics : null;
 
-    // Filter bookings based on search and status
+    // Filter bookings based on search and status (exclude cancelled bookings)
     const filteredBookings = bookings?.filter(booking => {
-        const matchesSearch = !searchTerm || 
+        const matchesSearch = !searchTerm ||
             booking.customer?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
             booking.id.toString().includes(searchTerm);
-        
+
         const matchesStatus = statusFilter === "all" || booking.payment_status === statusFilter;
-        
-        return matchesSearch && matchesStatus;
+
+        // Exclude cancelled bookings
+        const isNotCancelled = booking.status !== "cancelled";
+
+        return matchesSearch && matchesStatus && isNotCancelled;
     }) || [];
 
     // Helper functions for cancellations
@@ -475,71 +478,123 @@ const BookingDetails = () => {
     };
 
     // Export customers to CSV
-    const handleExportCustomers = () => {
+    const handleExportCustomers = async () => {
         if (!data?.bookings || data.bookings.length === 0) {
             alert("No customer data to export");
             return;
         }
 
-        // Prepare CSV data
-        const csvHeaders = [
-            "Customer ID",
-            "Name", 
-            "Phone",
-            "Email",
-            "Booking Time",
-            "Payment Status",
-            "Amount",
-            "Paid Amount",
-            "Coupon Code",
-            "Coupon Discount"
-        ];
+        // Show loading state
+        const originalText = document.activeElement?.textContent;
+        if (document.activeElement) {
+            document.activeElement.textContent = "Exporting...";
+        }
 
-        const csvData = data.bookings.map((booking) => {
-            const finalAmount = parseFloat(booking.final_amount || 0);
-            const remainingAmount = parseFloat(booking.remaining_amount || 0);
-            const paidAmount = finalAmount - remainingAmount;
-            
-            return [
-                `CUST${booking.customer_id}`,
-                booking.customer?.name || "N/A",
-                booking.customer?.phone || "N/A",
-                booking.customer?.email || "N/A",
-                formatDateSafe(booking.created_at),
-                booking.payment_status || "N/A",
-                finalAmount, // Raw number without currency symbol
-                paidAmount,   // Raw number without currency symbol
-                booking.coupon?.code || "N/A",
-                booking.coupon ? 
-                    (booking.coupon.discount_type === "percentage" 
-                        ? `${booking.coupon.discount_value}%`
-                        : booking.coupon.discount_value
-                    ) : "N/A"
+        try {
+            // Filter out cancelled bookings and fetch travelers for remaining bookings
+            const activeBookings = data.bookings.filter(booking => booking.status !== "cancelled");
+
+            const bookingsWithTravelers = await Promise.all(
+                activeBookings.map(async (booking) => {
+                    try {
+                        const travelersData = await getBookingTravelers(booking.id);
+                        return {
+                            ...booking,
+                            travelers: travelersData?.travelers || []
+                        };
+                    } catch (error) {
+                        console.error(`Error fetching travelers for booking ${booking.id}:`, error);
+                        return {
+                            ...booking,
+                            travelers: []
+                        };
+                    }
+                })
+            );
+
+            // Prepare CSV data with booking details and travelers
+            const csvHeaders = [
+                "Booking ID",
+                "Trek Name",
+                "TBR ID",
+                "Booking Date",
+                "Booking Time",
+                "Total Slots",
+                "Payment Status",
+                "Amount",
+                "Customer Name",
+                "Customer Phone",
+                "Customer Email",
+                "Traveler Details"
             ];
-        });
 
-        // Create CSV content
-        const csvContent = [
-            csvHeaders.join(","),
-            ...csvData.map(row => row.map((field, index) => {
-                // Don't quote numbers (Amount and Paid Amount columns)
-                if (index === 6 || index === 7) {
-                    return field;
+            const csvData = [];
+
+            bookingsWithTravelers.forEach((booking) => {
+                const finalAmount = parseFloat(booking.final_amount || 0);
+                const bookingDate = booking.created_at ? new Date(booking.created_at) : null;
+                const dateStr = bookingDate ? bookingDate.toLocaleDateString('en-IN') : "N/A";
+                const timeStr = bookingDate ? bookingDate.toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                }) : "N/A";
+
+                // Format traveler details as a single string
+                let travelerDetails = "No travelers";
+                if (booking.travelers && booking.travelers.length > 0) {
+                    travelerDetails = booking.travelers.map((traveler, index) =>
+                        `${index + 1}. ${traveler.name || 'N/A'} (Age: ${traveler.age || 'N/A'}, Gender: ${traveler.gender || 'N/A'})`
+                    ).join('; ');
                 }
-                return `"${field}"`;
-            }).join(","))
-        ].join("\n");
 
-        // Create and download file
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const link = document.createElement("a");
-        const url = URL.createObjectURL(blob);
-        link.setAttribute("href", url);
-        link.setAttribute("download", `customers_${mainData?.tbr_id || 'batch'}_${new Date().toISOString().split('T')[0]}.csv`);
-        link.style.visibility = "hidden";
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+                csvData.push([
+                    `BK-${booking.id}`,
+                    mainData?.trek?.title || "N/A",
+                    isBatchView ? mainData?.tbr_id : mainData?.batch?.tbr_id || "N/A",
+                    dateStr,
+                    timeStr,
+                    booking.total_travelers || 1,
+                    booking.payment_status || "N/A",
+                    finalAmount,
+                    booking.customer?.name || "N/A",
+                    booking.customer?.phone || "N/A",
+                    booking.customer?.email || "N/A",
+                    travelerDetails
+                ]);
+            });
+
+            // Create CSV content
+            const csvContent = [
+                csvHeaders.join(","),
+                ...csvData.map(row => row.map((field, index) => {
+                    // Don't quote numbers (Amount column - index 7)
+                    if (index === 7) {
+                        return field;
+                    }
+                    return `"${field}"`;
+                }).join(","))
+            ].join("\n");
+
+            // Create and download file
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `travelers_${mainData?.tbr_id || 'batch'}_${new Date().toISOString().split('T')[0]}.csv`);
+            link.style.visibility = "hidden";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } catch (error) {
+            console.error("Error exporting customers:", error);
+            alert("Failed to export data. Please try again.");
+        } finally {
+            // Restore button text
+            if (document.activeElement && originalText) {
+                document.activeElement.textContent = originalText;
+            }
+        }
     };
 
     return (
@@ -718,7 +773,7 @@ const BookingDetails = () => {
                         <CardTitle>Customer Management</CardTitle>
                         <Button variant="outline" size="sm" onClick={handleExportCustomers} className="w-full sm:w-auto">
                             <Download className="h-4 w-4 mr-2" />
-                            Export Customers
+                            Export Travelers
                         </Button>
                     </div>
                             </CardHeader>
@@ -761,7 +816,8 @@ const BookingDetails = () => {
                             <TableRow>
                                 <TableHead>Customer Details</TableHead>
                                 <TableHead>Contact</TableHead>
-                                <TableHead>Booking Date</TableHead>
+                                <TableHead>Booking Details</TableHead>
+                                <TableHead>Booking Date & Time</TableHead>
                                 <TableHead>Payment</TableHead>
                                 <TableHead>Coupon Details</TableHead>
                                 <TableHead>Amount</TableHead>
@@ -799,8 +855,28 @@ const BookingDetails = () => {
                                         </TableCell>
                                         <TableCell>
                                             <div>
+                                                <div className="text-sm font-medium text-gray-900">
+                                                    BK-{booking.id}
+                                                </div>
+                                                <div className="text-sm text-gray-500">
+                                                    {mainData?.trek?.title || "N/A"}
+                                                </div>
+                                                <div className="text-xs text-gray-400">
+                                                    TBR: {isBatchView ? mainData?.tbr_id : mainData?.batch?.tbr_id || "N/A"}
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div>
                                                 <p className="text-sm font-medium">
                                                     {formatDateSafe(booking.created_at)}
+                                                </p>
+                                                <p className="text-xs text-gray-500">
+                                                    {new Date(booking.created_at).toLocaleTimeString('en-IN', {
+                                                        hour: '2-digit',
+                                                        minute: '2-digit',
+                                                        hour12: true
+                                                    })}
                                                 </p>
                                             </div>
                                         </TableCell>
@@ -880,7 +956,7 @@ const BookingDetails = () => {
                                     {/* Expanded details row */}
                                     {expandedRows.has(booking.id) && (
                                         <TableRow>
-                                            <TableCell colSpan={7} className="p-0">
+                                            <TableCell colSpan={8} className="p-0">
                                                 <div className="bg-gray-50 p-3 border-l-4 border-blue-500">
                                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                                                         {/* Booking ID */}
@@ -1001,11 +1077,11 @@ const BookingDetails = () => {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Customer Details</TableHead>
-                                <TableHead>Cancellation Date</TableHead>
+                                <TableHead>Booking Details</TableHead>
+                                <TableHead>Cancellation Date & Time</TableHead>
                                 <TableHead>Reason</TableHead>
-                                <TableHead>Refund Amount</TableHead>
                                 <TableHead>Payback Amount</TableHead>
-                                <TableHead>Status</TableHead>
+                                <TableHead className="w-12"></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1032,15 +1108,34 @@ const BookingDetails = () => {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <div className="text-sm">{formatCancellationDate(cancellation.cancellationDate)}</div>
+                                                <div>
+                                                    <div className="text-sm font-medium text-gray-900">
+                                                        BK-{cancellation.bookingId}
+                                                    </div>
+                                                    <div className="text-sm text-gray-500">
+                                                        {mainData?.trek?.title || "N/A"}
+                                                    </div>
+                                                    <div className="text-xs text-gray-400">
+                                                        TBR: {isBatchView ? mainData?.tbr_id : mainData?.batch?.tbr_id || "N/A"}
+                                                    </div>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div>
+                                                    <div className="text-sm font-medium">
+                                                        {formatCancellationDate(cancellation.cancellationDate)}
+                                                    </div>
+                                                    <div className="text-xs text-gray-500">
+                                                        {cancellation.cancellationDate ? new Date(cancellation.cancellationDate).toLocaleTimeString('en-IN', {
+                                                            hour: '2-digit',
+                                                            minute: '2-digit',
+                                                            hour12: true
+                                                        }) : "-"}
+                                                    </div>
+                                                </div>
                                             </TableCell>
                                             <TableCell>
                                                 <div className="text-sm">{cancellation.reason}</div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="text-sm font-medium">
-                                                    {formatINR(cancellation.refundAmount)}
-                                                </div>
                                             </TableCell>
                                             <TableCell>
                                                 <div className="text-sm font-medium text-green-600">
@@ -1048,23 +1143,18 @@ const BookingDetails = () => {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <div className="flex-1">
-                                                        {getCancellationStatusBadge(cancellation.status)}
-                                                    </div>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        onClick={() => handleCancellationTravelerDropdownToggle(cancellation.customerId || cancellation.id, cancellation.bookingId)}
-                                                        className="h-8 w-8 p-0 hover:bg-muted/50"
-                                                    >
-                                                        {expandedCancellationRows.has(`${cancellation.customerId || cancellation.id}-${cancellation.bookingId}`) ? (
-                                                            <ChevronDown className="h-4 w-4" />
-                                                        ) : (
-                                                            <ChevronRight className="h-4 w-4" />
-                                                        )}
-                                                    </Button>
-                                                </div>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={() => handleCancellationTravelerDropdownToggle(cancellation.customerId || cancellation.id, cancellation.bookingId)}
+                                                    className="h-8 w-8 p-0 hover:bg-muted/50"
+                                                >
+                                                    {expandedCancellationRows.has(`${cancellation.customerId || cancellation.id}-${cancellation.bookingId}`) ? (
+                                                        <ChevronDown className="h-4 w-4" />
+                                                    ) : (
+                                                        <ChevronRight className="h-4 w-4" />
+                                                    )}
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                         
