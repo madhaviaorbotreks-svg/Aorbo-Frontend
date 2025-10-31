@@ -1509,7 +1509,7 @@ const Wallets = () => {
                                                                 <p className="text-sm font-semibold text-orange-600 dark:text-orange-400">
                                                                     -₹{tbr.platform_commission.toLocaleString("en-IN")}
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">10% of bookings</p>
+                                                                <p className="text-xs text-muted-foreground">10% + taxes</p>
                                                             </div>
 
                                                             <div>
