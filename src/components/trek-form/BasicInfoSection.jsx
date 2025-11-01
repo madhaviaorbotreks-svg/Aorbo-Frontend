@@ -470,8 +470,16 @@ const BasicInfoSection = () => {
             });
 
             if (response.success && response.data) {
-                const newCity = response.data.city;
+                const newCity = response.data.city || response.data;
+
+                if (!newCity || !newCity.id) {
+                    throw new Error("City data missing in API response");
+                }
+
                 handleCitySelect(newCity);
+                toast.success(
+                    `City '${newCity.cityName || newCity.name || ""}' created successfully.`
+                );
                 setShowAddCityModal(false);
                 setCitySearchTerm("");
                 // Refresh cities list
