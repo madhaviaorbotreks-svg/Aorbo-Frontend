@@ -592,9 +592,9 @@ const Reviews = () => {
                                     {renderStars(Math.round(averageRating))}
                                 </div>
                             </div>
-                            <div className="flex items-center text-sm text-green-600 mt-2">
+                            <div className={`flex items-center text-sm mt-2 ${analytics?.trend30d?.averageDelta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 <TrendingUp className="h-4 w-4 mr-1" />
-                                +0.3 this month
+                                {(analytics?.trend30d?.averageDelta >= 0 ? '+' : '') + (analytics?.trend30d?.averageDelta ?? 0)} this month
                             </div>
                         </CardContent>
                         </Card>
@@ -605,10 +605,10 @@ const Reviews = () => {
                         </CardHeader>
                         <CardContent>
                             <div className="text-2xl font-bold text-gray-900">{totalReviews}</div>
-                            <div className="flex items-center text-sm text-green-600 mt-2">
+                            <div className={`flex items-center text-sm mt-2 ${analytics?.trend30d?.reviewsChangePercentage >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 <TrendingUp className="h-4 w-4 mr-1" />
-                                +12% this month
-                </div>
+                                {(analytics?.trend30d?.reviewsChangePercentage >= 0 ? '+' : '') + (analytics?.trend30d?.reviewsChangePercentage ?? 0) + '%'} this month
+                            </div>
                         </CardContent>
                     </Card>
 
@@ -617,10 +617,12 @@ const Reviews = () => {
                             <CardTitle className="text-sm font-medium text-gray-600">30-Day Trend</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-2xl font-bold text-green-600">+8.5%</div>
-                            <div className="flex items-center text-sm text-green-600 mt-2">
+                            <div className={`text-2xl font-bold ${analytics?.trend30d?.deltaPercentage >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {(analytics?.trend30d?.deltaPercentage >= 0 ? '+' : '') + (analytics?.trend30d?.deltaPercentage ?? 0) + '%'}
+                            </div>
+                            <div className={`flex items-center text-sm mt-2 ${analytics?.trend30d?.deltaPercentage >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 <TrendingUp className="h-4 w-4 mr-1" />
-                                Positive trend
+                                {analytics?.trend30d?.direction === 'positive' ? 'Positive trend' : 'Negative trend'}
                             </div>
                         </CardContent>
                     </Card>

@@ -689,20 +689,28 @@ const BookingDetails = () => {
                                     <div className="flex items-center mt-1">
                                         <span className={`text-lg font-bold whitespace-nowrap ${(() => {
                                             const trek = mainData?.trek;
-                                            if (trek?.discount_value && parseFloat(trek.discount_value) > 0) {
-                                                return 'text-green-600';
-                                            }
-                                            return 'text-gray-900';
+        
+                                            const hasDiscount = trek?.discount_value && parseFloat(trek.discount_value) > 0;
+                                            return hasDiscount ? 'text-green-600' : 'text-gray-900';
                                         })()}`}>
                                             {(() => {
                                                 const trek = mainData?.trek;
-                                                if (trek?.discount_value && parseFloat(trek.discount_value) > 0) {
-                                                    return `₹${parseInt(trek.discount_value)}`;
+                                                const basePrice = parseFloat(trek?.base_price || 0);
+                                                const discountValue = parseFloat(trek?.discount_value || 0);
+                                                const discountType = trek?.discount_type || 'fixed';
+                                                
+                                                if (!discountValue || discountValue <= 0) {
+                                                    return 'No Discount';
                                                 }
-                                                return "No Discount";
+                                                
+                                                // If percentage, compute base_price * percentage/100; if fixed, show as-is
+                                                const computed = discountType === 'percentage'
+                                                    ? basePrice * (discountValue / 100)
+                                                    : discountValue;
+                                                return formatINR(computed);
                                             })()}
                                         </span>
-                                        <span className="text-xs text-gray-500 ml-2">per treks</span>
+                                        <span className="text-xs text-gray-500 ml-2">per trek</span>
                                     </div>
                                 </div>
                             </div>
