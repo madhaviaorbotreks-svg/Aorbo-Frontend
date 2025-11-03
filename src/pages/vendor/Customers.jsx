@@ -157,8 +157,8 @@ export default function Customers() {
     const uniqueTreks = availableTreks.map((trek) => ({
         id: trek.id,
         name: trek.title || trek.name,
-        date: trek.date,
-        captain: trek.captain,
+        date: trek.batches?.[0]?.start_date || null,
+        captain: trek.captain?.name || "Not Available",
         customerCount: customersByTrek[trek.id]?.length || 0,
     }));
 
@@ -664,8 +664,17 @@ export default function Customers() {
                                 const trekInfo = uniqueTreks.find(
                                     (t) => t.id === trekId
                                 );
-                                if (!trekInfo || customers.length === 0)
+                                if (customers.length === 0)
                                     return null;
+                                
+                                // If trek not found in availableTreks, create a basic trekInfo
+                                const displayTrekInfo = trekInfo || {
+                                    id: trekId,
+                                    name: customers[0]?.trekName || `Trek ID: ${trekId}`,
+                                    date: customers[0]?.trekDate || null,
+                                    captain: customers[0]?.captain || "Not Available",
+                                    customerCount: customers.length
+                                };
 
                                 const fullPaid = customers.filter(
                                     (c) => c.paymentStatus === "full"
@@ -689,16 +698,16 @@ export default function Customers() {
                                                     <MapPin className="h-5 w-5 text-primary" />
                                                     <div>
                                                         <CardTitle className="text-lg">
-                                                            {trekInfo.name}
+                                                            {displayTrekInfo.name}
                                                         </CardTitle>
                                                         <p className="text-sm text-muted-foreground">
-                                                            {new Date(
-                                                                trekInfo.date
+                                                            {displayTrekInfo.date ? new Date(
+                                                                displayTrekInfo.date
                                                             ).toLocaleDateString(
                                                                 "en-IN"
-                                                            )}{" "}
+                                                            ) : "Date not set"}{" "}
                                                             • Captain:{" "}
-                                                            {trekInfo.captain}
+                                                            {displayTrekInfo.captain}
                                                         </p>
                                                     </div>
                                                 </div>
@@ -936,6 +945,14 @@ export default function Customers() {
                                     </Card>
                                 );
                             }
+                        )}
+                        {!loading && Object.keys(filteredCustomersByTrek).length === 0 && (
+                            <div className="text-center py-8">
+                                <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                                <p className="text-muted-foreground">
+                                    No customers found matching your filters.
+                                </p>
+                            </div>
                         )}
                     </div>
                 ) : (

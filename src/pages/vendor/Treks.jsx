@@ -777,7 +777,8 @@ const Treks = () => {
                     batchInfo: {
                         tbrId: record.tbrId,
                         departure: record.departure,
-                        arrival: record.arrival
+                        arrival: record.arrival,
+                        batchId: record.id,
                     }
                 });
                 setIsLimitedEditOpen(true);
@@ -801,7 +802,9 @@ const Treks = () => {
         // Ensure the record has both tbrId (for display) and batchId (for API)
         const recordWithBatchId = {
             ...record,
-            batchId: record.id // The batch ID is record.id
+            batchId: record.id, // The batch ID is record.id
+            // Modal expects totalBookings; our list item uses bookedSlots
+            totalBookings: record.bookedSlots ?? record.totalBookings ?? 0,
         };
         setSelectedRecordForCancellation(recordWithBatchId);
         setIsBatchCancellationOpen(true);

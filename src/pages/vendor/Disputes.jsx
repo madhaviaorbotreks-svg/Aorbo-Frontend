@@ -70,6 +70,7 @@ export default function Disputes() {
 
     const disputes = disputesData?.data?.disputes || [];
     const stats = disputesData?.data?.summary || {}; // Extract stats from disputes response
+    const pagination = disputesData?.data?.pagination || {}; // Extract pagination info
 
     const getStatusBadge = (status) => {
         switch (status) {
@@ -398,7 +399,7 @@ export default function Disputes() {
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
                         <CardTitle className="text-lg font-semibold">
-                            All Disputes ({disputes.length})
+                            All Disputes ({pagination.totalDisputes ?? disputes.length})
                         </CardTitle>
                     </CardHeader>
                     <CardContent>

@@ -45,27 +45,39 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                 const trekData = trekResponse.data;
 
                 // Set initial form data with complete trek information
+                // Filter accommodations for the selected batch only (when batchInfo is provided)
+                const batchFilteredAccommodations = (trekData.accommodations || [])
+                    .filter((acc) =>
+                        trek?.batchInfo?.batchId ? acc.batch_id === trek.batchInfo.batchId : true
+                    )
+                    // sort by night for consistent ordering
+                    .sort((a, b) => (a.details?.night || a.night || 0) - (b.details?.night || b.night || 0));
+
                 setFormData({
                     captain_id: trekData.captain?.id?.toString() || "none",
                     accommodations:
-                        trekData.accommodations?.map((acc) => ({
+                        batchFilteredAccommodations.map((acc) => ({
                             night: acc.details?.night || acc.night || 1,
-                            location:
-                                acc.details?.location || acc.location || "",
+                            location: acc.details?.location || acc.location || "",
                             type: acc.type || "",
-                        })) || [],
+                        })),
                 });
             } else {
                 // Fallback to the trek data passed as prop
+                const batchFilteredAccommodations = (trek.accommodations || [])
+                    .filter((acc) =>
+                        trek?.batchInfo?.batchId ? acc.batch_id === trek.batchInfo.batchId : true
+                    )
+                    .sort((a, b) => (a.details?.night || a.night || 0) - (b.details?.night || b.night || 0));
+
                 setFormData({
                     captain_id: trek.captain?.id?.toString() || "none",
                     accommodations:
-                        trek.accommodations?.map((acc) => ({
+                        batchFilteredAccommodations.map((acc) => ({
                             night: acc.details?.night || acc.night || 1,
-                            location:
-                                acc.details?.location || acc.location || "",
+                            location: acc.details?.location || acc.location || "",
                             type: acc.type || "",
-                        })) || [],
+                        })),
                 });
             }
         } catch (error) {
@@ -73,14 +85,20 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
             toast.error("Failed to load trek data");
 
             // Fallback to the trek data passed as prop
+            const batchFilteredAccommodations = (trek.accommodations || [])
+                .filter((acc) =>
+                    trek?.batchInfo?.batchId ? acc.batch_id === trek.batchInfo.batchId : true
+                )
+                .sort((a, b) => (a.details?.night || a.night || 0) - (b.details?.night || b.night || 0));
+
             setFormData({
                 captain_id: trek.captain?.id?.toString() || "none",
                 accommodations:
-                    trek.accommodations?.map((acc) => ({
+                    batchFilteredAccommodations.map((acc) => ({
                         night: acc.details?.night || acc.night || 1,
                         location: acc.details?.location || acc.location || "",
                         type: acc.type || "",
-                    })) || [],
+                    })),
             });
         } finally {
             setInitialLoading(false);

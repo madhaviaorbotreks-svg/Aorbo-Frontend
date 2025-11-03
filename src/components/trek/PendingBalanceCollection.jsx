@@ -479,30 +479,19 @@ const PendingBalanceCollection = () => {
                                                         </div>
                                                     </TableCell>
                                                     <TableCell className="text-right">
-                                                        <div className="space-y-1">
-                                                            <div className="font-medium text-green-600">
-                                                                {formatCurrency(
-                                                                    record.paidAmount
-                                                                )}
-                                                            </div>
-                                                            <div className="text-sm text-gray-500">
-                                                                /{" "}
-                                                                {formatCurrency(
-                                                                    record.totalAmount
-                                                                )}
-                                                            </div>
+                                                        <div className="font-medium flex items-center justify-end gap-2">
+                                                            <span className="text-green-600">
+                                                                {formatCurrency(record.paidAmount)}
+                                                            </span>
+                                                            <span className="text-gray-500">/</span>
+                                                            <span className="text-gray-800">
+                                                                {formatCurrency(record.totalAmount)}
+                                                            </span>
                                                             <Badge
-                                                                variant={getPaymentStatusVariant(
-                                                                    record.paymentStatus
-                                                                )}
+                                                                variant={getPaymentStatusVariant(record.paymentStatus)}
                                                                 className="text-xs"
                                                             >
-                                                                {record.paymentStatus
-                                                                    .charAt(0)
-                                                                    .toUpperCase() +
-                                                                    record.paymentStatus.slice(
-                                                                        1
-                                                                    )}
+                                                                {record.paymentStatus.charAt(0).toUpperCase() + record.paymentStatus.slice(1)}
                                                             </Badge>
                                                         </div>
                                                     </TableCell>
