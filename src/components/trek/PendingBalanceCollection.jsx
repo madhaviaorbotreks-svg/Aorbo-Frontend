@@ -270,7 +270,7 @@ const PendingBalanceCollection = () => {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 w-full max-w-full">
             {/* Filters Card */}
             <Card>
                 <CardHeader>
@@ -405,22 +405,22 @@ const PendingBalanceCollection = () => {
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="min-w-[200px]">
+                                            <TableHead className="min-w-[150px]">
                                                 Customer Details
                                             </TableHead>
-                                            <TableHead className="min-w-[250px]">
+                                            <TableHead className="min-w-[180px]">
                                                 Trek Information
                                             </TableHead>
-                                            <TableHead className="min-w-[150px] text-right">
+                                            <TableHead className="min-w-[130px] text-right">
                                                 Paid / Total
                                             </TableHead>
-                                            <TableHead className="min-w-[120px] text-right">
+                                            <TableHead className="min-w-[100px] text-right">
                                                 Remaining
                                             </TableHead>
-                                            <TableHead className="min-w-[120px]">
+                                            <TableHead className="min-w-[100px]">
                                                 End Time
                                             </TableHead>
-                                            <TableHead className="min-w-[150px] text-center">
+                                            <TableHead className="min-w-[140px] text-center">
                                                 Actions
                                             </TableHead>
                                         </TableRow>

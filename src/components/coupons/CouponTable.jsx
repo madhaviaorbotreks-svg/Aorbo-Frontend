@@ -66,9 +66,8 @@ export const CouponTable = forwardRef(({
             if (!coupon.valid_until) return false;
             const validUntil = new Date(coupon.valid_until);
             const now = new Date();
-            // Set time to start of day for accurate comparison
-            now.setHours(0, 0, 0, 0);
-            validUntil.setHours(0, 0, 0, 0);
+            // Set valid_until to end of day (23:59:59.999) so coupon is valid for entire day
+            validUntil.setHours(23, 59, 59, 999);
             const isExpired = validUntil < now;
             return isExpired;
           }
@@ -90,9 +89,8 @@ export const CouponTable = forwardRef(({
             if (!coupon.valid_until) return false;
             const validUntil = new Date(coupon.valid_until);
             const now = new Date();
-            // Set time to start of day for accurate comparison
-            now.setHours(0, 0, 0, 0);
-            validUntil.setHours(0, 0, 0, 0);
+            // Set valid_until to end of day (23:59:59.999) so coupon is valid for entire day
+            validUntil.setHours(23, 59, 59, 999);
             const isExpired = validUntil < now;
             return isExpired;
           }
@@ -334,9 +332,8 @@ export const CouponTable = forwardRef(({
     if (!validTo) return false;
     const validUntil = new Date(validTo);
     const now = new Date();
-    // Set time to start of day for accurate comparison
-    now.setHours(0, 0, 0, 0);
-    validUntil.setHours(0, 0, 0, 0);
+    // Set valid_until to end of day (23:59:59.999) so coupon is valid for entire day
+    validUntil.setHours(23, 59, 59, 999);
     return validUntil < now;
   };
 

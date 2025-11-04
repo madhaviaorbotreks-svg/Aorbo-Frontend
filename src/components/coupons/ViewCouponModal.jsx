@@ -72,8 +72,17 @@ export function ViewCouponModal({ open, onOpenChange, coupon }) {
   };
 
   const getStatusBadge = (coupon) => {
-    // Check if coupon is expired
-    if (coupon.valid_until && new Date(coupon.valid_until) < new Date()) {
+    // Check if coupon is expired (valid for entire day)
+    const isExpired = (() => {
+      if (!coupon.valid_until) return false;
+      const validUntil = new Date(coupon.valid_until);
+      const now = new Date();
+      // Set valid_until to end of day (23:59:59.999) so coupon is valid for entire day
+      validUntil.setHours(23, 59, 59, 999);
+      return validUntil < now;
+    })();
+    
+    if (isExpired) {
       return (
         <Badge variant="outline" className="bg-muted text-muted-foreground">
           <Clock className="h-3 w-3 mr-1" />
@@ -263,14 +272,24 @@ export function ViewCouponModal({ open, onOpenChange, coupon }) {
                 </div>
               </div>
               
-              {coupon.valid_until && new Date(coupon.valid_until) < new Date() && (
-                <div className="bg-red-50 border border-red-200 p-3 rounded-lg">
-                  <div className="flex items-center gap-2 text-red-800">
-                    <AlertCircle className="h-4 w-4" />
-                    <span className="font-medium">This coupon has expired</span>
+              {(() => {
+                // Check if coupon is expired (valid for entire day)
+                if (!coupon.valid_until) return null;
+                const validUntil = new Date(coupon.valid_until);
+                const now = new Date();
+                // Set valid_until to end of day (23:59:59.999) so coupon is valid for entire day
+                validUntil.setHours(23, 59, 59, 999);
+                const isExpired = validUntil < now;
+                
+                return isExpired ? (
+                  <div className="bg-red-50 border border-red-200 p-3 rounded-lg">
+                    <div className="flex items-center gap-2 text-red-800">
+                      <AlertCircle className="h-4 w-4" />
+                      <span className="font-medium">This coupon has expired</span>
+                    </div>
                   </div>
-                </div>
-              )}
+                ) : null;
+              })()}
             </CardContent>
           </Card>
 

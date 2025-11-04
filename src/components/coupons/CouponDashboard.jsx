@@ -46,11 +46,22 @@ export function CouponDashboard() {
       const coupons = data.data || data;
       
       // Calculate stats from actual coupon data
-      const currentDate = new Date();
+      const now = new Date();
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      
+      // Helper function to check if coupon is expired (valid for entire day)
+      const isExpired = (validUntil) => {
+        if (!validUntil) return false;
+        const validUntilDate = new Date(validUntil);
+        validUntilDate.setHours(23, 59, 59, 999); // Set to end of valid_until day
+        return validUntilDate < now;
+      };
+      
       const availableCoupons = coupons.filter(coupon => 
         coupon.approval_status === "approved" && 
         coupon.status === "active" && 
-        new Date(coupon.valid_until) >= currentDate
+        !isExpired(coupon.valid_until)
       ).length;
       
       const assignedCoupons = coupons.filter(coupon => 
@@ -59,7 +70,7 @@ export function CouponDashboard() {
       ).length;
       
       const expiredCoupons = coupons.filter(coupon => 
-        new Date(coupon.valid_until) < currentDate
+        isExpired(coupon.valid_until)
       ).length;
       
       const pendingCoupons = coupons.filter(coupon => 
