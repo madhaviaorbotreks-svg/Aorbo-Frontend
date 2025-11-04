@@ -11,7 +11,6 @@ import {
     Phone,
     Mail,
     Check,
-    Upload,
     RefreshCw,
     ChevronDown,
     X,
@@ -114,11 +113,6 @@ const PendingBalanceCollection = () => {
     // UI state
     const [sourceCitiesOpen, setSourceCitiesOpen] = useState(false);
     const [markAsPaidDialog, setMarkAsPaidDialog] = useState({
-        isOpen: false,
-        bookingId: null,
-        customerName: "",
-    });
-    const [uploadEvidencePopup, setUploadEvidencePopup] = useState({
         isOpen: false,
         bookingId: null,
         customerName: "",
@@ -236,25 +230,6 @@ const PendingBalanceCollection = () => {
         });
     };
 
-    const handleUploadEvidence = (bookingId, customerName) => {
-        setUploadEvidencePopup({
-            isOpen: true,
-            bookingId,
-            customerName,
-        });
-    };
-
-    const handleEvidenceUploadSuccess = () => {
-        // Static - just show success message
-        toast.success(`Evidence uploaded successfully for ${uploadEvidencePopup.customerName}`);
-        
-        // Close dialog
-        setUploadEvidencePopup({
-            isOpen: false,
-            bookingId: null,
-            customerName: "",
-        });
-    };
 
     const clearFilters = () => {
         setFilters({
@@ -525,19 +500,6 @@ const PendingBalanceCollection = () => {
                                                                 <Check className="h-3 w-3 mr-1" />
                                                                 Mark as Paid
                                                             </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() =>
-                                                                    handleUploadEvidence(
-                                                                        record.bookingId,
-                                                                        record.customerName
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Upload className="h-3 w-3 mr-1" />
-                                                                Upload Evidence
-                                                            </Button>
                                                         </div>
                                                     </TableCell>
                                                 </TableRow>
@@ -640,52 +602,6 @@ const PendingBalanceCollection = () => {
                 </div>
             )}
 
-            {/* Upload Evidence Popup */}
-            {uploadEvidencePopup.isOpen && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-6 max-w-md w-full">
-                        <h3 className="text-lg font-semibold mb-4">
-                            Upload Payment Evidence
-                        </h3>
-                        <p className="text-sm text-gray-600 mb-4">
-                            Customer: <strong>{uploadEvidencePopup.customerName}</strong>
-                        </p>
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium mb-2">
-                                    Select File (Image or PDF)
-                                </label>
-                                <input
-                                    type="file"
-                                    accept="image/*,.pdf"
-                                    className="w-full border rounded px-3 py-2"
-                                />
-                            </div>
-                            <div className="flex gap-2 justify-end">
-                                <Button
-                                    variant="outline"
-                                    onClick={() =>
-                                        setUploadEvidencePopup({
-                                            isOpen: false,
-                                            bookingId: null,
-                                            customerName: "",
-                                        })
-                                    }
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    onClick={handleEvidenceUploadSuccess}
-                                    className="bg-blue-600 hover:bg-blue-700"
-                                >
-                                    <Upload className="h-4 w-4 mr-2" />
-                                    Upload
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };

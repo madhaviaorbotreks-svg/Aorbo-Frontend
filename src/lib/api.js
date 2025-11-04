@@ -340,6 +340,20 @@ export const apiAdmin = {
             method: "PATCH",
         }),
     getCouponAnalytics: () => apiCall("/api/admin/coupons/analytics"),
+
+    // Cancellation Booking endpoints
+    getCancellationBookings: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/cancellation-bookings${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getCancellationBookingById: (id) => apiCall(`/api/admin/cancellation-bookings/${id}`),
+    updateCancellationStatus: (id, status, notes, refund_transaction_id) =>
+        apiCall(`/api/admin/cancellation-bookings/${id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status, notes, refund_transaction_id }),
+        }),
 };
 
 // Vendor API methods (for vendor panel)
