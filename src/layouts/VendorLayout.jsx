@@ -64,9 +64,10 @@ const VendorLayout = () => {
                 }}
             />
             <aside
-                className={`fixed inset-y-0 left-0 z-30 w-64 transform bg-aorbo-teal text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
+                className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-aorbo-teal text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
                     sidebarOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
+                style={{ minWidth: '256px', maxWidth: '256px' }}
             >
                 <div className="flex h-16 items-center justify-center px-4 bg-aorbo-teal">
                     <Link to="/vendor" className="flex items-center gap-2">
@@ -336,7 +337,7 @@ const VendorLayout = () => {
                     </button>
                 </div>
             </aside>
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col min-w-0">
                 <header className="bg-white shadow-sm border-b">
                     <div className="flex items-center justify-between px-4 py-3">
                         <button
