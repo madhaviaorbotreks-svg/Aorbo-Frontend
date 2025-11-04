@@ -270,7 +270,7 @@ const PendingBalanceCollection = () => {
     };
 
     return (
-        <div className="space-y-6 w-full max-w-full">
+        <div className="space-y-6">
             {/* Filters Card */}
             <Card>
                 <CardHeader>
@@ -401,7 +401,7 @@ const PendingBalanceCollection = () => {
                     ) : data.length > 0 ? (
                         <div className="space-y-4">
                             {/* Table */}
-                            <div className="overflow-x-auto">
+                            <div className="overflow-x-auto w-full max-w-full">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
