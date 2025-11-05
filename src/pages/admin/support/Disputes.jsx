@@ -531,19 +531,24 @@ export default function AdminDisputes() {
                                             </td>
                                             <td className="p-4 text-right">
                                                 <div>
-                                                    {dispute.disputed_amount != null && !isNaN(parseFloat(dispute.disputed_amount)) ? (
-                                                        <>
-                                                            <p className="font-medium text-red-600">
-                                                                {formatINR(parseFloat(dispute.disputed_amount))}
-                                                            </p>
-                                                            <p className="text-sm text-muted-foreground">Disputed Amount</p>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <p className="font-medium text-muted-foreground">—</p>
-                                                            <p className="text-sm text-muted-foreground">Disputed Amount</p>
-                                                        </>
-                                                    )}
+                                                    {(() => {
+                                                        // If status is resolved, show favour_amount, otherwise show disputed_amount
+                                                        const amountToShow = dispute.status === 'resolved' 
+                                                            ? dispute.favour_amount 
+                                                            : dispute.disputed_amount;
+                                                        
+                                                        if (amountToShow != null && !isNaN(parseFloat(amountToShow))) {
+                                                            return (
+                                                                <p className="font-medium text-red-600">
+                                                                    {formatINR(parseFloat(amountToShow))}
+                                                                </p>
+                                                            );
+                                                        } else {
+                                                            return (
+                                                                <p className="font-medium text-muted-foreground">—</p>
+                                                            );
+                                                        }
+                                                    })()}
                                                 </div>
                                             </td>
                                             <td className="p-4">
@@ -691,6 +696,16 @@ export default function AdminDisputes() {
                                                 </span>
                                                 <span className="font-medium">
                                                     {selectedDispute.issue_category}
+                                                </span>
+                                            </div>
+                                        )}
+                                        {selectedDispute.disputed_amount != null && !isNaN(parseFloat(selectedDispute.disputed_amount)) && (
+                                            <div className="flex justify-between">
+                                                <span className="text-sm text-muted-foreground">
+                                                    Disputed Amount:
+                                                </span>
+                                                <span className="font-medium text-red-600">
+                                                    {formatINR(parseFloat(selectedDispute.disputed_amount))}
                                                 </span>
                                             </div>
                                         )}

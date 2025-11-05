@@ -114,6 +114,12 @@ const Wallets = () => {
         totalEarnings: 67999.00,
     };
 
+    // Helper: total travelers across all bookings
+    const calculateTotalTravelers = (bookings) => {
+        if (!bookings || bookings.length === 0) return 0;
+        return bookings.reduce((sum, b) => sum + (b.total_travelers || 0), 0);
+    };
+
     const mockWithdrawals = [
         {
             id: "WD-2025-001",
@@ -889,6 +895,97 @@ const Wallets = () => {
         },
     ];
 
+    // Helper function for custom rounding logic
+    // Case 1: 0.1-0.5 → round down
+    // Case 2: 0.6-0.9 → round up
+    // Case 3: 0.5 → round down (special case)
+    const customRound = (value) => {
+        if (value === 0 || !value) return 0;
+        const num = parseFloat(value);
+        if (isNaN(num)) return 0;
+        
+        const integerPart = Math.floor(num);
+        const decimalPart = num - integerPart;
+        
+        // If no decimal part, return as is
+        if (decimalPart === 0) return integerPart;
+        
+        // Case 3: Exactly 0.5 → round down
+        if (decimalPart === 0.5) {
+            return integerPart;
+        }
+        
+        // Case 1: 0.1 to 0.5 → round down
+        if (decimalPart >= 0.1 && decimalPart <= 0.5) {
+            return integerPart;
+        }
+        
+        // Case 2: 0.6 to 0.9 → round up
+        if (decimalPart >= 0.6 && decimalPart <= 0.9) {
+            return integerPart + 1;
+        }
+        
+        // Default fallback
+        return Math.round(num);
+    };
+
+    // Helper function to calculate booking amount based on payment_status
+    const calculateBookingAmount = (bookings) => {
+        if (!bookings || bookings.length === 0) return 0;
+        
+        const total = bookings.reduce((total, booking) => {
+            const basePrice = booking.calculation?.base_price || booking.total_amount || 0;
+            const vendorDiscount = booking.vendor_discount || 0;
+            const couponDiscount = booking.coupon_discount || 0;
+            const totalTravelers = booking.total_travelers || 0;
+            
+            let bookAmount = 0;
+            if (booking.payment_status === "full_paid") {
+                bookAmount = (basePrice - vendorDiscount - couponDiscount) * totalTravelers;
+            } else if (booking.payment_status === "partial") {
+                bookAmount = 999 * totalTravelers;
+            }
+            
+            return total + bookAmount;
+        }, 0);
+        
+        return customRound(total);
+    };
+
+    // Helper function to get paybacked amount from API response
+    // The calculation is now done in the backend, we just use the final_paybacked_amount from adjustment_data
+    const getPaybackedAmount = (tbr) => {
+        // Use final_paybacked_amount from adjustment_data if available, otherwise return 0
+        const amount = tbr.adjustment_data?.final_paybacked_amount || 0;
+        return customRound(amount);
+    };
+
+    // Helper function to calculate total cancellation travelers
+    const calculateCancellationTravelers = (cancellations, bookings) => {
+        if (!cancellations || cancellations.length === 0) return 0;
+        if (!bookings || bookings.length === 0) return 0;
+        
+        // Match cancellations with bookings to get total_travelers
+        return cancellations.reduce((total, cancellation) => {
+            const booking = bookings.find(b => b.booking_id === cancellation.booking_id);
+            if (booking) {
+                return total + (booking.total_travelers || 0);
+            }
+            return total;
+        }, 0);
+    };
+
+    // Helper function to calculate net amount from bookings + paybacked amount
+    const calculateNetAmount = (bookings, tbr) => {
+        const totalBookingNetAmount = bookings.reduce((total, booking) => {
+            const netAmount = booking.calculation?.net_amount || 0;
+            return total + netAmount;
+        }, 0);
+        
+        const paybackedAmount = getPaybackedAmount(tbr);
+        return customRound(totalBookingNetAmount + paybackedAmount);
+    };
+
     return (
         <div className="space-y-8">
             {/* Page Header */}
@@ -920,7 +1017,7 @@ const Wallets = () => {
                                 </CardHeader>
                                 <CardContent className="pb-12">
                                     <div className="text-2xl font-bold text-foreground">
-                                        ₹{item.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                        ₹{customRound(item.amount).toLocaleString("en-IN")}
                                     </div>
                                 </CardContent>
 
@@ -1000,8 +1097,8 @@ const Wallets = () => {
                             <div className="space-y-2">
                                 <div className="text-3xl font-bold text-foreground">
                                         ₹{typeof analyticsData.totalEarnings === 'object' && analyticsData.totalEarnings?.amount !== undefined
-                                            ? analyticsData.totalEarnings.amount.toLocaleString("en-IN") 
-                                            : (typeof analyticsData.totalEarnings === 'number' ? analyticsData.totalEarnings.toLocaleString("en-IN") : "0")}
+                                            ? customRound(analyticsData.totalEarnings.amount).toLocaleString("en-IN") 
+                                            : (typeof analyticsData.totalEarnings === 'number' ? customRound(analyticsData.totalEarnings).toLocaleString("en-IN") : "0")}
                                 </div>
                                 <div className="flex items-center gap-1 text-sm">
                                         {analyticsData.earningsChange && analyticsData.earningsChange > 0 ? (
@@ -1036,8 +1133,8 @@ const Wallets = () => {
                             <div className="space-y-2">
                                 <div className="text-3xl font-bold text-foreground">
                                         ₹{typeof analyticsData.totalRefunds === 'object' && analyticsData.totalRefunds?.amount !== undefined
-                                            ? analyticsData.totalRefunds.amount.toLocaleString("en-IN") 
-                                            : (typeof analyticsData.totalRefunds === 'number' ? analyticsData.totalRefunds.toLocaleString("en-IN") : "0")}
+                                            ? customRound(analyticsData.totalRefunds.amount).toLocaleString("en-IN") 
+                                            : (typeof analyticsData.totalRefunds === 'number' ? customRound(analyticsData.totalRefunds).toLocaleString("en-IN") : "0")}
                                 </div>
                                 <div className="flex items-center gap-1 text-sm">
                                         {analyticsData.refundsChange && analyticsData.refundsChange > 0 ? (
@@ -1205,7 +1302,7 @@ const Wallets = () => {
                                     <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900">
                                         <Wallet className="h-5 w-5 text-green-600" />
                                         <span className="text-2xl font-bold text-green-700 dark:text-green-300">
-                                            ₹{walletBalance.availableBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                            ₹{customRound(walletBalance.availableBalance).toLocaleString("en-IN")}
                                         </span>
                                     </div>
                                 </div>
@@ -1235,7 +1332,7 @@ const Wallets = () => {
                                         </Button>
                                     </div>
                                     <p className="text-xs text-muted-foreground">
-                                        Maximum: ₹{walletBalance.availableBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                                        Maximum: ₹{customRound(walletBalance.availableBalance).toLocaleString("en-IN")}
                                     </p>
                                 </div>
                             </div>
@@ -1288,7 +1385,7 @@ const Wallets = () => {
                                                     </TableCell>
                                                     <TableCell className="font-mono text-xs">{withdrawal.withdrawal_id}</TableCell>
                                                     <TableCell className="text-right font-semibold">
-                                                        ₹{withdrawal.amount.toLocaleString("en-IN")}
+                                                        ₹{customRound(withdrawal.amount).toLocaleString("en-IN")}
                                                     </TableCell>
                                                     <TableCell className="text-center">
                                                         <Badge variant="outline" className="text-xs">
@@ -1407,7 +1504,7 @@ const Wallets = () => {
                                                             <div className="text-right">
                                                                 <p className="text-xs text-muted-foreground">Net Amount</p>
                                                                 <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                                                                    ₹{tbr.net_amount.toLocaleString("en-IN")}
+                                                                    ₹{calculateNetAmount(tbr.bookings || [], tbr).toLocaleString("en-IN")}
                                                                 </p>
                                                             </div>
 
@@ -1423,69 +1520,31 @@ const Wallets = () => {
                                                 <CollapsibleContent>
                                                     <div className="border-t border-border p-4 bg-muted/30 space-y-3">
                                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                                            {/* Bookings Amount - Calculate based on payment_status and subtract disputed amount */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Bookings Amount</p>
                                                                 <p className="text-sm font-semibold text-green-600 dark:text-green-400">
-                                                                    +₹{tbr.total_booking_amount.toLocaleString("en-IN")}
+                                                                    +₹{customRound(calculateBookingAmount(tbr.bookings || []) - (tbr.disputes_by_status?.no_action || 0)).toLocaleString("en-IN")}
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">{tbr.total_bookings} bookings</p>
+                                                                <p className="text-xs text-muted-foreground">{calculateTotalTravelers(tbr.bookings || [])} bookings</p>
                                                             </div>
 
+                                                            {/* Cancellations - Show only total travelers count */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Cancellations</p>
                                                                 <p className="text-sm font-semibold text-red-600 dark:text-red-400">
-                                                                    -₹{tbr.total_cancellation_amount.toLocaleString("en-IN")}
+                                                                    {calculateCancellationTravelers(tbr.cancellations || [], tbr.bookings || [])} travelers
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">{tbr.total_cancellations} cancellations</p>
                                                             </div>
 
+                                                            {/* Disputes Amount - Show only for "No Action" status */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Disputes Amount</p>
                                                                 <div className="space-y-1">
-                                                                    {/* In Progress - Yellow */}
-                                                                    {tbr.disputes_by_status?.in_progress > 0 && (
-                                                                        <div className="text-xs">
-                                                                            <span className="text-yellow-600 dark:text-yellow-400 font-semibold">
-                                                                                ₹{tbr.disputes_by_status.in_progress.toLocaleString("en-IN")}
-                                                                            </span>
-                                                                            <span className="text-muted-foreground ml-1">(In Progress)</span>
-                                                                        </div>
-                                                                    )}
-                                                                    
-                                                                    {/* Resolved/Refunded - Red */}
-                                                                    {tbr.disputes_by_status?.resolved > 0 && (
-                                                                        <div className="text-xs">
-                                                                            <span className="text-red-600 dark:text-red-400 font-semibold">
-                                                                                ₹{tbr.disputes_by_status.resolved.toLocaleString("en-IN")}
-                                                                            </span>
-                                                                            <span className="text-muted-foreground ml-1">(Refunded)</span>
-                                                                        </div>
-                                                                    )}
-                                                                    
-                                                                    {/* Closed/Released - Green */}
-                                                                    {tbr.disputes_by_status?.closed > 0 && (
-                                                                        <div className="text-xs">
-                                                                            <span className="text-green-600 dark:text-green-400 font-semibold">
-                                                                                ₹{tbr.disputes_by_status.closed.toLocaleString("en-IN")}
-                                                                            </span>
-                                                                            <span className="text-muted-foreground ml-1">(Released)</span>
-                                                                        </div>
-                                                                    )}
-                                                                    
-                                                                    {/* Other statuses */}
-                                                                    {tbr.disputes_by_status?.other > 0 && (
-                                                                        <div className="text-xs">
-                                                                            <span className="text-gray-600 dark:text-gray-400 font-semibold">
-                                                                                ₹{tbr.disputes_by_status.other.toLocaleString("en-IN")}
-                                                                            </span>
-                                                                            <span className="text-muted-foreground ml-1">(Other)</span>
-                                                                        </div>
-                                                                    )}
-                                                                    
-                                                                    {/* Total or No Disputes */}
-                                                                    {(tbr.total_dispute_amount || 0) > 0 ? (
-                                                                        <div className="text-sm font-semibold text-purple-600 dark:text-purple-400 border-t pt-1">
-                                                                            Total: ₹{(tbr.total_dispute_amount || 0).toLocaleString("en-IN")}
+                                                                    {/* No Action - Show this amount */}
+                                                                    {(tbr.disputes_by_status?.no_action || 0) > 0 ? (
+                                                                        <div className="text-sm font-semibold text-purple-600 dark:text-purple-400">
+                                                                            ₹{customRound(tbr.disputes_by_status.no_action || 0).toLocaleString("en-IN")}
                                                                         </div>
                                                                     ) : (
                                                                         <div className="text-sm font-semibold text-gray-500 dark:text-gray-400">
@@ -1493,36 +1552,39 @@ const Wallets = () => {
                                                                         </div>
                                                                     )}
                                                                 </div>
-                                                                <p className="text-xs text-muted-foreground mt-1">Status-wise breakdown (Reference)</p>
+                
                                                             </div>
 
+                                                            {/* Paybacks Amount - Use paybacked_amount from adjustment_data */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Paybacks Amount</p>
                                                                 <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                                                                    ₹{(tbr.total_payback_amount || 0).toLocaleString("en-IN")}
+                                                                    ₹{getPaybackedAmount(tbr).toLocaleString("en-IN")}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">Vendor share (Reference)</p>
                                                             </div>
 
+                                                            {/* Platform Charges - Show only text */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Platform Charges</p>
                                                                 <p className="text-sm font-semibold text-orange-600 dark:text-orange-400">
-                                                                    -₹{tbr.platform_commission.toLocaleString("en-IN")}
+                                                                    10% + taxes
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">10% + taxes</p>
+                                                                <p className="text-xs text-muted-foreground"></p>
                                                             </div>
 
+                                                            {/* Net Amount - Calculate from bookings + paybacked amount */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Net Amount</p>
                                                                 <p className="text-sm font-semibold text-foreground">
-                                                                    ₹{tbr.net_amount.toLocaleString("en-IN")}
+                                                                    ₹{calculateNetAmount(tbr.bookings || [], tbr).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                                 </p>
                                                                 <p className="text-xs text-muted-foreground">Available for withdrawal</p>
                                                             </div>
                                                         </div>
 
                                                         {/* Booking Details - Only show for Flexible policies */}
-                                                        {/* {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
+                                                        {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
                                                             <div className="mt-4 pt-4 border-t border-border">
                                                                 <p className="text-xs font-medium text-muted-foreground mb-2">Booking Details</p>
                                                                 <div className="space-y-1">
@@ -1548,7 +1610,7 @@ const Wallets = () => {
 
                                                                                     return (
                                                                                         <span className="font-semibold text-green-600">
-                                                                                            ₹{Number(netAmount).toLocaleString("en-IN")}
+                                                                                            ₹{customRound(Number(netAmount)).toLocaleString("en-IN")}
                                                                                         </span>
                                                                                     );
                                                                                 })()}
@@ -1557,7 +1619,7 @@ const Wallets = () => {
                                                                     ))}
                                                                 </div>
                                                             </div>
-                                                        )} */}
+                                                        )}
                                                     </div>
                                                 </CollapsibleContent>
                                             </Card>
@@ -1691,7 +1753,7 @@ const Wallets = () => {
                                                                 <TableCell className="font-mono text-xs">{dispute.dispute_id}</TableCell>
                                                                 <TableCell className="font-mono text-xs">BK-{dispute.booking_id}</TableCell>
                                                                 <TableCell className="text-right font-semibold text-red-600 dark:text-red-400">
-                                                                    ₹{dispute.amount.toLocaleString("en-IN")}
+                                                                    ₹{customRound(dispute.amount).toLocaleString("en-IN")}
                                                                 </TableCell>
                                                                 <TableCell className="max-w-[200px]">
                                                                     <span className="text-xs text-muted-foreground line-clamp-2">{dispute.reason}</span>
