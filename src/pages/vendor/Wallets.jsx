@@ -1584,7 +1584,7 @@ const Wallets = () => {
                                                         </div>
 
                                                         {/* Booking Details - Only show for Flexible policies */}
-                                                        {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
+                                                        {/* {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
                                                             <div className="mt-4 pt-4 border-t border-border">
                                                                 <p className="text-xs font-medium text-muted-foreground mb-2">Booking Details</p>
                                                                 <div className="space-y-1">
@@ -1619,7 +1619,7 @@ const Wallets = () => {
                                                                     ))}
                                                                 </div>
                                                             </div>
-                                                        )}
+                                                        )} */}
                                                     </div>
                                                 </CollapsibleContent>
                                             </Card>
