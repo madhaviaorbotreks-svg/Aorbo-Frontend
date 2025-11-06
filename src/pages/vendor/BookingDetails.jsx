@@ -670,48 +670,52 @@ const BookingDetails = () => {
                         <div className="flex items-start justify-between">
                             <div className="flex-1">
                                 <div>
-                                    {/* First line: Base price: */}
-                                    <p className="text-sm text-gray-700">Base price:</p>
-                                    
-                                    {/* Second line: Amount and per person on right */}
-                                    <div className="flex items-center mt-1">
-                                        <span className="text-lg font-bold text-gray-900">{formatINR(parseFloat(mainData?.trek?.base_price || 0))}</span>
-                                        <span className="text-xs text-gray-500 ml-2">per person</span>
-                                    </div>
-                                    
-                                    {/* Third line: Space */}
-                                    <div className="mt-3"></div>
-                                    
-                                    {/* Fourth line: Vendor discount: */}
-                                    <p className="text-sm text-gray-700">Vendor discount:</p>
-                                    
-                                    {/* Fifth line: Amount/No discount and per treks on right */}
-                                    <div className="flex items-center mt-1">
-                                        <span className={`text-lg font-bold whitespace-nowrap ${(() => {
-                                            const trek = mainData?.trek;
-        
-                                            const hasDiscount = trek?.discount_value && parseFloat(trek.discount_value) > 0;
-                                            return hasDiscount ? 'text-green-600' : 'text-gray-900';
-                                        })()}`}>
-                                            {(() => {
-                                                const trek = mainData?.trek;
-                                                const basePrice = parseFloat(trek?.base_price || 0);
-                                                const discountValue = parseFloat(trek?.discount_value || 0);
-                                                const discountType = trek?.discount_type || 'fixed';
+                                    {(() => {
+                                        const trek = mainData?.trek;
+                                        const basePrice = parseFloat(trek?.base_price || 0);
+                                        const discountValue = parseFloat(trek?.discount_value || 0);
+                                        const discountType = trek?.discount_type || 'fixed';
+                                        
+                                        // Calculate discount amount
+                                        let discountAmount = 0;
+                                        if (discountValue > 0) {
+                                            if (discountType === 'percentage') {
+                                                discountAmount = basePrice * (discountValue / 100);
+                                            } else {
+                                                discountAmount = discountValue;
+                                            }
+                                        }
+                                        
+                                        // Calculate final price after discount
+                                        const finalPrice = basePrice - discountAmount;
+                                        
+                                        return (
+                                            <>
+                                                {/* First line: Base price: */}
+                                                <p className="text-sm text-gray-700">Base price:</p>
                                                 
-                                                if (!discountValue || discountValue <= 0) {
-                                                    return 'No Discount';
-                                                }
+                                                {/* Second line: Amount and per person on right */}
+                                                <div className="flex items-center mt-1">
+                                                    <span className="text-lg font-bold text-gray-900">{formatINR(finalPrice)}</span>
+                                                    <span className="text-xs text-gray-500 ml-2">per person</span>
+                                                </div>
                                                 
-                                                // If percentage, compute base_price * percentage/100; if fixed, show as-is
-                                                const computed = discountType === 'percentage'
-                                                    ? basePrice * (discountValue / 100)
-                                                    : discountValue;
-                                                return formatINR(computed);
-                                            })()}
-                                        </span>
-                                        <span className="text-xs text-gray-500 ml-2">per trek</span>
-                                    </div>
+                                                {/* Third line: Space */}
+                                                <div className="mt-3"></div>
+                                                
+                                                {/* Fourth line: Vendor discount: */}
+                                                <p className="text-sm text-gray-700">Vendor discount:</p>
+                                                
+                                                {/* Fifth line: Amount/No discount and per treks on right */}
+                                                <div className="flex items-center mt-1">
+                                                    <span className={`text-lg font-bold whitespace-nowrap ${discountValue > 0 ? 'text-green-600' : 'text-gray-900'}`}>
+                                                        {discountValue > 0 ? formatINR(discountAmount) : 'No Discount'}
+                                                    </span>
+                                                    <span className="text-xs text-gray-500 ml-2">per trek</span>
+                                                </div>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                             <div className="ml-4 text-gray-400 flex items-center" style={{marginTop: '20px'}}>
