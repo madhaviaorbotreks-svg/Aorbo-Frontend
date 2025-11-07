@@ -961,12 +961,21 @@ const Wallets = () => {
     };
 
     // Helper function to calculate total cancellation travelers
-    const calculateCancellationTravelers = (cancellations, bookings) => {
-        if (!cancellations || cancellations.length === 0) return 0;
-        if (!bookings || bookings.length === 0) return 0;
-        
-        // Match cancellations with bookings to get total_travelers
-        return cancellations.reduce((total, cancellation) => {
+    const calculateCancellationTravelers = (cancellations, cancelledBookings, bookings) => {
+        const cancellationList = cancellations || [];
+        const cancelledBookingsList = cancelledBookings || [];
+
+        // Prefer data coming directly from cancelled_bookings (already filtered from API)
+        if (cancelledBookingsList.length > 0) {
+            return cancelledBookingsList.reduce((total, booking) => {
+                return total + (booking.total_travelers || 0);
+            }, 0);
+        }
+
+        // Fallback: try to match with bookings array (legacy behaviour)
+        if (cancellationList.length === 0 || !bookings || bookings.length === 0) return 0;
+
+        return cancellationList.reduce((total, cancellation) => {
             const booking = bookings.find(b => b.booking_id === cancellation.booking_id);
             if (booking) {
                 return total + (booking.total_travelers || 0);
@@ -1532,8 +1541,12 @@ const Wallets = () => {
                                                             {/* Cancellations - Show only total travelers count */}
                                                             <div>
                                                                 <p className="text-xs text-muted-foreground mb-1">Cancellations</p>
-                                                                <p className="text-sm font-semibold text-red-600 dark:text-red-400">
-                                                                    {calculateCancellationTravelers(tbr.cancellations || [], tbr.bookings || [])} travelers
+                                                                <p className="text-sm font-semibold text-balck-600 dark:text-red-400">
+                                                                    {calculateCancellationTravelers(
+                                                                        tbr.cancellations || [],
+                                                                        tbr.cancelled_bookings || [],
+                                                                        tbr.bookings || []
+                                                                    )} travelers
                                                                 </p>
                                                             </div>
 
@@ -1584,7 +1597,7 @@ const Wallets = () => {
                                                         </div>
 
                                                         {/* Booking Details - Only show for Flexible policies */}
-                                                        {/* {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
+                                                        {tbr.cancellation_policy_type === 'flexible' && tbr.bookings && tbr.bookings.length > 0 && (
                                                             <div className="mt-4 pt-4 border-t border-border">
                                                                 <p className="text-xs font-medium text-muted-foreground mb-2">Booking Details</p>
                                                                 <div className="space-y-1">
@@ -1619,7 +1632,7 @@ const Wallets = () => {
                                                                     ))}
                                                                 </div>
                                                             </div>
-                                                        )} */}
+                                                        )}
                                                     </div>
                                                 </CollapsibleContent>
                                             </Card>

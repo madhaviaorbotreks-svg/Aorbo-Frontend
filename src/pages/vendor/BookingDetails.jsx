@@ -646,18 +646,29 @@ const BookingDetails = () => {
                                 <p className="text-2xl font-bold text-gray-900 mt-2">
                                     {isBatchView ? `${mainData?.booked_slots || 0}/${mainData?.capacity || 0}` : "1/1"}
                                 </p>
-                                <p className="text-sm text-gray-500 mt-1">
-                                    {isBatchView ? (() => {
-                                        // Calculate total travelers for full-paid and partial-paid bookings
-                                        const fullPaidTravelers = bookings
-                                            ?.filter(booking => booking.payment_status === 'full_paid')
-                                            .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
-                                        const partialPaidTravelers = bookings
-                                            ?.filter(booking => booking.payment_status === 'partial')
-                                            .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
-                                        return `${fullPaidTravelers} full, ${partialPaidTravelers} partial`;
-                                    })() : "1 booking"}
-                                </p>
+                                {isBatchView ? (() => {
+                                    // Calculate total travelers for full-paid and partial-paid bookings
+                                    // Exclude cancelled bookings from the count
+                                    const activeBookings = bookings?.filter(booking => booking.status !== 'cancelled') || [];
+                                    const fullPaidTravelers = activeBookings
+                                        .filter(booking => booking.payment_status === 'full_paid')
+                                        .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
+                                    const partialPaidTravelers = activeBookings
+                                        .filter(booking => booking.payment_status === 'partial')
+                                        .reduce((sum, booking) => sum + (booking.total_travelers || 0), 0) || 0;
+                                    return (
+                                        <>
+                                            <p className="text-sm text-gray-500 mt-1">
+                                                {fullPaidTravelers} full slots
+                                            </p>
+                                            <p className="text-sm text-gray-500 mt-1">
+                                                {partialPaidTravelers} partial slots
+                                            </p>
+                                        </>
+                                    );
+                                })() : (
+                                    <p className="text-sm text-gray-500 mt-1">1 booking</p>
+                                )}
                                                 </div>
                             <Users className="h-8 w-8 text-gray-400" />
                                 </div>

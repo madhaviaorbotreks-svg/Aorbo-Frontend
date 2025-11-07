@@ -980,14 +980,11 @@ export default function Customers() {
                                             <th className="text-left p-4 font-medium">
                                                 Trek Details
                                             </th>
-                                            <th className="text-center p-4 font-medium">
-                                                Payment
-                                            </th>
                                             <th className="text-left p-4 font-medium">
                                                 Cancellation Details
                                             </th>
                                             <th className="text-right p-4 font-medium">
-                                                Amount
+                                                Amounts
                                             </th>
 {/* Actions column header - Hidden as per user request */}
                                         </tr>
@@ -996,7 +993,7 @@ export default function Customers() {
                                         {loading ? (
                                             <tr>
                                                 <td
-                                                    colSpan="7"
+                                                    colSpan="6"
                                                     className="text-center py-8"
                                                 >
                                                     <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4 animate-pulse" />
@@ -1111,11 +1108,6 @@ export default function Customers() {
                                                                 </p>
                                                             </div>
                                                         </td>
-                                                        <td className="p-4 text-center">
-                                                            {getPaymentStatusBadge(
-                                                                customer.paymentStatus
-                                                            )}
-                                                        </td>
                                                         <td className="p-4">
                                                             {customer.cancellationDate ? (
                                                                 <div>
@@ -1148,9 +1140,20 @@ export default function Customers() {
                                                         </td>
                                                         <td className="p-4 text-right">
                                                             <div>
-                                                                <p className="font-medium">
-                                                                    ₹{customer.amount?.toLocaleString('en-IN') || '0'}
+                                                                <p className="text-base font-semibold">
+                                                                    Total: ₹{(customer.amount ?? 0).toLocaleString('en-IN')}
                                                                 </p>
+                                                                <p className="text-[10px] text-muted-foreground">
+                                                                    Base Price: ₹{(customer.basePrice ?? 0).toLocaleString('en-IN')}
+                                                                </p>
+                                                                <p className="text-[10px] text-muted-foreground">
+                                                                    Vendor Discount: ₹{(customer.vendorDiscount ?? 0).toLocaleString('en-IN')}
+                                                                </p>
+                                                                {typeof customer.couponDiscount === "number" && (
+                                                                    <p className="text-[10px] text-muted-foreground">
+                                                                        Coupon Discount: ₹{customer.couponDiscount.toLocaleString('en-IN')}
+                                                                    </p>
+                                                                )}
                                                             </div>
                                                         </td>
 {/* Actions column - Hidden as per user request */}
@@ -1159,7 +1162,7 @@ export default function Customers() {
                                                     {/* Collapsible traveler details row */}
                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
                                                         <tr className="bg-muted/20">
-                                                            <td colSpan="7" className="p-4">
+                                                            <td colSpan="6" className="p-4">
                                                                 <div className="bg-white rounded-lg border p-4">
                                                                     <h4 className="font-medium text-sm mb-3 text-muted-foreground">
                                                                         Traveler Details
