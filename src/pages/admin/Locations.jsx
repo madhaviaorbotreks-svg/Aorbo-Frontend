@@ -175,7 +175,11 @@ const AdminLocations = () => {
             setIsAddingCity(false);
             fetchData();
         } catch (error) {
-            toast.error("Failed to add city");
+            toast.error(
+                error?.response?.data?.message ||
+                    error?.message ||
+                    "Failed to add city"
+            );
         } finally {
             setIsAddingCityLoading(false);
         }

@@ -166,7 +166,11 @@ const ServiceLocations = () => {
             }
         } catch (error) {
             console.error("Error adding city:", error);
-            toast.error("Failed to add city");
+            toast.error(
+                error?.response?.data?.message ||
+                    error?.message ||
+                    "Failed to add city"
+            );
         }
     };
 

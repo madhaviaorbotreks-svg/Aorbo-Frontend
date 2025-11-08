@@ -210,6 +210,13 @@ const AdminLayout = () => {
             ],
         },
         {
+            id: "chats",
+            title: "Customer Chats",
+            icon: MessageSquare,
+            path: "/admin/chats",
+            subItems: [],
+        },
+        {
             id: "support",
             title: "Support",
             icon: Headphones,

@@ -112,6 +112,7 @@ import AdminSystemHealth from "./pages/admin/system/Health";
 import AdminSettings from "./pages/admin/Settings";
 import AdminBannerType from "./pages/admin/banners/BannerType";
 import AdminBannerItems from "./pages/admin/banners/BannerItems";
+import AdminChats from "./pages/admin/Chats";
 
 const queryClient = new QueryClient();
 
@@ -430,6 +431,10 @@ function App() {
                                 <Route
                                     path="banners/items"
                                     element={<AdminBannerItems />}
+                                />
+                                <Route
+                                    path="chats"
+                                    element={<AdminChats />}
                                 />
                             </Route>
                             <Route

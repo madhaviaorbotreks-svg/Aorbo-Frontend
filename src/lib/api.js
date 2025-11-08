@@ -1288,6 +1288,7 @@ export const apiVendor = {
 
 // Legacy API methods (for backward compatibility)
 export const api = {
+    admin: apiAdmin,
     // Auth endpoints
     login: (email, password) =>
         apiCall("/api/auth/login", {
