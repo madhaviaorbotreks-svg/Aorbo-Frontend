@@ -79,6 +79,19 @@ const AdminUserEmergency = () => {
         setViewDetailsModal(true);
     };
 
+    // Group contacts by customer
+    const groupedContacts = contacts.reduce((acc, contact) => {
+        const customerId = contact.customer_id;
+        if (!acc[customerId]) {
+            acc[customerId] = {
+                customer: contact.customer,
+                contacts: []
+            };
+        }
+        acc[customerId].contacts.push(contact);
+        return acc;
+    }, {});
+
     const getPriorityBadge = (priority) => {
         const colors = {
             1: "bg-red-100 text-red-800 border-red-200",
@@ -172,10 +185,10 @@ const AdminUserEmergency = () => {
                 </CardContent>
             </Card>
 
-            {/* Emergency Contacts Table */}
+            {/* Emergency Contacts Grid */}
             <Card>
                 <CardHeader>
-                    <CardTitle>Emergency Contacts</CardTitle>
+                    <CardTitle>All Customer Emergency Contacts</CardTitle>
                 </CardHeader>
                 <CardContent>
                     {loading ? (
@@ -188,62 +201,71 @@ const AdminUserEmergency = () => {
                         </div>
                     ) : (
                         <>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Contact Name</TableHead>
-                                        <TableHead>Phone</TableHead>
-                                        <TableHead>Relationship</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead>Customer</TableHead>
-                                        <TableHead>Customer Phone</TableHead>
-                                        <TableHead>Location</TableHead>
-                                        <TableHead>Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {contacts.map((contact) => (
-                                        <TableRow key={contact.id}>
-                                            <TableCell className="font-medium">{contact.name}</TableCell>
-                                            <TableCell>{contact.phone}</TableCell>
-                                            <TableCell>{contact.relationship || "-"}</TableCell>
-                                            <TableCell>{getPriorityBadge(contact.priority)}</TableCell>
-                                            <TableCell>
-                                                {contact.customer ? (
-                                                    <div>
-                                                        <p className="font-medium">{contact.customer.name || "N/A"}</p>
-                                                        <p className="text-xs text-gray-500">{contact.customer.email || "No email"}</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {Object.entries(groupedContacts).map(([customerId, data]) => (
+                                    <Card key={customerId} className="hover:shadow-md transition-shadow">
+                                        <CardContent className="p-6">
+                                            {/* Customer Info Header */}
+                                            <div className="mb-4 pb-4 border-b">
+                                                <h3 className="font-semibold text-lg">{data.customer?.name || "Unknown Customer"}</h3>
+                                                <p className="text-sm text-gray-500">{data.customer?.phone || "No phone"}</p>
+                                            </div>
+
+                                            {/* Emergency Contacts Count */}
+                                            <div className="mb-3">
+                                                <p className="text-sm font-medium text-gray-700">
+                                                    Emergency Contacts ({data.contacts.length}/3):
+                                                </p>
+                                            </div>
+
+                                            {/* All Contact Cards for this customer */}
+                                            <div className="space-y-2">
+                                                {data.contacts.map((contact) => (
+                                                    <div key={contact.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                                        <div className="flex items-center gap-3">
+                                                            {/* Initial Circle */}
+                                                            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                                                                <span className="text-blue-700 font-semibold text-lg">
+                                                                    {contact.name.charAt(0).toUpperCase()}
+                                                                </span>
+                                                            </div>
+
+                                                            {/* Contact Info */}
+                                                            <div>
+                                                                <p className="font-medium">{contact.name}</p>
+                                                                <p className="text-sm text-gray-600">{contact.phone}</p>
+                                                                {contact.relationship && (
+                                                                    <p className="text-xs text-gray-500">{contact.relationship}</p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+
+                                                        {/* Priority Badge */}
+                                                        <div className="flex flex-col items-end gap-2">
+                                                            {getPriorityBadge(contact.priority)}
+                                                        </div>
                                                     </div>
-                                                ) : (
-                                                    "-"
-                                                )}
-                                            </TableCell>
-                                            <TableCell>{contact.customer?.phone || "-"}</TableCell>
-                                            <TableCell>
-                                                {contact.customer?.city?.name && contact.customer?.state?.name
-                                                    ? `${contact.customer.city.name}, ${contact.customer.state.name}`
-                                                    : "-"}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => handleViewDetails(contact)}
-                                                >
-                                                    View Details
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                                                ))}
+                                            </div>
+
+                                            {/* View Details Button */}
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="w-full mt-3"
+                                                onClick={() => handleViewDetails(data.contacts[0])}
+                                            >
+                                                View Customer Details
+                                            </Button>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
 
                             {/* Pagination */}
-                            <div className="flex items-center justify-between mt-4">
+                            <div className="flex items-center justify-between mt-6 pt-4 border-t">
                                 <p className="text-sm text-gray-500">
-                                    Showing {((pagination.current_page - 1) * pagination.items_per_page) + 1} to{" "}
-                                    {Math.min(pagination.current_page * pagination.items_per_page, pagination.total_items)} of{" "}
-                                    {pagination.total_items} contacts
+                                    Showing {Object.keys(groupedContacts).length} customer{Object.keys(groupedContacts).length !== 1 ? 's' : ''} with emergency contacts
                                 </p>
                                 <div className="flex gap-2">
                                     <Button
