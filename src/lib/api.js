@@ -144,6 +144,35 @@ export const apiAdmin = {
             method: "PUT",
             body: JSON.stringify(userData),
         }),
+    updateUserStatuses: (ids, status) =>
+        apiCall("/api/admin/users/status", {
+            method: "PATCH",
+            body: JSON.stringify({ ids, status }),
+        }),
+    getUserProfileDetails: (id) =>
+        apiCall(`/api/admin/users/${id}/profile`),
+    getUserBookingHistory: (id, params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/users/${id}/bookings-history${
+                queryString ? `?${queryString}` : ""
+            }`
+        );
+    },
+    getUserSupportTickets: (id) =>
+        apiCall(`/api/admin/users/${id}/support-tickets`),
+    getUserReviews: (id) =>
+        apiCall(`/api/admin/users/${id}/reviews`),
+    toggleReviewHide: (customerId, reviewId) =>
+        apiCall(`/api/admin/users/${customerId}/reviews/${reviewId}/toggle-hide`, {
+            method: "PUT",
+        }),
+    deleteReview: (customerId, reviewId) =>
+        apiCall(`/api/admin/users/${customerId}/reviews/${reviewId}`, {
+            method: "DELETE",
+        }),
+    getUserAnalytics: (id) =>
+        apiCall(`/api/admin/users/${id}/analytics`),
     deleteUser: (id) =>
         apiCall(`/api/admin/users/${id}`, {
             method: "DELETE",
