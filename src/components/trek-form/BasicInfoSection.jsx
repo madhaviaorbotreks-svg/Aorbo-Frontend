@@ -208,12 +208,18 @@ const BasicInfoSection = () => {
 
         try {
             setDestinationLoading(true);
-            const response = await apiVendor.searchDestinations(searchTerm, 10);
-            if (response.success) {
-                setDestinationSuggestions(response.data.destinations || []);
-            } else {
-                setDestinationSuggestions([]);
-            }
+            const results = await apiVendor.findDestinations(searchTerm, 10);
+            const mapped = results.map((item) => ({
+                id: item.place_id,
+                name: item.name,
+                shortName: item.display_name,
+                state: item.address?.state || "",
+                country: item.address?.country || "",
+                lat: item.lat,
+                lon: item.lon,
+                raw: item
+            }));
+            setDestinationSuggestions(mapped);
         } catch (error) {
             console.error("Error searching destinations:", error);
             setDestinationSuggestions([]);
@@ -226,6 +232,29 @@ const BasicInfoSection = () => {
     const handleDestinationSelect = (destination) => {
         updateField("destination", destination.name);
         updateField("destination_id", destination.id);
+        setDestinationSuggestions([]);
+    };
+
+    const [selectedDestinations, setSelectedDestinations] = useState([]);
+
+    const addDestination = () => {
+        if (!formData.destination || !formData.destination_id) return;
+
+        const alreadyExists = selectedDestinations.some(
+            d => d.id === formData.destination_id
+        );
+        if (alreadyExists) return;
+
+        setSelectedDestinations(prev => [
+            ...prev,
+            {
+                id: formData.destination_id,
+                name: formData.destination
+            }
+        ]);
+
+        updateField("destination", "");
+        updateField("destination_id", "");
         setDestinationSuggestions([]);
     };
 
@@ -701,10 +730,33 @@ const BasicInfoSection = () => {
                     {/* Destination */}
                     <div className="space-y-2">
                         <Label htmlFor="destination">Destination *</Label>
+                        {/* Selected Tags */}
+                        <div className="flex flex-wrap gap-2 mb-2">
+                            {selectedDestinations.map((dest) => (
+                                <div 
+                                    key={dest.id}
+                                    className="flex items-center px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                                >
+                                    {dest.name}
+                                    <button
+                                        className="ml-2 text-red-500"
+                                        onClick={() => 
+                                            setSelectedDestinations(prev =>
+                                                prev.filter((d) => d.id !== dest.id)
+                                            )
+                                        }
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
                         <div className="relative">
                             <Input
                                 id="destination"
                                 name="destination"
+                                autoComplete="off"
+                                spellCheck={false}
                                 value={formData.destination || ""}
                                 onChange={(e) => {
                                     const value = e.target.value;
@@ -757,11 +809,6 @@ const BasicInfoSection = () => {
                                                     dest.id
                                                 );
                                                 setDestinationSuggestions([]);
-                                                document
-                                                    .getElementById(
-                                                        "destination"
-                                                    )
-                                                    ?.blur();
                                             }}
                                         >
                                             <div className="flex items-center justify-between">
@@ -786,19 +833,26 @@ const BasicInfoSection = () => {
                                 </div>
                             )}
                         </div>
+
+                        {/* ADD BUTTON */}
+                        <button
+                            type="button"
+                            onClick={addDestination}
+                            disabled={!formData.destination_id}
+                            className="mt-2 bg-blue-600 text-white px-4 py-2 rounded-md disabled:bg-gray-400"
+                        >
+                            Add Destination
+                        </button>
+
                         {validationErrors.destination && (
                             <p className="text-red-500 text-xs mt-1">
                                 {validationErrors.destination}
                             </p>
                         )}
-                        {validationErrors.destination_id && (
-                            <p className="text-red-500 text-xs mt-1">
-                                {validationErrors.destination_id}
-                            </p>
-                        )}
                     </div>
 
                     {/* Description */}
+                    {/* 
                     <div className="space-y-2">
                         <Label htmlFor="shortDescription">Description</Label>
                         <Textarea
@@ -825,6 +879,7 @@ const BasicInfoSection = () => {
                             </p>
                         )}
                     </div>
+                    */}
 
                     {/* Assign Trek Captain */}
                     <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">

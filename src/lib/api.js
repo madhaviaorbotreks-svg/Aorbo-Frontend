@@ -817,6 +817,28 @@ export const apiVendor = {
         console.log("🌐 API URL:", url);
         return apiCall(url);
     },
+
+    findDestinations: async (searchTerm, limit = 10) => {
+        console.log("🌐 Nominatim search called with:", { searchTerm, limit });
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+            searchTerm
+        )}&addressdetails=1&limit=${limit}`;
+        console.log("🌐 Fetching URL:", url);
+        try {
+            const response = await fetch(url, {
+                headers: {
+                    "Accept-Language": "en",    // optional: force English results
+                }
+            });
+            if (!response.ok) throw new Error("Nominatim Error, status " + response.status);
+            const data = await response.json();
+            return data; // return list of location results
+        } catch (error) {
+            console.error("Nominatim search failed:", error);
+            return [];
+        }
+    },
+
     getDestinationById: (id) => apiCall(`/api/vendor/destinations/${id}`),
     createDestination: (destinationData) =>
         apiCall("/api/vendor/destinations", {
