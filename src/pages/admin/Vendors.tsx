@@ -1,0 +1,225 @@
+import React, { useState } from 'react';
+import { Operator, ActionType, ApplicationStatus } from '../../../types';
+import OperatorDetailModal from './components/OperatorDetailModal';
+import ActionModal from './components/ActionModal';
+import Avatar from './components/Avatar';
+import SkeletonLoader from './components/SkeletonLoader';
+import AuditLogsTab from './components/AuditLogsTab';
+import { useDashboardLogic } from './hooks/useDashboardLogic';
+import { LayoutDashboard, Users, Eye, Search, RefreshCw, XCircle, UserCheck, WifiOff, Wifi, ClipboardList } from 'lucide-react';
+
+const AdminVendors = () => {
+  // Use Custom Hook for all Logic
+  const {
+    activeTab, setActiveTab,
+    searchTerm, setSearchTerm,
+    loading, apiError, USE_LIVE_API,
+    filteredOperators,
+    groupedLogs, stats, uniqueAdmins, logFilters, setLogFilters,
+    handleAction, simulateUpdate
+  } = useDashboardLogic();
+
+  // Local Modal State
+  const [selectedOperator, setSelectedOperator] = useState<Operator | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [actionModal, setActionModal] = useState<{
+    isOpen: boolean;
+    type: ActionType | null;
+    operator: Operator | null;
+  }>({ isOpen: false, type: null, operator: null });
+
+  // Handlers
+  const handleOpenDetail = (operator: Operator): void => {
+    setSelectedOperator(operator);
+    setIsDetailModalOpen(true);
+  };
+
+  const handleOpenAction = (type: ActionType, operator: Operator): void => {
+    setIsDetailModalOpen(false);
+    setActionModal({ isOpen: true, type, operator });
+  };
+
+  const onConfirmAction = async (payload: any): Promise<void> => {
+    if (actionModal.operator && actionModal.type) {
+      await handleAction(actionModal.operator.id, actionModal.type, payload);
+      setActionModal({ isOpen: false, type: null, operator: null });
+    }
+  };
+
+  // UI Components helpers
+  const renderContactInfo = (op: Operator): JSX.Element => (
+    <div className="max-w-[180px]">
+      <div className="text-sm font-bold text-gray-800">{op.phone}</div>
+      <div className="text-xs text-gray-500 font-medium truncate" title={op.email}>{op.email}</div>
+    </div>
+  );
+
+  const ActionButton = ({ onClick }: { onClick: () => void }): JSX.Element => (
+    <button 
+      onClick={onClick}
+      className="inline-flex items-center justify-center px-4 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-gray-50 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm"
+    >
+      <Eye className="w-3.5 h-3.5 mr-1.5" /> Open
+    </button>
+  );
+
+  const TabButton = ({ id, label, icon: Icon, colorClass, activeColorClass, count }: any): JSX.Element => {
+    const isActive = activeTab === id;
+    return (
+      <button
+        onClick={() => setActiveTab(id)}
+        className={`relative flex items-center px-6 py-4 text-sm font-bold transition-all duration-200 border-b-2 whitespace-nowrap
+          ${isActive ? `${activeColorClass} bg-gray-50` : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+      >
+        <Icon className={`w-4 h-4 mr-2.5 ${isActive ? '' : 'text-gray-400'}`} />
+        {label}
+        {count > 0 && (
+          <span className={`ml-2.5 text-[10px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white shadow-sm border border-gray-100' : 'bg-gray-200 text-gray-600'}`}>
+            {count}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row bg-gray-100 font-sans text-gray-900">
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col overflow-hidden relative bg-gray-100">       
+        {/* Header & Tabs */}
+        <div className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+           <div className="px-4 md:px-8 pt-5 pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-xl font-bold text-gray-900">Operator Applications</h1>
+                <p className="text-sm text-gray-500 mt-1 mb-4">Manage onboarding, verifications, and profile updates.</p>
+              </div>
+
+               <div className="relative group w-full md:w-auto mb-4 md:mb-0">
+                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                   <Search className="h-4 w-4 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
+                 </div>
+                 <input
+                   type="text"
+                   placeholder={activeTab === 'AUDIT_LOGS' ? "Search activity..." : "Search operators..."}
+                   className="block w-full md:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
+                   value={searchTerm}
+                   onChange={(e) => setSearchTerm(e.target.value)}
+                 />
+               </div>
+           </div>
+
+           <div className="flex px-4 border-t border-gray-100 overflow-x-auto scrollbar-hide">
+             <TabButton id="NEW" label="New Applications" icon={Users} activeColorClass="text-blue-600 border-blue-600" count={0} />
+             <TabButton id="REVERIFICATION" label="Re-verification" icon={RefreshCw} activeColorClass="text-amber-600 border-amber-600" count={0} />
+             <TabButton id="KYC_UPDATES" label="KYC Updates" icon={UserCheck} activeColorClass="text-teal-600 border-teal-600" count={0} />
+             <TabButton id="REJECTIONS" label="Rejections" icon={XCircle} activeColorClass="text-red-600 border-red-600" count={0} />
+             <TabButton id="AUDIT_LOGS" label="Audit Logs" icon={ClipboardList} activeColorClass="text-indigo-600 border-indigo-600" count={0} />
+           </div>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto p-6 bg-gray-100">
+          <div className="max-w-[1600px] mx-auto animate-in fade-in duration-300">
+            {loading ? (
+                activeTab === 'AUDIT_LOGS' 
+                  ? <div className="space-y-6"><SkeletonLoader type="summary" /><SkeletonLoader type="table" count={8} /></div> 
+                  : <SkeletonLoader type="table" count={8} />
+            ) : (
+                <>
+                {activeTab === 'AUDIT_LOGS' && (
+                  <AuditLogsTab 
+                    stats={stats} 
+                    groupedLogs={groupedLogs} 
+                    logFilters={logFilters} 
+                    setLogFilters={setLogFilters} 
+                    uniqueAdmins={uniqueAdmins} 
+                  />
+                )}
+                
+                {/* Tables for Operators */}
+                {activeTab !== 'AUDIT_LOGS' && (
+                   <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                      {/* RENDER LOGIC MOVED HERE, BUT IDEALLY SHOULD BE IN OperatorListTab.tsx */}
+                      {/* Keeping table markup here to avoid creating 5 more files in this specific turn, but clean enough due to data abstraction */}
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className={`
+                          ${activeTab === 'NEW' ? 'bg-gray-50' : 
+                            activeTab === 'REVERIFICATION' ? 'bg-amber-50' :
+                            activeTab === 'KYC_UPDATES' ? 'bg-teal-50' : 'bg-red-50'}
+                        `}>
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Operator</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Business</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Details</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Status Info</th>
+                            <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200 bg-white">
+                          {filteredOperators.map((op) => (
+                            <tr key={op.id} className="hover:bg-gray-50 transition-colors">
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                    <Avatar name={op.businessName} src={op.logoUrl} size="md" className="mr-3 flex-shrink-0" />
+                                    <div>
+                                        <div className="text-sm font-bold text-gray-900">{op.operatorName}</div>
+                                        <div className="text-xs text-gray-500">{op.businessType}</div>
+                                        <div className="md:hidden text-xs text-gray-400 mt-1 truncate max-w-[120px]" title={op.businessName}>{op.businessName}</div>
+                                    </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-sm text-gray-700 font-medium hidden md:table-cell whitespace-normal break-words max-w-[200px]">{op.businessName}</td>
+                              <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
+                                {activeTab === 'KYC_UPDATES' ? `Req: ${op.submissionDate}` : renderContactInfo(op)}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden lg:table-cell">
+                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING && (
+                                    <span className="text-gray-400 italic">Pending User Action</span>
+                                 )}
+                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_UPDATED && (
+                                    <span className="text-amber-600 font-bold">Updated: {op.updatedDate}</span>
+                                 )}
+                                 {activeTab === 'NEW' && op.submissionDate}
+                                 {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{op.rejectionDate}</span>}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-right">
+                                {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (
+                                   <button onClick={() => simulateUpdate(op.id)} className="text-blue-500 text-[10px] font-bold hover:underline">[Simulate Update]</button>
+                                ) : (
+                                   <ActionButton onClick={() => handleOpenDetail(op)} />
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                          {filteredOperators.length === 0 && (
+                            <tr><td colSpan={5} className="px-6 py-12 text-center text-gray-400">No records found.</td></tr>
+                          )}
+                        </tbody>
+                      </table>
+                   </div>
+                )}
+                </>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <OperatorDetailModal 
+        isOpen={isDetailModalOpen}
+        onClose={() => setIsDetailModalOpen(false)}
+        operator={selectedOperator}
+        onAction={handleOpenAction}
+      />
+
+      <ActionModal
+        isOpen={actionModal.isOpen}
+        onClose={() => setActionModal({ ...actionModal, isOpen: false })}
+        actionType={actionModal.type}
+        operator={actionModal.operator}
+        onConfirm={onConfirmAction}
+      />
+    </div>
+  );
+};
+
+export default AdminVendors;

@@ -1,0 +1,185 @@
+import React from 'react';
+import { AuditLogEntry } from '../../../../types';
+import { ClipboardList, CheckCircle2, XCircle, Filter, ChevronDown, User, Calendar } from 'lucide-react';
+
+interface AuditLogsTabProps {
+  stats: { total: number; approved: number; rejected: number };
+  groupedLogs: Record<string, AuditLogEntry[]>;
+  logFilters: { action: string; admin: string; date: string };
+  setLogFilters: (filters: any) => void;
+  uniqueAdmins: string[];
+}
+
+const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ 
+  stats, groupedLogs, logFilters, setLogFilters, uniqueAdmins 
+}) => {
+  
+  const formatTime = (dateStr: string) => {
+    try {
+      const parts = dateStr.split(' ');
+      return parts.length > 1 ? parts[1] : dateStr;
+    } catch { return dateStr; }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Statistics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Actions</div>
+              <div className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</div>
+            </div>
+            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-full">
+              <ClipboardList className="w-5 h-5" />
+            </div>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Approvals</div>
+              <div className="text-2xl font-bold text-emerald-600 mt-1">{stats.approved}</div>
+            </div>
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-full">
+               <CheckCircle2 className="w-5 h-5" />
+            </div>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+               <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Rejections</div>
+               <div className="text-2xl font-bold text-red-600 mt-1">{stats.rejected}</div>
+            </div>
+            <div className="p-3 bg-red-50 text-red-600 rounded-full">
+               <XCircle className="w-5 h-5" />
+            </div>
+        </div>
+      </div>
+
+      {/* 2. Filter Bar */}
+      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 flex flex-col md:flex-row md:items-center gap-4">
+         <div className="flex items-center text-sm font-bold text-gray-700 mr-2">
+            <Filter className="w-4 h-4 mr-2" />
+            Filters:
+         </div>
+         
+         {/* Action Filter */}
+         <div className="relative flex-1">
+            <select 
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-8"
+              value={logFilters.action}
+              onChange={(e) => setLogFilters({...logFilters, action: e.target.value})}
+            >
+              <option value="ALL">All Actions</option>
+              <option value="APPROVE">Approved</option>
+              <option value="REJECT">Rejected</option>
+              <option value="REVERIFY">Re-verification</option>
+            </select>
+            <ChevronDown className="absolute right-2 top-3 w-4 h-4 text-gray-500 pointer-events-none" />
+         </div>
+
+         {/* Performed By Filter */}
+         <div className="relative flex-1">
+            <select 
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-8"
+              value={logFilters.admin}
+              onChange={(e) => setLogFilters({...logFilters, admin: e.target.value})}
+            >
+               <option value="ALL">Performed By (All)</option>
+               {uniqueAdmins.map(admin => <option key={admin} value={admin}>{admin}</option>)}
+            </select>
+             <User className="absolute right-2 top-3 w-4 h-4 text-gray-500 pointer-events-none" />
+         </div>
+
+         {/* Date Filter */}
+         <div className="relative flex-1">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+              <Calendar className="w-4 h-4 text-gray-500" />
+            </div>
+            <input 
+              type="date" 
+              className="bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5" 
+              value={logFilters.date}
+              onChange={(e) => setLogFilters({...logFilters, date: e.target.value})}
+            />
+         </div>
+
+         {/* Reset Button */}
+         {(logFilters.action !== 'ALL' || logFilters.admin !== 'ALL' || logFilters.date) && (
+           <button 
+             onClick={() => setLogFilters({ action: 'ALL', admin: 'ALL', date: '' })}
+             className="text-sm text-blue-600 hover:text-blue-800 font-medium whitespace-nowrap"
+           >
+             Clear Filters
+           </button>
+         )}
+      </div>
+
+      {/* 3. Grouped Logs Display */}
+      <div className="space-y-8">
+         {Object.keys(groupedLogs).map(dateGroup => (
+           <div key={dateGroup} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+             <h3 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-3 ml-1 flex items-center">
+                <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2"></span>
+                {dateGroup}
+             </h3>
+             <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-24">Time</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-40 hidden sm:table-cell">Performed By</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-32">Action</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Target Vendor</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 bg-white">
+                     {groupedLogs[dateGroup].map(log => (
+                        <tr key={log.id} className="hover:bg-gray-50 transition-colors">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
+                                {formatTime(log.timestamp)}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap hidden sm:table-cell">
+                                <div className="flex items-center">
+                                    <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 mr-2 border border-slate-200">
+                                      {log.adminName.substring(0, 2).toUpperCase()}
+                                    </div>
+                                    <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]" title={log.adminName}>{log.adminName}</span>
+                                </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
+                                {log.action === 'APPROVE' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">Approved</span>}
+                                {log.action === 'REJECT' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">Rejected</span>}
+                                {log.action === 'REVERIFY' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">Re-verify</span>}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap max-w-[180px]">
+                                <div className="text-sm font-bold text-gray-900 truncate" title={log.targetVendor}>{log.targetVendor}</div>
+                                <div className="text-xs text-gray-400 font-mono">{log.targetId}</div>
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-600 hidden md:table-cell">
+                               <div className="truncate max-w-xs" title={log.details}>{log.details}</div>
+                            </td>
+                        </tr>
+                     ))}
+                  </tbody>
+                </table>
+             </div>
+           </div>
+         ))}
+         {Object.keys(groupedLogs).length === 0 && (
+            <div className="text-center py-12 bg-white rounded-lg border border-dashed border-gray-300">
+               <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+               <p className="text-gray-500 font-medium">No logs found matching your filters.</p>
+               <button 
+                 onClick={() => setLogFilters({ action: 'ALL', admin: 'ALL', date: '' })}
+                 className="text-sm text-blue-600 hover:underline mt-2"
+               >
+                 Clear all filters
+               </button>
+            </div>
+         )}
+      </div>
+    </div>
+  );
+};
+
+export default AuditLogsTab;
