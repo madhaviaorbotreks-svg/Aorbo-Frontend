@@ -139,7 +139,9 @@ Admin Team`;
       reason,
       vendorId: generatedVendorId, // Pass the generated ID
       emailSubject,
-      emailBody
+      emailBody,
+      status:actionType,
+      vendor_id:operator?.id
     });
   };
 
@@ -263,21 +265,21 @@ Admin Team`;
         </div>
 
         {/* Footer Actions */}
-        <div className="p-5 border-t border-gray-100 bg-gray-50 flex justify-end space-x-3">
+        <div className="p-5 border-t border-gray-100 bg-white flex justify-end space-x-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2.5 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 font-bold text-sm transition-colors shadow-sm"
+            className="px-6 py-2.5 bg-gray-500 hover:bg-gray-600 rounded-lg text-white font-bold text-sm transition-colors shadow-md whitespace-nowrap"
           >
             Cancel
           </button>
           <button
             type="submit"
             form="actionForm"
-            className={`px-6 py-2.5 rounded-lg text-white font-bold text-sm shadow-md transform active:scale-95 transition-all flex items-center
-              ${actionType === 'APPROVE' ? 'bg-violet-600 hover:bg-violet-700 shadow-violet-200' : 
-                actionType === 'REVERIFY' ? 'bg-amber-500 hover:bg-amber-600 shadow-amber-200' : 
-                'bg-rose-600 hover:bg-rose-700 shadow-rose-200'}`}
+            className={`px-6 py-2.5 rounded-lg text-white font-bold text-sm shadow-md transform active:scale-95 transition-all flex items-center whitespace-nowrap
+              ${actionType === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 
+                actionType === 'REVERIFY' ? 'bg-orange-500 hover:bg-orange-600' : 
+                'bg-red-600 hover:bg-red-700'}`}
           >
             {actionType === 'APPROVE' && <CheckCircle className="w-4 h-4 mr-2" />}
             {actionType === 'APPROVE' 

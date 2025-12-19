@@ -160,11 +160,11 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
         
         {/* Header - Official Look */}
         <div className="px-6 py-5 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0 z-10 shadow-sm">
-          <div className="flex items-center space-x-6">
+          <div className="flex items-center gap-8">
             {/* Using New Avatar Component */}
-            <Avatar name={operator.businessName} src={operator.logoUrl} size="lg" className="shadow-md" />
+            <Avatar name={operator.businessName} src={operator.logoUrl} size="lg" className="shadow-md flex-shrink-0" />
             
-            <div>
+            <div className="flex-1">
               <div className="flex items-center gap-3">
                  <h2 className="text-2xl font-bold text-gray-900">{operator.operatorName}</h2>
                  {(operator.status === ApplicationStatus.REVERIFICATION_UPDATED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING) && (
@@ -249,7 +249,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {/* Mandatory General */}
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">General Identity Proofs</h4>
-                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {renderDocumentCard('PAN Card', true)}
                       {renderDocumentCard('ID Proof', true)}
                       {renderDocumentCard('Cancelled Cheque', true)}
@@ -259,7 +259,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {/* Entity Specific */}
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Entity Verification ({operator.businessEntity})</h4>
-                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {renderDocumentCard(entityDocName, true)}
                    </div>
                 </div>
@@ -267,7 +267,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {/* Optional */}
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Optional Certifications</h4>
-                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {renderDocumentCard('GST Certificate', false)}
                       {renderDocumentCard('MSME Certificate', false)}
                    </div>
@@ -325,7 +325,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
             {/* Close Button Always Visible */}
              <button
               onClick={onClose}
-               className="px-6 py-2.5 bg-gray-100 border border-gray-300 hover:bg-gray-200 text-gray-700 font-bold rounded-lg transition-all duration-200"
+               className="px-6 py-2.5 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-lg transition-all duration-200 whitespace-nowrap"
             >
               Close
             </button>
@@ -336,7 +336,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {showReverify && (
                   <button
                     onClick={() => onAction('REVERIFY', operator)}
-                    className="px-6 py-2.5 bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-white font-bold rounded-lg shadow-md shadow-orange-100 transition-all flex items-center"
+                    className="px-6 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg shadow-md transition-all flex items-center whitespace-nowrap"
                   >
                     <AlertCircle className="w-5 h-5 mr-2" />
                     Re-verify
@@ -346,7 +346,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {showReject && (
                   <button
                     onClick={() => onAction('REJECT', operator)}
-                    className="px-6 py-2.5 bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white font-bold rounded-lg shadow-md shadow-red-100 transition-all flex items-center"
+                    className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-md transition-all flex items-center whitespace-nowrap"
                   >
                     <X className="w-5 h-5 mr-2" />
                     {isKycUpdate ? 'Reject Update' : 'Reject'}
@@ -356,7 +356,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {showApprove && (
                   <button
                     onClick={() => onAction('APPROVE', operator)}
-                    className="px-8 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold rounded-lg shadow-md shadow-emerald-100 transition-all flex items-center transform hover:-translate-y-0.5"
+                    className="px-8 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-md transition-all flex items-center whitespace-nowrap"
                   >
                     <CheckCircle2 className="w-5 h-5 mr-2" />
                     {isKycUpdate ? 'Approve Update' : operator.status === ApplicationStatus.REJECTED ? 'Reconsider & Approve' : 'Approve Application'}
