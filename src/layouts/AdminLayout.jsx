@@ -58,48 +58,48 @@ const AdminLayout = () => {
             title: "User Management",
             icon: Users,
             path: "/admin/users",
-            subItems: [
-                {
-                    title: "All Users",
-                    path: "/admin/users",
-                },
-                {
-                    title: "User Activity",
-                    path: "/admin/users/activity",
-                },
-                {
-                    title: "Support Tickets",
-                    path: "/admin/users/tickets",
-                },
-                {
-                    title: "Emergency Contacts",
-                    path: "/admin/users/emergency",
-                },
-            ],
+            // subItems: [
+            //     {
+            //         title: "All Users",
+            //         path: "/admin/users",
+            //     },
+            //     {
+            //         title: "User Activity",
+            //         path: "/admin/users/activity",
+            //     },
+            //     {
+            //         title: "Support Tickets",
+            //         path: "/admin/users/tickets",
+            //     },
+            //     {
+            //         title: "Emergency Contacts",
+            //         path: "/admin/users/emergency",
+            //     },
+            // ],
         },
         {
             id: "vendors",
             title: "Vendor Management",
             icon: Building2,
             path: "/admin/vendors",
-            subItems: [
-                {
-                    title: "All Vendors",
-                    path: "/admin/vendors",
-                },
-                {
-                    title: "Document Verification",
-                    path: "/admin/vendors/verification",
-                },
-                {
-                    title: "Performance Review",
-                    path: "/admin/vendors/performance",
-                },
-                {
-                    title: "Commission Settings",
-                    path: "/admin/vendors/commission",
-                },
-            ],
+            // subItems: [
+            //     {
+            //         title: "All Vendors",
+            //         path: "/admin/vendors",
+            //     },
+            //     {
+            //         title: "Document Verification",
+            //         path: "/admin/vendors/verification",
+            //     },
+            //     {
+            //         title: "Performance Review",
+            //         path: "/admin/vendors/performance",
+            //     },
+            //     {
+            //         title: "Commission Settings",
+            //         path: "/admin/vendors/commission",
+            //     },
+            // ],
         },
         {
             id: "treks",
@@ -567,7 +567,7 @@ const AdminLayout = () => {
                         </div>
                     </div>
                 </header>
-                <main className="flex-1 p-4 lg:p-8 bg-gray-50 min-h-[calc(100vh-4rem)]">
+                <main className={`flex-1 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} bg-gray-50 min-h-[calc(100vh-4rem)]`}>
                     <Outlet />
                 </main>
             </div>

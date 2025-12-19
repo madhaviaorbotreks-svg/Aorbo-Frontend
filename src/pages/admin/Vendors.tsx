@@ -141,7 +141,7 @@ const AdminVendors = () => {
                    <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
                       {/* RENDER LOGIC MOVED HERE, BUT IDEALLY SHOULD BE IN OperatorListTab.tsx */}
                       {/* Keeping table markup here to avoid creating 5 more files in this specific turn, but clean enough due to data abstraction */}
-                      <table className="min-w-full divide-y divide-gray-200">
+                      <table className="w-full divide-y divide-gray-200">
                         <thead className={`
                           ${activeTab === 'NEW' ? 'bg-gray-50' : 
                             activeTab === 'REVERIFICATION' ? 'bg-amber-50' :
@@ -150,8 +150,8 @@ const AdminVendors = () => {
                           <tr>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Operator</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Business</th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Details</th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Status Info</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Details</th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Status Info</th>
                             <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
                           </tr>
                         </thead>
@@ -169,10 +169,10 @@ const AdminVendors = () => {
                                 </div>
                               </td>
                               <td className="px-6 py-4 text-sm text-gray-700 font-medium hidden md:table-cell whitespace-normal break-words max-w-[200px]">{op.businessName}</td>
-                              <td className="px-6 py-4 whitespace-nowrap hidden lg:table-cell">
+                              <td className="px-6 py-4 whitespace-nowrap hidden md:table-cell">
                                 {activeTab === 'KYC_UPDATES' ? `Req: ${op.submissionDate}` : renderContactInfo(op)}
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden lg:table-cell">
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden md:table-cell">
                                  {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING && (
                                     <span className="text-gray-400 italic">Pending User Action</span>
                                  )}

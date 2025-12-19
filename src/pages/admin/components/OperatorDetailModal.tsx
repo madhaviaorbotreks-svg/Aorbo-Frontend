@@ -155,11 +155,11 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
   const isKycUpdate = operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900 bg-opacity-90 backdrop-blur-sm p-4 transition-all duration-300">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl h-[95vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 bg-opacity-50 backdrop-blur-sm p-4 transition-all duration-300 py-8">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden">
         
         {/* Header - Official Look */}
-        <div className="px-8 py-6 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0 z-10 shadow-sm">
+        <div className="px-6 py-5 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0 z-10 shadow-sm">
           <div className="flex items-center space-x-6">
             {/* Using New Avatar Component */}
             <Avatar name={operator.businessName} src={operator.logoUrl} size="lg" className="shadow-md" />
@@ -192,8 +192,8 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto bg-gray-50/50 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
-          <div className="max-w-6xl mx-auto p-8 space-y-8">
+        <div className="flex-1 overflow-y-auto bg-gray-50/50 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent scroll-smooth">
+          <div className="max-w-full mx-auto p-6 space-y-6 pb-8 pt-2">
             
             {/* 1. Info Grid: Personal & Business */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -314,7 +314,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
         </div>
 
         {/* Footer Actions - COLORFUL BUTTONS */}
-        <div className="px-8 py-5 border-t border-gray-200 bg-white sticky bottom-0 z-10 flex justify-between items-center shadow-[0_-5px_15px_-5px_rgba(0,0,0,0.05)]">
+        <div className="px-6 py-4 border-t border-gray-200 bg-white sticky bottom-0 z-10 flex justify-between items-center shadow-[0_-5px_15px_-5px_rgba(0,0,0,0.05)]">
           <div className="text-sm text-gray-500 font-medium flex items-center">
              {isPending 
                ? <span className="flex items-center text-amber-700 bg-amber-50 px-3 py-1.5 rounded-md border border-amber-200"><History className="w-4 h-4 mr-2"/> Awaiting Operator Response</span> 

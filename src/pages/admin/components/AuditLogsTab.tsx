@@ -64,7 +64,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
          {/* Action Filter */}
          <div className="relative flex-1">
             <select 
-              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-8"
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 pr-8"
               value={logFilters.action}
               onChange={(e) => setLogFilters({...logFilters, action: e.target.value})}
             >
@@ -79,7 +79,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
          {/* Performed By Filter */}
          <div className="relative flex-1">
             <select 
-              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-8"
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 pr-8"
               value={logFilters.admin}
               onChange={(e) => setLogFilters({...logFilters, admin: e.target.value})}
             >
@@ -96,7 +96,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
             </div>
             <input 
               type="date" 
-              className="bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 p-2.5" 
+              className="bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 py-3" 
               value={logFilters.date}
               onChange={(e) => setLogFilters({...logFilters, date: e.target.value})}
             />
@@ -122,14 +122,14 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                 {dateGroup}
              </h3>
              <div className="bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
-                <table className="min-w-full divide-y divide-gray-200">
+                <table className="w-full divide-y divide-gray-200">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-24">Time</th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-40 hidden sm:table-cell">Performed By</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-40">Performed By</th>
                       <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-32">Action</th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Target Vendor</th>
-                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Details</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-32">Target Vendor</th>
+                      <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider w-32">Details</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 bg-white">
@@ -138,7 +138,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
                                 {formatTime(log.timestamp)}
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap hidden sm:table-cell">
+                            <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                     <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 mr-2 border border-slate-200">
                                       {log.adminName.substring(0, 2).toUpperCase()}
@@ -155,7 +155,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                                 <div className="text-sm font-bold text-gray-900 truncate" title={log.targetVendor}>{log.targetVendor}</div>
                                 <div className="text-xs text-gray-400 font-mono">{log.targetId}</div>
                             </td>
-                            <td className="px-6 py-4 text-sm text-gray-600 hidden md:table-cell">
+                            <td className="px-6 py-4 text-sm text-gray-600">
                                <div className="truncate max-w-xs" title={log.details}>{log.details}</div>
                             </td>
                         </tr>
