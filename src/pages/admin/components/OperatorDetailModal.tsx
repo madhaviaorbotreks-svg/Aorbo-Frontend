@@ -345,7 +345,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 
                 {showReject && (
                   <button
-                    onClick={() => onAction('REJECT', operator)}
+                    onClick={() => onAction('REJECTED', operator)}
                     className="px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-md transition-all flex items-center whitespace-nowrap"
                   >
                     <X className="w-5 h-5 mr-2" />
@@ -355,7 +355,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
 
                 {showApprove && (
                   <button
-                    onClick={() => onAction('APPROVE', operator)}
+                    onClick={() => onAction('APPROVED', operator)}
                     className="px-8 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow-md transition-all flex items-center whitespace-nowrap"
                   >
                     <CheckCircle2 className="w-5 h-5 mr-2" />

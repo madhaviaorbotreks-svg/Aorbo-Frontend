@@ -5,7 +5,7 @@ export enum ApplicationStatus {
   REVERIFICATION = 'REVERIFY',
   KYC_UPDATE_PENDING = 'KYC_UPDATE_PENDING', // Approved operator wants to change details
   APPROVED = 'APPROVED',
-  REJECTED = 'REJECTED'
+  REJECTED = 'REJECTED',
 }
 
 export enum BusinessType {
@@ -78,7 +78,7 @@ export interface Operator {
   operatorId?: string; // Generated on approval
 }
 
-export type ActionType = 'APPROVE' | 'REVERIFY' | 'REJECT';
+export type ActionType = 'APPROVE' | 'REVERIFY' | 'REJECT' |'APPROVED' | 'REJECTED';
 
 export interface AuditLogEntry {
   id: string;

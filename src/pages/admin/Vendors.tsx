@@ -13,7 +13,7 @@ const AdminVendors = () => {
   const {
     activeTab, setActiveTab,
     searchTerm, setSearchTerm,
-    loading, apiError, USE_LIVE_API,
+    loading, apiError,
     filteredOperators,
     groupedLogs, stats, uniqueAdmins, logFilters, setLogFilters,
     handleAction, simulateUpdate
