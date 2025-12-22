@@ -177,10 +177,13 @@ const AdminVendors = () => {
                                     <span className="text-gray-400 italic">Pending User Action</span>
                                  )}
                                  {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_UPDATED && (
-                                    <span className="text-amber-600 font-bold">Updated: {op.updatedDate}</span>
+                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
+                                 )}
+                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION && (
+                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
                                  )}
                                  {activeTab === 'NEW' && op.submissionDate}
-                                 {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{op.rejectionDate}</span>}
+                                 {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{op.submissionDate}</span>}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-right">
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (

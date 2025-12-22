@@ -2,6 +2,7 @@ export enum ApplicationStatus {
   NEW = 'NEW',
   REVERIFICATION_PENDING = 'REVERIFICATION_PENDING', // Waiting for operator to update
   REVERIFICATION_UPDATED = 'REVERIFICATION_UPDATED', // Operator has updated, admin needs to review
+  REVERIFICATION = 'REVERIFY',
   KYC_UPDATE_PENDING = 'KYC_UPDATE_PENDING', // Approved operator wants to change details
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED'
