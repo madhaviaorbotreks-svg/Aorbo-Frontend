@@ -21,6 +21,11 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
     } catch { return dateStr; }
   };
 
+  const formatOnlyTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+  };
+
   return (
     <div className="space-y-6">
       {/* 1. Statistics Cards */}
@@ -136,27 +141,27 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                      {groupedLogs[dateGroup].map(log => (
                         <tr key={log.id} className="hover:bg-gray-50 transition-colors">
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
-                                {formatTime(log.timestamp)}
+                                {formatOnlyTime(log.updated_at)}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                     <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 mr-2 border border-slate-200">
-                                      {log.adminName.substring(0, 2).toUpperCase()}
+                                      {/* {log.adminName.substring(0, 2).toUpperCase()} */}SA
                                     </div>
-                                    <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]" title={log.adminName}>{log.adminName}</span>
+                                    <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]" title={log.adminName||"Super Admin"}>{log.adminName||'Super Admin'}</span>
                                 </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                                {log.action === 'APPROVE' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">Approved</span>}
-                                {log.action === 'REJECT' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">Rejected</span>}
-                                {log.action === 'REVERIFY' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">Re-verify</span>}
+                                {log.application_status === 'APPROVE' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">Approved</span>}
+                                {log.application_status === 'REJECTED' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">Rejected</span>}
+                                {log.application_status === 'REVERIFY' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">Re-verify</span>}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap max-w-[180px]">
-                                <div className="text-sm font-bold text-gray-900 truncate" title={log.targetVendor}>{log.targetVendor}</div>
-                                <div className="text-xs text-gray-400 font-mono">{log.targetId}</div>
+                                <div className="text-sm font-bold text-gray-900 truncate" title={log?.user?.name}>{log?.user?.name}</div>
+                                <div className="text-xs text-gray-400 font-mono">{log.vin_id}</div>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                               <div className="truncate max-w-xs" title={log.details}>{log.details}</div>
+                               <div className="truncate max-w-xs" title={log.remark}>{log.remark || "NA"}</div>
                             </td>
                         </tr>
                      ))}
