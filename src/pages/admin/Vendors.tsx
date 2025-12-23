@@ -160,7 +160,7 @@ const AdminVendors = () => {
                             <tr key={op.id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
-                                    <Avatar name={op.businessName} src={op.logoUrl} size="md" className="mr-3 flex-shrink-0" />
+                                    <Avatar name={op.operatorName} src={op.logoUrl} size="md" className="mr-3 flex-shrink-0" />
                                     <div>
                                         <div className="text-sm font-bold text-gray-900">{op.operatorName}</div>
                                         <div className="text-xs text-gray-500">{op.businessType}</div>
