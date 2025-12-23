@@ -59,7 +59,7 @@ const AdminVendors = () => {
       onClick={onClick}
       className="inline-flex items-center justify-center px-4 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-gray-50 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm"
     >
-      <Eye className="w-3.5 h-3.5 mr-1.5" /> Open
+      <Eye className="w-3.5 h-3.5 mr-3" /> Open
     </button>
   );
 

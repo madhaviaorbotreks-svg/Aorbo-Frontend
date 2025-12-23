@@ -69,7 +69,8 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
          {/* Action Filter */}
          <div className="relative flex-1">
             <select 
-              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 pr-8"
+              style={{ backgroundImage: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }}
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 px-3 pr-8"
               value={logFilters.action}
               onChange={(e) => setLogFilters({...logFilters, action: e.target.value})}
             >
@@ -84,7 +85,8 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
          {/* Performed By Filter */}
          <div className="relative flex-1">
             <select 
-              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 pr-8"
+              style={{ backgroundImage: 'none', WebkitAppearance: 'none', MozAppearance: 'none' }}
+              className="appearance-none bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 px-3 pr-8"
               value={logFilters.admin}
               onChange={(e) => setLogFilters({...logFilters, admin: e.target.value})}
             >
@@ -101,7 +103,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
             </div>
             <input 
               type="date" 
-              className="bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 py-3" 
+              className="bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-3 px-3 pl-10 pr-8" 
               value={logFilters.date}
               onChange={(e) => setLogFilters({...logFilters, date: e.target.value})}
             />
