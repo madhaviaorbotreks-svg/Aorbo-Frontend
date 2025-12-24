@@ -113,6 +113,7 @@ import AdminSettings from "./pages/admin/Settings";
 import AdminBannerType from "./pages/admin/banners/BannerType";
 import AdminBannerItems from "./pages/admin/banners/BannerItems";
 import AdminChats from "./pages/admin/Chats";
+import AdminContacts from "./pages/admin/Contacts.tsx";
 
 const queryClient = new QueryClient();
 
@@ -205,6 +206,10 @@ function App() {
                                 <Route
                                     path="vendors"
                                     element={<AdminVendors />}
+                                />
+                                <Route
+                                    path="contact"
+                                    element={<AdminContacts/>}
                                 />
                                 <Route
                                     path="vendors/verification"

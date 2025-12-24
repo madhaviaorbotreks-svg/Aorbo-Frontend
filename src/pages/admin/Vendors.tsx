@@ -72,7 +72,7 @@ const AdminVendors = () => {
           ${isActive ? `${activeColorClass} bg-gray-50` : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
       >
         <Icon className={`w-4 h-4 mr-2.5 ${isActive ? '' : 'text-gray-400'}`} />
-        {label}
+        <span>{label}</span>
         {count > 0 && (
           <span className={`ml-2.5 text-[10px] px-2 py-0.5 rounded-full ${isActive ? 'bg-white shadow-sm border border-gray-100' : 'bg-gray-200 text-gray-600'}`}>
             {count}

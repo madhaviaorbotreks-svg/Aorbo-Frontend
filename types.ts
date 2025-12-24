@@ -89,3 +89,141 @@ export interface AuditLogEntry {
   timestamp: string;
   details: string; // Reason or Generated ID
 }
+
+export enum LogAction {
+  Login = 'Login',
+  Logout = 'Logout',
+  Warning = 'Warning',
+  AutoLogout = 'Auto Logout',
+}
+
+export interface AgentLog {
+  log_id: string;
+  agent_id: string;
+  action: LogAction;
+  reason?: string;
+  timestamp: string;
+  logout_timestamp?: string;
+}
+export interface Agent {
+  agent_id: string;
+  agent_name: string;
+  type: 'vendor' | 'user';
+  shift: 'morning' | 'night';
+  contact: {
+    phone: string;
+    email: string;
+  };
+  created_at: string;
+  status: AgentStatus;
+  statusDate: string;
+  logs: AgentLog[];
+  warnings: number;
+  autoLogouts: number;
+  last_activity_ts: number;
+}
+
+export enum AgentStatus {
+  Active = 'Active',
+  OnHold = 'On Hold',
+  Suspended = 'Suspended',
+  Offline = 'Offline',
+}
+
+
+export enum Priority {
+  High = 'High',
+  Medium = 'Medium',
+  Low = 'Low',
+}
+
+export enum TicketStatus {
+  Open = 'Open',
+  InProgress = 'In Progress',
+  Escalated = 'Escalated',
+  Resolved = 'Resolved',
+  ResolvedByTech = 'Technical Team',
+  ResolvedByAccounts = 'Accounts Team',
+}
+
+export interface AgentLog {
+  log_id: string;
+  agent_id: string;
+  action: LogAction;
+  reason?: string;
+  timestamp: string;
+  logout_timestamp?: string;
+}
+
+export interface Agent {
+  agent_id: string;
+  agent_name: string;
+  type: 'vendor' | 'user';
+  shift: 'morning' | 'night';
+  contact: {
+    phone: string;
+    email: string;
+  };
+  created_at: string;
+  status: AgentStatus;
+  statusDate: string;
+  logs: AgentLog[];
+  warnings: number;
+  autoLogouts: number;
+  last_activity_ts: number;
+}
+
+export interface BaseTicket {
+  ticket_id: string;
+  created_at: string;
+  assigned_agent_id: string;
+  assigned_agent_name: string;
+  open_time: string;
+  close_time?: string;
+  duration_sec?: number;
+  issue_title: string;
+  issue_description: string;
+  priority: Priority;
+  status: TicketStatus;
+  commentary: string;
+  technical_notes?: string;
+  image_attached: boolean;
+  proofs?: string;
+  is_technical_resolution?: boolean;
+}
+
+export interface VendorTicket extends BaseTicket {
+  type: 'vendor';
+  vendor_name: string;
+  vendor_id: string;
+  vendor_email: string;
+  vendor_phone: string;
+}
+
+export interface UserTicket extends BaseTicket {
+  type: 'user';
+  user_name: string;
+  user_id: string;
+  user_email: string;
+  user_phone: string;
+  category: string;
+  trek_id?: string;
+  trek_status?: 'Completed' | 'Upcoming' | 'Ongoing' | 'Cancelled';
+}
+
+export type Ticket = VendorTicket | UserTicket;
+
+export type Tab = 'vendor' | 'user' | 'agent';
+export type ModalViewType = 'vendor_agent_history' | 'user_agent_history' | 'agent_action_history';
+
+export interface AgentPerformance {
+  agent_id: string;
+  agent_name: string;
+  email: string;
+  phone: string;
+  assigns: number;
+  resolved: number;
+  escalated: number;
+  avgDuration: string;
+  resolutionRate: number;
+}

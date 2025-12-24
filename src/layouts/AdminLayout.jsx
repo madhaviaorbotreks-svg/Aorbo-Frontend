@@ -102,6 +102,12 @@ const AdminLayout = () => {
             // ],
         },
         {
+            id: "contacts",
+            title: "Contact Management",
+            icon: Building2,
+            path: "/admin/contact",
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,
