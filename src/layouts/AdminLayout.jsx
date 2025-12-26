@@ -108,6 +108,12 @@ const AdminLayout = () => {
             path: "/admin/contact",
         },
         {
+            id: "complianceAnalytics",
+            title: "Compliance Analytics",
+            icon: Building2,
+            path: "/admin/complianceAnalytics",
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,

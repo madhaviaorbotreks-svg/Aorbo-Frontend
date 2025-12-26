@@ -51,7 +51,7 @@ export const useDashboardLogic = () => {
 
       try {
         if (activeTab === 'AUDIT_LOGS') {
-          const res = await api.fetchAuditLogs();
+          const res:any = await api.fetchAuditLogs();
           setGroupedLogs(res.slots || []);
           setStats({
             total: res.total_actions ?? 0,

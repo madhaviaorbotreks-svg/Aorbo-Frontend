@@ -114,6 +114,7 @@ import AdminBannerType from "./pages/admin/banners/BannerType";
 import AdminBannerItems from "./pages/admin/banners/BannerItems";
 import AdminChats from "./pages/admin/Chats";
 import AdminContacts from "./pages/admin/Contacts.tsx";
+import AdminComplianceAnalytics from "./pages/admin/ComplianceAnalytics.tsx";
 
 const queryClient = new QueryClient();
 
@@ -206,6 +207,10 @@ function App() {
                                 <Route
                                     path="vendors"
                                     element={<AdminVendors />}
+                                />
+                                <Route
+                                    path="complianceAnalytics"
+                                    element={<AdminComplianceAnalytics/>}
                                 />
                                 <Route
                                     path="contact"

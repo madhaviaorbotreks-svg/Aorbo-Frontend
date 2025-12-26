@@ -227,3 +227,27 @@ export interface AgentPerformance {
   avgDuration: string;
   resolutionRate: number;
 }
+
+export enum CancellationPolicy {
+  Standard = 'Standard',
+  Flexible = 'Flexible',
+}
+
+export interface ActiveBooking {
+  vendorId: string;
+  tbrId: string;
+  completedDate: string;
+  basefare: number;
+}
+
+export interface CancelledBooking {
+  cancelledId: string;
+  vendorId: string;
+  trekCompanyName: string;
+  companyGstNumber: string;
+  tbrId: string;
+  cancellationDate: string;
+  basefare: number;
+  cancellationPolicy: CancellationPolicy;
+  daysToDeparture: number;
+}
