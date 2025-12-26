@@ -20,6 +20,9 @@ import {
     Shield,
     Server,
     ChevronDown,
+    LayoutDashboard,
+    CheckSquare,
+    FileClock,
     ChevronRight,
     Activity,
     FileX,
@@ -112,6 +115,26 @@ const AdminLayout = () => {
             title: "Compliance Analytics",
             icon: Building2,
             path: "/admin/complianceAnalytics",
+        },
+        {
+            id: "approvals",
+            title: "Trek Approvals",
+            icon: Building2,
+            path: "/admin/approvals",
+            subItems: [
+                {
+                    title: "Dashboard",
+                    path: "/admin/dashboardApprovals",
+                },
+                {
+                    title: "Approvals",
+                    path: "/admin/approvals",
+                },
+                {
+                    title: "Audit Logs",
+                    path: "/admin/auditApprovals",
+                },
+            ],
         },
         {
             id: "treks",

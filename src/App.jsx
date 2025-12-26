@@ -115,6 +115,7 @@ import AdminBannerItems from "./pages/admin/banners/BannerItems";
 import AdminChats from "./pages/admin/Chats";
 import AdminContacts from "./pages/admin/Contacts.tsx";
 import AdminComplianceAnalytics from "./pages/admin/ComplianceAnalytics.tsx";
+import AdminApprovals from "./pages/admin/Approvals.tsx";
 
 const queryClient = new QueryClient();
 
@@ -211,6 +212,18 @@ function App() {
                                 <Route
                                     path="complianceAnalytics"
                                     element={<AdminComplianceAnalytics/>}
+                                />
+                                <Route
+                                    path="approvals"
+                                    element={<AdminApprovals/>}
+                                />
+                                <Route
+                                    path="dashboardApprovals"
+                                    element={<AdminApprovals/>}
+                                />
+                                <Route
+                                    path="auditApprovals"
+                                    element={<AdminApprovals/>}
                                 />
                                 <Route
                                     path="contact"

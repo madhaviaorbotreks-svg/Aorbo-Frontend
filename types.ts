@@ -251,3 +251,134 @@ export interface CancelledBooking {
   cancellationPolicy: CancellationPolicy;
   daysToDeparture: number;
 }
+
+export type TrekStatus = 'pending' | 'approved' | 'rejected';
+
+export interface Vendor {
+  id: string;
+  name: string;
+  avatarUrl: string;
+  tier: 'Standard' | 'Gold' | 'Platinum'; // Replaces isPremium
+  isNew: boolean; // New field
+  credibilityScore: number; // 0-5 Scale
+  rejectionRate: number; // Percentage
+  contactEmail?: string;
+  contactPhone?: string;
+}
+
+export interface TrekPrice {
+  original: number;
+  discounted?: number;
+  discountType?: 'percentage' | 'flat';
+}
+
+export interface TrekStage {
+  id: string;
+  type: 'boarding' | 'trek_point' | 'return';
+  location: string;
+  time: string; // ISO String for simplicity in mock
+  dayOffset: number; // 0 for day 1, 1 for day 2, etc.
+}
+
+export interface RecurringBatch {
+  id: string;
+  startDate: string; // ISO date string
+  endDate: string; // ISO date string
+  status: 'open' | 'closed' | 'full';
+  stages?: TrekStage[]; // Specific stages for this batch
+}
+
+export interface TrekSlots {
+  total: number;
+  booked: number;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+}
+
+export interface TrekActivity {
+  category: string;
+  items: string[];
+}
+
+export interface TrekItineraryItem {
+  day: number;
+  title: string;
+  description: string[];
+}
+
+export interface TrekCaptain {
+  name: string;
+  phone: string;
+}
+
+export interface TrekHistory {
+  modifiedAt: string;
+  modifiedBy: AdminUser;
+  action: string;
+  changes: string[]; // List of fields changed or summary
+}
+
+export interface Trek {
+  id: string;
+  vendor: Vendor;
+  serviceName: string;
+  destination: string;
+  description: string;
+  price: TrekPrice;
+  stages: TrekStage[];
+  isRecurring: boolean;
+  recurringBatches?: RecurringBatch[];
+  bookingType: 'standard' | 'flexible'; // New field
+  status: TrekStatus;
+  submittedAt: string;
+  slots: TrekSlots;
+  rejectionReason?: string;
+  rejectedBy?: AdminUser;
+  rejectedAt?: string;
+  imageUrl: string;
+  images?: string[]; // New field for gallery
+  videoUrl?: string; // New field for Platinum partner video uploads
+  
+  // New detailed fields
+  trekCaptain?: TrekCaptain;
+  accommodations?: string[];
+  detailedItinerary?: TrekItineraryItem[];
+  inclusions?: string[];
+  exclusions?: string[];
+  activities?: TrekActivity[];
+  policies?: string[];
+  
+  // Audit Trail
+  history?: TrekHistory[];
+}
+
+export interface AgentAction {
+  id: string;
+  agentId: string;
+  agentName: string;
+  agentAvatar: string;
+  actionType: 'approve' | 'reject' | 'edit';
+  entityId?: string; // e.g. Trek ID
+  entityName?: string; // e.g. Trek Name
+  timestamp: string;
+  details: string;
+}
+
+export interface ChartDataPoint {
+  name: string;
+  value: number;
+}
+// Example API request/response types
+export interface ExampleRequest {
+  // Define request shape
+  [key: string]: any;
+}
+
+export interface ExampleResponse {
+  // Define response shape
+  [key: string]: any;
+}
