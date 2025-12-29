@@ -1,10 +1,11 @@
 import { Operator, ActionType, AuditLogEntry } from './../../types';
+import { getAuthToken } from './auth';
 
 // API Configuration
 const API_BASE_URL = 'http://72.61.239.111:3001/api';
 // In a real app, this would come from a login response/cookie. 
 // For this review fix, we match the server's hardcoded secret.
-const AUTH_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcl9pZCI6MiwiZW1haWwiOiJoaW1hbGF5YW5AYW9yYm8uY29tIiwicm9sZSI6InZlbmRvciIsImlhdCI6MTc2NjEyNDc0NSwiZXhwIjoxNzY2NzI5NTQ1fQ.XV5k_offtZORH65n_UDLoa9RGgvmS8zRGh4w0_UYnik"//"secure-admin-token-12345"; 
+const AUTH_TOKEN = getAuthToken();
 
 const getHeaders = () => ({
   'Content-Type': 'application/json',

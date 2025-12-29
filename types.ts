@@ -356,6 +356,11 @@ export interface Trek {
   history?: TrekHistory[];
 }
 
+export interface ExampleResponse {
+  success : boolean;
+  total: number;
+  data:Trek[];
+}
 export interface AgentAction {
   id: string;
   agentId: string;

@@ -1,57 +1,82 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, Filter, RefreshCcw, LayoutGrid, List, MapPin } from 'lucide-react';
-import { Trek, TrekStatus } from '../../../../types';
+import { Trek, TrekStatus, Vendor, ExampleResponse } from '../../../../types';
 import { TrekListItem } from './TrekListItem';
 import { RejectedTrekListItem } from './RejectedTrekListItem';
 import { TrekDetailModal } from './TrekDetailModal';
+import { fetchVendors } from '../../../lib/approval';
 
 interface ApprovalsProps {
   treks: Trek[];
   onUpdateTrek: (id: string, updates: Partial<Trek>) => void;
 }
 
-export const Approvals: React.FC<ApprovalsProps> = ({ treks, onUpdateTrek }) => {
+export const Approvals = ({setIsLoading}:any ) => {
   const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDestination, setSelectedDestination] = useState<string>('all');
   const [selectedTrek, setSelectedTrek] = useState<Trek | null>(null);
+const [pending, setPending] = useState<ExampleResponse | null>(null);
+const [rejected, setRejected] = useState<ExampleResponse | null>(null);
+
+const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
+  try {
+    const res = await fetchVendors({ trek_status: status });
+    if (status === 'rejected') {
+      setRejected(res);
+    } else {
+      setPending(res);
+    }
+  } catch (e) {
+    console.error(`Failed to fetch ${status} vendors:`, e);
+  }
+};
+
+useEffect(() => {
+  fetchTrekByStatus('pending');
+  fetchTrekByStatus('rejected');
+}, []);
+
+
+
+  const treksToRender = activeTab === 'pending' ? pending?.data ?? [] : rejected?.data ?? [];
 
   // Extract unique destinations for the dropdown
-  const destinations = useMemo(() => {
-    const allDestinations = treks.map(t => t.destination);
-    return Array.from(new Set(allDestinations)).sort();
-  }, [treks]);
+  // const destinations = useMemo(() => {
+  //   const allDestinations = treksToRender.map(t => t.destinationData);
+  //   return Array.from(new Set(allDestinations)).sort();
+  // }, [treksToRender]);
 
-  const filteredTreks = treks.filter(t => {
-    // 1. Filter by Tab Status
-    if (t.status !== activeTab) return false;
+  // const filteredTreks = treks.filter(t => {
+  //   // 1. Filter by Tab Status
+  //   if (t.status !== activeTab) return false;
 
-    // 2. Filter by Destination
-    if (selectedDestination !== 'all' && t.destination !== selectedDestination) return false;
+  //   // 2. Filter by Destination
+  //   if (selectedDestination !== 'all' && t.destination !== selectedDestination) return false;
 
-    // 3. Filter by Search Query
-    const query = searchQuery.toLowerCase();
-    const matchesId = t.id.toLowerCase().includes(query);
-    const matchesVendor = t.vendor.name.toLowerCase().includes(query);
-    const matchesService = t.serviceName.toLowerCase().includes(query);
-    const matchesDest = t.destination.toLowerCase().includes(query);
+  //   // 3. Filter by Search Query
+  //   const query = searchQuery.toLowerCase();
+  //   const matchesId = t.id.toLowerCase().includes(query);
+  //   const matchesVendor = t.vendor.name.toLowerCase().includes(query);
+  //   const matchesService = t.serviceName.toLowerCase().includes(query);
+  //   const matchesDest = t.destination.toLowerCase().includes(query);
 
-    return matchesId || matchesVendor || matchesService || matchesDest;
-  });
+  //   return matchesId || matchesVendor || matchesService || matchesDest;
+  // });
 
-  const handleApprove = (id: string, updatedData?: Partial<Trek>) => {
-      onUpdateTrek(id, { ...updatedData, status: 'approved' });
-      setSelectedTrek(null);
-  };
+  // const handleApprove = (id: string, updatedData?: Partial<Trek>) => {
+  //     onUpdateTrek(id, { ...updatedData, status: 'approved' });
+  //     setSelectedTrek(null);
+  // };
 
-  const handleReject = (id: string, reason: string) => {
-      onUpdateTrek(id, { 
-        status: 'rejected', 
-        rejectionReason: reason,
-        rejectedBy: { id: 'AD001', name: 'Admin User' }, // Mocking current user
-        rejectedAt: new Date().toISOString()
-      });
-  };
+  // const handleReject = (id: string, reason: string) => {
+  //     onUpdateTrek(id, { 
+  //       status: 'rejected', 
+  //       rejectionReason: reason,
+  //       rejectedBy: { id: 'AD001', name: 'Admin User' }, // Mocking current user
+  //       rejectedAt: new Date().toISOString()
+  //     });
+  // };
 
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
@@ -85,7 +110,7 @@ export const Approvals: React.FC<ApprovalsProps> = ({ treks, onUpdateTrek }) => 
              <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] ${
                  activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'
              }`}>
-                 {treks.filter(t => t.status === 'pending').length}
+                 {/* {treksToRender.filter(t => t.status === 'pending').length} */}
              </span>
            </button>
            <button 
@@ -113,9 +138,9 @@ export const Approvals: React.FC<ApprovalsProps> = ({ treks, onUpdateTrek }) => 
                     style={{ minWidth: '160px' }}
                  >
                      <option value="all">All Destinations</option>
-                     {destinations.map(dest => (
+                     {/* {destinations.map(dest => (
                          <option key={dest} value={dest}>{dest}</option>
-                     ))}
+                     ))} */}
                  </select>
                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                      <Filter size={12} className="text-slate-400" />
@@ -171,9 +196,9 @@ export const Approvals: React.FC<ApprovalsProps> = ({ treks, onUpdateTrek }) => 
 
       {/* List Content - Enhanced Visibility */}
       <div className="flex-1 overflow-y-auto pb-20 bg-white border-x border-b border-slate-200 rounded-b-2xl shadow-sm">
-          {filteredTreks.length > 0 ? (
+          {treksToRender.length > 0 ? (
               <div className="divide-y divide-slate-100">
-                {filteredTreks.map(trek => (
+                {treksToRender.map((trek) => (
                     activeTab === 'pending' ? (
                         <TrekListItem 
                         key={trek.id} 
@@ -201,12 +226,12 @@ export const Approvals: React.FC<ApprovalsProps> = ({ treks, onUpdateTrek }) => 
       </div>
 
       {/* Detail Modal */}
-      <TrekDetailModal 
+      {/* <TrekDetailModal 
         trek={selectedTrek} 
         onClose={() => setSelectedTrek(null)} 
         onApprove={handleApprove}
         onReject={handleReject}
-      />
+      /> */}
     </div>
   );
 };

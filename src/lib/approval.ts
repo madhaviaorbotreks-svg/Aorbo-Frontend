@@ -1,58 +1,41 @@
-// approval.ts
-import { ExampleRequest, ExampleResponse } from './../../types';
-const API_BASE_URL = 'http://72.61.239.111:3001/api';
+import { ExampleRequest, ExampleResponse } from '../../types';
+import { getAuthToken } from './auth';
 
-export async function apiClient<T = any>(
-  url: string, options?: RequestInit
-): Promise<T> {
-  const response = await fetch(url, {
-    ...options,
+const API_BASE = 'http://72.61.239.111:3001/api';
+
+const api = async <T>(url: string): Promise<T> => {
+  const token = getAuthToken();
+  const res = await fetch(API_BASE + url, {
     headers: {
       'Content-Type': 'application/json',
-      ...(options?.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
-  if (!response.ok) {
-    throw new Error(`API error: ${response.status}`);
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`API ${res.status}: ${text}`);
   }
-  return response.json();
-}
-
-// Helper to build query string
-const buildQuery = (params?: ExampleRequest): string => {
-  if (!params) return '';
-  const query = new URLSearchParams(
-    Object.entries(params).reduce((acc, [key, value]) => {
-      if (value !== undefined && value !== null) {
-        acc[key] = String(value);
-      }
-      return acc;
-    }, {} as Record<string, string>)
-  );
-
-  return query.toString() ? `?${query.toString()}` : '';
+  return JSON.parse(text) as T;
 };
 
-// Audit APIs
-export async function fetchAudits(params?: ExampleRequest): Promise<ExampleResponse> {
-  return apiClient(
-    `${API_BASE_URL}/audits${buildQuery(params)}`,
-    { method: 'GET' }
-  );
-}
 
-// Trek APIs
-export async function fetchTreks(params?: ExampleRequest): Promise<ExampleResponse> {
-  return apiClient(
-    `${API_BASE_URL}/treks${buildQuery(params)}`,
-    { method: 'GET' }
-  );
-}
+const qs = (params?: ExampleRequest) =>
+  params
+    ? `?${new URLSearchParams(
+        Object.entries(params).reduce((a, [k, v]) => {
+          if (v != null) a[k] = String(v);
+          return a;
+        }, {} as Record<string, string>)
+      )}`
+    : '';
 
-// Vendor APIs
-export async function fetchVendors(params?: ExampleRequest): Promise<ExampleResponse> {
-  return apiClient(
-    `${API_BASE_URL}/vendors${buildQuery(params)}`,
-    { method: 'GET' }
-  );
-}
+
+export const fetchAudits = (p?: ExampleRequest): Promise<ExampleResponse> =>
+  api(`/audits${qs(p)}`);
+
+export const fetchTreks = (p?: ExampleRequest): Promise<ExampleResponse> =>
+  api(`/treks${qs(p)}`);
+
+export const fetchVendors = (p?: ExampleRequest): Promise<ExampleResponse> =>
+  api(`/vendor/trekdetails/admin_trek${qs(p)}`);
+

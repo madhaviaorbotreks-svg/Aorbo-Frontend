@@ -1,9 +1,9 @@
 // API configuration
-console.log("🔍 Environment variables:", {
-    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
-    MODE: import.meta.env.MODE,
-    DEV: import.meta.env.DEV,
-});
+// console.log("🔍 Environment variables:", {
+//     VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+//     MODE: import.meta.env.MODE,
+//     DEV: import.meta.env.DEV,
+// });
 
 // Temporarily hardcode the correct URL for testing
 const API_BASE_URL =
