@@ -252,108 +252,9 @@ export interface CancelledBooking {
   daysToDeparture: number;
 }
 
-export type TrekStatus = 'pending' | 'approved' | 'rejected';
-
-export interface Vendor {
-  id: string;
-  name: string;
-  avatarUrl: string;
-  tier: 'Standard' | 'Gold' | 'Platinum'; // Replaces isPremium
-  isNew: boolean; // New field
-  credibilityScore: number; // 0-5 Scale
-  rejectionRate: number; // Percentage
-  contactEmail?: string;
-  contactPhone?: string;
-}
-
-export interface TrekPrice {
-  original: number;
-  discounted?: number;
-  discountType?: 'percentage' | 'flat';
-}
-
-export interface TrekStage {
-  id: string;
-  type: 'boarding' | 'trek_point' | 'return';
-  location: string;
-  time: string; // ISO String for simplicity in mock
-  dayOffset: number; // 0 for day 1, 1 for day 2, etc.
-}
-
-export interface RecurringBatch {
-  id: string;
-  startDate: string; // ISO date string
-  endDate: string; // ISO date string
-  status: 'open' | 'closed' | 'full';
-  stages?: TrekStage[]; // Specific stages for this batch
-}
-
 export interface TrekSlots {
   total: number;
   booked: number;
-}
-
-export interface AdminUser {
-  id: string;
-  name: string;
-  avatarUrl?: string;
-}
-
-export interface TrekActivity {
-  category: string;
-  items: string[];
-}
-
-export interface TrekItineraryItem {
-  day: number;
-  title: string;
-  description: string[];
-}
-
-export interface TrekCaptain {
-  name: string;
-  phone: string;
-}
-
-export interface TrekHistory {
-  modifiedAt: string;
-  modifiedBy: AdminUser;
-  action: string;
-  changes: string[]; // List of fields changed or summary
-}
-
-export interface Trek {
-  id: string;
-  vendor: Vendor;
-  serviceName: string;
-  destination: string;
-  description: string;
-  price: TrekPrice;
-  stages: TrekStage[];
-  isRecurring: boolean;
-  recurringBatches?: RecurringBatch[];
-  bookingType: 'standard' | 'flexible'; // New field
-  status: TrekStatus;
-  submittedAt: string;
-  slots: TrekSlots;
-  rejectionReason?: string;
-  rejectedBy?: AdminUser;
-  rejectedAt?: string;
-  imageUrl: string;
-  images?: string[]; // New field for gallery
-  videoUrl?: string; // New field for Platinum partner video uploads
-  
-  // New detailed fields
-  trekCaptain?: TrekCaptain;
-  accommodations?: string[];
-  detailedItinerary?: TrekItineraryItem[];
-  inclusions?: string[];
-  exclusions?: string[];
-  activities?: TrekActivity[];
-  policies?: string[];
-  
-  // Audit Trail
-  history?: TrekHistory[];
 }
 
 export interface ExampleResponse {
@@ -386,4 +287,164 @@ export interface ExampleRequest {
 export interface ExampleResponse {
   // Define response shape
   [key: string]: any;
+}
+export type TrekStatus = 'pending' | 'approved' | 'rejected';
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+}
+export interface Vendor {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  tier: 'Standard' | 'Gold' | 'Platinum';
+  isNew: boolean;
+  credibilityScore: number; // 0-5
+  rejectionRate?: number; // percentage
+  contactEmail?: string;
+  contactPhone?: string;
+}
+
+export interface TrekPrice {
+  original: number;
+  discounted?: number;
+  discountType?: 'percentage' | 'flat';
+}
+
+export interface TrekStage {
+  id: string;
+  stage_name: string; // boarding | meeting | return
+  // type: 'boarding' | 'trek_point' | 'return';
+  destination: string;
+  means_of_transport: string;
+  date_time: string; // ISO string
+  is_boarding_point: boolean;
+  city?: {
+    id: number;
+    cityName: string;
+  };
+}
+
+export interface RecurringBatch {
+  id: string;
+  tbr_id: string;
+  start_date: string;
+  end_date: string;
+  capacity: number;
+  booked_slots: number;
+  available_slots: number;
+  stages?: TrekStage[];
+  // status: 'open' | 'closed' | 'full';
+}
+export interface Image {
+  id: number;
+  url: string;
+  is_cover: boolean;
+}
+
+export interface Accommodation {
+  id: number;
+  type: string; // e.g., 3-star
+  details: {
+    night: number;
+    location: string;
+  };
+}
+
+export interface DestinationData {
+  id: number;
+  name: string;
+}
+
+export interface Captain {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  status: string;
+}
+
+export interface TrekActivity {
+  category: string;
+  items: string[];
+}
+
+export interface TrekItineraryItem {
+  day: number;
+  title: string;
+  description: string[];
+}
+
+export interface TrekHistory {
+  modifiedAt: string;
+  modifiedBy: AdminUser;
+  action: string;
+  changes: string[];
+}
+
+export interface Trek {
+  id: string;
+  mtr_id: string;
+  title: string;
+  serviceName: string;
+  description: string;
+  vendor: Vendor;
+  destination: string;
+  destination_id: number;
+  destinationData?: DestinationData;
+  captain?: Captain;
+  captain_id?: number;
+  price: TrekPrice;
+  stages: TrekStage[];
+  isRecurring: boolean;
+  recurringBatches?: RecurringBatch[];
+  bookingType: 'standard' | 'flexible';
+  status: TrekStatus;
+  trek_status: TrekStatus;
+  submittedAt?: string;
+  slots?: {
+    total: number;
+    booked: number;
+  };
+  rejectionReason?: string;
+  rejectedBy?: AdminUser;
+  rejectedAt?: string;
+  images?: Image[];
+  imageUrl?: string;
+  videoUrl?: string;
+  trekCaptain?: {
+    name: string;
+    phone: string;
+  };
+  accommodations?: Accommodation[];
+  detailedItinerary?: TrekItineraryItem[];
+  inclusions?: string[];
+  exclusions?: string[];
+  activities?: TrekActivity[];
+  policies?: string[];
+  history?: TrekHistory[];
+  city_ids?: number[];
+  duration?: string;
+  duration_days?: number;
+  duration_nights?: number;
+  base_price?: string;
+  max_participants?: number;
+  trekking_rules?: string;
+  emergency_protocols?: string;
+  organizer_notes?: string;
+  discount_value?: string;
+  discount_type?: string | null;
+  has_discount?: boolean;
+  cancellation_policy_id?: number;
+  badge_id?: number;
+  has_been_edited?: number;
+  safety_security_count?: number;
+  organizer_manner_count?: number;
+  trek_planning_count?: number;
+  women_safety_count?: number;
+  rating?: number;
+  ratingCount?: number;
+  categoryRatings?: Record<string, number>;
 }
