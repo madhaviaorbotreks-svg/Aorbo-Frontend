@@ -21,6 +21,14 @@ const AdminComplianceAnalytics = () => {
     isLoading 
   } = useDashboardData(dateRange);
 
+  console.log(
+    activeBookings, 
+    chartData, 
+    dateRangeLabel, 
+    isLoading 
+  );
+  
+
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 selection:bg-cyan-500/30 font-sans">
       <div className="max-w-screen-2xl mx-auto px-6 py-10 lg:py-16">
@@ -35,7 +43,7 @@ const AdminComplianceAnalytics = () => {
           </div>
         </header>
 
-        {/* Toolbar - Isolate used to create a clean stacking context for dropdowns */}
+        {/* Toolbar */}
         <div className="isolate relative z-50 flex flex-wrap items-center justify-between gap-4 mb-12 p-4 bg-gray-800/40 rounded-3xl border border-gray-700/30 backdrop-blur-xl no-print shadow-2xl">
           <DatePicker onDateRangeChange={setDateRange} />
           <ExportDropdown onExportCsv={handleExportCsv} />
@@ -57,13 +65,13 @@ const AdminComplianceAnalytics = () => {
 
           {/* Visualization */}
           {chartData.length > 0 && (
+            <section className="bg-gray-800/20 rounded-[2.5rem] p-2 border border-gray-700/20">
               <DataChart 
                 title="Liability Heatmap"
                 data={chartData}
                 colorTheme="cyan"
               />
-            // <section className="bg-gray-800/20 rounded-[2.5rem] p-2 border border-gray-700/20">
-            // </section>
+            </section>
           )}
 
           {/* Ledger Table */}
