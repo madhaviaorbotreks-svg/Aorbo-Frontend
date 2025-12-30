@@ -39,3 +39,5 @@ export const fetchTreks = (p?: ExampleRequest): Promise<ExampleResponse> =>
 export const fetchVendors = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/admin_trek${qs(p)}`);
 
+export const fetchDashboard = ( p?:  ExampleRequest): Promise<ExampleResponse> =>
+  api(`/vendor/trekdetails/dashboard/trek-dashboard${qs(p)}`);

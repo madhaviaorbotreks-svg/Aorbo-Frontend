@@ -273,7 +273,25 @@ export interface AgentAction {
   timestamp: string;
   details: string;
 }
-
+export interface DashboardState {
+  summary: {
+    approved: number;
+    pending: number;
+    rejected: number;
+    submitted: number;
+  };
+  submission_volume: {
+    label: string;
+    unit: 'date' | 'month' | 'year';
+    data: { x: string; count: number }[];
+  };
+  recent_pending: {
+    id: number;
+    title: string;
+    created_at: string;
+  }[];
+  live_activity: AgentAction[];
+}
 export interface ChartDataPoint {
   name: string;
   value: number;

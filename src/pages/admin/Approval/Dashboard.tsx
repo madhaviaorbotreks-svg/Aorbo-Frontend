@@ -1,18 +1,45 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { AlertCircle, CheckCircle2, Clock, FileText, TrendingUp, ArrowRight, Activity, Calendar, MapPin, MoreHorizontal, Filter } from 'lucide-react';
-import { Vendor, Trek, AgentAction } from '../../../../types';
+import { Vendor, Trek, AgentAction, DashboardState } from '../../../../types';
+import { fetchDashboard } from '../../../lib/approval';
 
 interface DashboardProps {
   treks: Trek[];
   vendors: Record<string, Vendor>;
   auditLogs: AgentAction[];
   onChangeView: (view: string) => void;
+  setIsLoading: any;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs, onChangeView }) => {
+const INITIAL_DASHBOARD: DashboardState = {
+  summary: { approved: 0, pending: 0, rejected: 0, submitted: 0 },
+  submission_volume: { label: '', unit: 'date', data: [] },
+  recent_pending: [],
+  live_activity: [],
+};
+
+export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs, onChangeView, setIsLoading }) => {
   const [timeRange, setTimeRange] = useState('all_time'); 
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [dashboard, setDashboard] = useState<DashboardState>(INITIAL_DASHBOARD);
+
+    useEffect(() => {
+    getDashboardData();
+    }, [timeRange]);
+
+    const getDashboardData = async () => {
+        const params =
+        timeRange === 'custom_year'
+            ? { filter: 'select_year', year: selectedYear }
+            : { filter: timeRange };
+        const res = await fetchDashboard(params);
+        if (res?.success) {
+        setDashboard(res);
+        setIsLoading(false);
+        }
+    };
+
 
   // Helper to check if a date falls within the selected range
   const isInSelectedRange = (dateString: string) => {
@@ -63,27 +90,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
       return auditLogs.filter(log => isInSelectedRange(log.timestamp));
   }, [auditLogs, timeRange, selectedYear]);
 
-  // KPI Calculations
-  const pendingCount = filteredTreks.filter(t => t.status === 'pending').length;
-  const approvedCount = filteredTreks.filter(t => t.status === 'approved').length;
-  const rejectedCount = filteredTreks.filter(t => t.status === 'rejected').length;
-  const totalSubmissions = filteredTreks.length;
 
   // Recent Pending List (Snapshot of what's pending in the filtered set)
-  const recentPending = filteredTreks
-    .filter(t => t.status === 'pending')
-    .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
-    .slice(0, 5);
+  const recentPending = dashboard.recent_pending;
 
   // Recent Activity List
-  const recentActivity = filteredActivity
-    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 10);
+const recentActivity = dashboard.live_activity;
 
   const kpis = [
     { 
         label: 'Pending Reviews', 
-        value: pendingCount, 
+        value: dashboard?.summary?.pending, 
         icon: Clock, 
         gradient: 'from-blue-500 to-blue-600',
         shadow: 'shadow-blue-200',
@@ -91,7 +108,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
     },
     { 
         label: 'Approved', 
-        value: approvedCount, 
+        value: dashboard?.summary?.approved, 
         icon: CheckCircle2, 
         gradient: 'from-emerald-500 to-emerald-600',
         shadow: 'shadow-emerald-200',
@@ -99,7 +116,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
     },
     { 
         label: 'Rejected', 
-        value: rejectedCount, 
+        value: dashboard?.summary?.rejected, 
         icon: AlertCircle, 
         gradient: 'from-rose-500 to-rose-600',
         shadow: 'shadow-rose-200',
@@ -107,7 +124,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
     },
     { 
         label: 'Total Submissions', 
-        value: totalSubmissions, 
+        value: dashboard?.summary?.submitted, 
         icon: FileText, 
         gradient: 'from-indigo-500 to-indigo-600',
         shadow: 'shadow-indigo-200',
@@ -129,34 +146,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
 
   // Dynamic Chart Data Generator
   const chartData = useMemo(() => {
-    const getRandom = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1) + min);
-    
-    if (timeRange === 'this_week' || timeRange === 'all_time') { 
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        return days.map(day => ({ name: day, value: getRandom(10, 45) }));
-    }
-    
-    if (timeRange === 'last_week') {
-        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-        return days.map(day => ({ name: day, value: getRandom(8, 40) }));
-    }
-
-    if (timeRange === 'this_month' || timeRange === 'last_month') {
-        const daysInMonth = 30;
-        return Array.from({ length: daysInMonth }, (_, i) => ({
-            name: `${i + 1}`,
-            value: getRandom(2, 20)
-        }));
-    }
-
-    if (timeRange === 'this_year' || timeRange === 'custom_year') {
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-        const base = timeRange === 'custom_year' ? (selectedYear % 10) * 5 : 50; 
-        return months.map(m => ({ name: m, value: getRandom(base + 20, base + 150) }));
-    }
-    
-    return [];
-  }, [timeRange, selectedYear]);
+    return dashboard.submission_volume.data.map(item => ({
+        name:
+        dashboard.submission_volume.unit === 'date'
+            ? new Date(item.x).toLocaleDateString('en-IN', {
+                month: 'short',
+                day: 'numeric'
+            })
+            : item.x,
+        value: item.count
+    }));
+  }, [dashboard.submission_volume]);
 
   const getChartTitle = () => {
       switch(timeRange) {
@@ -248,7 +248,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
                     <div>
                         <h3 className="text-lg font-bold text-slate-800 flex items-center">
                             Submission Volume
-                            <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">{getChartTitle()}</span>
+                            <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">{dashboard.submission_volume.label}</span>
                         </h3>
                         <p className="text-xs text-slate-400 mt-1">Trek listing submissions trend for selected period</p>
                     </div>
@@ -301,32 +301,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ treks, vendors, auditLogs,
                     </button>
                 </div>
                 <div className="divide-y divide-slate-100">
-                    {recentPending.map((trek) => (
-                        <div key={trek.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors group">
-                            <div className="flex items-center space-x-4">
-                                <img src={trek.vendor.avatarUrl} alt="" className="w-10 h-10 rounded-full border border-slate-200 group-hover:border-indigo-200" />
-                                <div>
-                                    <h4 className="text-sm font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">{trek.serviceName}</h4>
-                                    <div className="flex items-center mt-1 space-x-2">
-                                        <span className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">{trek.id}</span>
-                                        <span className="text-[10px] text-slate-400 flex items-center"><MapPin size={10} className="mr-0.5" /> {trek.destination}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-center space-x-6">
-                                <div className="text-right hidden sm:block">
-                                    <p className="text-sm font-bold text-slate-700">₹{trek.price.discounted || trek.price.original}</p>
-                                    <p className="text-[10px] text-slate-400">Price per slot</p>
-                                </div>
-                                <div className="text-right min-w-[80px]">
-                                    <p className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded-md inline-flex items-center">
-                                        <Calendar size={10} className="mr-1" />
-                                        {new Date(trek.submittedAt).toLocaleDateString('en-IN', {month:'short', day:'numeric'})}
-                                    </p>
-                                </div>
-                                <button className="p-2 text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 rounded-full transition-colors">
-                                    <MoreHorizontal size={16} />
-                                </button>
+                    {recentPending.map((item) => (
+                        <div key={item.id} className="p-4 flex items-center justify-between">
+                            <div>
+                            <h4 className="text-sm font-bold text-slate-800">{item.title}</h4>
+                            <p className="text-xs text-slate-400">
+                                Submitted {formatTimeAgo(item.created_at)}
+                            </p>
                             </div>
                         </div>
                     ))}

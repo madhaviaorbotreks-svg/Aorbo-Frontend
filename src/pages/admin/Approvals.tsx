@@ -32,7 +32,7 @@ const AdminApprovals = () => {
   const renderContent = () => {
     switch (currentView) {
       case 'dashboard':
-        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} />;
+        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} setIsLoading={setIsLoading} />;
       case 'approvals':
         return <Approvals setIsLoading={setIsLoading} />;
       case 'audit':

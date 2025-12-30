@@ -21,7 +21,10 @@ const [rejected, setRejected] = useState<ExampleResponse | null>(null);
 
 const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
   try {
-    const res = await fetchVendors({ trek_status: status });
+    const res = await fetchVendors({
+      trek_status: status,
+      name: searchQuery || undefined,
+    });
     if (status === 'rejected') {
       setRejected(res);
     } else {
@@ -37,6 +40,12 @@ useEffect(() => {
   fetchTrekByStatus('rejected');
 }, []);
 
+useEffect(() => {
+  const timer = setTimeout(() => {
+    fetchTrekByStatus(activeTab);
+  }, 400);
+  return () => clearTimeout(timer);
+}, [searchQuery, activeTab]);
 
 
   const treksToRender = activeTab === 'pending' ? pending?.data ?? [] : rejected?.data ?? [];
