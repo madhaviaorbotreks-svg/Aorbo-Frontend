@@ -87,6 +87,8 @@ useEffect(() => {
   //     });
   // };
 
+  const handleApprove=()=>{};
+  const handleReject=()=>{};
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
       <header className="flex items-center justify-between mb-8">
@@ -235,12 +237,12 @@ useEffect(() => {
       </div>
 
       {/* Detail Modal */}
-      {/* <TrekDetailModal 
+      <TrekDetailModal 
         trek={selectedTrek} 
         onClose={() => setSelectedTrek(null)} 
         onApprove={handleApprove}
         onReject={handleReject}
-      /> */}
+      />
     </div>
   );
 };

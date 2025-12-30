@@ -26,17 +26,194 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [formData, setFormData] = useState<Trek | null>(null);
-  const [error, setError] = useState<string | null>(null); // UI Error State
+  const [error, setError] = useState<string | null>(null);
   const galleryRef = useRef<HTMLDivElement>(null);
+
+  // Helper to map API response to Trek type
+  const mapApiToTrek = (apiData: any): Trek => {
+    // Group trek stages by batch_id
+    const stagesByBatch: Record<number, TrekStage[]> = {};
+    
+    if (apiData.trek_stages) {
+      apiData.trek_stages.forEach((stage: any) => {
+        const batchId = stage.batch_id;
+        if (!stagesByBatch[batchId]) {
+          stagesByBatch[batchId] = [];
+        }
+        
+        stagesByBatch[batchId].push({
+          id: stage.id.toString(),
+          type: stage.stage_name === 'boarding' ? 'boarding' : 
+                stage.stage_name === 'return' ? 'return' : 'trek_point',
+          location: stage.destination,
+          time: new Date(stage.date_time).toISOString(),
+          dayOffset: 0,
+          meansOfTransport: stage.means_of_transport,
+          city: stage.city?.cityName
+        });
+      });
+    }
+
+    // Create recurring batches from batches and their stages
+    const recurringBatches: RecurringBatch[] = (apiData.batches || []).map((batch: any) => ({
+      id: batch.tbr_id || `batch-${batch.id}`,
+      startDate: batch.start_date,
+      endDate: batch.end_date,
+      status: batch.available_slots > 0 ? 'open' : 'full',
+      capacity: batch.capacity,
+      bookedSlots: batch.booked_slots,
+      availableSlots: batch.available_slots,
+      stages: stagesByBatch[batch.id] || []
+    }));
+
+    // Map accommodations
+    const accommodations = (apiData.accommodations || []).map((acc: any) => 
+      `${acc.type} (Night ${acc.details.night}, ${acc.details.location})`
+    );
+
+    // Parse vendor company info
+    let vendorInfo = {
+      companyName: '',
+      contactPerson: '',
+      phone: '',
+      email: '',
+      address: ''
+    };
+    
+    try {
+      if (apiData.vendor?.company_info) {
+        vendorInfo = JSON.parse(apiData.vendor.company_info);
+      }
+    } catch (e) {
+      console.error('Error parsing company info:', e);
+    }
+
+    return {
+      id: apiData.mtr_id || apiData.id.toString(),
+      serviceName: apiData.title,
+      description: apiData.description,
+      destination: apiData.destinationData?.name || '',
+      destinationId: apiData.destination_id,
+      duration: apiData.duration,
+      durationDays: apiData.duration_days,
+      durationNights: apiData.duration_nights,
+      price: {
+        original: parseFloat(apiData.base_price) || 0,
+        discounted: apiData.has_discount 
+          ? (apiData.discount_type === 'percentage' 
+            ? parseFloat(apiData.base_price) * (1 - (parseFloat(apiData.discount_value) || 0) / 100)
+            : parseFloat(apiData.base_price) - (parseFloat(apiData.discount_value) || 0)
+          ) : parseFloat(apiData.base_price) || 0,
+        discountType: apiData.discount_type || 'fixed',
+        discountValue: parseFloat(apiData.discount_value) || 0
+      },
+      slots: {
+        total: apiData.max_participants || 0,
+        booked: 0,
+        available: apiData.max_participants || 0
+      },
+      status: apiData.trek_status === 'active' ? 'approved' : 
+              apiData.trek_status === 'pending' ? 'pending' : 'rejected',
+      submittedAt: apiData.createdAt,
+      bookingType: apiData.cancellation_policy_id === 2 ? 'flexible' : 'standard',
+      isRecurring: true,
+      
+      // Vendor info from new structure
+      vendor: {
+        id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
+        name: apiData.vendor?.user?.name || vendorInfo.companyName || 'Unknown Vendor',
+        avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + (apiData.vendor?.user?.name || 'vendor'),
+        tier: 'Standard',
+        credibilityScore: 4.5,
+        contactEmail: apiData.vendor?.user?.email || vendorInfo.email,
+        contactPhone: apiData.vendor?.user?.phone || vendorInfo.phone
+      },
+      
+      // Captain info
+      trekCaptain: apiData.captain ? {
+        name: apiData.captain.name,
+        phone: apiData.captain.phone,
+        email: apiData.captain.email
+      } : undefined,
+      
+      // Media
+      imageUrl: apiData.images?.find((img: any) => img.is_cover)?.url || 
+                apiData.images?.[0]?.url || 
+                'https://picsum.photos/800/400?random=trek',
+      images: apiData.images?.map((img: any) => img.url) || [],
+      videoUrl: undefined, // Not in response
+      
+      // Stages - use the first batch's stages or empty array
+      stages: recurringBatches[0]?.stages || [],
+      recurringBatches,
+      
+      // Arrays from new structure
+      inclusions: Array.isArray(apiData.inclusions) 
+        ? apiData.inclusions.map((inc: any) => typeof inc === 'string' ? inc : `Inclusion ${inc}`)
+        : ['Meals', 'Accommodation', 'Transport'],
+      
+      exclusions: Array.isArray(apiData.exclusions) 
+        ? apiData.exclusions
+        : ['Airfare', 'Personal Equipment', 'Alcoholic Beverages'],
+      
+      activities: apiData.activities 
+        ? [{
+            category: 'Adventure Activities',
+            items: apiData.activities.map((act: any) => typeof act === 'string' ? act : `Activity ${act}`)
+          }]
+        : [{
+            category: 'Trekking',
+            items: ['Nature walk', 'Camping']
+          }],
+      
+      accommodations,
+      
+      policies: [
+        apiData.trekking_rules || 'Follow company rules',
+        apiData.emergency_protocols || 'Emergency protocols to be followed',
+        apiData.organizer_notes || 'Additional notes from organizer'
+      ].filter(Boolean),
+      
+      // Itinerary - create from duration
+      detailedItinerary: Array.from({ length: apiData.duration_days || 3 }, (_, i) => ({
+        day: i + 1,
+        title: `Day ${i + 1}: ${i === 0 ? 'Arrival & Orientation' : i === (apiData.duration_days - 1) ? 'Departure' : 'Full Day Adventure'}`,
+        description: [
+          'Morning briefing and orientation',
+          'Group activities and team building',
+          'Local exploration and sightseeing',
+          'Evening campfire and discussions'
+        ]
+      })),
+      
+      // History/audit log
+      history: [{
+        modifiedAt: apiData.updatedAt,
+        modifiedBy: {
+          id: 'ADMIN-001',
+          name: 'System Admin'
+        },
+        action: 'Initial Submission',
+        changes: ['Trek created and submitted for approval']
+      }],
+      
+      // Rating info
+      rating: apiData.rating || 0,
+      ratingCount: apiData.ratingCount || 0,
+      categoryRatings: apiData.categoryRatings || {}
+    };
+  };
 
   useEffect(() => {
     if (trek) {
-      // Use structuredClone for a safe deep copy (modern browser support assumed for 2025 context)
-      // Fallback to JSON parse/stringify if needed, but structuredClone is robust for Dates/undefined
+      // If trek is already in the correct format, use it
+      // Otherwise, map from API response
+      const dataToUse = 'mtr_id' in trek ? mapApiToTrek(trek) : trek;
+      
       try {
-        setFormData(structuredClone(trek));
+        setFormData(structuredClone(dataToUse));
       } catch (e) {
-        setFormData(JSON.parse(JSON.stringify(trek)));
+        setFormData(JSON.parse(JSON.stringify(dataToUse)));
       }
       setIsEditing(false);
       setShowHistory(false);
@@ -51,18 +228,30 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
 
   // --- Type-Safe Helpers ---
 
-  const handlePriceChange = (field: 'original' | 'discounted', value: string) => {
+  const handlePriceChange = (field: 'original' | 'discounted' | 'discountValue', value: string) => {
     if (!formData) return;
     const numVal = Number(value);
     
-    // Basic UI Validation
-    if (numVal < 0) return; 
+    if (numVal < 0) return;
 
+    if (field === 'original' || field === 'discounted' || field === 'discountValue') {
+      setFormData({
+        ...formData,
+        price: {
+          ...formData.price,
+          [field]: numVal
+        }
+      });
+    }
+  };
+
+  const handleDiscountTypeChange = (type: 'percentage' | 'fixed') => {
+    if (!formData) return;
     setFormData({
       ...formData,
       price: {
         ...formData.price,
-        [field]: numVal
+        discountType: type
       }
     });
   };
@@ -218,7 +407,8 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
           type: 'trek_point',
           location: 'New Location',
           time: new Date().toISOString().slice(0, 16),
-          dayOffset: 0
+          dayOffset: 0,
+          meansOfTransport: 'bus'
       };
 
       if (batchIndex !== null) {
@@ -232,7 +422,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
       }
   };
 
-  const updateBatchField = (index: number, field: keyof RecurringBatch, value: string) => {
+  const updateBatchField = (index: number, field: keyof RecurringBatch, value: string | number) => {
       if (!formData || !formData.recurringBatches) return;
       const newBatches = [...formData.recurringBatches];
       newBatches[index] = { ...newBatches[index], [field]: value };
@@ -250,9 +440,12 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
     const newBatch: RecurringBatch = {
         id: `${formData.id}-${(formData.recurringBatches?.length || 0) + 1}`,
         startDate: new Date().toISOString().split('T')[0],
-        endDate: new Date().toISOString().split('T')[0],
+        endDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         status: 'open',
-        stages: []
+        stages: [],
+        capacity: formData.slots.total,
+        bookedSlots: 0,
+        availableSlots: formData.slots.total
     };
     setFormData({
         ...formData,
@@ -261,7 +454,6 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
   };
 
   const saveChanges = async () => {
-      // Basic Frontend Validation
       if (!formData?.serviceName.trim()) {
           setError("Service name is required");
           return;
@@ -351,6 +543,11 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                             <option value="trek_point">Trek Point</option>
                                             <option value="return">Return</option>
                                         </select>
+                                        {stage.meansOfTransport && (
+                                            <span className="text-[10px] text-slate-500 px-2 py-0.5 bg-slate-100 rounded">
+                                                {stage.meansOfTransport}
+                                            </span>
+                                        )}
                                      </div>
                                      <input 
                                         type="text"
@@ -359,13 +556,28 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                         className="w-full text-sm border border-slate-300 rounded px-2 py-1 bg-white"
                                         placeholder="Location"
                                      />
+                                     {stage.city && (
+                                        <div className="text-xs text-slate-500 mt-1">
+                                            City: {stage.city}
+                                        </div>
+                                     )}
                                 </div>
                             ) : (
                                 <>
-                                    <span className="text-[10px] uppercase text-slate-400 font-bold block mb-1">
-                                    {stage.type.replace('_', ' ')}
-                                    </span>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[10px] uppercase text-slate-400 font-bold">
+                                            {stage.type.replace('_', ' ')}
+                                        </span>
+                                        {stage.meansOfTransport && (
+                                            <span className="text-[10px] text-slate-500 px-1.5 py-0.5 bg-slate-100 rounded">
+                                                {stage.meansOfTransport}
+                                            </span>
+                                        )}
+                                    </div>
                                     <p className="text-sm font-bold text-slate-800">{stage.location}</p>
+                                    {stage.city && (
+                                        <p className="text-xs text-slate-500 mt-0.5">City: {stage.city}</p>
+                                    )}
                                 </>
                             )}
                         </div>
@@ -413,12 +625,12 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                    <ArrowLeft size={22} />
                </button>
               <span className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wide border ${
-                trek.status === 'pending' ? 'bg-indigo-100 text-indigo-700 border-indigo-200' :
-                trek.status === 'approved' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-rose-100 text-rose-700 border-rose-200'
+                formData.status === 'pending' ? 'bg-indigo-100 text-indigo-700 border-indigo-200' :
+                formData.status === 'approved' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-rose-100 text-rose-700 border-rose-200'
               }`}>
-                {trek.status}
+                {formData.status}
               </span>
-              <span className="text-slate-400 text-xs font-mono">{trek.id}</span>
+              <span className="text-slate-400 text-xs font-mono">{formData.id}</span>
             </div>
             {isEditing ? (
                  <input 
@@ -430,6 +642,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
             ) : (
                 <div className="mt-1">
                     <h2 className="text-2xl font-black text-slate-900 tracking-tight">{formData.serviceName}</h2>
+                    <p className="text-sm text-slate-500 mt-1">{formData.description}</p>
                 </div>
             )}
           </div>
@@ -469,31 +682,6 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
             </div>
         )}
 
-        {/* Rejection Banner */}
-        {trek.status === 'rejected' && trek.rejectionReason && (
-            <div className="bg-rose-50 border-b border-rose-100 px-6 py-4 flex items-start space-x-3 shrink-0">
-                <AlertTriangle className="text-rose-600 flex-shrink-0 mt-0.5" size={18} />
-                <div className="flex-1">
-                    <h4 className="text-sm font-bold text-rose-800">Rejection Reason</h4>
-                    <p className="text-sm text-rose-700 mt-1 leading-relaxed">{trek.rejectionReason}</p>
-                    {trek.rejectedBy && (
-                         <div className="mt-3 flex items-center gap-3 text-xs border-t border-rose-200/50 pt-2">
-                             <div className="flex items-center text-rose-800">
-                                <span className="font-medium mr-1">Rejected by:</span>
-                                <span className="font-bold">{trek.rejectedBy.name}</span>
-                             </div>
-                             {trek.rejectedAt && (
-                                 <div className="flex items-center text-rose-600/80">
-                                     <Clock size={12} className="mr-1" />
-                                     <span>{formatDateTime(trek.rejectedAt)}</span>
-                                 </div>
-                             )}
-                         </div>
-                    )}
-                </div>
-            </div>
-        )}
-
         {/* Scrollable Content */}
         <div className="flex-1 overflow-hidden relative flex">
             
@@ -514,11 +702,6 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                     <ChevronLeft size={20} />
                                 </button>
                                 <div ref={galleryRef} className="flex overflow-x-auto space-x-4 pb-4 snap-x scrollbar-hide px-1" style={{ scrollBehavior: 'smooth' }}>
-                                    {formData.vendor.tier === 'Platinum' && formData.videoUrl && (
-                                        <div className="relative flex-shrink-0 snap-center cursor-pointer group" onClick={() => setShowVideoPlayer(true)}>
-                                            <video src={formData.videoUrl} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" autoPlay muted loop playsInline />
-                                        </div>
-                                    )}
                                     {(formData.images || (formData.imageUrl ? [formData.imageUrl] : [])).map((img, idx) => (
                                         <div key={idx} className="relative flex-shrink-0 snap-center">
                                             <img src={img} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
@@ -557,7 +740,21 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                         {formData.recurringBatches.map((batch, idx) => (
                                             <div key={batch.id} className="min-w-[340px] max-w-[340px] bg-white border border-slate-200 rounded-2xl p-5 shadow-sm snap-center flex flex-col relative shrink-0">
                                                 <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-2">
-                                                    <span className="font-bold text-slate-700 text-sm">{batch.id}</span>
+                                                    <div>
+                                                        <span className="font-bold text-slate-700 text-sm">{batch.id}</span>
+                                                        <div className="flex items-center gap-2 mt-1">
+                                                            <span className={`text-[10px] px-2 py-0.5 rounded-full ${
+                                                                batch.status === 'open' ? 'bg-emerald-100 text-emerald-700' :
+                                                                batch.status === 'full' ? 'bg-rose-100 text-rose-700' :
+                                                                'bg-slate-100 text-slate-700'
+                                                            }`}>
+                                                                {batch.status}
+                                                            </span>
+                                                            <span className="text-[10px] text-slate-500">
+                                                                Slots: {batch.bookedSlots || 0}/{batch.capacity || 0}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                     {isEditing && <button onClick={() => removeBatch(idx)} className="text-slate-400 hover:text-rose-500"><Trash2 size={16} /></button>}
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-3 mb-4">
@@ -637,7 +834,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                             <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center mb-4">
                                 <BedDouble size={14} className="mr-2 text-indigo-500" /> Accommodation
                             </h3>
-                            {formData.accommodations && (
+                            {formData.accommodations && formData.accommodations.length > 0 ? (
                                 <ul className="space-y-3">
                                     {formData.accommodations.map((acc, i) => (
                                         <li key={i} className="text-sm text-slate-700 flex items-center">
@@ -652,6 +849,8 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                     ))}
                                     {isEditing && <li><button onClick={() => addStringArrayItem('accommodations')} className="text-xs text-indigo-600 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Accommodation</button></li>}
                                 </ul>
+                            ) : (
+                                <p className="text-sm text-slate-400 italic">No accommodation details provided</p>
                             )}
                         </div>
 
@@ -787,12 +986,33 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                         <span className="text-sm text-slate-800 font-bold">Discounted</span>
                                         <input type="number" min="0" value={formData.price.discounted} onChange={(e) => handlePriceChange('discounted', e.target.value)} className="w-24 text-right border border-emerald-300 rounded px-1 text-sm font-bold text-emerald-700 bg-white" />
                                     </div>
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-sm text-slate-600">Discount</span>
+                                        <div className="flex items-center gap-2">
+                                            <input type="number" min="0" value={formData.price.discountValue} onChange={(e) => handlePriceChange('discountValue', e.target.value)} className="w-16 text-right border border-slate-300 rounded px-1 text-sm bg-white" />
+                                            <select 
+                                                value={formData.price.discountType} 
+                                                onChange={(e) => handleDiscountTypeChange(e.target.value as 'percentage' | 'fixed')}
+                                                className="text-xs border border-slate-300 rounded px-1 bg-white"
+                                            >
+                                                <option value="percentage">%</option>
+                                                <option value="fixed">₹</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                 </div>
                             ) : (
                                 <div className="flex flex-col items-start">
                                     {showDiscount && <span className="text-[10px] font-bold text-white bg-emerald-500 px-2 py-0.5 rounded-full mb-1">{discountLabel}</span>}
                                     <span className="text-4xl font-black text-slate-900 tracking-tight">₹{(formData.price.discounted || formData.price.original).toLocaleString()}</span>
                                     {showDiscount && <span className="text-sm text-slate-400 line-through mt-0.5">₹{formData.price.original.toLocaleString()}</span>}
+                                    {formData.price.discountValue > 0 && (
+                                        <div className="text-xs text-slate-500 mt-1">
+                                            {formData.price.discountType === 'percentage' 
+                                                ? `${formData.price.discountValue}% discount applied`
+                                                : `₹${formData.price.discountValue} off`}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -825,7 +1045,17 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                     </div>
                                     <div>
                                         <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1.5">Duration</span>
-                                        <div className="flex items-center"><div className="bg-indigo-50 p-1.5 rounded-md mr-2.5 text-indigo-600"><Clock size={16} /></div><span className="text-sm font-bold text-slate-800">{calculateDuration(formData.stages)}</span></div>
+                                        <div className="flex items-center">
+                                            <div className="bg-indigo-50 p-1.5 rounded-md mr-2.5 text-indigo-600">
+                                                <Clock size={16} />
+                                            </div>
+                                            <div>
+                                                <span className="text-sm font-bold text-slate-800">{formData.duration}</span>
+                                                <div className="text-xs text-slate-500">
+                                                    ({formData.durationDays}D {formData.durationNights}N)
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                                 <div className="grid grid-cols-2 gap-4 pt-1">
@@ -860,10 +1090,12 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                     <div className="flex items-center gap-1">
                                         <p className="font-bold text-sm text-slate-900">{formData.vendor.name}</p>
                                         <span className="text-[10px] text-slate-400 font-mono ml-1">({formData.vendor.id})</span>
-                                        {formData.vendor.tier === 'Platinum' && <Crown size={12} className="text-slate-800" fill="#1e293b"/>}
                                     </div>
                                     <p className="text-xs text-slate-500">{formData.vendor.tier} Partner</p>
-                                    <div className="flex items-center mt-1"><Star size={10} className={formData.vendor.credibilityScore >= 4 ? "text-emerald-500" : "text-amber-500"} fill="currentColor" /><span className="text-xs font-bold text-slate-700 ml-1">{formData.vendor.credibilityScore}</span></div>
+                                    <div className="flex items-center mt-1">
+                                        <Star size={10} className={formData.vendor.credibilityScore >= 4 ? "text-emerald-500" : "text-amber-500"} fill="currentColor" />
+                                        <span className="text-xs font-bold text-slate-700 ml-1">{formData.vendor.credibilityScore}</span>
+                                    </div>
                                 </div>
                             </div>
                             <div className="space-y-2 bg-white p-3 rounded-xl border border-slate-200">
@@ -877,17 +1109,37 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                             <label className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-2">
                             <UserCog size={14} className="text-indigo-500" /> Trek Captain
                             </label>
-                            {isEditing ? (
-                                <div className="space-y-3">
-                                    <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain?.name || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                    <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain?.phone || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                </div>
-                            ) : (
-                                formData.trekCaptain ? (
-                                    <div className="space-y-2">
-                                        <div className="flex items-center space-x-3"><div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100"><UserCog size={18} /></div><div><p className="text-sm font-bold text-slate-800">{formData.trekCaptain.name}</p><p className="text-xs text-slate-500 flex items-center mt-0.5"><Phone size={10} className="mr-1" /> {formData.trekCaptain.phone}</p></div></div>
+                            {formData.trekCaptain ? (
+                                isEditing ? (
+                                    <div className="space-y-3">
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain.name} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain.phone} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Email</label><input type="email" value={formData.trekCaptain.email || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, email: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
                                     </div>
-                                ) : <p className="text-xs text-slate-400 italic flex items-center"><Info size={12} className="mr-1.5" /> No captain details provided</p>
+                                ) : (
+                                    <div className="space-y-2">
+                                        <div className="flex items-center space-x-3">
+                                            <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100">
+                                                <UserCog size={18} />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-800">{formData.trekCaptain.name}</p>
+                                                <p className="text-xs text-slate-500 flex items-center mt-0.5">
+                                                    <Phone size={10} className="mr-1" /> {formData.trekCaptain.phone}
+                                                </p>
+                                                {formData.trekCaptain.email && (
+                                                    <p className="text-xs text-slate-500 flex items-center mt-0.5">
+                                                        <Mail size={10} className="mr-1" /> {formData.trekCaptain.email}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            ) : (
+                                <p className="text-xs text-slate-400 italic flex items-center">
+                                    <Info size={12} className="mr-1.5" /> No captain details provided
+                                </p>
                             )}
                         </div>
 
@@ -896,12 +1148,18 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                         {/* Action Buttons */}
                         <div className="space-y-3 pt-6 border-t border-slate-100">
                             {isEditing && (
-                                <button onClick={saveChanges} className="w-full flex items-center justify-center space-x-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-indigo-200"><Save size={18} /><span>Save Changes</span></button>
+                                <button onClick={saveChanges} className="w-full flex items-center justify-center space-x-2 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-colors shadow-lg shadow-indigo-200">
+                                    <Save size={18} /><span>Save Changes</span>
+                                </button>
                             )}
                             {!isEditing && (
                                 <>
-                                    <button onClick={() => onApprove(trek.id, formData)} className="w-full flex items-center justify-center space-x-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all hover:-translate-y-0.5"><CheckCircle2 size={18} /><span>Approve Listing</span></button>
-                                    <button onClick={() => setShowRejectModal(true)} className="w-full flex items-center justify-center space-x-2 py-3 bg-white border-2 border-rose-100 hover:bg-rose-50 text-rose-600 rounded-xl font-bold transition-colors"><AlertTriangle size={18} /><span>Reject Listing</span></button>
+                                    <button onClick={() => onApprove(trek.id, formData)} className="w-full flex items-center justify-center space-x-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all hover:-translate-y-0.5">
+                                        <CheckCircle2 size={18} /><span>Approve Listing</span>
+                                    </button>
+                                    <button onClick={() => setShowRejectModal(true)} className="w-full flex items-center justify-center space-x-2 py-3 bg-white border-2 border-rose-100 hover:bg-rose-50 text-rose-600 rounded-xl font-bold transition-colors">
+                                        <AlertTriangle size={18} /><span>Reject Listing</span>
+                                    </button>
                                 </>
                             )}
                         </div>
@@ -913,7 +1171,13 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
             {showHistory && (
                 <div className="w-96 bg-slate-50 border-l border-slate-200 shadow-2xl z-20 flex flex-col animate-in slide-in-from-right duration-300 absolute right-0 top-0 bottom-0 h-full">
                     <div className="p-4 border-b border-slate-200 bg-white flex justify-between items-center shrink-0">
-                        <div className="flex items-center space-x-2"><div className="bg-indigo-100 p-2 rounded-lg text-indigo-600"><FileClock size={18} /></div><div><h3 className="font-bold text-slate-800 text-sm">Audit Logs</h3><p className="text-[10px] text-slate-500">Track all changes & actions</p></div></div>
+                        <div className="flex items-center space-x-2">
+                            <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600"><FileClock size={18} /></div>
+                            <div>
+                                <h3 className="font-bold text-slate-800 text-sm">Audit Logs</h3>
+                                <p className="text-[10px] text-slate-500">Track all changes & actions</p>
+                            </div>
+                        </div>
                         <button onClick={() => setShowHistory(false)} className="text-slate-400 hover:text-slate-600 p-1 hover:bg-slate-100 rounded"><X size={18} /></button>
                     </div>
                     <div className="flex-1 overflow-y-auto p-4 space-y-6">
@@ -921,25 +1185,38 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                             formData.history.map((record, idx) => (
                                 <div key={idx} className="relative pl-6 border-l-2 border-slate-200 pb-4 last:pb-0">
                                     <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-indigo-50 border-2 border-indigo-500 flex items-center justify-center"><div className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></div></div>
-                                    <div className="mb-1"><p className="text-xs font-bold text-slate-800">{record.action}</p><p className="text-[10px] text-slate-500 font-mono mt-0.5">{formatDateTime(record.modifiedAt)}</p></div>
-                                    <div className="flex items-center mt-1 mb-2"><div className="w-4 h-4 rounded-full bg-slate-200 flex items-center justify-center text-[8px] font-bold text-slate-600 mr-1.5">{record.modifiedBy.name.charAt(0)}</div><p className="text-xs text-slate-600"><span className="font-medium">{record.modifiedBy.name}</span> <span className="text-slate-400 text-[10px] ml-1">({record.modifiedBy.id})</span></p></div>
-                                    <div className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm"><ul className="list-disc list-inside space-y-1">{record.changes.map((change, i) => (<li key={i} className="text-[10px] text-slate-600 leading-tight">{change}</li>))}</ul></div>
+                                    <div className="mb-1">
+                                        <p className="text-xs font-bold text-slate-800">{record.action}</p>
+                                        <p className="text-[10px] text-slate-500 font-mono mt-0.5">{formatDateTime(record.modifiedAt)}</p>
+                                    </div>
+                                    <div className="flex items-center mt-1 mb-2">
+                                        <div className="w-4 h-4 rounded-full bg-slate-200 flex items-center justify-center text-[8px] font-bold text-slate-600 mr-1.5">{record.modifiedBy.name.charAt(0)}</div>
+                                        <p className="text-xs text-slate-600">
+                                            <span className="font-medium">{record.modifiedBy.name}</span> 
+                                            <span className="text-slate-400 text-[10px] ml-1">({record.modifiedBy.id})</span>
+                                        </p>
+                                    </div>
+                                    <div className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm">
+                                        <ul className="list-disc list-inside space-y-1">
+                                            {record.changes.map((change, i) => (
+                                                <li key={i} className="text-[10px] text-slate-600 leading-tight">{change}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
                                 </div>
                             ))
-                        ) : <div className="flex flex-col items-center justify-center h-48 text-slate-400"><FileClock size={32} className="mb-2 opacity-20" /><p className="text-xs italic">No audit logs available.</p></div>}
+                        ) : (
+                            <div className="flex flex-col items-center justify-center h-48 text-slate-400">
+                                <FileClock size={32} className="mb-2 opacity-20" />
+                                <p className="text-xs italic">No audit logs available.</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
         </div>
 
-        {/* Video Player & Reject Modal */}
-        {showVideoPlayer && formData.videoUrl && (
-            <div className="fixed inset-0 z-[70] bg-black/95 flex flex-col items-center justify-center p-4 animate-in fade-in duration-200">
-                <button onClick={() => setShowVideoPlayer(false)} className="absolute top-4 right-4 text-white/70 hover:text-white p-2 rounded-full hover:bg-white/10 transition-colors"><X size={32} /></button>
-                <div className="w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl relative"><video src={formData.videoUrl} className="w-full h-full" controls autoPlay /></div>
-                <div className="mt-4 text-white text-center"><h3 className="text-lg font-bold">{formData.serviceName}</h3><p className="text-sm text-slate-400">Video Walkthrough</p></div>
-            </div>
-        )}
+        {/* Reject Modal */}
         <RejectReasonModal 
             isOpen={showRejectModal} 
             onClose={() => setShowRejectModal(false)} 
