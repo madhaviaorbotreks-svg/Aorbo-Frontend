@@ -137,6 +137,12 @@ const AdminLayout = () => {
             ],
         },
         {
+            id: "inventory",
+            title: "Trek Inventory",
+            icon: Map,
+            path: "/admin/inventory",
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,

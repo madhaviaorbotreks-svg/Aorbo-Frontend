@@ -116,6 +116,7 @@ import AdminChats from "./pages/admin/Chats";
 import AdminContacts from "./pages/admin/Contacts.tsx";
 import AdminComplianceAnalytics from "./pages/admin/ComplianceAnalytics.tsx";
 import AdminApprovals from "./pages/admin/Approvals.tsx";
+import AdminInventory from "./pages/admin/Inventory.tsx";
 
 const queryClient = new QueryClient();
 
@@ -228,6 +229,10 @@ function App() {
                                 <Route
                                     path="contact"
                                     element={<AdminContacts/>}
+                                />
+                                <Route
+                                    path="inventory"
+                                    element={<AdminInventory/>}
                                 />
                                 <Route
                                     path="vendors/verification"
