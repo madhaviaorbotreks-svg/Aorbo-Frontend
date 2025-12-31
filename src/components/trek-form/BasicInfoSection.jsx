@@ -799,6 +799,7 @@ const BasicInfoSection = () => {
                     </div>
 
                     {/* Description */}
+                    {/* 
                     <div className="space-y-2">
                         <Label htmlFor="shortDescription">Description</Label>
                         <Textarea
@@ -825,6 +826,7 @@ const BasicInfoSection = () => {
                             </p>
                         )}
                     </div>
+                    */}
 
                     {/* Assign Trek Captain */}
                     <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
