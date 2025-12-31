@@ -36,7 +36,7 @@ const AdminApprovals = () => {
       case 'approvals':
         return <Approvals setIsLoading={setIsLoading} />;
       case 'audit':
-        return <GlobalAuditLogs logs={logs} />;
+        return <GlobalAuditLogs setIsLoading={setIsLoading} />;
       default:
         return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} />;
     }

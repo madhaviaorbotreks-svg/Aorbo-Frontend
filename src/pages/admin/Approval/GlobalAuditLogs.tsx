@@ -1,15 +1,89 @@
-import React, { useState, useMemo } from 'react';
-import { Search, FileClock, CheckCircle2, XCircle, Edit, User, Activity } from 'lucide-react';
-import { AgentAction } from '../../../../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Search, FileClock, CheckCircle2, XCircle, Edit, User, Activity, Clock, MapPin, Calendar, Users } from 'lucide-react';
+import { AgentAction, ExampleResponse } from '../../../../types';
+import { fetchVendors } from '../../../lib/approval';
 
 interface GlobalAuditLogsProps {
-    logs: AgentAction[];
+  setIsLoading?: (loading: boolean) => void;
 }
 
-export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
+interface TrekLog {
+  id: string;
+  agentId: string;
+  agentName: string;
+  agentAvatar: string;
+  actionType: 'approve' | 'reject' | 'edit';
+  entityId: string;
+  entityName: string;
+  details: string;
+  timestamp: string;
+}
+
+export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }:any) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAction, setSelectedAction] = useState('all');
   const [selectedAgent, setSelectedAgent] = useState('all');
+  const [auditLog, setAuditLog] = useState<ExampleResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchTrekByStatus = async (status: 'pending' | 'rejected' | 'approved') => {
+      try {      
+          const res = await fetchVendors({
+              trek_status: status,
+            });
+            console.log(res, 'API Response');
+            setAuditLog(res);
+            setLoading(false);
+            setIsLoading(false);
+        } catch (e) {
+            console.error(`Failed to fetch ${status} vendors:`, e);
+        }
+  };
+
+  useEffect(() => {
+    fetchTrekByStatus('approved');
+  }, []);
+
+  // Transform API data into audit log format
+  const logs: TrekLog[] = useMemo(() => {
+    if (!auditLog?.data) return [];
+
+    return auditLog.data.map(trek => {
+      // Parse company info to get agent details
+      let companyInfo;
+      try {
+        companyInfo = JSON.parse(trek.vendor.company_info || '{}');
+      } catch {
+        companyInfo = {};
+      }
+
+      const agentName = companyInfo.contact_person || trek.vendor.user?.name || 'Unknown Agent';
+      const agentId = `AGENT${trek.vendor.id.toString().padStart(3, '0')}`;
+      
+      // Determine last action based on trek status updates
+      const actionType: 'approve' | 'reject' | 'edit' = 'approve'; // Default to approve for approved treks
+      
+      // Create a timestamp based on last update
+      const timestamp = new Date(trek.updatedAt || trek.createdAt).toISOString();
+      
+      // Create details string
+      const details = `Trek "${trek.title}" in ${trek.destinationData?.name || 'Unknown Destination'} 
+                      with ${trek.batches?.length || 0} batches, 
+                      ${trek.duration}, ₹${parseFloat(trek.base_price).toLocaleString('en-IN')}`;
+
+      return {
+        id: `LOG${trek.id}`,
+        agentId,
+        agentName,
+        agentAvatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(agentName)}&background=6366f1&color=fff&size=128`,
+        actionType,
+        entityId: trek.mtr_id,
+        entityName: trek.title,
+        details,
+        timestamp
+      };
+    });
+  }, [auditLog]);
 
   // Extract unique agents for dropdown
   const agents = useMemo(() => {
@@ -29,7 +103,8 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
           log.agentName.toLowerCase().includes(query) ||
           log.agentId.toLowerCase().includes(query) ||
           (log.entityId && log.entityId.toLowerCase().includes(query)) ||
-          (log.entityName && log.entityName.toLowerCase().includes(query))
+          (log.entityName && log.entityName.toLowerCase().includes(query)) ||
+          log.details.toLowerCase().includes(query)
       );
 
       const matchesAction = selectedAction === 'all' || log.actionType === selectedAction;
@@ -63,6 +138,37 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
       });
   };
 
+  // Export CSV function
+  const handleExportCsv = () => {
+    if (filteredLogs.length === 0) return;
+
+    const headers = ['Agent ID', 'Agent Name', 'Action', 'Trek ID', 'Trek Name', 'Details', 'Timestamp'];
+    const csvData = filteredLogs.map(log => [
+      log.agentId,
+      log.agentName,
+      log.actionType.toUpperCase(),
+      log.entityId,
+      log.entityName,
+      log.details.replace(/\n/g, ' '),
+      formatDateTime(log.timestamp)
+    ]);
+
+    const csvContent = [
+      headers.join(','),
+      ...csvData.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
       <header className="mb-8">
@@ -70,7 +176,7 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
             <div className="p-2 bg-indigo-100 rounded-lg mr-3 text-indigo-600">
                 <FileClock size={28} />
             </div>
-            System Audit Logs
+            Trek Approval Audit Logs
         </h2>
         <p className="text-slate-500 mt-2 font-medium">Comprehensive trail of all agent activities and system events.</p>
       </header>
@@ -135,14 +241,19 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
           </div>
           
           <div className="overflow-y-auto flex-1">
-             {filteredLogs.map((log) => (
+            {loading ? (
+              <div className="flex items-center justify-center h-48">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+              </div>
+            ) : filteredLogs.length > 0 ? (
+              filteredLogs.map((log) => (
                  <div key={log.id} className="grid grid-cols-12 gap-4 px-8 py-5 border-b border-slate-100 hover:bg-slate-50 transition-colors items-center group">
                      
                      {/* Agent Info */}
                      <div className="col-span-3 flex items-center space-x-3">
                          <img src={log.agentAvatar} alt={log.agentName} className="w-9 h-9 rounded-full border border-slate-200" />
                          <div>
-                             <p className="text-sm font-bold text-slate-900 group-hover:text-indigo-700 transition-colors">{log.agentName}</p>
+                             <p className="text-sm font-bold text-slate-900 group-hover:text-indigo-700 transition-colors truncate max-w-[150px]">{log.agentName}</p>
                              <p className="text-[10px] text-slate-500 font-mono bg-slate-100 px-1.5 rounded w-fit mt-0.5">{log.agentId}</p>
                          </div>
                      </div>
@@ -168,7 +279,7 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
 
                      {/* Details */}
                      <div className="col-span-3">
-                         <p className="text-xs text-slate-600 leading-relaxed font-medium">{log.details}</p>
+                         <p className="text-xs text-slate-600 leading-relaxed font-medium line-clamp-2">{log.details}</p>
                      </div>
 
                      {/* Time */}
@@ -181,17 +292,25 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ logs }) => {
                          </span>
                      </div>
                  </div>
-             ))}
-             {filteredLogs.length === 0 && (
+             ))
+            ) : (
                  <div className="flex flex-col items-center justify-center h-48 text-slate-400">
                     <FileClock size={32} className="mb-2 opacity-20" />
-                    <p className="text-sm">No log entries found matching criteria.</p>
+                    <p className="text-sm">{searchQuery || selectedAction !== 'all' || selectedAgent !== 'all' 
+                  ? 'No log entries found matching your criteria.' 
+                  : 'No audit logs available.'}</p>
                  </div>
              )}
           </div>
           <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 text-[10px] text-slate-400 flex justify-between items-center font-bold uppercase tracking-wide">
              <span>Showing {filteredLogs.length} of {logs.length} records</span>
-             <button className="hover:text-indigo-600 transition-colors">Export Logs (CSV)</button>
+             <button 
+               onClick={handleExportCsv} 
+               disabled={filteredLogs.length === 0}
+               className={`hover:text-indigo-600 transition-colors ${filteredLogs.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+             >
+               Export Logs (CSV)
+             </button>
           </div>
       </div>
     </div>
