@@ -3,13 +3,14 @@ import { getAuthToken } from './auth';
 
 const API_BASE = 'http://72.61.239.111:3001/api';
 
-const api = async <T>(url: string): Promise<T> => {
+const api = async <T>(url: string, options?: RequestInit): Promise<T> => {
   const token = getAuthToken();
   const res = await fetch(API_BASE + url, {
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
+    ...options,
   });
   const text = await res.text();
   if (!res.ok) {
@@ -17,7 +18,6 @@ const api = async <T>(url: string): Promise<T> => {
   }
   return JSON.parse(text) as T;
 };
-
 
 const qs = (params?: ExampleRequest) =>
   params
@@ -39,5 +39,27 @@ export const fetchTreks = (p?: ExampleRequest): Promise<ExampleResponse> =>
 export const fetchVendors = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/admin_trek${qs(p)}`);
 
-export const fetchDashboard = ( p?:  ExampleRequest): Promise<ExampleResponse> =>
+export const fetchDashboard = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/dashboard/trek-dashboard${qs(p)}`);
+
+// New function to update trek status
+export interface UpdateTrekStatusRequest {
+  id: number;
+  status: 'approved' | 'rejected';
+  reject_reason?: string;
+}
+
+export interface UpdateTrekStatusResponse {
+  success: boolean;
+  message?: string;
+  data?: any;
+}
+
+export const updateTrekStatus = async (
+  data: UpdateTrekStatusRequest
+): Promise<UpdateTrekStatusResponse> => {
+  return api('/vendor/trekdetails/trek/update-status', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+};

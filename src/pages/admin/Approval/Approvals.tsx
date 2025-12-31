@@ -4,7 +4,7 @@ import { Trek, TrekStatus, Vendor, ExampleResponse } from '../../../../types';
 import { TrekListItem } from './TrekListItem';
 import { RejectedTrekListItem } from './RejectedTrekListItem';
 import { TrekDetailModal } from './TrekDetailModal';
-import { fetchVendors } from '../../../lib/approval';
+import { fetchVendors, updateTrekStatus } from '../../../lib/approval';
 
 interface ApprovalsProps {
   treks: Trek[];
@@ -50,45 +50,61 @@ useEffect(() => {
 
   const treksToRender = activeTab === 'pending' ? pending?.data ?? [] : rejected?.data ?? [];
 
-  // Extract unique destinations for the dropdown
-  // const destinations = useMemo(() => {
-  //   const allDestinations = treksToRender.map(t => t.destinationData);
-  //   return Array.from(new Set(allDestinations)).sort();
-  // }, [treksToRender]);
+  const handleApprove = async (id: string, updatedData?: Partial<Trek>) => {
+    try {
+      const trekId = parseInt(id, 10);
+      if (isNaN(trekId)) {
+        throw new Error('Invalid trek ID');
+      }
+      const response = await updateTrekStatus({
+        id: trekId,
+        status: 'approved'
+      });
+      if (response.success) {
+        setSelectedTrek(null);
+        console.log('Trek approved successfully!', response);
+        alert('Trek approved successfully!');
+        return response;
+      } else {
+        throw new Error(response.message || 'Failed to approve trek');
+      }
+    } catch (error:any) {
+      console.error('Error approving trek:', error);
+      alert(`Failed to approve trek: ${error.message}`);
+      throw error; // Re-throw if you want to handle it in the calling component
+    }
+  };
 
-  // const filteredTreks = treks.filter(t => {
-  //   // 1. Filter by Tab Status
-  //   if (t.status !== activeTab) return false;
+  const handleReject = async (id: string, reason: string) => {
+    console.log(id, reason, 'Rejecting trek...');
+    try {
+      const trekId = parseInt(id, 10);
+      if (isNaN(trekId)) {
+        throw new Error('Invalid trek ID');
+      }
+      if (!reason || reason.trim() === '') {
+        throw new Error('Rejection reason is required');
+      }
+      const response = await updateTrekStatus({
+        id: trekId,
+        status: 'rejected',
+        reject_reason: reason
+      });
+      if (response.success) {
+        setSelectedTrek(null);
+        console.log('Trek rejected successfully!', response);
+        alert('Trek rejected successfully!');
+        return response;
+      } else {
+        throw new Error(response.message || 'Failed to reject trek');
+      }
+    } catch (error:any) {
+      console.error('Error rejecting trek:', error);
+      alert(`Failed to reject trek: ${error.message}`);
+      throw error;
+    }
+  };
 
-  //   // 2. Filter by Destination
-  //   if (selectedDestination !== 'all' && t.destination !== selectedDestination) return false;
-
-  //   // 3. Filter by Search Query
-  //   const query = searchQuery.toLowerCase();
-  //   const matchesId = t.id.toLowerCase().includes(query);
-  //   const matchesVendor = t.vendor.name.toLowerCase().includes(query);
-  //   const matchesService = t.serviceName.toLowerCase().includes(query);
-  //   const matchesDest = t.destination.toLowerCase().includes(query);
-
-  //   return matchesId || matchesVendor || matchesService || matchesDest;
-  // });
-
-  // const handleApprove = (id: string, updatedData?: Partial<Trek>) => {
-  //     onUpdateTrek(id, { ...updatedData, status: 'approved' });
-  //     setSelectedTrek(null);
-  // };
-
-  // const handleReject = (id: string, reason: string) => {
-  //     onUpdateTrek(id, { 
-  //       status: 'rejected', 
-  //       rejectionReason: reason,
-  //       rejectedBy: { id: 'AD001', name: 'Admin User' }, // Mocking current user
-  //       rejectedAt: new Date().toISOString()
-  //     });
-  // };
-
-  const handleApprove=()=>{};
-  const handleReject=()=>{};
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
       <header className="flex items-center justify-between mb-8">
