@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDashboardData } from './hooks/useDashboardData';
+import { useComplianceData } from './hooks/useComplianceData';
 import DataChart from './Compliance/DataChart';
 import ExportDropdown from './Compliance/ExportDropdown';
 import TotalSummary from './Compliance/TotalSummary';
@@ -13,20 +13,7 @@ const AdminComplianceAnalytics = () => {
     end: new Date(new Date('2023-11-30').setHours(23, 59, 59, 999)),
   });
 
-  const { 
-    activeBookings, 
-    chartData, 
-    dateRangeLabel, 
-    handleExportCsv,
-    isLoading 
-  } = useDashboardData(dateRange);
-
-  console.log(
-    activeBookings, 
-    chartData, 
-    dateRangeLabel, 
-    isLoading 
-  );
+  const { heatmap, ledger, summary, isLoading, error, handleExportCsv, dateRangeLabel }= useComplianceData(dateRange);
   
 
   return (
@@ -60,18 +47,18 @@ const AdminComplianceAnalytics = () => {
                 Summary <span className="text-gray-500 font-medium">| {dateRangeLabel}</span>
               </h2>
             </div>
-            <TotalSummary activeBookings={activeBookings} />
+            <TotalSummary summary={summary} />
           </section>
 
           {/* Visualization */}
-          {chartData.length > 0 && (
-            <section className="bg-gray-800/20 rounded-[2.5rem] p-2 border border-gray-700/20">
+          {heatmap.length > 0 && (
               <DataChart 
                 title="Liability Heatmap"
-                data={chartData}
+                chartData={heatmap}
                 colorTheme="cyan"
               />
-            </section>
+            // <section className="bg-gray-800/20 rounded-[2.5rem] p-2 border border-gray-700/20">
+            // </section>
           )}
 
           {/* Ledger Table */}
@@ -79,13 +66,13 @@ const AdminComplianceAnalytics = () => {
             <div className="flex justify-between items-end px-2">
               <h3 className="text-xl font-bold text-white">Transaction Ledger</h3>
               <span className="text-xs font-mono text-gray-500 uppercase tracking-widest">
-                {activeBookings.length} Results
+                {ledger.length} Results
               </span>
             </div>
             
             <div className="bg-gray-800/60 rounded-[2rem] border border-gray-700/40 overflow-hidden shadow-2xl backdrop-blur-sm">
-              {activeBookings.length > 0 ? (
-                <ActiveBookingsTable bookings={activeBookings} />
+              {ledger.length > 0 ? (
+                <ActiveBookingsTable bookings={ledger} />
               ) : (
                 <div className="py-24 flex flex-col items-center text-gray-500 italic">
                   <p className="text-lg">No audit records found for this period.</p>

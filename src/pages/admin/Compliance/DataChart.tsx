@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { formatCurrency } from './utils';
 
 // Generic interface - The chart doesn't care if it's a Booking, a User, or a Product.
@@ -11,11 +11,27 @@ export interface ChartDataPoint {
 
 interface DataChartProps {
   title: string;
-  data: ChartDataPoint[];
+  chartData: ChartDataPoint[];
   colorTheme?: string; // Allow theming via props
 }
 
-const DataChart: React.FC<DataChartProps> = ({ title, data, colorTheme = 'cyan' }) => {
+const DataChart: React.FC<DataChartProps> = ({ title, chartData, colorTheme = 'cyan' }) => {
+  const data = useMemo((): ChartDataPoint[] => {
+    return chartData
+      .map((booking:any) => ({
+        date: new Date(booking.date),
+        label: new Date(booking.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        value: booking?.liability,
+        details: [
+          { label: 'GST', value: booking?.gst },
+          { label: 'Platform Fee Gst', value: booking?.platformFeeGst },
+          { label: 'TCS', value: booking?.tcs},
+          { label: 'TDS', value: booking?.tds },
+          { label: 'Commission Gst', value: booking?.commissionGst },
+        ]
+      }))
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [chartData]);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);

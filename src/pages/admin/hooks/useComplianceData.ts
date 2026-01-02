@@ -12,16 +12,25 @@ interface DateRange {
 }
 
 interface DashboardData {
-  activeBookings: any[];
-  chartData: ChartDataPoint[];
+  heatmap : any[],
+  ledger : any[],
+  summary : {},
   isLoading: boolean;
   error: string | null;
   handleExportCsv: () => void;
   dateRangeLabel: string;
 }
 
-export const useDashboardData = (dateRange: DateRange): DashboardData => {
-  const [activeBookings, setActiveBookings] = useState<any[]>([]);
+export const useComplianceData = (dateRange: DateRange): DashboardData => {
+  const [heatmap, setHeatmap] = useState<any[]>([]);
+  const [ledger, setLedger] = useState<any[]>([]);
+  const [summary, setSummary] = useState({
+    "totalbase_price": 0,
+    "totalPlatformFeeGst": 0,
+    "totalCommissionGst": 0,
+    "totalTcs": 0,
+    "totalTds": 0
+  });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,16 +60,9 @@ export const useDashboardData = (dateRange: DateRange): DashboardData => {
         
         if (response.ok) {
           const result = await response.json();
-          console.log(result);
-          
-          if (isMounted && result.data) {
-            const processedData = result.data.map((booking: any) => ({
-              ...booking,
-              trekCompanyName: vendorCompanyMap[booking.vendorId]?.name || 'Unknown',
-              calculations: calculateActiveBookingValues(booking)
-            }));
-            setActiveBookings(processedData);
-          }
+            setSummary(result.summary);
+            setHeatmap(result.heatmap);
+            setLedger(result.ledger);
         } else {
           throw new Error('Failed to fetch data from server');
         }
@@ -68,17 +70,6 @@ export const useDashboardData = (dateRange: DateRange): DashboardData => {
         // Fallback to local mock data
         if (isMounted) {
           console.warn('Using fallback data:', err);
-          const filtered = mockData
-            .filter(b => {
-              const bookingDate = new Date(b.completedDate);
-              return bookingDate >= dateRange.start && bookingDate <= dateRange.end;
-            })
-            .map(b => ({
-              ...b,
-              trekCompanyName: vendorCompanyMap[b.vendorId]?.name || 'Unknown',
-              calculations: calculateActiveBookingValues(b)
-            }));
-          setActiveBookings(filtered);
           setError('Using cached data. Unable to connect to server.');
         }
       } finally {
@@ -90,35 +81,21 @@ export const useDashboardData = (dateRange: DateRange): DashboardData => {
     return () => { isMounted = false; };
   }, [dateRange.start, dateRange.end]);
 
-  const chartData = useMemo((): ChartDataPoint[] => {
-    return activeBookings
-      .map(booking => ({
-        date: new Date(booking.completedDate),
-        label: new Date(booking.completedDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        value: booking.calculations.totalLiability,
-        details: [
-          { label: 'GST', value: booking.calculations.gst },
-          { label: 'TCS/TDS', value: booking.calculations.tcs + booking.calculations.tds }
-        ]
-      }))
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [activeBookings]);
-
   const handleExportCsv = useCallback(() => {
-    const exportData = activeBookings.map(b => ({
-      'Audit ID': b.tbrId,
-      'Vendor': b.trekCompanyName,
-      'Date': b.completedDate,
-      'Base Fare': b.basefare,
-      'Tax Liability': b.calculations.totalLiability.toFixed(2),
-      'GST': b.calculations.gst.toFixed(2),
-      'TCS': b.calculations.tcs.toFixed(2),
-      'TDS': b.calculations.tds.toFixed(2),
+    const exportData = ledger.map(b => ({    
+      'Vendor':b.vendorName,
+      'TBR ID': b.tbr_id,
+      'GST (5%)': b.totalbase_price.toFixed(2),
+      'Platform GST (5%)': b.totalPlatformFeeGst.toFixed(2),
+      'Comm. GST (18%)': b.totalCommissionGst.toFixed(2),
+      'TCS (1%)': b.totalTcs.toFixed(2),
+      'TDS (1%)': b.totalTds.toFixed(2),
+      'Total Liability': b.totalLiability.toFixed(2),
     }));
     
     const filename = `Audit_Report_${dateRange.start.toISOString().split('T')[0]}_to_${dateRange.end.toISOString().split('T')[0]}.csv`;
     exportToCsv(filename, exportData);
-  }, [activeBookings, dateRange]);
+  }, [dateRange]);
 
   const dateRangeLabel = useMemo(() => {
     const formatDate = (date: Date) => 
@@ -132,8 +109,9 @@ export const useDashboardData = (dateRange: DateRange): DashboardData => {
   }, [dateRange]);
 
   return {
-    activeBookings,
-    chartData,
+    heatmap,
+    ledger,
+    summary,
     isLoading,
     error,
     handleExportCsv,
