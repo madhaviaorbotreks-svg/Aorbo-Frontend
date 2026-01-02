@@ -61,7 +61,7 @@ import AdminUsers from "./pages/admin/Users";
 import AdminUserActivity from "./pages/admin/users/Activity";
 import AdminUserTickets from "./pages/admin/users/Tickets";
 import AdminUserEmergency from "./pages/admin/users/Emergency";
-import AdminVendorPerformance from "./pages/admin/Performance.jsx";
+import AdminVendorPerformance from "./pages/admin/Performance.tsx";
 import AdminTrekCategories from "./pages/admin/treks/Categories";
 import AdminTrekSafety from "./pages/admin/treks/Safety";
 import AdminTrekBatches from "./pages/admin/treks/Batches";

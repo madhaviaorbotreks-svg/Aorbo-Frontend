@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { Header } from "./vendors/Header"
 import { KpiCard } from "./vendors/KpiCard";
 import { LeaderboardTable } from "./vendors/LeaderboardTable";
 import { SegmentedInsights } from "./vendors/SegmentedInsights";
@@ -16,7 +15,7 @@ import { ReferenceManualModal } from "./vendors/ReferenceManualModal";
 // data & logic
 // import { DEMO_VENDORS_DATA } from 
 import { DEMO_VENDORS_DATA } from "./data/performanceData";
-import { calculateDashboardStats, calculatePerformanceComparison } from "./logic/domain-logic";
+import { calculateDashboardStats, calculatePerformanceComparison } from "./vendors/domain-logic";
 // types
 import { Vendor, FilterOptions, DateRange } from '../../Type/performanceTypes';
 
@@ -193,7 +192,6 @@ const AdminVendorPerformance = () => {
     return (
         <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 lg:p-8 font-sans selection:bg-indigo-100 selection:text-indigo-900">
             <div className="max-w-screen-2xl mx-auto space-y-8">
-                <Header />
                 
                 <section aria-label="Key Performance Indicators" className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
