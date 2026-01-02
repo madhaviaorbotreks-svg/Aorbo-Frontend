@@ -1,162 +1,141 @@
 
-export enum CancellationPolicy {
+export enum TrekStatus {
+  UPCOMING = 'Upcoming',
+  ACTIVE = 'Active',
+  COMPLETED = 'Completed',
+  CANCELLED = 'Cancelled',
+  ON_HOLD = 'On Hold'
+}
+
+export enum TrekPolicy {
   STANDARD = 'Standard',
   FLEXIBLE = 'Flexible'
 }
 
-export enum TrekStatus {
-  UPCOMING = 'Upcoming',
-  ONGOING = 'Ongoing',
-  COMPLETED = 'Completed',
-  CANCELLED = 'Cancelled',
-  NEEDS_APPROVAL = 'Needs Approval'
-}
-
-export enum CancellationRequestStatus {
-  NONE = 'None',
-  REQUESTED = 'Requested',
-  APPROVED = 'Approved',
-  REJECTED = 'Rejected'
-}
-
-export enum TransportMode {
-  TRAIN = 'Train',
-  BUS = 'Bus',
-  MINI_BUS = 'Mini Bus',
-  CAR = 'Car'
-}
-
-export interface Operator {
-  id: string;
-  name: string;
-  rating: number;
-  reviewCount: number;
-}
-
-export interface RouteStage {
-  name: string;
-  location?: string;
-  date: string;
-  time?: string;
-  mode: TransportMode;
-  point?: string;
+export enum RequestType {
+  EDIT_DETAILS = 'Edit Trek Details',
+  BATCH_CANCELLATION = 'Batch Cancellation'
 }
 
 export interface ItineraryDay {
-  dayNumber: number;
+  day: number;
   title: string;
-  description: string;
+  activities: string[];
 }
 
-export interface Activity {
-  name: string;
-  description?: string;
+export interface BatchStop {
+  type: 'BOARDING' | 'TREK POINT' | 'RETURN';
+  mode?: string;
+  location: string;
+  dateTime: string;
 }
 
-export interface TrekDetails {
-  operatorContactNumber: string;
-  route: {
-    departureStages: RouteStage[];
-    meetingPoint: RouteStage;
-    trekStages: RouteStage[];
-    returnStage: RouteStage;
+export interface Accommodation {
+  night: number;
+  details: string;
+}
+
+export interface Trek {
+  id: string;
+  seriesId?: string; // For grouping recurring treks
+  status: TrekStatus;
+  policy: TrekPolicy;
+  serviceName: string;
+  sourceCities: string[];
+  destinations: string[];
+  departureDate: string;
+  departureTime: string;
+  arrivalDate: string;
+  arrivalTime: string;
+  duration: string;
+  operator: {
+    name: string;
+    tier: 'Gold' | 'Platinum' | 'Standard';
+    credibilityScore: number;
+    phone: string;
+    email: string;
+    logo?: string;
   };
+  pricing: {
+    original: number;
+    discounted?: number;
+  };
+  slots: {
+    total: number;
+    booked: number;
+  };
+  captain: {
+    name: string;
+    phone: string;
+    email: string;
+  };
+  approval: {
+    agentName: string;
+    agentId: string;
+    dateTime: string;
+  };
+  // Detailed info for the trek page
+  gallery: { type: 'video' | 'image'; url: string }[];
   itinerary: ItineraryDay[];
-  activities: Activity[];
+  routeMap: BatchStop[];
   inclusions: string[];
   exclusions: string[];
-  otherPolicies: string[];
+  accommodations: Accommodation[];
+  activities: { category: string; items: string[] }[];
+  policies: string[];
 }
 
-export interface ApprovalSnapshot {
-  approvedBy: string;
-  approvedAt: string;
-  versionHash?: string;
-}
-
-export interface Booking {
+export interface VendorRequest {
   id: string;
-  date: string;
-  travellerName: string;
-  travellerDetails: string;
-  subTravellerDetails?: string;
-  slots: number;
-  couponDetails?: string;
-  finalBaseFare: number;
-  gst5: number;
-  pf: number;
-  ti: number; 
-  tiPolicyId?: string;
-  fc: number; 
-  fcPolicyId?: string;
-  totalPaid: number;
-  pendingAmount: number;
-  isFullyPaid: boolean;
-  comm10: number;
-  platformShare: number;
-  getComm18: number;
-  getPF5: number;
-  tcs1: number;
-  tds1: number;
-  taxes: number;
-  vendorShare: number;
-  status: 'Active' | 'Cancelled';
-  supportTicket?: {
+  tbrId: string;
+  trekStatus: TrekStatus;
+  vendor: {
+    name: string;
+    phone: string;
+    email: string;
+    score: number;
+  };
+  serviceName: string;
+  sourceCities: string[];
+  destinations: string[];
+  schedule: {
+    departure: string;
+    arrival: string;
+  };
+  requestedAt: string;
+  type: RequestType;
+  details: {
+    captainChange?: {
+      old: { name: string; phone: string; email: string };
+      new: { name: string; phone: string; email: string };
+    };
+    accommodationChanges?: {
+      night: string; // 'Night 1', 'Night 2', 'All', etc.
+      old: string;
+      new: string;
+    }[];
+    cancellationReason?: string;
+    vendorRemarks?: string;
+  };
+  performedBy?: {
+    name: string;
     id: string;
-    status: 'OPEN' | 'CLOSED';
-    date: string;
-  };
-  cxlId?: string;
-  cxlTimeSlab?: string;
-  refundAmount?: number;
-  deductionAmount?: number;
-  cxlReason?: string;
-  cxlType?: 'System' | 'Manual-PostDeparture';
-  remarks?: string;
-}
-
-export interface TBR {
-  id: string;
-  trekName: string;
-  destination: string;
-  operator: Operator;
-  departureTime: string;
-  arrivalTime: string;
-  soldSlots: number;
-  totalSlots: number;
-  slotPrice: number;
-  isCancelled: boolean;
-  isApproved: boolean;
-  cancellationPolicy: CancellationPolicy;
-  cancellationPolicyDesc: string;
-  approvalDetails: ApprovalSnapshot | null;
-  cancellationRequestStatus: CancellationRequestStatus;
-  cancellationRequestedBy?: string; 
-  cancellationRequestedAt?: string;
-  cancellationRequestReason?: string;
-  captainName?: string;
-  captainContact?: string;
-  trekDetails?: TrekDetails;
-  bookings: Booking[];
-  cancellationDecision?: {
-    by: string;
     at: string;
-    notes: string;
   };
-  captainId?: string;
-  captainAssignedBy?: string;
-  captainAssignedAt?: string;
+  actionStatus?: 'Approved' | 'Rejected';
 }
 
-export interface InventoryFilters {
-  tbrIdSearch?: string;
-  operatorId?: string;
-  destination?: string;
-  policy?: CancellationPolicy;
-  startDate?: string;
-  endDate?: string;
-  requestStatus?: CancellationRequestStatus;
+export interface AuditEntry {
+  id: string;
+  actionTime: string;
+  performer: {
+    name: string;
+    id: string;
+  };
+  tbr: {
+    id: string;
+    name: string;
+  };
+  action: string;
+  reason: string;
 }
-
-export type AppView = 'inventory' | 'pending' | 'history' | 'details' | 'bookings';
-export type TimelineDirection = 'prev' | 'next';

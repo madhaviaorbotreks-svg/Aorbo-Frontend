@@ -1,190 +1,185 @@
 
-import { TBR, CancellationPolicy, Operator, CancellationRequestStatus, TransportMode, TrekDetails, Booking } from '../../../Type/inventoryTypes';
+import { TrekStatus, TrekPolicy, Trek, VendorRequest, RequestType, AuditEntry } from '../../../Type/inventoryTypes';
 
-export const OPERATORS: Operator[] = [
-  { id: 'OP-001', name: 'Alpine Explorers', rating: 4.8, reviewCount: 1250 },
-  { id: 'OP-002', name: 'Himalayan Trails', rating: 4.5, reviewCount: 890 },
-  { id: 'OP-003', name: 'Summit Seekers', rating: 4.9, reviewCount: 2100 },
-];
+const addDays = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d;
+};
 
-export const CAPTAINS = [
-  { id: 'CPT-701', name: 'Tenzing Norgay', contact: '+91 98765 00001' },
-  { id: 'CPT-702', name: 'Junko Tabei', contact: '+91 98765 00002' },
-  { id: 'CPT-703', name: 'Reinhold Messner', contact: '+91 98765 00003' },
-];
+const formatDate = (date: Date) => {
+  return date.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
 
-export const DESTINATIONS = [
-  'Rohtang Pass',
-  'Everest Base Camp',
-  'Hampta Pass',
-  'Valley of Flowers',
-  'Kedarnath',
-  'Kashmir Great Lakes',
-  'Goechala',
-  'Sandakphu'
-];
-
-const generateBookings = (count: number, slotPrice: number, policy: CancellationPolicy): Booking[] => {
-  return Array.from({ length: count }).map((_, i) => {
-    const status: 'Active' | 'Cancelled' = (i === 4) ? 'Cancelled' : 'Active';
-    const slots = i % 3 === 0 ? 2 : 1;
-    
-    const couponValue = i === 0 ? 1000 : 0;
-    const finalBaseFare = (slotPrice * slots) - couponValue;
-    
-    const gst5 = finalBaseFare * 0.05;
-    const pf = 9.52;
-    const ti = i % 2 === 0 ? 150 : 0;
-    const fc = policy === CancellationPolicy.STANDARD ? 500 : 0;
-    
-    const totalPayable = finalBaseFare + gst5 + pf + ti + fc;
-    
-    const isFullyPaid = policy === CancellationPolicy.STANDARD || i % 2 === 0;
-    const totalPaid = isFullyPaid ? totalPayable : (999 * slots);
-    const pendingAmount = totalPayable - totalPaid;
-    
-    const comm10 = finalBaseFare * 0.10;
-    const platformShare = comm10 + pf;
-    
-    const getComm18 = comm10 * 0.18;
-    const getPF5 = pf * 0.05;
-    const tcs1 = totalPaid * 0.01;
-    const tds1 = totalPaid * 0.01;
-    const taxes = getComm18 + getPF5 + tcs1 + tds1;
-    
-    const vendorShare = totalPaid - platformShare - taxes;
-
-    return {
-      id: `BK${700 + i}${String.fromCharCode(65 + (i % 26))}`,
-      date: '12 May 2024 05:00 pm',
-      travellerName: ['Abhishek', 'Priya', 'Vikram Singh', 'Meera Deshpande', 'Siddharth', 'Ananya'][i % 6],
-      travellerDetails: '24 / M',
-      subTravellerDetails: slots > 1 ? 'Guest Traveller' : undefined,
-      slots,
-      couponDetails: i === 0 ? 'NEWYEAR (₹1000)' : undefined,
-      finalBaseFare,
-      gst5,
-      pf,
-      ti,
-      tiPolicyId: ti > 0 ? 'TI-FLX-R44' : undefined,
-      fc,
-      fcPolicyId: fc > 0 ? 'FC-STD-P10' : undefined,
-      totalPaid,
-      pendingAmount,
-      isFullyPaid,
-      comm10,
-      platformShare,
-      getComm18,
-      getPF5,
-      tcs1,
-      tds1,
-      taxes,
-      vendorShare,
-      status,
-      supportTicket: i === 2 ? {
-        id: `HTK-99${i}`,
-        status: 'OPEN',
-        date: '15 May 2024 10:00 am'
-      } : undefined,
-      cxlId: status === 'Cancelled' ? `CXL-${300 + i}` : undefined,
-      cxlTimeSlab: status === 'Cancelled' ? '>24H' : undefined,
-      refundAmount: status === 'Cancelled' ? (totalPaid - 10) : undefined,
-      deductionAmount: status === 'Cancelled' ? 10 : undefined,
-      cxlReason: status === 'Cancelled' ? 'Personal Emergency' : undefined
-    };
+const formatDateTime = (date: Date) => {
+  return date.toLocaleString('en-IN', { 
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: true 
   });
 };
 
-const generateMockTBRs = (): TBR[] => {
-  const tbrs: TBR[] = [];
-  
-  // High density dates as requested: Dec 11-26
-  const decDates = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26];
-  let globalId = 8000;
+const getTodayStr = () => formatDateTime(new Date());
 
-  decDates.forEach((day, idx) => {
-    const departure = new Date(2024, 11, day, 8, 0, 0); 
-    const arrival = new Date(departure);
-    arrival.setDate(departure.getDate() + 3);
-    const policy = idx % 2 === 0 ? CancellationPolicy.FLEXIBLE : CancellationPolicy.STANDARD;
-    const slotPrice = 4500 + (day * 20);
-    const soldSlots = 8 + (idx % 6);
-
-    tbrs.push({
-      id: `TBR-${globalId++}`,
-      trekName: `${DESTINATIONS[idx % DESTINATIONS.length]} Winter Trek`,
-      destination: DESTINATIONS[idx % DESTINATIONS.length],
-      operator: OPERATORS[idx % OPERATORS.length],
-      departureTime: departure.toISOString(),
-      arrivalTime: arrival.toISOString(),
-      soldSlots,
-      totalSlots: 20,
-      slotPrice,
-      isCancelled: false,
-      isApproved: true,
-      cancellationPolicy: policy,
-      cancellationPolicyDesc: `${policy} Historical Policy`,
-      approvalDetails: { approvedBy: "System Migration", approvedAt: "01 Dec 2024", versionHash: `VH-DEC-${globalId}` },
-      cancellationRequestStatus: CancellationRequestStatus.NONE,
-      bookings: generateBookings(soldSlots, slotPrice, policy),
-      trekDetails: {
-        operatorContactNumber: "+91 99887 76655",
-        route: {
-          departureStages: [{ name: "Central Point", date: departure.toISOString(), mode: TransportMode.BUS }],
-          meetingPoint: { name: "Village Entry", date: departure.toISOString(), mode: TransportMode.CAR },
-          trekStages: [{ name: "High Ridge", date: departure.toISOString(), mode: TransportMode.MINI_BUS }],
-          returnStage: { name: "Central Point", date: arrival.toISOString(), mode: TransportMode.BUS }
-        },
-        itinerary: [{ dayNumber: 1, title: "Arrival", description: "Winter Setup" }],
-        activities: [{ name: "Night Hike", description: "Star Gazing" }],
-        inclusions: ["All meals"], exclusions: ["Alcohol"], otherPolicies: ["Zero Waste"]
-      }
-    });
-  });
-
-  // Current/Future
-  const now = new Date();
-  const offsets = [0, 1, 4, 8, 15, 22, 35, 50];
-  offsets.forEach((offset, idx) => {
-    const departure = new Date(now);
-    departure.setDate(now.getDate() + offset);
-    const arrival = new Date(departure);
-    arrival.setDate(departure.getDate() + 4);
-    const policy = idx % 2 === 0 ? CancellationPolicy.FLEXIBLE : CancellationPolicy.STANDARD;
-    
-    tbrs.push({
-      id: `TBR-${globalId++}`,
-      trekName: `${DESTINATIONS[(idx + 4) % DESTINATIONS.length]} Adventure`,
-      destination: DESTINATIONS[(idx + 4) % DESTINATIONS.length],
-      operator: OPERATORS[idx % OPERATORS.length],
-      departureTime: departure.toISOString(),
-      arrivalTime: arrival.toISOString(),
-      soldSlots: 12,
-      totalSlots: 30,
-      slotPrice: 6500,
-      isCancelled: false,
-      isApproved: true,
-      cancellationPolicy: policy,
-      cancellationPolicyDesc: `${policy} Policy T&C`,
-      approvalDetails: { approvedBy: "Admin Alex", approvedAt: now.toISOString(), versionHash: `VH-NW-${globalId}` },
-      cancellationRequestStatus: CancellationRequestStatus.NONE,
-      bookings: generateBookings(12, 6500, policy),
-      trekDetails: {
-        operatorContactNumber: "+91 90000 00001",
-        route: {
-          departureStages: [{ name: "City Hub", date: departure.toISOString(), mode: TransportMode.BUS }],
-          meetingPoint: { name: "Base Camp", date: departure.toISOString(), mode: TransportMode.CAR },
-          trekStages: [{ name: "Ridge Cross", date: departure.toISOString(), mode: TransportMode.MINI_BUS }],
-          returnStage: { name: "City Hub", date: arrival.toISOString(), mode: TransportMode.BUS }
-        },
-        itinerary: [{ dayNumber: 1, title: "Day 1", description: "Start of journey" }],
-        activities: [{ name: "Climbing", description: "Intro session" }],
-        inclusions: ["Safety Gear"], exclusions: ["Insurance"], otherPolicies: ["Eco-friendly"]
-      }
-    });
-  });
-
-  return tbrs;
+const SHARED_TREK_CONTENT = {
+  serviceName: 'Kedarnath + Badrinath + Tungnath',
+  sourceCities: ['Bangalore', 'Hyderabad'],
+  destinations: ['Kedarnath, Uttarakhand'],
+  duration: '7D 6N',
+  policy: TrekPolicy.STANDARD,
+  operator: {
+    name: 'Himalayan Adventures',
+    tier: 'Platinum' as const,
+    credibilityScore: 4.8,
+    phone: '+91 98765 43210',
+    email: 'bookings@himalayanadv.com',
+    logo: 'https://picsum.photos/seed/himalayan/100/100'
+  },
+  captain: {
+    name: 'Rajesh Kumar',
+    phone: '+91 98765 43210',
+    email: 'rajesh.capt@himalayan.com'
+  },
+  gallery: [
+    { type: 'video' as const, url: 'https://sample-videos.com/video123/mp4/720/big_buck_bunny_720p_1mb.mp4' },
+    { type: 'image' as const, url: 'https://picsum.photos/seed/keda1/800/600' },
+    { type: 'image' as const, url: 'https://picsum.photos/seed/keda2/800/600' },
+    { type: 'image' as const, url: 'https://picsum.photos/seed/keda3/800/600' },
+    { type: 'image' as const, url: 'https://picsum.photos/seed/keda4/800/600' },
+  ],
+  itinerary: [
+    { day: 1, title: 'Arrival in Delhi, Drive to Rishikesh', activities: ['Check-in and rest', 'Evening Ganga Aarti'] },
+    { day: 2, title: 'Drive to Guptkashi', activities: ['Scenic mountain views', 'Check-in and rest'] },
+    { day: 3, title: 'Drive to Sonprayag, Trek to Kedarnath', activities: ['Temple Darshan', 'Overnight stay near temple'] },
+    { day: 4, title: 'Trek down from Kedarnath', activities: ['Drive to Badrinath', 'Visit Badrinath Temple'] },
+    { day: 5, title: 'Visit Tungnath Temple', activities: ['Drive to Rudraprayag'] },
+    { day: 6, title: 'Drive back to Delhi', activities: ['Tour concludes on arrival'] },
+  ],
+  routeMap: [
+    { type: 'BOARDING' as const, mode: 'TRAIN', location: 'Bangalore Railway Station', dateTime: '11:30 am' },
+    { type: 'BOARDING' as const, mode: 'TRAIN', location: 'Kacheguda Railway Station, Hyderabad', dateTime: '01:30 pm' },
+    { type: 'TREK POINT' as const, mode: 'BUS', location: 'Delhi', dateTime: '12:00 pm' },
+    { type: 'RETURN' as const, mode: 'BUS', location: 'Delhi', dateTime: '01:30 am' },
+  ],
+  inclusions: ['Accommodation', 'Transportation from Delhi', 'Certified Guide', 'All Meals', 'Permits'],
+  exclusions: ['Personal Expenses', 'Personal Equipment', 'Extra Meals', 'Travel to Delhi'],
+  accommodations: [
+    { night: 1, details: '3-star Hotel at Rishikesh' },
+    { night: 2, details: 'Guesthouse at Guptkashi' },
+    { night: 3, details: 'Dormitory at Kedarnath' },
+    { night: 4, details: 'Hotel at Badrinath' },
+    { night: 5, details: 'Hotel at Rudraprayag' },
+  ],
+  activities: [
+    { category: 'OUTDOOR', items: ['Camping', 'Campfire', 'Car ride'] },
+    { category: 'NATURE', items: ['Bird Watching', 'Mountain Gazing'] },
+    { category: 'SPIRITUAL', items: ['Temple Visits', 'Aarti Ceremony'] },
+    { category: 'ADVENTURE', items: ['Rappelling', 'Rock Climbing'] },
+  ],
+  policies: ['No refunds on cancellation.', 'Consumption of liquor is strictly prohibited.'],
+  approval: {
+    agentName: 'Admin Alex',
+    agentId: 'AGENT-001',
+    dateTime: '10/04/2025 11:30 AM'
+  }
 };
 
-export const MOCK_TBR_DATA = generateMockTBRs();
+const SERIES_PRICING = { original: 6500, discounted: 6500 };
+
+export const MOCK_TREKS: Trek[] = [
+  // Previous Week (Completed)
+  ...Array.from({ length: 18 }).map((_, i) => ({
+    ...SHARED_TREK_CONTENT,
+    id: `TBR-80${i}`,
+    seriesId: 'SERIES-KED',
+    status: TrekStatus.COMPLETED,
+    departureDate: formatDate(addDays(-14 + (i % 3))),
+    departureTime: '04:05 PM',
+    arrivalDate: formatDate(addDays(-10 + (i % 3))),
+    arrivalTime: '04:05 PM',
+    pricing: SERIES_PRICING,
+    slots: { total: 30, booked: 30 }
+  })),
+
+  // Present Week (Ongoing/Upcoming)
+  ...Array.from({ length: 20 }).map((_, i) => ({
+    ...SHARED_TREK_CONTENT,
+    id: `TBR-90${i}`,
+    serviceName: i % 2 === 0 ? 'Kedarnath Adventure' : 'Kashmir Great Lakes Adventure',
+    destinations: [i % 2 === 0 ? 'Kedarnath' : 'Kashmir Great Lakes'],
+    seriesId: i % 2 === 0 ? 'SERIES-KED' : 'SERIES-KGL',
+    status: i < 5 ? TrekStatus.ACTIVE : TrekStatus.UPCOMING,
+    departureDate: formatDate(addDays(i < 5 ? -1 : i - 4)),
+    departureTime: '04:05 PM',
+    arrivalDate: formatDate(addDays(i < 5 ? 3 : i + 1)),
+    arrivalTime: '04:05 PM',
+    pricing: SERIES_PRICING,
+    slots: { total: 30, booked: 12 + (i % 10) }
+  })),
+
+  // Forward Weeks
+  ...Array.from({ length: 10 }).map((_, i) => ({
+    ...SHARED_TREK_CONTENT,
+    id: `TBR-100${i}`,
+    seriesId: 'SERIES-KED',
+    status: TrekStatus.UPCOMING,
+    departureDate: formatDate(addDays(14 + i)),
+    departureTime: '04:05 PM',
+    arrivalDate: formatDate(addDays(18 + i)),
+    arrivalTime: '04:05 PM',
+    pricing: SERIES_PRICING,
+    slots: { total: 30, booked: 2 }
+  }))
+];
+
+export const MOCK_REQUESTS: VendorRequest[] = [
+  {
+    id: 'REQ-2001',
+    tbrId: 'TBR-905',
+    trekStatus: TrekStatus.UPCOMING,
+    vendor: { name: 'Alpine Explorers', phone: '+91 99999 88888', email: 'ops@alpine.com', score: 4.5 },
+    serviceName: 'Kedarnath Adventure',
+    sourceCities: ['Bangalore'], destinations: ['Kedarnath'],
+    schedule: { departure: 'In 5 Days', arrival: 'In 10 Days' },
+    requestedAt: getTodayStr(),
+    type: RequestType.EDIT_DETAILS,
+    details: {
+      accommodationChanges: [
+        { night: 'Night 1', old: '3-star Hotel at Rishikesh', new: 'Standard Hotel with AC & Balcony' },
+        { night: 'Night 2', old: 'Guesthouse at Guptkashi', new: 'Premium Guesthouse with River View' }
+      ]
+    }
+  },
+  {
+    id: 'REQ-2002',
+    tbrId: 'TBR-906',
+    trekStatus: TrekStatus.UPCOMING,
+    vendor: { name: 'Himalayan Trails', phone: '+91 98765 43210', email: 'ops@himalayan.com', score: 4.8 },
+    serviceName: 'Kashmir Great Lakes Adventure',
+    sourceCities: ['Srinagar'], destinations: ['Kashmir Great Lakes'],
+    schedule: { departure: 'In 6 Days', arrival: 'In 12 Days' },
+    requestedAt: getTodayStr(),
+    type: RequestType.EDIT_DETAILS,
+    details: {
+      captainChange: {
+        old: { name: 'Rahul Sharma', phone: '+91 98765 43210', email: 'rahul@himalayan.com' },
+        new: { name: 'Amit Negi', phone: '+91 91111 22222', email: 'amit@himalayan.com' }
+      }
+    }
+  },
+  {
+    id: 'REQ-2003',
+    tbrId: 'TBR-908',
+    trekStatus: TrekStatus.UPCOMING,
+    vendor: { name: 'Alpine Explorers', phone: '+91 99999 88888', email: 'ops@alpine.com', score: 4.5 },
+    serviceName: 'Kedarnath Adventure',
+    sourceCities: ['Bangalore'], destinations: ['Kedarnath'],
+    requestedAt: getTodayStr(),
+    type: RequestType.BATCH_CANCELLATION,
+    schedule: { departure: 'In 10 Days', arrival: 'In 15 Days' },
+    details: { cancellationReason: 'Due to a major landslide on the main access road near Sonprayag.' }
+  }
+];
+
+export const MOCK_AUDIT_LOGS: AuditEntry[] = [
+  { id: 'AUD-801', actionTime: formatDate(addDays(-1)) + ' 10:00 AM', performer: { name: 'Admin Alex', id: 'ADM-01' }, tbr: { id: 'TBR-801', name: 'Kedarnath' }, action: 'Batch Approved', reason: 'Verified all safety protocols.' }
+];

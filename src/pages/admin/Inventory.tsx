@@ -1,241 +1,158 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { LayoutDashboard, Users, Eye, Search, RefreshCw, XCircle, UserCheck, WifiOff, Wifi, ClipboardList } from 'lucide-react';
-import { TBR, InventoryFilters, TimelineDirection, CancellationRequestStatus, AppView, Booking } from '../../Type/inventoryTypes';
-import { fetchInventory, updateTBR, getGlobalPendingAlertCount, getTBRStore } from '../../lib/inventoryService';
-import { CAPTAINS } from './Inventory/inventoryData';
-import FilterBar from './Inventory/FilterBar';
-import TBRCard from './Inventory/TBRCard';
-import TimelineNav from './Inventory/TimelineNav';
-import PendingRequestsPage from './Inventory/PendingRequestsPage';
-import CancellationHistoryPage from './Inventory/CancellationHistoryPage';
-import TrekDetailsPage from './Inventory/TrekDetailsPage';
-import BookingsPage from './Inventory/BookingsPage';
+import React, { useState } from 'react';
+import { VendorRequest, AuditEntry, Trek } from '../../Type/inventoryTypes';
+import { MOCK_TREKS, MOCK_REQUESTS, MOCK_AUDIT_LOGS } from './Inventory/inventoryData';
+import InventoryFeed from './Inventory/InventoryFeed';
+import Requests from './Inventory/Requests';
+import AuditLog from './Inventory/AuditLog';
+import BookingsFinancials from './Inventory/BookingsFinancials';
+import TrekDetails from './Inventory/TrekDetails';
+
+type Tab = 'inventory' | 'requests' | 'audit' | 'financials' | 'trek-details';
 
 const AdminInventory = () => {
-
-  const [activeView, setActiveView] = useState<AppView>('inventory');
+  const [activeTab, setActiveTab] = useState<Tab>('inventory');
   const [selectedTbrId, setSelectedTbrId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<InventoryFilters>({});
-  const [timelineAnchor, setTimelineAnchor] = useState<string>(new Date().toISOString());
-  const [version, setVersion] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState<VendorRequest[]>(MOCK_REQUESTS);
+  const [decisionHistory, setDecisionHistory] = useState<VendorRequest[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(MOCK_AUDIT_LOGS);
 
-  const visibleTbrs = useMemo(() => {
-    return fetchInventory(filters, timelineAnchor);
-  }, [filters, timelineAnchor, version]);
-
-  const alertCount = useMemo(() => {
-    return getGlobalPendingAlertCount();
-  }, [version]);
-
-  const selectedTbr = useMemo(() => {
-    if (!selectedTbrId) return null;
-    return getTBRStore().find(t => t.id === selectedTbrId) || null;
-  }, [selectedTbrId, version]);
-
-  const pendingRequests = useMemo(() => {
-    return getTBRStore().filter(t => t.cancellationRequestStatus === CancellationRequestStatus.REQUESTED);
-  }, [version]);
-
-  const decisionHistory = useMemo(() => {
-    return getTBRStore()
-      .filter(t => t.cancellationRequestStatus === CancellationRequestStatus.APPROVED || t.cancellationRequestStatus === CancellationRequestStatus.REJECTED)
-      .sort((a, b) => new Date(b.cancellationDecision?.at || 0).getTime() - new Date(a.cancellationDecision?.at || 0).getTime());
-  }, [version]);
-
-  const triggerUpdate = (id: string, updates: Partial<TBR>) => {
-    updateTBR(id, updates);
-    setVersion(v => v + 1);
+  const handleOpenFinancials = (tbrId: string) => {
+    setSelectedTbrId(tbrId);
+    setActiveTab('financials');
   };
 
-  const handleUpdateBookings = (id: string, updatedBookings: Booking[]) => {
-    triggerUpdate(id, { bookings: updatedBookings });
+  const handleOpenTrekDetails = (tbrId: string) => {
+    setSelectedTbrId(tbrId);
+    setActiveTab('trek-details');
   };
 
-  const handleCancelTBR = (id: string) => {
-    if (window.confirm(`Immediate Action: Mark TBR ${id} as Cancelled?`)) {
-      triggerUpdate(id, {
-        isCancelled: true,
-        cancellationRequestStatus: CancellationRequestStatus.APPROVED,
-        cancellationDecision: {
-          by: 'Admin Alex (Manual)',
-          at: new Date().toISOString(),
-          notes: 'High-priority manual cancellation from feed.'
-        }
-      });
-    }
-  };
-
-  const handleApproveCancellation = (id: string) => {
-    if (window.confirm(`Approve operator's request for ${id}?`)) {
-      triggerUpdate(id, {
-        isCancelled: true,
-        cancellationRequestStatus: CancellationRequestStatus.APPROVED,
-        cancellationDecision: {
-          by: 'Admin Alex',
-          at: new Date().toISOString(),
-          notes: 'Standard approval based on operator request.'
-        }
-      });
-    }
-  };
-
-  const handleRejectCancellation = (id: string, reason: string) => {
-    triggerUpdate(id, {
-      cancellationRequestStatus: CancellationRequestStatus.REJECTED,
-      cancellationDecision: {
-        by: 'Admin Alex',
-        at: new Date().toISOString(),
-        notes: reason
-      }
-    });
-  };
-
-  const handleAssignCaptain = (id: string) => {
-    const options = CAPTAINS.map((c, i) => `${i + 1}. ${c.name} (${c.id})`).join('\n');
-    const choice = window.prompt(`Select a Trek Captain to assign to ${id}:\n\n${options}\n\nEnter number (1-${CAPTAINS.length}) or leave empty to unassign:`);
+  const handleApproveRequest = (requestId: string) => {
+    const req = pendingRequests.find(r => r.id === requestId);
+    if (!req) return;
     
-    if (choice === "") {
-       triggerUpdate(id, {
-         captainId: undefined,
-         captainName: undefined,
-         captainContact: undefined,
-         captainAssignedBy: undefined,
-         captainAssignedAt: undefined
-       });
-       return;
-    }
+    const decision: VendorRequest = {
+      ...req,
+      actionStatus: 'Approved',
+      performedBy: {
+        name: 'Admin User',
+        id: 'ADMIN-001',
+        at: new Date().toLocaleString()
+      }
+    };
 
-    const index = parseInt(choice || "0") - 1;
-    if (CAPTAINS[index]) {
-      const captain = CAPTAINS[index];
-      triggerUpdate(id, {
-        captainId: captain.id,
-        captainName: captain.name,
-        captainContact: captain.contact,
-        captainAssignedBy: 'Admin Alex (Agent)',
-        captainAssignedAt: new Date().toISOString()
-      });
-      alert(`Successfully assigned ${captain.name} to ${id}`);
-    } else if (choice !== null) {
-      alert('Invalid selection.');
-    }
+    setDecisionHistory([decision, ...decisionHistory]);
+    setPendingRequests(pendingRequests.filter(r => r.id !== requestId));
+    
+    // Log to Audit
+    const audit: AuditEntry = {
+      id: `AUD-${Date.now()}`,
+      actionTime: new Date().toLocaleString(),
+      performer: { name: 'Admin User', id: 'ADMIN-001' },
+      tbr: { id: req.tbrId, name: req.serviceName },
+      action: `Approved Request: ${req.type}`,
+      reason: 'Standard approval procedure followed.'
+    };
+    setAuditLogs([audit, ...auditLogs]);
   };
 
-  const handleNavigate = (direction: TimelineDirection) => {
-    const newAnchor = new Date(timelineAnchor);
-    newAnchor.setDate(newAnchor.getDate() + (direction === 'prev' ? -7 : 7));
-    setTimelineAnchor(newAnchor.toISOString());
-  };
+  const handleRejectRequest = (requestId: string) => {
+    const req = pendingRequests.find(r => r.id === requestId);
+    if (!req) return;
+    
+    const decision: VendorRequest = {
+      ...req,
+      actionStatus: 'Rejected',
+      performedBy: {
+        name: 'Admin User',
+        id: 'ADMIN-001',
+        at: new Date().toLocaleString()
+      }
+    };
 
-  const handleViewDetails = (id: string) => {
-    setSelectedTbrId(id);
-    setActiveView('details');
-  };
-  
-  const handleViewBookings = (id: string) => {
-    setSelectedTbrId(id);
-    setActiveView('bookings');
-  };
+    setDecisionHistory([decision, ...decisionHistory]);
+    setPendingRequests(pendingRequests.filter(r => r.id !== requestId));
 
-  const handleBackToFeed = () => {
-    setActiveView('inventory');
-    setSelectedTbrId(null);
-  };
-
-  const renderContent = () => {
-    switch (activeView) {
-      case 'details':
-        return selectedTbr ? (
-          <TrekDetailsPage 
-            tbr={selectedTbr} 
-            onBack={handleBackToFeed}
-            onUpdateCaptain={triggerUpdate}
-          />
-        ) : null;
-      case 'bookings':
-        return selectedTbr ? (
-          <BookingsPage 
-            tbr={selectedTbr} 
-            onBack={handleBackToFeed}
-            onUpdateBookings={handleUpdateBookings}
-          />
-        ) : null;
-      case 'pending':
-        return (
-          <PendingRequestsPage 
-            requests={pendingRequests} 
-            onApprove={handleApproveCancellation} 
-            onReject={handleRejectCancellation}
-            onViewTBR={handleViewDetails}
-          />
-        );
-      case 'history':
-        return <CancellationHistoryPage history={decisionHistory} />;
-      default:
-        return (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <div>
-                <h2 className="text-2xl font-black text-slate-800 tracking-tight">Inventory Feed</h2>
-                <p className="text-sm text-slate-500">Timeline view based on Arrival Date & Time.</p>
-              </div>
-              <div className="bg-white border border-slate-200 px-4 py-2 rounded-xl shadow-sm">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Showing</span>
-                <span className="text-lg font-black text-indigo-600">{visibleTbrs.length} Records</span>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {visibleTbrs.map(tbr => (
-                <TBRCard 
-                  key={tbr.id} 
-                  tbr={tbr} 
-                  onCancel={handleCancelTBR} 
-                  onApproveCancellation={handleApproveCancellation}
-                  onRejectCancellation={handleRejectCancellation}
-                  onAssignCaptain={handleAssignCaptain}
-                  onViewDetails={handleViewDetails}
-                  onViewBookings={handleViewBookings}
-                />
-              ))}
-              
-              {visibleTbrs.length === 0 && (
-                <div className="bg-white border-2 border-dashed border-slate-200 rounded-2xl py-24 text-center">
-                  <i className="fa-solid fa-calendar-xmark text-slate-300 text-5xl mb-4"></i>
-                  <h3 className="text-xl font-bold text-slate-800">No Records in Current Window</h3>
-                  <p className="text-slate-400 max-w-xs mx-auto mt-2">Try clearing filters or navigating the timeline.</p>
-                </div>
-              )}
-
-              {!filters.tbrIdSearch && !filters.startDate && !filters.endDate && (
-                <TimelineNav currentAnchor={timelineAnchor} onNavigate={handleNavigate} />
-              )}
-            </div>
-          </div>
-        );
-    }
+    // Log to Audit
+    const audit: AuditEntry = {
+      id: `AUD-${Date.now()}`,
+      actionTime: new Date().toLocaleString(),
+      performer: { name: 'Admin User', id: 'ADMIN-001' },
+      tbr: { id: req.tbrId, name: req.serviceName },
+      action: `Rejected Request: ${req.type}`,
+      reason: 'Rejected due to incomplete documentation or timing constraints.'
+    };
+    setAuditLogs([audit, ...auditLogs]);
   };
 
   return (
     <div className="min-h-screen flex flex-col">
-      {activeView !== 'details' && activeView !== 'bookings' && (
-        <FilterBar 
-          filters={filters} 
-          onFilterChange={setFilters} 
-          pendingCount={alertCount}
-          activeView={activeView}
-          onViewChange={setActiveView}
-        />
-      )}
+      <header className="bg-white border-b sticky top-0 z-40 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center space-x-8">
+              <h1 className="text-xl font-bold text-indigo-600 flex items-center cursor-pointer" onClick={() => setActiveTab('inventory')}>
+                <i className="fas fa-compass mr-2"></i>
+                Trek Inventory
+              </h1>
+              <nav className="flex space-x-4">
+                <button
+                  onClick={() => setActiveTab('inventory')}
+                  className={`px-3 py-2 text-sm font-medium rounded-md transition ${activeTab === 'inventory' || activeTab === 'financials' || activeTab === 'trek-details' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
+                >
+                  Inventory Feed
+                </button>
+                <button
+                  onClick={() => setActiveTab('requests')}
+                  className={`px-3 py-2 text-sm font-medium rounded-md transition flex items-center ${activeTab === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
+                >
+                  Requests
+                  {pendingRequests.length > 0 && (
+                    <span className="ml-2 px-2 py-0.5 text-xs bg-red-500 text-white rounded-full">
+                      {pendingRequests.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => setActiveTab('audit')}
+                  className={`px-3 py-2 text-sm font-medium rounded-md transition ${activeTab === 'audit' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
+                >
+                  Audit Log
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+      </header>
 
-      <main className="flex-1 p-6 lg:p-10 max-w-7xl mx-auto w-full custom-scrollbar overflow-auto">
-        {renderContent()}
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        {activeTab === 'inventory' && (
+          <InventoryFeed onOpenFinancials={handleOpenFinancials} onOpenDetails={handleOpenTrekDetails} />
+        )}
+        {activeTab === 'trek-details' && selectedTbrId && (
+          <TrekDetails 
+            tbrId={selectedTbrId} 
+            onBack={() => setActiveTab('inventory')} 
+            onOpenTrek={handleOpenTrekDetails}
+          />
+        )}
+        {activeTab === 'financials' && selectedTbrId && (
+          <BookingsFinancials 
+            tbrId={selectedTbrId} 
+            onBack={() => setActiveTab('inventory')} 
+          />
+        )}
+        {activeTab === 'requests' && (
+          <Requests 
+            pendingRequests={pendingRequests}
+            decisionHistory={decisionHistory}
+            onApprove={handleApproveRequest}
+            onReject={handleRejectRequest}
+          />
+        )}
+        {activeTab === 'audit' && (
+          <AuditLog logs={auditLogs} />
+        )}
       </main>
-
-      <footer className="bg-white border-t border-slate-200 p-4 text-[10px] font-black text-slate-400 uppercase tracking-widest flex justify-between px-10">
-        <span>© 2024 TrekFlow Platform Architecture</span>
-        <span>v3.0.0-LedgerSync</span>
-      </footer>
     </div>
   );
 };
