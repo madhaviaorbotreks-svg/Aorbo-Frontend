@@ -85,24 +85,6 @@ const AdminLayout = () => {
             title: "Vendor Management",
             icon: Building2,
             path: "/admin/vendors",
-            // subItems: [
-            //     {
-            //         title: "All Vendors",
-            //         path: "/admin/vendors",
-            //     },
-            //     {
-            //         title: "Document Verification",
-            //         path: "/admin/vendors/verification",
-            //     },
-            //     {
-            //         title: "Performance Review",
-            //         path: "/admin/vendors/performance",
-            //     },
-            //     {
-            //         title: "Commission Settings",
-            //         path: "/admin/vendors/commission",
-            //     },
-            // ],
         },
         {
             id: "contacts",
@@ -141,6 +123,12 @@ const AdminLayout = () => {
             title: "Trek Inventory",
             icon: Map,
             path: "/admin/inventory",
+        },
+        {
+            id: "vendors",
+            title: "Vendor Performance",
+            icon: Building2,
+            path: "/admin/vendorPerformance",
         },
         {
             id: "treks",

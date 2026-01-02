@@ -61,9 +61,7 @@ import AdminUsers from "./pages/admin/Users";
 import AdminUserActivity from "./pages/admin/users/Activity";
 import AdminUserTickets from "./pages/admin/users/Tickets";
 import AdminUserEmergency from "./pages/admin/users/Emergency";
-import AdminVendorVerification from "./pages/admin/vendors/Verification";
-import AdminVendorPerformance from "./pages/admin/vendors/Performance";
-import AdminVendorCommission from "./pages/admin/vendors/Commission";
+import AdminVendorPerformance from "./pages/admin/Performance.jsx";
 import AdminTrekCategories from "./pages/admin/treks/Categories";
 import AdminTrekSafety from "./pages/admin/treks/Safety";
 import AdminTrekBatches from "./pages/admin/treks/Batches";
@@ -235,16 +233,8 @@ function App() {
                                     element={<AdminInventory/>}
                                 />
                                 <Route
-                                    path="vendors/verification"
-                                    element={<AdminVendorVerification />}
-                                />
-                                <Route
-                                    path="vendors/performance"
+                                    path="vendorPerformance"
                                     element={<AdminVendorPerformance />}
-                                />
-                                <Route
-                                    path="vendors/commission"
-                                    element={<AdminVendorCommission />}
                                 />
                                 <Route path="treks" element={<AdminTreks />} />
                                 <Route
