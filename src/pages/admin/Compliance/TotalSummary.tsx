@@ -48,46 +48,14 @@ const SummaryCard: React.FC<SummaryCardProps> = ({ title, value, icon, descripti
   </div>
 );
 
-const TotalSummary: React.FC<TotalSummaryProps> = ({ summary }) => {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 xl:gap-8">
-      <SummaryCard
-        title="Total GST"
-        value={formatCurrency(summary.totalbase_price)}
-        icon={<GstIcon />}
-        description="On basefare"
-        percentage="5%"
-      />
-      <SummaryCard
-        title="Platform GST"
-        value={formatCurrency(summary.totalPlatformFeeGst)}
-        icon={<PlatformFeeGstIcon />}
-        description="On fixed fee"
-        percentage="5%"
-      />
-      <SummaryCard
-        title="Commission GST"
-        value={formatCurrency(summary.totalCommissionGst)}
-        icon={<CommissionGstIcon />}
-        description="On basefare"
-        percentage="18%"
-      />
-      <SummaryCard
-        title="Total TCS"
-        value={formatCurrency(summary.totalTcs)}
-        icon={<TcsIcon />}
-        description="On basefare"
-        percentage="1%"
-      />
-      <SummaryCard
-        title="Total TDS"
-        value={formatCurrency(summary.totalTds)}
-        icon={<TdsIcon />}
-        description="On basefare"
-        percentage="1%"
-      />
-    </div>
-  );
-};
+const TotalSummary: React.FC<TotalSummaryProps> = ({ summary }) => (
+  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 xl:gap-8">
+    <SummaryCard title="Total GST" value={formatCurrency(summary.totalbase_price)} icon={<GstIcon />} description="On basefare" percentage="5%" />
+    <SummaryCard title="Platform GST" value={formatCurrency(summary.totalPlatformFeeGst)} icon={<PlatformFeeGstIcon />} description="On fixed fee" percentage="5%" />
+    <SummaryCard title="Commission GST" value={formatCurrency(summary.totalCommissionGst)} icon={<CommissionGstIcon />} description="On basefare" percentage="18%" />
+    <SummaryCard title="Total TCS" value={formatCurrency(summary.totalTcs)} icon={<TcsIcon />} description="On basefare" percentage="1%" />
+    <SummaryCard title="Total TDS" value={formatCurrency(summary.totalTds)} icon={<TdsIcon />} description="On basefare" percentage="1%" />
+  </div>
+);
 
 export default TotalSummary;
