@@ -117,6 +117,7 @@ import AdminApprovals from "./pages/admin/Approvals.tsx";
 import AdminInventory from "./pages/admin/Inventory.tsx";
 import AdminPersonalizedTrek from "./pages/admin/PersonalizedTrek.tsx";
 import AdminOmniFAQ from "./pages/admin/OmniFAQ.tsx";
+import AdminReviewsFeedback from "./pages/admin/ReviewsFeedback.tsx";
 
 const queryClient = new QueryClient();
 
@@ -241,6 +242,10 @@ function App() {
                                 <Route
                                     path="OmniFAQ"
                                     element={<AdminOmniFAQ/>}
+                                />
+                                <Route
+                                    path="reviewsFeedback"
+                                    element={<AdminReviewsFeedback/>}
                                 />
                                 <Route
                                     path="vendorPerformance"

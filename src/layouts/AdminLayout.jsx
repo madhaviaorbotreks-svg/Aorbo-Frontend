@@ -143,6 +143,30 @@ const AdminLayout = () => {
             path: "/admin/OmniFAQ"
         },
         {
+            id: "reviewsFeedback",
+            title: "Reviews and Feedback",
+            icon: Building2,
+            path: "/admin/reviewsFeedback",
+            subItems:[
+                {
+                    title: "Overview",
+                    path: "/admin/reviewsFeedback?id=overview",
+                },
+                {
+                    title: "Reviews",
+                    path: "/admin/reviewsFeedback?id=reviews",
+                },
+                {
+                    title: "Vendors",
+                    path: "/admin/reviewsFeedback?id=vendors",
+                },
+                {
+                    title: "Audit Trail",
+                    path: "/admin/reviewsFeedback?id=audit-logs",
+                }
+            ]
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,
