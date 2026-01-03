@@ -131,6 +131,12 @@ const AdminLayout = () => {
             path: "/admin/vendorPerformance",
         },
         {
+            id: "personalizedTrek",
+            title: "Personalized Trek",
+            icon: Building2,
+            path: "/admin/personalizedTrek"
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,
