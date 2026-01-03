@@ -137,6 +137,12 @@ const AdminLayout = () => {
             path: "/admin/personalizedTrek"
         },
         {
+            id: "OmniFAQ",
+            title: "OmniFAQ",
+            icon: Building2,
+            path: "/admin/OmniFAQ"
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,
