@@ -118,6 +118,7 @@ import AdminInventory from "./pages/admin/Inventory.tsx";
 import AdminPersonalizedTrek from "./pages/admin/PersonalizedTrek.tsx";
 import AdminOmniFAQ from "./pages/admin/OmniFAQ.tsx";
 import AdminReviewsFeedback from "./pages/admin/ReviewsFeedback.tsx";
+import AdminPersonalizedTreks from "./pages/admin/PersonalizedTreks.tsx";
 
 const queryClient = new QueryClient();
 
@@ -246,6 +247,10 @@ function App() {
                                 <Route
                                     path="reviewsFeedback"
                                     element={<AdminReviewsFeedback/>}
+                                />
+                                <Route
+                                    path="personalizedTreksAdmin"
+                                    element={<AdminPersonalizedTreks/>}
                                 />
                                 <Route
                                     path="vendorPerformance"
