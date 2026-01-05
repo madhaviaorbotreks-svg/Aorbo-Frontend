@@ -41,14 +41,15 @@ export interface FieldChange {
 
 export interface Operator {
   id: string;
-  userId: any;
+  userId: string;
   operatorName: string;
   businessName: string;
   email: string;
   phone: string;
   personalAddress: string;
   businessAddress: string;
-  
+  businessType : string;
+  // businessEntity: string;
   // Dates
   submissionDate: string; // KYC Submitted
   updatedDate?: string; // Operator updated
@@ -56,7 +57,7 @@ export interface Operator {
   rejectionDate?: string; // Admin rejected
   
   status: ApplicationStatus;
-  businessType: BusinessType;
+  // businessType: BusinessType;
   businessEntity: BusinessEntity;
   gstin?: string;
   logoUrl?: string;

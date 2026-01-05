@@ -8,8 +8,6 @@ interface AvatarProps {
 }
 
 const Avatar: React.FC<AvatarProps> = ({ name, src, size = 'md', className = '' }) => {
-  console.log(name);
-  
   // 1. Generate Initials (First letter of first two words, or first 2 letters)
   const getInitials = (text?: string) => {
     if (!text) return 'OP';

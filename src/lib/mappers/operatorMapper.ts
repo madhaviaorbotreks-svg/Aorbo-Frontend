@@ -1,7 +1,50 @@
 import { Operator, ApplicationStatus } from "../../../types";
+const buildDocument = ( name: string, path?: string | null, verified?: boolean ) => ({
+  name,
+  isUploaded: Boolean(path),
+  url: normalizeImagePath(path),
+  status: path ? (verified ? 'approved' : 'pending') : 'pending',
+});
+const normalizeImagePath = (path?: string | null) => {
+  if (!path) return null;
+  const cleanedPath = path.replace( /^.*arbo-trck-back\//, 'arbo-trck-back/' );
+  return `${import.meta.env.VITE_IMAGE_URL}/${cleanedPath}`;
+};
 
 export const mapVendorToOperator = (item: any): Operator => {
   const company = typeof item.company_info === "string" ? JSON.parse(item.company_info) : {};
+  const documents = [
+    buildDocument(
+      "PAN Card",
+      item.pan_card_path,
+      item.pan_card_verified
+    ),
+    buildDocument(
+      "ID Proof",
+      item.id_proof_path,
+      item.id_proof_verified
+    ),
+    buildDocument(
+      "Cancelled Cheque",
+      item.cancelled_cheque_path,
+      item.cancelled_cheque_verified
+    ),
+    buildDocument(
+      "GST Certificate",
+      item.gstin_certificate_path,
+      item.gstin_certificate_verified
+    ),
+    buildDocument(
+      "MSME Certificate",
+      item.msme_certificate_path,
+      item.msme_certificate_verified
+    ),
+    buildDocument(
+      "Shop Establishment",
+      item.shop_establishment_path,
+      item.shop_establishment_verified
+    ),
+  ];
 
   return {
     id: item.id.toString(),
@@ -10,28 +53,19 @@ export const mapVendorToOperator = (item: any): Operator => {
     operatorName: item.OperatorDetails?.operatorName || company.contact_person || item.account_holder_name,
     businessType: item.business_type || company.business_type || "",
     businessName: item.business_name || company.company_name || "",
+    businessEntity: item?.business_entity || "",
+    accountHolder: item?.account_holder_name || "",
     email: item.OperatorDetails?.operatorEmail || company.email || "",
     phone: item.OperatorDetails?.operatorMobile || company.phone || "",
+    gstin: item?.gstin || "",
+    personalAddress: item?.address || "",
     businessAddress: item.business_address || item.address || company.address || "",
     submissionDate: item.createdAt,
     status: item.application_status ?? ApplicationStatus.NEW,
-
+// fieldChanges:
     bankName: item.bank_name || company.bank_name || "",
     accountNumber: item.account_number || company.account_number || "",
     ifsc: item.ifsc_code || company.ifsc || "",
-
-    documents: [],
-    //  { 
-    //   panCard: item.pan_card_path,
-    //   idProof: item.id_proof_path,
-    //   cancelledCheque: item.cancelled_cheque_path,
-    //   gstinCertificate: item.gstin_certificate_path,
-    //   msmeCertificate: item.msme_certificate_path,
-    //   shopEstablishment: item.shop_establishment_path,
-    // },
-    // kycStatus: item.kyc_status,
-    // kycStep: item.kyc_step,
-    // remark: item.remark,
-    // statusReason: item.status_reason,
+    documents,
   };
 };
