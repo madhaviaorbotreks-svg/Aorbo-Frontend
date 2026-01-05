@@ -3,6 +3,8 @@ export enum ApplicationStatus {
   REVERIFICATION_PENDING = 'REVERIFICATION_PENDING', // Waiting for operator to update
   REVERIFICATION_UPDATED = 'REVERIFICATION_UPDATED', // Operator has updated, admin needs to review
   REVERIFICATION = 'REVERIFY',
+  IN_PROGRESS = 'IN_PROGRESS',
+  ON_HOLD = 'ON_HOLD',
   KYC_UPDATE_PENDING = 'KYC_UPDATE_PENDING', // Approved operator wants to change details
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
@@ -39,6 +41,7 @@ export interface FieldChange {
 
 export interface Operator {
   id: string;
+  userId: any;
   operatorName: string;
   businessName: string;
   email: string;

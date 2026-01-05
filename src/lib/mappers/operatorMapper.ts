@@ -5,8 +5,10 @@ export const mapVendorToOperator = (item: any): Operator => {
 
   return {
     id: item.id.toString(),
+    userId: item.user_id.toString(),
     operatorId: item.id.toString(),
     operatorName: item.OperatorDetails?.operatorName || company.contact_person || item.account_holder_name,
+    businessType: item.business_type || company.business_type || "",
     businessName: item.business_name || company.company_name || "",
     email: item.OperatorDetails?.operatorEmail || company.email || "",
     phone: item.OperatorDetails?.operatorMobile || company.phone || "",
