@@ -82,7 +82,11 @@ export interface Operator {
   operatorId?: string; // Generated on approval
 }
 
-export type ActionType = 'APPROVE' | 'REVERIFY' | 'REJECT' |'APPROVED' | 'REJECTED';
+export type ActionType = 'NEW' | 'APPROVED' | 'REJECTED' | 'REVERIFY' |  'APPROVE' | 'REVERIFY' | 'REJECT' | string ;
+export interface AuditLogUser {
+  id: number;
+  name: string;
+}
 
 export interface AuditLogEntry {
   id: string;
@@ -92,6 +96,14 @@ export interface AuditLogEntry {
   adminName: string; // Name of admin performing action
   timestamp: string;
   details: string; // Reason or Generated ID
+  // id: number;
+  // application_status: ActionType ;
+  // vin_id: number | null;
+  // status_reason: string | null;
+  // remark: string | null;
+  // updated_at: string;
+  // log_date: string;
+  // user: AuditLogUser;
 }
 
 export enum LogAction {

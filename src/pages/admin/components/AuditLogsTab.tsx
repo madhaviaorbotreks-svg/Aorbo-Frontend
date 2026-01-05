@@ -163,7 +163,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                                 <div className="text-xs text-gray-400 font-mono">{log.vin_id}</div>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
-                               <div className="truncate max-w-xs" title={log.remark}>{log.remark || "NA"}</div>
+                               <div className="truncate max-w-xs" title={log.status_reason}>{log.status_reason || "NA"}</div>
                             </td>
                         </tr>
                      ))}

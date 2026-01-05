@@ -96,7 +96,7 @@ Best Regards,
 Verification Team`;
         break;
 
-      case 'REJECT':
+      case 'REJECTED':
         if (isUpdate) {
            subject = `Profile Update Request Declined - ${op.businessName}`;
            body = `Dear ${firstName},
@@ -163,7 +163,7 @@ Admin Team`;
             <span className="text-xl font-bold">Send for Re-verification</span>
           </div>
         );
-      case 'REJECT':
+      case 'REJECTED':
         return (
           <div className="flex items-center space-x-2 text-rose-600">
             <Ban className="w-6 h-6" />
@@ -241,7 +241,7 @@ Admin Team`;
             </div>
 
             {/* Reason Input (Below Email) */}
-            {(actionType === 'REVERIFY' || actionType === 'REJECT') && (
+            {(actionType === 'REVERIFY' || actionType === 'REJECTED') && (
               <div className="space-y-2 pt-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <label className="block text-sm font-bold text-gray-700 flex items-center">
                   {actionType === 'REVERIFY' ? 'Reason for Return' : 'Reason for Rejection'} 

@@ -41,7 +41,7 @@ const AdminVendors = () => {
 
   const onConfirmAction = async (payload: any): Promise<void> => {
     if (actionModal.operator && actionModal.type) {
-      await handleAction(actionModal.operator.id, actionModal.type, payload);
+      await handleAction(actionModal.operator.userId, actionModal.type, payload);
       setActionModal({ isOpen: false, type: null, operator: null });
     }
   };
