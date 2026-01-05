@@ -184,6 +184,9 @@ const AdminVendors = () => {
                                  )}
                                  {activeTab === 'NEW' && op.submissionDate}
                                  {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{op.submissionDate}</span>}
+                                 {activeTab === 'KYC_UPDATES' && (
+                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
+                                 )}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-right">
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (

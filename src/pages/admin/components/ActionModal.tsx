@@ -225,12 +225,15 @@ Admin Team`;
                 <span className="text-xs font-medium text-gray-400">Automated Template</span>
               </div>
               <div className="p-5 space-y-4">
-                <div className="grid grid-cols-[60px_1fr] gap-3 text-sm items-baseline">
+                <div className="grid grid-cols-[80px_1fr] gap-3 text-sm items-start">
                   <span className="text-gray-400 font-medium text-right">To:</span>
-                  <span className="font-mono text-gray-800 bg-gray-50 px-2 py-0.5 rounded border border-gray-100 w-fit">{operator.email}</span>
+                  <span className="font-mono text-gray-800 bg-gray-50 px-2 py-1 rounded border border-gray-100 break-all w-full">{operator.email}</span>
+
+                  <span className="text-gray-400 font-medium text-right">From Mail:</span>
+                  <span className="font-mono text-gray-800 bg-gray-50 px-2 py-1 rounded border border-gray-100 break-all w-full">contact@aorbotreks.com</span>
                   
                   <span className="text-gray-400 font-medium text-right">Subject:</span>
-                  <span className="font-semibold text-gray-800">{emailSubject}</span>
+                  <span className="font-semibold text-gray-800 break-words">{emailSubject}</span>
                 </div>
                 <div className="border-t border-gray-100 pt-4">
                   <pre className="whitespace-pre-wrap text-sm text-gray-600 font-sans leading-relaxed">
