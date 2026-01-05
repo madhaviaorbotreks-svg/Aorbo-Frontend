@@ -344,17 +344,21 @@ export interface Vendor {
 export interface TrekPrice {
   original: number;
   discounted?: number;
-  discountType?: 'percentage' | 'flat';
+  discountType?: 'percentage' | 'flat' | 'fixed';
 }
 
 export interface TrekStage {
   id: string;
-  stage_name: string; // boarding | meeting | return
-  // type: 'boarding' | 'trek_point' | 'return';
-  destination: string;
-  means_of_transport: string;
-  date_time: string; // ISO string
-  is_boarding_point: boolean;
+  stage_name?: string; // boarding | meeting | return
+  type?: 'boarding' | 'trek_point' | 'return';
+  destination?: string;
+  location?: string;
+  means_of_transport?: string;
+  meansOfTransport?: string;
+  date_time?: string; // ISO string
+  time?: string;
+  is_boarding_point?: boolean;
+  dayOffset?: number;
   city?: {
     id: number;
     cityName: string;
@@ -363,14 +367,18 @@ export interface TrekStage {
 
 export interface RecurringBatch {
   id: string;
-  tbr_id: string;
   start_date: string;
+  tbr_id?: string;
+  startDate?: string;
+  endDate?: string;
   end_date: string;
   capacity: number;
   booked_slots: number;
   available_slots: number;
   stages?: TrekStage[];
-  // status: 'open' | 'closed' | 'full';
+  bookedSlots?: number;
+  availableSlots?: number;
+  status?: 'open' | 'closed' | 'full';
 }
 export interface Image {
   id: number;
@@ -441,6 +449,7 @@ export interface Trek {
   slots?: {
     total: number;
     booked: number;
+    available?: number;
   };
   rejectionReason?: string;
   rejectedBy?: AdminUser;
@@ -456,6 +465,8 @@ export interface Trek {
   detailedItinerary?: TrekItineraryItem[];
   inclusions?: string[];
   exclusions?: string[];
+  inclusions_data?: {id:number, name:string}[];
+  activities_data?: {category: string, items: string[]}[];
   activities?: TrekActivity[];
   policies?: string[];
   history?: TrekHistory[];

@@ -71,7 +71,7 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       {/* Col 5: Trek ID */}
       <div className="col-span-1">
         <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded group-hover:bg-white group-hover:border-indigo-200 transition-colors">
-          {trek.id}
+          {trek.batches[0].tbr_id}
         </span>
       </div>
 

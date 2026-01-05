@@ -72,7 +72,7 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
       {/* Col 5: Trek ID */}
       <div className="col-span-1">
         <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
-          {trek.id}
+          {trek.batches[0].tbr_id}
         </span>
       </div>
 

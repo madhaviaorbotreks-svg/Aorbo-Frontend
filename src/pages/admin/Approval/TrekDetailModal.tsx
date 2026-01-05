@@ -5,8 +5,35 @@ import {
   ChevronLeft, ChevronRight, History as HistoryIcon, ArrowLeft, Crown, Star, Users, 
   FileClock, ShieldCheck
 } from 'lucide-react';
-import { Trek, TrekStage, RecurringBatch } from '../../../../types';
+import { Trek, TrekStage as TrekStageAPI, RecurringBatch as RecurringBatchAPI } from '../../../../types';
 import { RejectReasonModal } from './RejectReasonModal';
+
+// Internal types for the component (with camelCase properties)
+interface TrekStage {
+  id: string;
+  type: 'boarding' | 'trek_point' | 'return';
+  location: string;
+  time: string;
+  dayOffset: number;
+  meansOfTransport?: string;
+  city?: string;
+}
+
+interface RecurringBatch {
+  id: string;
+  startDate: string;
+  endDate: string;
+  status: 'open' | 'full' | 'closed';
+  capacity: number;
+  bookedSlots: number;
+  availableSlots: number;
+  stages: TrekStage[];
+}
+
+interface ActivityCategory {
+  category: string;
+  items: string[];
+}
 
 interface TrekDetailModalProps {
   trek: Trek | null;
@@ -123,7 +150,8 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
         id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
         name: apiData.vendor?.user?.name || vendorInfo.companyName || 'Unknown Vendor',
         avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + (apiData.vendor?.user?.name || 'vendor'),
-        tier: 'Standard',
+        tier: 'Standard' as const,
+        isNew: false,
         credibilityScore: 4.5,
         contactEmail: apiData.vendor?.user?.email || vendorInfo.email,
         contactPhone: apiData.vendor?.user?.phone || vendorInfo.phone
@@ -151,20 +179,22 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
       inclusions: Array.isArray(apiData.inclusions) 
         ? apiData.inclusions.map((inc: any) => typeof inc === 'string' ? inc : `Inclusion ${inc}`)
         : ['Meals', 'Accommodation', 'Transport'],
-      
+      inclusions_data: Array.isArray(apiData.inclusions_data)
+        ? apiData.inclusions_data.map((inc: any) => inc)
+        : [{id:1, name:'Meals'}, {id:2, name:'Accommodation'}, {id:3, name:'Transport'}],
       exclusions: Array.isArray(apiData.exclusions) 
         ? apiData.exclusions
         : ['Airfare', 'Personal Equipment', 'Alcoholic Beverages'],
       
-      activities: apiData.activities 
-        ? [{
-            category: 'Adventure Activities',
-            items: apiData.activities.map((act: any) => typeof act === 'string' ? act : `Activity ${act}`)
-          }]
-        : [{
-            category: 'Trekking',
-            items: ['Nature walk', 'Camping']
-          }],
+      activities_data: Array.isArray(apiData.activities_data)
+        ? Object.values(apiData.activities_data.reduce((acc: any, cur: any) => {
+                const category = cur.category_name || 'Others';
+                if (!acc[category]) { acc[category] = { category, items: [],};}
+                acc[category].items.push(cur.name);
+                return acc;
+            }, {}))
+        : [{  category: 'Default', items: ['Meals', 'Accommodation', 'Transport'] }],
+
       
       accommodations,
       
@@ -325,35 +355,35 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
 
   // Activity Specific Handlers
   const updateActivityCat = (actIdx: number, val: string) => {
-      if(!formData.activities) return;
-      const newActs = [...formData.activities];
+      if(!formData.activities_data) return;
+      const newActs = [...formData.activities_data];
       newActs[actIdx] = { ...newActs[actIdx], category: val };
-      setFormData({ ...formData, activities: newActs });
+      setFormData({ ...formData, activities_data: newActs });
   };
 
   const addActivityItem = (actIdx: number) => {
-      if(!formData.activities) return;
-      const newActs = [...formData.activities];
+      if(!formData.activities_data) return;
+      const newActs = [...formData.activities_data];
       const newItems = [...newActs[actIdx].items, "New Item"];
       newActs[actIdx] = { ...newActs[actIdx], items: newItems };
-      setFormData({ ...formData, activities: newActs });
+      setFormData({ ...formData, activities_data: newActs });
   };
 
   const updateActivityItem = (actIdx: number, itemIdx: number, val: string) => {
-       if(!formData.activities) return;
-       const newActs = [...formData.activities];
+       if(!formData.activities_data) return;
+       const newActs = [...formData.activities_data];
        const newItems = [...newActs[actIdx].items];
        newItems[itemIdx] = val;
        newActs[actIdx] = { ...newActs[actIdx], items: newItems };
-       setFormData({ ...formData, activities: newActs });
+       setFormData({ ...formData, activities_data: newActs });
   };
 
   const removeActivityItem = (actIdx: number, itemIdx: number) => {
-       if(!formData.activities) return;
-       const newActs = [...formData.activities];
+       if(!formData.activities_data) return;
+       const newActs = [...formData.activities_data];
        const newItems = newActs[actIdx].items.filter((_, i) => i !== itemIdx);
        newActs[actIdx] = { ...newActs[actIdx], items: newItems };
-       setFormData({ ...formData, activities: newActs });
+       setFormData({ ...formData, activities_data: newActs });
   };
 
   // Stage Management
@@ -704,7 +734,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                 <div ref={galleryRef} className="flex overflow-x-auto space-x-4 pb-4 snap-x scrollbar-hide px-1" style={{ scrollBehavior: 'smooth' }}>
                                     {(formData.images || (formData.imageUrl ? [formData.imageUrl] : [])).map((img, idx) => (
                                         <div key={idx} className="relative flex-shrink-0 snap-center">
-                                            <img src={img} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
+                                            <img src={ `${import.meta.env.VITE_IMAGE_URL}/${img}`} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
                                             {isEditing && (
                                                 <button onClick={() => handleImageRemove(idx)} className="absolute top-2 right-2 bg-rose-500 text-white p-1 rounded-full shadow-md hover:bg-rose-600 transition-colors">
                                                     <X size={14} />
@@ -856,21 +886,21 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
 
                         {/* Inclusions & Exclusions */}
                         <div className="grid grid-cols-2 gap-6">
-                            {formData.inclusions && (
+                            {formData.inclusions_data && (
                                 <div className="border border-emerald-100 bg-emerald-50/50 rounded-2xl p-6">
                                     <h3 className="text-xs font-black text-emerald-700 uppercase tracking-widest mb-4 flex items-center">
                                         <CheckCircle2 size={14} className="mr-2" /> Inclusions
                                     </h3>
                                     <ul className="space-y-2">
-                                        {formData.inclusions.map((item, i) => (
+                                        {formData.inclusions_data.map((item, i) => (
                                             <li key={i} className="text-sm text-emerald-900 flex items-start">
                                                 <Check size={14} className="mt-1 mr-2 text-emerald-600 flex-shrink-0" />
                                                 {isEditing ? (
                                                     <div className="flex-1 flex items-center space-x-2">
-                                                        <input value={item} onChange={(e) => updateStringArray('inclusions', i, e.target.value)} className="flex-1 border border-emerald-200 rounded px-2 py-1 bg-white" />
+                                                        <input value={item.name} onChange={(e) => updateStringArray('inclusions', i, e.target.value)} className="flex-1 border border-emerald-200 rounded px-2 py-1 bg-white" />
                                                         <button onClick={() => removeStringArrayItem('inclusions', i)} className="text-rose-500"><X size={14}/></button>
                                                     </div>
-                                                ) : <span>{item}</span>}
+                                                ) : <span>{item?.name}</span>}
                                             </li>
                                         ))}
                                         {isEditing && <li><button onClick={() => addStringArrayItem('inclusions')} className="text-xs text-emerald-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Inclusion</button></li>}
@@ -901,13 +931,13 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                         </div>
 
                         {/* Activities */}
-                        {formData.activities && (
+                        {formData.activities_data && (
                             <div>
                                 <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center mb-4">
                                     <Tent size={14} className="mr-2 text-indigo-500" /> Activities
                                 </h3>
                                 <div className="grid grid-cols-3 gap-4">
-                                    {formData.activities.map((act, actIdx) => (
+                                    {formData.activities_data.map((act, actIdx) => (
                                         <div key={actIdx} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
                                             {isEditing ? (
                                                 <input value={act.category} onChange={(e) => updateActivityCat(actIdx, e.target.value)} className="w-full text-xs font-bold text-slate-500 uppercase mb-2 border border-slate-300 rounded px-1 bg-white" />

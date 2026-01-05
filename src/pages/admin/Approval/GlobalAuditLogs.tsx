@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, FileClock, CheckCircle2, XCircle, Edit, User, Activity, Clock, MapPin, Calendar, Users } from 'lucide-react';
 import { AgentAction, ExampleResponse } from '../../../../types';
-import { fetchVendors } from '../../../lib/approval';
+import { fetchVendors, fetchAuditVendors } from '../../../lib/approval';
 
 interface GlobalAuditLogsProps {
   setIsLoading?: (loading: boolean) => void;
