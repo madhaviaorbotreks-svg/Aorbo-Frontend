@@ -120,6 +120,7 @@ import AdminOmniFAQ from "./pages/admin/OmniFAQ.tsx";
 import AdminReviewsFeedback from "./pages/admin/ReviewsFeedback.tsx";
 import AdminPersonalizedTreks from "./pages/admin/PersonalizedTreks.tsx";
 import AdminVendorManagement from "./pages/admin/VendorManagement.tsx";
+import Vendor from "./pages/TrekVendor/Vendor.jsx";
 
 const queryClient = new QueryClient();
 
@@ -151,7 +152,8 @@ function App() {
                                 path="/vendor/login"
                                 element={
                                     <AuthRedirect>
-                                        <VendorLogin />
+                                        {/* <VendorLogin /> */}
+                                        <Vendor/>
                                     </AuthRedirect>
                                 }
                             />
