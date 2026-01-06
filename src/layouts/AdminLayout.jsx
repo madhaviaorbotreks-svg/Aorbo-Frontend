@@ -94,7 +94,7 @@ const AdminLayout = () => {
         },
         {
             id: "vendorCommission",
-            title: "Vendor Commission Manager",
+            title: "Commission Manager",
             icon: Building2,
             path: "/admin/vendorCommission",
         },
