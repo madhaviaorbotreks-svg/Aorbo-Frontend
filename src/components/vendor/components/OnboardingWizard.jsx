@@ -9,62 +9,63 @@ import {
 import { toast } from 'sonner';
 import { apiVendor } from "@/lib/api";
 
-// import { apiService } from '../services/api';
 
-
-// Helper to compress and convert images to WebP
 const compressImage = (file) => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = (event) => {
-            const img = new Image();
-            img.src = event.target?.result;
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                let width = img.width;
-                let height = img.height;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
 
-                // Resize logic: Max 1200px dimension
-                const MAX_DIM = 1200;
-                if (width > height) {
-                    if (width > MAX_DIM) {
-                        height *= MAX_DIM / width;
-                        width = MAX_DIM;
-                    }
-                } else {
-                    if (height > MAX_DIM) {
-                        width *= MAX_DIM / height;
-                        height = MAX_DIM;
-                    }
-                }
+        const MAX_DIM = 1200;
+        if (width > height) {
+          if (width > MAX_DIM) {
+            height *= MAX_DIM / width;
+            width = MAX_DIM;
+          }
+        } else {
+          if (height > MAX_DIM) {
+            width *= MAX_DIM / height;
+            height = MAX_DIM;
+          }
+        }
 
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                ctx?.drawImage(img, 0, 0, width, height);
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(img, 0, 0, width, height);
 
-                canvas.toBlob(
-                    (blob) => {
-                        if (blob) {
-                            const newFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + ".webp", {
-                                type: 'image/webp',
-                                lastModified: Date.now(),
-                            });
-                            resolve(newFile);
-                        } else {
-                            reject(new Error("Compression failed"));
-                        }
-                    },
-                    'image/webp',
-                    0.7
-                );
-            };
-            img.onerror = (err) => reject(err);
-        };
-        reader.onerror = (err) => reject(err);
-    });
+        const mimeType = file.type || 'image/png';
+
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return reject(new Error("Compression failed"));
+
+            const newFile = new File(
+              [blob],
+              file.name, 
+              {
+                type: mimeType,
+                lastModified: Date.now(),
+              }
+            );
+            resolve(newFile);
+          },
+          mimeType,  
+          0.7         
+        );
+      };
+      img.onerror = (err) => reject(err);
+    };
+    reader.onerror = (err) => reject(err);
+  });
 };
+
 
 const OnboardingWizard = ({ mobileNumber }) => {
     const [status, setStatus] = useState('onboarding');
@@ -263,7 +264,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
 
         switch (entity) {
             case 'Individual/Freelancer':
-                return [{ id: 'panCard', label: 'PAN Card', required: true }, { id: 'id_proof', label: 'ID Proof', required: true }];
+                return [{ id: 'panCard', label: 'PAN Card', required: true }, { id: 'idProof', label: 'ID Proof', required: true }];
             case 'Proprietorship Firm':
                 return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
             case 'Partnership Firm':
@@ -488,7 +489,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
 
                 <input
                     type="file"
-                    accept={accept}
+                    accept='.pdf,.jpg,.jpeg,.png'
                     onChange={(e) => handleFileChange(e, id)}
                     onClick={(e) => { (e.target).value = ''; }}
                     disabled={isProcessing}
@@ -499,7 +500,9 @@ const OnboardingWizard = ({ mobileNumber }) => {
     };
 
     const getDocLabel = (key) => {
-        if (key === 'businessLicense') return 'Business Logo';
+        if (key === 'businessLicense') return 'Business License';
+        if (key === 'business_logo') return 'Business Logo';
+
         if (key === 'msmeCertificate') return 'MSME Certificate';
         if (key === 'gstinCertificate') return 'GSTIN Certificate';
         const allDocs = [
@@ -773,7 +776,8 @@ const OnboardingWizard = ({ mobileNumber }) => {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {/* Business Logo Field */}
-                            {renderUploadField('businessLicense', 'Business Logo', false)}
+                            {renderUploadField('businessLicense', 'Business License', false)}
+                            {renderUploadField('businessLogo', 'Business Logo', false)}
 
                             {/* Dynamic Required Docs */}
                             {getRequiredDocs(formData.businessEntity).map((doc) =>
