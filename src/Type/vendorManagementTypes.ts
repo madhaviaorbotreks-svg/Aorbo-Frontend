@@ -1,0 +1,274 @@
+
+export enum VendorStatus {
+  Active = 'Active',
+  Suspended = 'Suspended',
+  Banned = 'Banned',
+}
+
+export enum PremiumTier {
+  None = 'None',
+  Gold = 'Gold',
+  Platinum = 'Platinum',
+}
+
+export enum TrekStatus {
+  Ongoing = 'Ongoing',
+  Completed = 'Completed',
+  Upcoming = 'Upcoming',
+  Cancelled = 'Cancelled',
+}
+
+export interface Vendor {
+  id: string;
+  companyName: string;
+  companyAddress: string;
+  ownerName: string;
+  ownerAddress: string;
+  location: string;
+  yoe: number;
+  premiumTier: PremiumTier;
+  credibilityScore: number;
+  contact: {
+    email: string;
+    phone: string;
+  };
+  status: VendorStatus;
+  lastLogoutAddress: string;
+  gstNumber?: string;
+  businessType: string;
+  businessEntity: string;
+  panNumber: string;
+  adminNotes?: string;
+  documents: {
+    idProof: string;
+    panCard: string;
+    cancelledCheque: string;
+    gstinCertificate?: string;
+    msmeCertificate?: string;
+    businessEntityDoc: string;
+  };
+  bankDetails: {
+    accountHolder: string;
+    bankName: string;
+    ifsc: string;
+    accountNumber: string;
+  };
+  rating: {
+    average: number;
+    cancellations: number;
+    disputes: number;
+  };
+  trekRoutes: TrekRouteSummary;
+  trekManagement: Trek[];
+  cancellations: Cancellation[];
+  disputes: Dispute[];
+  wallet: Wallet;
+  supportTickets: SupportTicket[];
+  coupons: Coupon[];
+  notifications: Notification[];
+  auditTrail: AuditLog[];
+  reviewSummaries: ReviewSummary[];
+}
+
+export interface ReviewSummary {
+  destination: string;
+  uniqueBatches: number;
+  averageRating: number;
+  totalReviews: number;
+}
+
+export interface TrekRouteSummary {
+  destinationCount: number;
+  mostRouted: string;
+  totalTreks: number;
+  mostRated: string;
+  avgRating: number;
+  customersAttracted: number;
+  routes: TrekRoute[];
+}
+
+export interface TrekRoute {
+  id: string;
+  destination: string;
+  treksCompleted: number;
+  avgRating: number;
+  customers: number;
+}
+
+export interface Trek {
+  tbrId: string;
+  serviceName: string;
+  sourceCity: string;
+  destination: string;
+  departure: string; 
+  arrival: string;   
+  approvedAt: string;
+  slots: {
+    booked: number;
+    total: number;
+    cancelled: number;
+  };
+  duration: string;
+  status: TrekStatus;
+  price: number;
+  revenueGenerated: number;
+  bookedCustomers: Customer[];
+  inclusions: string[];
+  exclusions: string[];
+  stages: TrekStage[];
+  accommodations: Accommodation[];
+  financialBreakdown?: TrekFinancials;
+}
+
+export interface TrekFinancials {
+    policy: 'Standard Policy' | 'Flexible Policy';
+    bookingsAmount: number;
+    bookingCount: number;
+    cancellationAmount: number;
+    cancelledTravelers: number;
+    disputeAmount: number;
+    paybackAmount: number;
+    platformCharges: number;
+    platformChargeDetails: string;
+    netAmount: number;
+}
+
+export interface Customer {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    slotsBooked: number;
+    revenue: number;
+    paymentPolicy: 'Partial' | 'Full';
+    bookingPolicy: 'Standard' | 'Flexible';
+    platformShare: number;
+    vendorShare: number;
+}
+
+export interface TrekStage {
+    type: 'boarding' | 'meeting' | 'return';
+    location: string;
+    station: string;
+    datetime: string;
+    transport: 'train' | 'bus' | 'flight';
+}
+
+export interface Accommodation {
+    night: number;
+    type: string;
+    location: string;
+}
+
+export interface Cancellation {
+  tbrId: string;
+  dateTime: string;
+  reason: string;
+  type: 'Vendor' | 'Admin';
+  refundStatus: 'Completed' | 'Pending' | 'Failed';
+  refundAmount: number;
+  bookingPolicy: 'Standard' | 'Flexible';
+  platformShare: number;
+  vendorShare: number;
+}
+
+export interface Dispute {
+  id: string;
+  supportTicketId: string;
+  supportTicketDateTime: string;
+  bookingId: string;
+  bookingDateTime: string;
+  tbrId: string;
+  serviceName: string;
+  userId: string;
+  userName: string;
+  agentId: string;
+  agentName: string;
+  category: string;
+  agentReason: string;
+  status: 'Resolved' | 'In Progress' | 'Escalated' | 'Pending';
+  dateTime: string;
+  keyword: string;
+  lastUpdated: string;
+  lastUpdatedByAgent: string;
+  lastUpdatedByAgentId: string;
+  sla: string;
+  resolution?: string;
+  resolvedDate?: string;
+}
+
+export interface Wallet {
+  id: string;
+  status: 'Active' | 'Freeze' | 'Ban' | 'Flagged';
+  totalEarnings: number;
+  totalWithdrawn: number;
+  avgRevenuePerTrek: number;
+  availableBalance: number;
+  lockedBalance: number;
+  pendingRefundBalance: number;
+  withdrawals: WithdrawalRequest[];
+  transactions: Transaction[];
+}
+
+export interface WithdrawalRequest {
+    id: string;
+    date: string;
+    amount: number;
+    details: string;
+    status: 'Paid' | 'Pending' | 'Rejected' | 'Processing';
+}
+
+export interface Transaction {
+  id: string;
+  date: string;
+  description: string;
+  amount: number;
+  status: 'Completed' | 'Pending' | 'Failed';
+  type: 'Credit' | 'Debit';
+  evidenceUrl?: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  dateTime: string;
+  agentId: string;
+  agentName: string;
+  category: string;
+  agentReason: string;
+  status: 'Resolved' | 'In Progress' | 'Escalated' | 'Pending';
+  lastComment: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  creationDate: string;
+  startDate: string;
+  expiryDate: string;
+  usersAttracted: number;
+  status: 'Active' | 'Expired' | 'Used';
+  type: 'Percentage' | 'Fixed Amount' | 'Group Discount';
+  discountValue: number;
+  assignedTbrIds: string[];
+}
+
+export interface Notification {
+  id: string;
+  timestamp: string;
+  type: 'Push' | 'SMS' | 'Email';
+  category: 'Booking' | 'Approval' | 'Dispute' | 'Resolved' | 'Cancellations' | 'Wallet';
+  message: string;
+  status: 'Sent' | 'Delivered' | 'Failed';
+}
+
+export interface AuditLog {
+  id: string;
+  timestamp: string;
+  user: string;
+  performedByName: string;
+  performedById: string;
+  action: string;
+  reason: string;
+  details: string | { field: string; oldValue: string; newValue: string; };
+}

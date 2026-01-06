@@ -82,9 +82,15 @@ const AdminLayout = () => {
         },
         {
             id: "vendors",
-            title: "Vendor Management",
+            title: "Vendor Approval",
             icon: Building2,
             path: "/admin/vendors",
+        },
+        {
+            id: "vendorManagement",
+            title: "Vendor Management",
+            icon: Building2,
+            path: "/admin/vendorManagement",
         },
         {
             id: "contacts",

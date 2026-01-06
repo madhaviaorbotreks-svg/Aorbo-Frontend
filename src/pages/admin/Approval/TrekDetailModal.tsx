@@ -734,7 +734,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                 <div ref={galleryRef} className="flex overflow-x-auto space-x-4 pb-4 snap-x scrollbar-hide px-1" style={{ scrollBehavior: 'smooth' }}>
                                     {(formData.images || (formData.imageUrl ? [formData.imageUrl] : [])).map((img, idx) => (
                                         <div key={idx} className="relative flex-shrink-0 snap-center">
-                                            <img src={ `${import.meta.env.VITE_IMAGE_URL}/${img}`} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
+                                            <img src={ `${import.meta.env.VITE_API_BASE_URL}/${img}`} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
                                             {isEditing && (
                                                 <button onClick={() => handleImageRemove(idx)} className="absolute top-2 right-2 bg-rose-500 text-white p-1 rounded-full shadow-md hover:bg-rose-600 transition-colors">
                                                     <X size={14} />
