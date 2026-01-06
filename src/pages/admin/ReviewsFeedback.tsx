@@ -4,6 +4,7 @@ import { LayoutDashboard, MessageSquare, Users, Shield, Bell, FileText } from 'l
 import DashboardStats from './ReviewsFeedback/DashboardStats';
 import ReviewList from './ReviewsFeedback/ReviewList';
 import VendorList from './ReviewsFeedback/VendorList';
+import { MOCK_REVIEWS } from './ReviewsFeedback/constants';
 import AuditLogs from './ReviewsFeedback/AuditLogs';
 import { Review } from '../../Type/ReviewTypes';
 
@@ -18,17 +19,23 @@ const AdminReviewsFeedback = () => {
 console.log(currentId);
 
   /* ---------- DATA FETCH ---------- */
-  useEffect(() => {
-    fetchReviews()
-      .then((data) => {
-        setReviews(data);
-      })
-      .catch((error) => {
-        console.error('Failed to load reviews:', error);
-      })
-      .finally(() => {
+  // useEffect(() => {
+  //   fetchReviews()
+  //     .then((data) => {
+  //       setReviews(data);
+  //     })
+  //     .catch((error) => {
+  //       console.error('Failed to load reviews:', error);
+  //     })
+  //     .finally(() => {
+  //       setLoading(false);
+  //     });
+  // }, []);
+    useEffect(() => {
+    setTimeout(() => {
+        setReviews(MOCK_REVIEWS);
         setLoading(false);
-      });
+    }, 800);
   }, []);
 
   /* ---------- LOADER ---------- */
