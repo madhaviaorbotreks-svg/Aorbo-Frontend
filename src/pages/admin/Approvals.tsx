@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Trek, Vendor, AgentAction } from '../../../types';
-// import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './Approval/Dashboard';
 import { Approvals } from './Approval/Approvals';
 import { GlobalAuditLogs } from './Approval/GlobalAuditLogs';
@@ -14,20 +13,18 @@ const AdminApprovals = () => {
   const [vendors, setVendors] = useState<Record<string, Vendor>>({});
   const [logs, setLogs] = useState<AgentAction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const PATH_VIEW_MAP: Record<string, string> = {
-    '/admin/dashboardApprovals': 'dashboard',
-    '/admin/approvals': 'approvals',
-    '/admin/auditApprovals': 'audit',
-  };
 
   const location = useLocation();
 
   useEffect(() => {
-    const view = PATH_VIEW_MAP[location.pathname];
-    if (view) {
-      setCurrentView(view);
+    const queryParams = new URLSearchParams(location.search);
+    const id = queryParams.get('id');
+    if (id && ['dashboard', 'approvals', 'audit'].includes(id)) {
+      setCurrentView(id);
+    } else {
+      setCurrentView('dashboard');
     }
-  }, [location.pathname]);
+  }, [location.search]);
 
   const renderContent = () => {
     switch (currentView) {
@@ -38,7 +35,7 @@ const AdminApprovals = () => {
       case 'audit':
         return <GlobalAuditLogs setIsLoading={setIsLoading} />;
       default:
-        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} />;
+        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} setIsLoading={setIsLoading} />;
     }
   };
 
@@ -63,4 +60,4 @@ const AdminApprovals = () => {
   );
 }
 
-export default AdminApprovals
+export default AdminApprovals;

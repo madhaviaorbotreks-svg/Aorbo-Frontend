@@ -224,15 +224,7 @@ function App() {
                                     element={<AdminComplianceAnalytics/>}
                                 />
                                 <Route
-                                    path="approvals"
-                                    element={<AdminApprovals/>}
-                                />
-                                <Route
-                                    path="dashboardApprovals"
-                                    element={<AdminApprovals/>}
-                                />
-                                <Route
-                                    path="auditApprovals"
+                                    path="trekApprovals"
                                     element={<AdminApprovals/>}
                                 />
                                 <Route

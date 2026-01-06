@@ -94,7 +94,7 @@ const AdminLayout = () => {
         },
         {
             id: "contacts",
-            title: "Contact Management",
+            title: "Unified Support",
             icon: Building2,
             path: "/admin/contact",
         },
@@ -106,21 +106,21 @@ const AdminLayout = () => {
         },
         {
             id: "approvals",
-            title: "Trek Approvals",
+            title: "Trek Listing",
             icon: Building2,
-            path: "/admin/approvals",
+            path: "/admin/trekApprovals",
             subItems: [
                 {
                     title: "Dashboard",
-                    path: "/admin/dashboardApprovals",
+                    path: "/admin/trekApprovals?id=dashboard",
                 },
                 {
                     title: "Approvals",
-                    path: "/admin/approvals",
+                    path: "/admin/trekApprovals?id=approvals",
                 },
                 {
                     title: "Audit Logs",
-                    path: "/admin/auditApprovals",
+                    path: "/admin/trekApprovals?id=audit",
                 },
             ],
         },
@@ -138,7 +138,7 @@ const AdminLayout = () => {
         },
         {
             id: "personalizedTrek",
-            title: "Personalized Trek",
+            title: "Personalized Trek Vendor",
             icon: Building2,
             path: "/admin/personalizedTrek"
         },

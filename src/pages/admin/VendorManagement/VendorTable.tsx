@@ -175,7 +175,7 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                   <Badge className={getStatusColor(vendor.status)}>{vendor.status}</Badge>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                  Indore, {vendor.location}
+                  Indore, Madhya Pradesh {vendor.location}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                   {vendor.yoe} Years
