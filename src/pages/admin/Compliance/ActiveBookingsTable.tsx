@@ -30,9 +30,11 @@ const ActiveBookingsTable: React.FC<ActiveBookingsTableProps> = ({ bookings }) =
         <thead className="bg-gray-900/60">
           <tr>
             <TableHeader>Vendor & TBR ID</TableHeader>
+            <TableHeader>Date</TableHeader>
             <TableHeader>GST (5%)</TableHeader>
             <TableHeader>Platform GST (5%)</TableHeader>
             <TableHeader>Comm. GST (18%)</TableHeader>
+            <TableHeader>Cancel GST</TableHeader>
             <TableHeader>TCS (1%)</TableHeader>
             <TableHeader>TDS (1%)</TableHeader>
             <TableHeader>Total Liability</TableHeader>
@@ -51,10 +53,16 @@ const ActiveBookingsTable: React.FC<ActiveBookingsTableProps> = ({ bookings }) =
                 {formatCurrency(booking.totalbase_price)}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
+                {formatCurrency(booking.totalbase_price)}
+              </td>
+              <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
                 {formatCurrency(booking.totalPlatformFeeGst)}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
                 {formatCurrency(booking.totalCommissionGst)}
+              </td>
+              <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
+                {formatCurrency(booking.totalbase_price)}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-cyan-400/80 tabular-nums">
                 {formatCurrency(booking.totalTcs)}

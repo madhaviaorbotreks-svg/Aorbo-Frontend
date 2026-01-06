@@ -185,6 +185,12 @@ const AdminLayout = () => {
             path: "/admin/personalizedTreksAdmin"
         },
         {
+            id: "supportDashboard",
+            title: "Support Dashboard",
+            icon: Building2,
+            path: "/admin/supportDashboard"
+        },
+        {
             id: "treks",
             title: "Trek Management",
             icon: Map,

@@ -122,6 +122,7 @@ import AdminPersonalizedTreks from "./pages/admin/PersonalizedTreks.tsx";
 import AdminVendorManagement from "./pages/admin/VendorManagement.tsx";
 import Vendor from "./pages/TrekVendor/Vendor.jsx";
 import VendorCommission from "./pages/admin/VendorCommission.tsx";
+import AdminSupportDashboard from "./pages/admin/SupportDashboard.tsx";
 
 const queryClient = new QueryClient();
 
@@ -231,6 +232,10 @@ function App() {
                                 <Route
                                     path="trekApprovals"
                                     element={<AdminApprovals/>}
+                                />
+                                <Route
+                                    path="supportDashboard"
+                                    element={<AdminSupportDashboard/>}
                                 />
                                 <Route
                                     path="contact"
