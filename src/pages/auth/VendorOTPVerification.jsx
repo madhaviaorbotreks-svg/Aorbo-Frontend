@@ -22,7 +22,7 @@ const VendorOTPVerification = () => {
     }, []);
 
     const handleVerifyOTP = async () => {
-        if (!otp || otp.length !== 6) {
+        if (!otp || otp.length !== 6) { 
             toast.error("Please enter a valid 6-digit OTP");
             return;
         }
