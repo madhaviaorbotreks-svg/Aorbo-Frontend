@@ -2,12 +2,14 @@ import React from 'react';
 import { formatCurrency } from './utils';
 
 interface BookingSummary {
+  createdAt: Date;
   vendorId: number;
   vendorName: string;
   tbr_id: string;
   totalbase_price: number;
   totalPlatformFeeGst: number;
   totalCommissionGst: number;
+  cancelGst: number;
   totalTcs: number;
   totalTds: number;
   totalLiability: number;
@@ -50,7 +52,7 @@ const ActiveBookingsTable: React.FC<ActiveBookingsTableProps> = ({ bookings }) =
                 </div>
               </td>
               <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
-                {formatCurrency(booking.totalbase_price)}
+                {new Date(booking.createdAt).toLocaleDateString()}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
                 {formatCurrency(booking.totalbase_price)}
@@ -62,7 +64,7 @@ const ActiveBookingsTable: React.FC<ActiveBookingsTableProps> = ({ bookings }) =
                 {formatCurrency(booking.totalCommissionGst)}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-gray-200 tabular-nums">
-                {formatCurrency(booking.totalbase_price)}
+                {formatCurrency(booking.cancelGst)}
               </td>
               <td className="px-6 py-5 text-sm font-bold text-cyan-400/80 tabular-nums">
                 {formatCurrency(booking.totalTcs)}
