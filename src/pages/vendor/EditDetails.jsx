@@ -858,7 +858,7 @@ const EditDetails = () => {
                         <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                             <div>
                                 <h4 className="font-medium">
-                                    Business Registration
+                                    Business License
                                 </h4>
                                 <p className="text-sm text-gray-600">
                                     GST and PAN verification

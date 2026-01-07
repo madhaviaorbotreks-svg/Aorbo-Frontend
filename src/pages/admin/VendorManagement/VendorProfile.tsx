@@ -34,7 +34,6 @@ const SECTIONS = [
 
 export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, onSuspend, onBan, onActivate, onUpdate, showToast }) => {
   const [activeSection, setActiveSection] = useState(SECTIONS[0]);
-
   const handleNavigateToTrek = (tbrId: string) => {
     setActiveSection('Trek Management');
   };
@@ -42,9 +41,9 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
   const renderSection = () => {
     switch (activeSection) {
       case 'Vendor Profile': return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
-      case 'Trek Routes': return <TrekRoutesSection data={vendor.trekRoutes} treks={vendor.trekManagement} />;
-      case 'Trek Management': return <TrekManagementSection treks={vendor.trekManagement} />;
-      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} />;
+      case 'Trek Routes': return <TrekRoutesSection userId={vendor?.user_id} vendorId ={vendor?.id} />;
+      case 'Trek Management': return <TrekManagementSection vendorId={vendor?.id} />;
+      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={vendor?.id} />;
       case 'Support & Disputes': return <SupportAndDisputesSection vendor={vendor} />;
       case 'Wallet': return <WalletSection wallet={vendor.wallet} cancellations={vendor.cancellations} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
       case 'Coupons': return <CouponsSection vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;

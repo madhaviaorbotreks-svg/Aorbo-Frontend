@@ -22,6 +22,7 @@ export const VendorTable: React.FC<VendorTableProps> = ({
   onSelectOne, 
   onSelectAll 
 }) => {
+  
   const getStatusColor = (status: VendorStatus) => {
     switch (status) {
       case VendorStatus.Active:
@@ -140,13 +141,13 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                   <div className="flex flex-col">
                     <div className="flex items-center">
                       <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                        {vendor.companyName}
+                        {vendor?.business_name}
                       </span>
-                      {getTierBadge(vendor.premiumTier)}
+                      {getTierBadge(vendor?.premiumTier)}
                     </div>
                     <div className="flex items-center mt-1.5 text-xs text-slate-500 space-x-2">
                       <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">
-                        {vendor.id}
+                        {vendor?.id}
                       </span>
                       <span className="text-slate-300">|</span>
                       <span className="flex items-center" title={`Credibility Score: ${vendor.credibilityScore}`}>
@@ -167,15 +168,15 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                   <div className="flex flex-col">
-                    <span className="text-slate-900 font-medium">{vendor.contact.phone}</span>
-                    <span className="text-slate-500 text-xs">{vendor.contact.email}</span>
+                    <span className="text-slate-900 font-medium">{vendor?.OperatorDetails?.operatorMobile}</span>
+                    <span className="text-slate-500 text-xs">{vendor?.OperatorDetails?.operatorEmail}</span>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm">
-                  <Badge className={getStatusColor(vendor.status)}>{vendor.status}</Badge>
+                  <Badge className={getStatusColor(vendor.status)}>{vendor?.status}</Badge>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                  Indore, Madhya Pradesh {vendor.location}
+                   {vendor?.address}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                   {vendor.yoe} Years

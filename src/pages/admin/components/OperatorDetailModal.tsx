@@ -55,7 +55,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
       case BusinessEntity.PARTNERSHIP: return 'Partnership Deed';
       case BusinessEntity.PRIVATE_LIMITED: return 'Incorporation Certificate';
       case BusinessEntity.LLP: return 'Incorporation Certificate';
-      default: return 'Business Registration Document';
+      default: return 'Business License Document';
     }
   };
 

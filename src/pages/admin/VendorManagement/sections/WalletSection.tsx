@@ -53,10 +53,10 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
         const now = new Date();
         const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
         
-        const monthlyTreks = vendor.trekManagement.filter(t => new Date(t.departure) >= startOfMonth);
-        const monthlyEarnings = monthlyTreks.filter(t => t.status === TrekStatus.Completed).reduce((s, t) => s + (t.financialBreakdown?.netAmount || 0), 0);
-        const monthlyRefunds = monthlyTreks.reduce((s, t) => s + (t.financialBreakdown?.cancellationAmount || 0), 0);
-        const monthlyCancellations = monthlyTreks.filter(t => t.status === TrekStatus.Cancelled).length;
+        const monthlyTreks = vendor?.trekManagement?.filter(t => new Date(t.departure) >= startOfMonth);
+        const monthlyEarnings = monthlyTreks?.filter(t => t.status === TrekStatus.Completed).reduce((s, t) => s + (t.financialBreakdown?.netAmount || 0), 0);
+        const monthlyRefunds = monthlyTreks?.reduce((s, t) => s + (t.financialBreakdown?.cancellationAmount || 0), 0);
+        const monthlyCancellations = monthlyTreks?.filter(t => t.status === TrekStatus.Cancelled).length;
 
         return {
             earnings: monthlyEarnings,
@@ -91,7 +91,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
 
     // Filtering & Pagination for Withdrawals
     const filteredWithdrawals = useMemo(() => {
-        return (wallet.withdrawals || []).filter(w => {
+        return (wallet?.withdrawals || []).filter(w => {
             const matchesSearch = w.id.toLowerCase().includes(wdrSearch.toLowerCase()) || w.details.toLowerCase().includes(wdrSearch.toLowerCase());
             const matchesStatus = wdrStatus === 'All' || w.status === wdrStatus;
             
@@ -102,30 +102,30 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
 
             return matchesSearch && matchesStatus && matchesDate;
         }).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [wallet.withdrawals, wdrSearch, wdrStatus, wdrFromDate, wdrToDate]);
+    }, [wallet?.withdrawals, wdrSearch, wdrStatus, wdrFromDate, wdrToDate]);
 
     const totalWdrPages = Math.ceil(filteredWithdrawals.length / wdrItemsPerPage);
     const paginatedWithdrawals = filteredWithdrawals.slice((wdrPage - 1) * wdrItemsPerPage, wdrPage * wdrItemsPerPage);
 
     // Filtering & Pagination for TBR Breakdown
     const filteredTreks = useMemo(() => {
-        return vendor.trekManagement
-            .filter(t => {
+        return vendor?.trekManagement
+            ?.filter(t => {
                 const matchesSearch = t.tbrId.toLowerCase().includes(tbrSearch.toLowerCase()) || t.serviceName.toLowerCase().includes(tbrSearch.toLowerCase());
                 const tDate = new Date(t.departure).getTime();
                 const start = tbrFromDate ? new Date(tbrFromDate).getTime() : 0;
                 const end = tbrToDate ? new Date(tbrToDate).getTime() : Infinity;
                 return matchesSearch && tDate >= start && tDate <= end;
             })
-            .sort((a, b) => {
+            ?.sort((a, b) => {
                 if (a.status === TrekStatus.Completed && b.status !== TrekStatus.Completed) return -1;
                 if (a.status !== TrekStatus.Completed && b.status === TrekStatus.Completed) return 1;
                 return new Date(b.departure).getTime() - new Date(a.departure).getTime();
             });
-    }, [vendor.trekManagement, tbrSearch, tbrFromDate, tbrToDate]);
+    }, [vendor?.trekManagement, tbrSearch, tbrFromDate, tbrToDate]);
 
-    const totalTbrPages = Math.ceil(filteredTreks.length / tbrItemsPerPage);
-    const paginatedTreks = filteredTreks.slice((tbrPage - 1) * tbrItemsPerPage, tbrPage * tbrItemsPerPage);
+    const totalTbrPages = Math.ceil(filteredTreks?.length / tbrItemsPerPage);
+    const paginatedTreks = filteredTreks?.slice((tbrPage - 1) * tbrItemsPerPage, tbrPage * tbrItemsPerPage);
 
     const handleWdrAction = (id: string, action: 'Approve' | 'Reject') => {
         const updatedWithdrawals = wallet.withdrawals.map(w => 
@@ -145,19 +145,19 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
             <div className="space-y-4">
                 <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Wallet Overview</h3>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <OverviewCard label="Available Balance" value={`₹${wallet.availableBalance.toLocaleString()}`} subtext="Funds eligible for immediate withdrawal requests" colorClass="border-l-emerald-400" />
-                    <OverviewCard label="Locked Balance" value={`₹${wallet.lockedBalance.toLocaleString()}`} subtext="Earnings from ongoing treks or under verification" colorClass="border-l-amber-400" />
-                    <OverviewCard label="Pending Refunds" value={`₹${wallet.pendingRefundBalance.toLocaleString()}`} subtext="Balance reserved for active cancellation claims" colorClass="border-l-rose-400" />
-                    <OverviewCard label="Total Earnings" value={`₹${wallet.totalEarnings.toLocaleString()}`} subtext="Total net revenue accrued by the vendor platform" colorClass="border-l-indigo-400" />
+                    <OverviewCard label="Available Balance" value={`₹${wallet?.availableBalance?.toLocaleString()}`} subtext="Funds eligible for immediate withdrawal requests" colorClass="border-l-emerald-400" />
+                    <OverviewCard label="Locked Balance" value={`₹${wallet?.lockedBalance?.toLocaleString()}`} subtext="Earnings from ongoing treks or under verification" colorClass="border-l-amber-400" />
+                    <OverviewCard label="Pending Refunds" value={`₹${wallet?.pendingRefundBalance?.toLocaleString()}`} subtext="Balance reserved for active cancellation claims" colorClass="border-l-rose-400" />
+                    <OverviewCard label="Total Earnings" value={`₹${wallet?.totalEarnings?.toLocaleString()}`} subtext="Total net revenue accrued by the vendor platform" colorClass="border-l-indigo-400" />
                 </div>
             </div>
 
             <div className="space-y-4">
                 <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Analytics (This Month)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <InsightBox label="Earnings" value={`₹${analytics.earnings.toLocaleString()}`} icon={<TrendingUpIcon className="h-5 w-5" />} />
-                    <InsightBox label="Refund Liability" value={`₹${analytics.refunds.toLocaleString()}`} icon={<TrendingDownIcon className="h-5 w-5 text-rose-400" />} />
-                    <InsightBox label="Cancellations" value={analytics.cancellations.toString()} icon={<XCircleIcon className="h-5 w-5" />} />
+                    <InsightBox label="Earnings" value={`₹${analytics?.earnings?.toLocaleString()}`} icon={<TrendingUpIcon className="h-5 w-5" />} />
+                    <InsightBox label="Refund Liability" value={`₹${analytics?.refunds?.toLocaleString()}`} icon={<TrendingDownIcon className="h-5 w-5 text-rose-400" />} />
+                    <InsightBox label="Cancellations" value={analytics?.cancellations?.toString()} icon={<XCircleIcon className="h-5 w-5" />} />
                 </div>
             </div>
 
@@ -228,7 +228,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
                     <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">TBR-wise Batch Financials</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {paginatedTreks.map((trek) => {
+                    {paginatedTreks?.map((trek) => {
                         const f = trek.financialBreakdown;
                         if (!f) return null;
                         return (
@@ -278,7 +278,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {vendor.disputes.filter(d => d.status !== 'Resolved').map(d => (
+                                {vendor?.disputes?.filter(d => d.status !== 'Resolved')?.map(d => (
                                     <tr key={d.id} className="hover:bg-slate-50/50 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold text-rose-500">{d.id}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-bold">{d.bookingId}</td>
@@ -289,7 +289,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
                                 ))}
                             </tbody>
                         </table>
-                        {vendor.disputes.filter(d => d.status !== 'Resolved').length === 0 && (
+                        {vendor?.disputes?.filter(d => d.status !== 'Resolved')?.length === 0 && (
                             <div className="py-12 text-center text-slate-300 font-bold uppercase text-[10px]">No active dispute holds</div>
                         )}
                     </div>

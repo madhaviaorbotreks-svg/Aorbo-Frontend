@@ -18,7 +18,7 @@ interface ProfileSectionProps {
 }
 
 const LoginHistoryModal: React.FC<{ logs: AuditLog[], onClose: () => void }> = ({ logs, onClose }) => {
-    const loginHistory = logs.filter(log => log.action === 'Login').slice(0, 10);
+    const loginHistory = logs?.length > 0 && logs?.filter(log => log.action === 'Login').slice(0, 10);
     return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex justify-center items-center p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-slate-200">
@@ -37,7 +37,7 @@ const LoginHistoryModal: React.FC<{ logs: AuditLog[], onClose: () => void }> = (
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-slate-100">
-                            {loginHistory.length > 0 ? loginHistory.map(log => (
+                            {loginHistory?.length > 0 ? loginHistory.map(log => (
                                 <tr key={log.id}>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{log.timestamp}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-slate-600">{typeof log.details === 'string' && log.details.includes('IP') ? log.details.split('IP ')[1] : 'N/A'}</td>
@@ -156,7 +156,13 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
 
     const breakdown = getCredibilityBreakdown(vendor);
     const scoreColor = breakdown.score >= 4.0 ? 'text-emerald-600' : breakdown.score >= 2.5 ? 'text-amber-600' : 'text-rose-600';
-
+const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.env.VITE_IMAGE_URL): string | null => {
+  if (!path) return null;
+  
+  // Remove /var/www/html/ prefix and add base URL
+  const cleanPath = path.replace(/^\/var\/www\/html\//, '');
+  return `${baseUrl}${cleanPath}`;
+};
   return (
     <>
     <div className="space-y-6">
@@ -245,10 +251,10 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
                     <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
                     <CardContent>
                         <dl>
-                            <DetailItem label="Full Name" value={vendor.ownerName} />
-                            <DetailItem label="Contact Phone" value={vendor.contact.phone} />
-                            <DetailItem label="Contact Email" value={vendor.contact.email} />
-                            <DetailItem label="Personal Address" value={vendor.ownerAddress} />
+                            <DetailItem label="Full Name" value={vendor?.OperatorDetails?.operatorName} />
+                            <DetailItem label="Contact Phone" value={vendor?.OperatorDetails?.operatorMobile} />
+                            <DetailItem label="Contact Email" value={vendor?.OperatorDetails?.operatorEmail} />
+                            <DetailItem label="Personal Address" value={vendor?.address} />
                         </dl>
                     </CardContent>
                 </Card>
@@ -257,11 +263,11 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
                     <CardHeader><CardTitle>Business Information</CardTitle></CardHeader>
                     <CardContent>
                         <dl>
-                            <DetailItem label="Business Name" value={vendor.companyName} />
-                            <DetailItem label="Business Type" value={vendor.businessType} />
-                            <DetailItem label="Business Entity" value={vendor.businessEntity} />
-                            <DetailItem label="Business Address" value={vendor.companyAddress} />
-                            <DetailItem label="GSTIN Number" value={vendor.gstNumber || <span className="text-slate-400">Not Provided / ---</span>} />
+                            <DetailItem label="Business Name" value={vendor?.business_name} />
+                            <DetailItem label="Business Type" value={vendor?.business_type} />
+                            <DetailItem label="Business Entity" value={vendor?.business_entity} />
+                            <DetailItem label="Business Address" value={vendor?.business_address} />
+                            <DetailItem label="GSTIN Number" value={vendor?.gstin || <span className="text-slate-400">Not Provided / ---</span>} />
                         </dl>
                     </CardContent>
                 </Card>
@@ -271,7 +277,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
                     <CardContent>
                         <dl>
                             <DetailItem label="Account Status" value={<Badge className={getStatusColor(vendor.status)}>{vendor.status}</Badge>} />
-                            <DetailItem label="Years of Experience" value={`${vendor.yoe} Years`} />
+                            <DetailItem label="Years of Experience" value={`${vendor?.yoe || 0} Years`} />
                             <DetailItem label="Last Logout IP" value={<button onClick={() => setIsLoginHistoryOpen(true)} className="text-indigo-600 hover:text-indigo-800 hover:underline font-medium">{vendor.lastLogoutAddress} (View History)</button>} />
                         </dl>
                     </CardContent>
@@ -281,37 +287,47 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
             <div className="space-y-6">
                 <Card>
                     <CardHeader><CardTitle>Documents</CardTitle></CardHeader>
-                    <CardContent className="space-y-3">
-                        {[
-                          { key: 'ID Proof', value: vendor.documents.idProof },
-                          { key: 'PAN Card', value: vendor.documents.panCard },
-                          { key: 'Cancelled Cheque', value: vendor.documents.cancelledCheque },
-                          { key: 'GSTIN Certificate', value: vendor.documents.gstinCertificate },
-                          { key: 'MSME Certificate', value: vendor.documents.msmeCertificate },
-                          { key: 'Business Entity Doc', value: vendor.documents.businessEntityDoc },
-                        ].map(({key, value}) => (
-                             <div key={key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
-                                 <span className="text-sm font-medium text-slate-700">{key}</span>
-                                 {value ? (
-                                   <a href="#" className="flex items-center text-sm font-semibold text-indigo-600 hover:underline">
-                                     <DownloadIcon className="w-4 h-4 mr-1" /> View
-                                   </a>
-                                 ) : (
-                                   <span className="text-xs text-slate-400 font-medium italic">Not Provided</span>
-                                 )}
-                             </div>
-                        ))}
-                    </CardContent>
+                          <CardContent className="space-y-3">
+                              {[
+                                  { key: 'ID Proof', value: vendor?.id_proof_path },
+                                  { key: 'PAN Card', value: vendor?.pan_card_path },
+                                  { key: 'Cancelled Cheque', value: vendor?.cancelled_cheque_path },
+                                  { key: 'GSTIN Certificate', value: vendor?.gstin_certificate_path },
+                                  { key: 'MSME Certificate', value: vendor?.msme_certificate_path },
+                                  { key: 'Business Entity Doc', value: vendor?.shop_establishment_path },
+                              ].map(({ key, value }) => {
+                                  const docUrl = getDocumentUrl(value);
+
+                                  return (
+                                      <div key={key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 hover:bg-slate-100 transition-colors">
+                                          <span className="text-sm font-medium text-slate-700">{key}</span>
+                                          {docUrl ? (
+                                              <a
+                                                  href={docUrl}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="flex items-center text-sm font-semibold text-indigo-600 hover:text-indigo-700 hover:underline group"
+                                              >
+                                                  <DownloadIcon className="w-4 h-4 mr-1 group-hover:translate-y-[-1px] transition-transform" />
+                                                  View
+                                              </a>
+                                          ) : (
+                                              <span className="text-xs text-slate-400 font-medium italic">Not Provided</span>
+                                          )}
+                                      </div>
+                                  );
+                              })}
+                          </CardContent>
                 </Card>
 
                  <Card>
                     <CardHeader><CardTitle>Bank Details</CardTitle></CardHeader>
                     <CardContent>
                         <dl className="space-y-1">
-                            <DetailItem label="Account Holder Name" value={vendor.bankDetails.accountHolder}/>
-                            <DetailItem label="Bank Name" value={vendor.bankDetails.bankName}/>
-                            <DetailItem label="Account Number" value={vendor.bankDetails.accountNumber}/>
-                            <DetailItem label="IFSC Code" value={vendor.bankDetails.ifsc}/>
+                            <DetailItem label="Account Holder Name" value={vendor?.account_holder_name}/>
+                            <DetailItem label="Bank Name" value={vendor?.bank_name}/>
+                            <DetailItem label="Account Number" value={vendor?.account_number}/>
+                            <DetailItem label="IFSC Code" value={vendor?.ifsc_code}/>
                         </dl>
                     </CardContent>
                 </Card>
@@ -353,7 +369,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
           </div>
         </div>
       )}
-      {isLoginHistoryOpen && <LoginHistoryModal logs={vendor.auditTrail} onClose={() => setIsLoginHistoryOpen(false)} />}
+      {isLoginHistoryOpen && <LoginHistoryModal logs={vendor?.auditTrail} onClose={() => setIsLoginHistoryOpen(false)} />}
     </>
   );
 };

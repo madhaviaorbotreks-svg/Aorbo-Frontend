@@ -860,9 +860,9 @@ const OnboardingWizard = ({ mobileNumber }) => {
                                         <input
                                             type="text"
                                             value={formData.bankName}
-                                            readOnly
+                                            // readOnly
                                             className="w-full p-3 border border-slate-300 bg-slate-50 text-slate-600 rounded-lg outline-none"
-                                            placeholder="Auto-fetched"
+                                            placeholder="Bank Name"
                                         />
                                     </div>
                                 </div>

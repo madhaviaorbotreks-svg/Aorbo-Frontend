@@ -1,13 +1,14 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { TrekRouteSummary, Trek, TrekStatus } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { SearchIcon, XCircleIcon, EyeIcon, ChevronRightIcon } from '../icons';
 import { Badge } from '../ui/Badge';
+import { apiV1 } from '../../../../lib/api';
 
 interface TrekRoutesSectionProps {
-  data: TrekRouteSummary;
-  treks: Trek[];
+ userId:number,
+ vendorId:string,
 }
 
 const getStatusBadge = (status: TrekStatus) => {
@@ -20,38 +21,59 @@ const getStatusBadge = (status: TrekStatus) => {
   }
 };
 
-const RouteDetailModal: React.FC<{ destination: string; treks: Trek[]; onClose: () => void }> = ({ destination, treks, onClose }) => {
+const RouteDetailModal: React.FC<{ destination: string;userId:number,vendorId:string, onClose: () => void }> = ({ destination, userId,vendorId, onClose }) => {
+   const [treks, setTreks] = useState<Trek[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [tbrSearch, setTbrSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [statusFilter, setStatusFilter] = useState<TrekStatus | 'All'>('All');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+  useEffect(() => {
+    const fetchTreks = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const params = {
+          timePeriod: 'present', 
+          fromDate: fromDate , 
+          toDate: toDate,    
+          destinationGroup: 'all',     
+          searchTerm: tbrSearch,            
+          slotStatus: statusFilter || 'all',                 
+          page: currentPage,
+          limit: itemsPerPage,
+          vendorId:vendorId                         
+        };
 
-  const filteredTreks = useMemo(() => {
-    return treks.filter(t => {
-      const matchesTbr = t.tbrId.toLowerCase().includes(tbrSearch.toLowerCase());
-      const matchesStatus = statusFilter === 'All' || t.status === statusFilter;
-      const trekDate = new Date(t.departure).getTime();
-      const start = fromDate ? new Date(fromDate).getTime() : 0;
-      const end = toDate ? new Date(toDate).getTime() : Infinity;
-      return matchesTbr && matchesStatus && trekDate >= start && trekDate <= end;
-    });
-  }, [treks, tbrSearch, fromDate, toDate, statusFilter]);
+        const response = await (apiV1 as any).getAdminTreks?.(params) 
+        
+        setTreks(response.data?.batches || response.data || response || []);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load trek details');
+        setTreks([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const totalPages = Math.ceil(filteredTreks.length / itemsPerPage);
-  const paginatedTreks = filteredTreks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    fetchTreks();
+  }, [vendorId, destination, tbrSearch, fromDate, toDate, statusFilter, currentPage]);
+
+  const totalPages = Math.ceil(treks.length / itemsPerPage);
+  const paginatedTreks = treks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   const formatDateTime = (iso: string) => {
     const d = new Date(iso);
     return d.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+      day: '2-digit', month: 'short', year: 'numeric',
     });
   };
+
+
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4">
@@ -110,7 +132,7 @@ const RouteDetailModal: React.FC<{ destination: string; treks: Trek[]; onClose: 
                 </select>
             </div>
             <div className="ml-auto text-xs font-bold text-slate-400 uppercase tracking-widest self-center">
-                Matches: {filteredTreks.length} / {treks.length}
+                 Page {currentPage} | {treks?.length} results
             </div>
         </div>
 
@@ -124,21 +146,21 @@ const RouteDetailModal: React.FC<{ destination: string; treks: Trek[]; onClose: 
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-slate-100">
-              {paginatedTreks.map((trek) => (
-                <tr key={trek.tbrId} className="hover:bg-slate-50/50 transition-colors">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-mono font-bold text-indigo-600">{trek.tbrId}</td>
-                  <td className="px-6 py-4 text-sm text-slate-800 font-medium">{trek.serviceName}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{trek.sourceCity}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{formatDateTime(trek.departure)}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{formatDateTime(trek.arrival)}</td>
+              {paginatedTreks?.map((trek) => (
+                <tr key={trek?.tbrId} className="hover:bg-slate-50/50 transition-colors">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-mono font-bold text-indigo-600">{trek?.tbrId}</td>
+                  <td className="px-6 py-4 text-sm text-slate-800 font-medium">{trek?.serviceName}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600"> {(trek?.sourceCities || []).join(', ')}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{formatDateTime(trek?.departure)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500">{formatDateTime(trek?.arrival)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className="font-bold text-slate-700">{trek.slots.booked}/{trek.slots.total}</span>
+                    <span className="font-bold text-slate-700">{trek?.availableSlots}</span>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">₹{trek.revenueGenerated.toLocaleString()}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">{getStatusBadge(trek.status)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">₹{trek?.revenueGenerated?.toLocaleString()}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">{getStatusBadge(trek?.status)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right">
                     <button 
-                        onClick={() => console.log('Ideal behavior: Navigating to Inventory Panel for TBR', trek.tbrId)}
+                        onClick={() => console.log('Ideal behavior: Navigating to Inventory Panel for TBR', trek?.tbrId)}
                         className="text-slate-400 hover:text-indigo-600 transition-colors"
                         title="View in Inventory Panel"
                     >
@@ -149,7 +171,7 @@ const RouteDetailModal: React.FC<{ destination: string; treks: Trek[]; onClose: 
               ))}
             </tbody>
           </table>
-          {filteredTreks.length === 0 && <p className="text-center py-10 text-slate-400 uppercase font-black text-xs">No records found matching filters</p>}
+          {treks.length === 0 && <p className="text-center py-10 text-slate-400 uppercase font-black text-xs">No records found matching filters</p>}
         </div>
 
         {/* Pagination Controls */}
@@ -188,16 +210,41 @@ const RouteDetailModal: React.FC<{ destination: string; treks: Trek[]; onClose: 
   );
 };
 
-export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ data, treks }) => {
+export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,vendorId}) => {
+   const [treks, setTreks] = useState<Trek[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedDestination, setSelectedDestination] = useState<string | null>(null);
+  useEffect(() => {
+    const fetchTreks = async () => {
+      if (!userId) return;
+      
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const response = await (apiV1 as any).getTrekRoute?.(
+          userId,
+        ) 
+        
+        setTreks( response?.data || response || []);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load trek routes');
+        setTreks([]);
+      } finally {
+        setLoading(false);
+      }
+    };
 
+    fetchTreks();
+  }, [userId]);
   const routeAggregates = useMemo(() => {
-    const dests = Array.from(new Set(treks.map(t => t.destination)));
+    const dests = Array.from(new Set(treks?.map(t => t?.trek)));
     return dests.map(d => {
-        const routeTreks = treks.filter(t => t.destination === d);
-        const totalBatches = routeTreks.length;
-        const totalRevenue = routeTreks.reduce((s, t) => s + t.revenueGenerated, 0);
-        const totalCustomers = routeTreks.reduce((s, t) => s + t.slots.booked, 0);
+        const routeTreks = treks?.filter(t => t?.trek === d);
+        const totalBatches = routeTreks?.length;
+        const totalRevenue = routeTreks?.reduce((s, t) => s + t?.historical_revenue, 0);
+        const totalCustomers = routeTreks?.reduce((s, t) => s + t?.total_customers, 0);
         return {
             destination: d,
             totalBatches,
@@ -207,21 +254,20 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ data, trek
         };
     });
   }, [treks]);
-
   return (
     <div className="space-y-6">
         <div className="grid gap-6 md:grid-cols-3">
              <Card><CardContent className="p-6">
                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Total Hub Destinations</p>
-                <p className="text-3xl font-extrabold text-slate-900">{routeAggregates.length}</p>
+                <p className="text-3xl font-extrabold text-slate-900">{routeAggregates?.length}</p>
              </CardContent></Card>
              <Card><CardContent className="p-6">
                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Cumulative Registered Batches</p>
-                <p className="text-3xl font-extrabold text-slate-900">{treks.length}</p>
+                <p className="text-3xl font-extrabold text-slate-900">{treks?.length}</p>
              </CardContent></Card>
              <Card><CardContent className="p-6">
                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Lifetime Customers Satisfied</p>
-                <p className="text-3xl font-extrabold text-indigo-600">{treks.reduce((s,t)=>s+t.slots.booked, 0).toLocaleString()}</p>
+                <p className="text-3xl font-extrabold text-indigo-600">{treks?.reduce((s,t)=>s+t?.total_customers, 0).toLocaleString()}</p>
              </CardContent></Card>
         </div>
 
@@ -241,15 +287,15 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ data, trek
                             </tr>
                         </thead>
                         <tbody className="bg-white divide-y divide-slate-100">
-                            {routeAggregates.map((route, i) => (
+                            {routeAggregates?.map((route, i) => (
                                 <tr key={i} className="hover:bg-slate-50/50 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-800">{route.destination}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route.totalBatches} Batches</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">{route.avgRating.toFixed(1)} <span className="text-amber-400">★</span></td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route.totalCustomers.toLocaleString()}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">₹{route.totalRevenue.toLocaleString()}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-800">{route?.destination}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route?.totalBatches} Batches</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">{route?.avgRating.toFixed(1)} <span className="text-amber-400">★</span></td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route?.totalCustomers.toLocaleString()}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">₹{route?.totalRevenue.toLocaleString()}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right">
-                                        <button onClick={() => setSelectedDestination(route.destination)} className="text-indigo-600 hover:text-indigo-800 font-bold text-xs bg-indigo-50 px-4 py-2 rounded-lg transition-colors">DRILL DOWN</button>
+                                        <button onClick={() => setSelectedDestination(route?.destination)} className="text-indigo-600 hover:text-indigo-800 font-bold text-xs bg-indigo-50 px-4 py-2 rounded-lg transition-colors">DRILL DOWN</button>
                                     </td>
                                 </tr>
                             ))}
@@ -261,7 +307,8 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ data, trek
         {selectedDestination && (
             <RouteDetailModal
                 destination={selectedDestination}
-                treks={treks.filter(t => t.destination === selectedDestination)}
+                userId={userId}
+                vendorId={vendorId}
                 onClose={() => setSelectedDestination(null)}
             />
         )}

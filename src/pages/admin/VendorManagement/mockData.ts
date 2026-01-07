@@ -1,3 +1,4 @@
+import apiVendor, { apiV1 } from "../../../lib/api";
 import type { Vendor, VendorStatus, TrekStatus, PremiumTier, Trek, SupportTicket, Coupon, ReviewSummary, AuditLog, Dispute,  WithdrawalRequest, Notification} from "../../../Type/vendorManagementTypes";
 import { generateCancellationsForVendor } from "./cancellationData";
 
@@ -157,53 +158,116 @@ const generateCoupons = (vendorId: string): Coupon[] =>
 
 /* ---------------- VENDORS ---------------- */
 
-export const vendors: Vendor[] = Array.from({ length: 40 }).map((_, i) => {
-  const id = `VEN${(i + 1).toString().padStart(3, "0")}`;
-  const treks = generateTreks(40, `TBR-${id}-`, 8000);
+// export const vendors: Vendor[] = Array.from({ length: 40 }).map((_, i) => {
+//   const id = `VEN${(i + 1).toString().padStart(3, "0")}`;
+//   const treks = generateTreks(40, `TBR-${id}-`, 8000);
 
-  const completed = treks.filter(t => t.status === "Completed");
-  const ongoing = treks.filter(t => t.status === "Ongoing");
+//   const completed = treks.filter(t => t.status === "Completed");
+//   const ongoing = treks.filter(t => t.status === "Ongoing");
 
-  return {
-    id,
-    companyName: `Mountain Ventures ${i}`,
-    companyAddress: "India",
-    ownerName: "Vendor Owner",
-    ownerAddress: "India",
-    location: "India",
-    yoe: 3 + Math.floor(Math.random() * 10),
-    premiumTier:
-      i === 0 ? "Platinum" : i % 5 === 0 ? "Gold" : "None",
-    credibilityScore: 0,
-    contact: { email: `vendor${i}@mail.com`, phone: "+91 9999999999" },
-    status: i % 10 === 0 ? "Suspended" : "Active",
-    lastLogoutAddress: "127.0.0.1",
-    businessType: "Adventure Tourism",
-    businessEntity: "Private Limited",
-    panNumber: "ABCDE1234F",
-    documents: {},
-    bankDetails: {},
-    rating: { average: 4.2, cancellations: 2, disputes: 1 },
-    trekRoutes: {},
-    trekManagement: treks,
-    cancellations: generateCancellationsForVendor(treks),
-    disputes: [],
-    supportTickets: generateSupportTickets(id),
-    wallet: {
-      id: `W-${id}`,
-      status: "Active",
-      totalEarnings: 0,
-      totalWithdrawn: 0,
-      avgRevenuePerTrek: 0,
-      availableBalance: 0,
-      lockedBalance: 0,
-      pendingRefundBalance: treks.filter(t => t.status === "Cancelled").length * 1500,
-      withdrawals: [],
-      transactions: []
-    },
-    coupons: generateCoupons(id),
-    notifications: [],
-    auditTrail: [],
-    reviewSummaries: []
-  };
-});
+//   return {
+//     id,
+//     companyName: `Mountain Ventures ${i}`,
+//     companyAddress: "India",
+//     ownerName: "Vendor Owner",
+//     ownerAddress: "India",
+//     location: "India",
+//     yoe: 3 + Math.floor(Math.random() * 10),
+//     premiumTier:
+//       i === 0 ? "Platinum" : i % 5 === 0 ? "Gold" : "None",
+//     credibilityScore: 0,
+//     contact: { email: `vendor${i}@mail.com`, phone: "+91 9999999999" },
+//     status: i % 10 === 0 ? "Suspended" : "Active",
+//     lastLogoutAddress: "127.0.0.1",
+//     businessType: "Adventure Tourism",
+//     businessEntity: "Private Limited",
+//     panNumber: "ABCDE1234F",
+//     documents: {},
+//     bankDetails: {},
+//     rating: { average: 4.2, cancellations: 2, disputes: 1 },
+//     trekRoutes: {},
+//     trekManagement: treks,
+//     cancellations: generateCancellationsForVendor(treks),
+//     disputes: [],
+//     supportTickets: generateSupportTickets(id),
+//     wallet: {
+//       id: `W-${id}`,
+//       status: "Active",
+//       totalEarnings: 0,
+//       totalWithdrawn: 0,
+//       avgRevenuePerTrek: 0,
+//       availableBalance: 0,
+//       lockedBalance: 0,
+//       pendingRefundBalance: treks.filter(t => t.status === "Cancelled").length * 1500,
+//       withdrawals: [],
+//       transactions: []
+//     },
+//     coupons: generateCoupons(id),
+//     notifications: [],
+//     auditTrail: [],
+//     reviewSummaries: []
+//   };
+// });
+
+let vendors: Vendor[] = [];
+
+const fetchVendors = async () => {
+  try {
+    const response = await apiV1.getVendorManagementList({
+      page: 1,
+      limit: 40, 
+    });
+    vendors =  response?.data || response || [];
+    if (vendors.length === 0) {
+      vendors = Array.from({ length: 40 }).map((_, i) => ({
+        id: `VEN${(i + 1).toString().padStart(3, "0")}`,
+        companyName: `Mountain Ventures ${i}`,
+        companyAddress: "India",
+        ownerName: "Vendor Owner",
+        ownerAddress: "India",
+        location: "India",
+        yoe: 3 + Math.floor(Math.random() * 10),
+        premiumTier: i === 0 ? "Platinum" : i % 5 === 0 ? "Gold" : "None",
+        credibilityScore: (3 + Math.random() * 2).toFixed(2) as any,
+        contact: { email: `vendor${i}@mail.com`, phone: "+91 9999999999" },
+        status: i % 10 === 0 ? "Suspended" : "Active",
+        trekManagement: [], 
+        cancellations: [],
+        supportTickets: [],
+        wallet: {
+          id: `W-VEN${(i + 1).toString().padStart(3, "0")}`,
+          status: "Active",
+          totalEarnings: 0,
+          totalWithdrawn: 0,
+          availableBalance: 0,
+          lockedBalance: 0,
+          pendingRefundBalance: 0,
+          withdrawals: [],
+          transactions: [],
+        },
+        coupons: [],
+        notifications: [],
+        auditTrail: [],
+        reviewSummaries: [],
+        lastLogoutAddress: "127.0.0.1",
+        businessType: "Adventure Tourism",
+        businessEntity: "Private Limited",
+        panNumber: "ABCDE1234F",
+        documents: {},
+        bankDetails: {},
+        rating: { average: 4.2, cancellations: 2, disputes: 1 },
+        trekRoutes: {},
+        disputes: [],
+      }));
+    }
+    
+    return vendors;
+  } catch (error) {
+    console.error('API fetch failed, using fallback data');
+   
+    return vendors;
+  }
+};
+
+vendors = await fetchVendors();
+export { vendors };

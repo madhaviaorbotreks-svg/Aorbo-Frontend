@@ -17,10 +17,10 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
     const { coupons } = vendor;
 
     // Summary Box Calculations
-    const totalCoupons = coupons.length;
-    const usersAttracted = coupons.reduce((sum, c) => sum + c.usersAttracted, 0);
-    const availableCount = coupons.filter(c => c.status === 'Active').length;
-    const expiredCount = coupons.filter(c => c.status === 'Expired').length;
+    const totalCoupons = coupons?.length;
+    const usersAttracted = coupons?.reduce((sum, c) => sum + c.usersAttracted, 0);
+    const availableCount = coupons?.filter(c => c.status === 'Active').length;
+    const expiredCount = coupons?.filter(c => c.status === 'Expired').length;
 
     // Tier based limits
     const getTrekLimit = (tier: PremiumTier) => {
@@ -34,9 +34,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
 
     const filteredCoupons = useMemo(() => {
         if (activeTab === 'running') {
-            return coupons.filter(c => c.status === 'Active');
+            return coupons?.filter(c => c.status === 'Active');
         } else {
-            return coupons.filter(c => c.status === 'Expired');
+            return coupons?.filter(c => c.status === 'Expired');
         }
     }, [coupons, activeTab]);
 
@@ -53,7 +53,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                 <Card className="bg-white border-l-4 border-l-teal-500 shadow-sm">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Users Attracted</p>
-                        <p className="text-2xl font-black text-slate-800">{usersAttracted.toLocaleString()}</p>
+                        <p className="text-2xl font-black text-slate-800">{usersAttracted?.toLocaleString()}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-emerald-500 shadow-sm">
@@ -107,7 +107,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-slate-100">
-                                    {filteredCoupons.map((coupon) => (
+                                    {filteredCoupons?.map((coupon) => (
                                         <tr key={coupon.id} className="hover:bg-slate-50/50 transition-colors">
                                             <td className="px-6 py-4">
                                                 <div className="text-xs font-black text-indigo-600 font-mono">{coupon.code}</div>
@@ -152,7 +152,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                                     ))}
                                 </tbody>
                             </table>
-                            {filteredCoupons.length === 0 && (
+                            {filteredCoupons?.length === 0 && (
                                 <div className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
                                     No coupons found in this category
                                 </div>

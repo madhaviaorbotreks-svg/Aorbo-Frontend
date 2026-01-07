@@ -1,9 +1,10 @@
 
-import React, { useState, useMemo } from 'react';
-import { Trek, TrekStatus } from  '../../../../Type/vendorManagementTypes';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Trek, TrekStatus ,DashboardData} from  '../../../../Type/vendorManagementTypes';
 import { Badge } from '../ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { SearchIcon, CalendarIcon, CheckCircleIcon, ClockIcon, XCircleIcon, MapPinIcon, EyeIcon } from '../icons';
+import { apiV1 } from '../../../../lib/api';
 
 const getStatusBadge = (status: TrekStatus) => {
   switch (status) {
@@ -15,7 +16,11 @@ const getStatusBadge = (status: TrekStatus) => {
   }
 };
 
-export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) => {
+export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId }) => {
+  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
+   const [treks, setTreks] = useState<Trek[]>([]);
+  const [trekLoading, setTrekLoading] = useState(true);
+  const [trekError, setTrekError] = useState<string | null>(null);
   const [tbrSearch, setTbrSearch] = useState('');
   const [destSearch, setDestSearch] = useState('');
   const [universalSearch, setUniversalSearch] = useState('');
@@ -25,50 +30,65 @@ export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) =>
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 20;
 
-  // Aggregate Stats
-  const stats = useMemo(() => {
-    return {
-        completed: treks.filter(t => t.status === TrekStatus.Completed).length,
-        ongoing: treks.filter(t => t.status === TrekStatus.Ongoing).length,
-        cancelled: treks.filter(t => t.status === TrekStatus.Cancelled).length,
-        upcoming: treks.filter(t => t.status === TrekStatus.Upcoming).length,
-        totalBooked: treks.filter(t => t.status !== TrekStatus.Cancelled).reduce((s,t) => s + t.slots.booked, 0),
-        totalCancelledSlots: treks.reduce((s,t) => s + (t.slots.cancelled || 0), 0)
+  useEffect(() => {
+    const fetchDashboardTreks = async () => {
+      try {
+        const response = await apiV1.getTrekDashboard();
+        setDashboardData( response.data || response || []);
+      } catch (err: any) {
+        setDashboardData(null);
+      } finally {
+      }
     };
-  }, [treks]);
+    fetchDashboardTreks();
+  }, []);
 
-  const filteredTreks = useMemo(() => {
-    return treks
-      .filter(trek => filter === 'All' || trek.status === filter)
-      .filter(trek => {
-          const matchesTbr = trek.tbrId.toLowerCase().includes(tbrSearch.toLowerCase());
-          const matchesDest = trek.destination.toLowerCase().includes(destSearch.toLowerCase());
-          
-          const uStr = `${trek.sourceCity} ${trek.serviceName} ${trek.slots.booked}`.toLowerCase();
-          const matchesUniversal = uStr.includes(universalSearch.toLowerCase());
+ useEffect(() => {
+    const fetchTreks = async () => {
+      if (!vendorId) return;
+      
+      try {
+        setTrekLoading(true);
+        setTrekError(null);
+        
+        const params = {
+          status: filter === 'All' ? 'all' : filter,
+          dateFilter: fromDate || toDate ? 'custom' : 'all',
+          page: currentPage,
+          limit: itemsPerPage,
+          vendorID: vendorId,           
+          tbr_id: tbrSearch || '',  
+          place: destSearch || universalSearch || ''  
+        };
 
-          const trekDepDate = new Date(trek.departure).getTime();
-          const start = fromDate ? new Date(fromDate).getTime() : 0;
-          const end = toDate ? new Date(toDate).getTime() : Infinity;
-          const matchesDate = trekDepDate >= start && trekDepDate <= end;
+        const response = await apiV1.getTrekManagement(params);
+        console.log('====Treks Response:', response);
+        
+        setTreks(response.data?.treks || response.data || response || []);
+      } catch (err: any) {
+        setTrekError(err.message || 'Failed to load treks');
+        setTreks([]);
+      } finally {
+        setTrekLoading(false);
+      }
+    };
 
-          return matchesTbr && matchesDest && matchesUniversal && matchesDate;
-      });
-  }, [treks, filter, tbrSearch, destSearch, universalSearch, fromDate, toDate]);
+    fetchTreks();
+  }, [vendorId, tbrSearch, destSearch, universalSearch, fromDate, toDate, filter, currentPage]);
 
-  const totalPages = Math.ceil(filteredTreks.length / itemsPerPage);
-  const paginatedTreks = filteredTreks.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const totalPages = Math.ceil(treks.length / itemsPerPage);
 
   const formatDateTime = (iso: string) => {
     const d = new Date(iso);
     return d.toLocaleString('en-IN', { 
-        day: '2-digit', 
-        month: 'short', 
-        year: 'numeric', 
-        hour: '2-digit', 
-        minute: '2-digit' 
+      day: '2-digit', month: 'short', year: 'numeric', 
     });
   };
+
+  if (trekLoading) {
+    return <div>Loading treks...</div>; 
+  }
+
 
   return (
     <div className="space-y-8">
@@ -76,27 +96,27 @@ export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) =>
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Completed</p>
-                <p className="text-xl font-black text-slate-900">{stats.completed}</p>
+                <p className="text-xl font-black text-slate-900">{dashboardData?.completed}</p>
             </CardContent></Card>
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Ongoing</p>
-                <p className="text-xl font-black text-blue-600">{stats.ongoing}</p>
+                <p className="text-xl font-black text-blue-600">{dashboardData?.ongoing}</p>
             </CardContent></Card>
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Cancelled</p>
-                <p className="text-xl font-black text-rose-500">{stats.cancelled}</p>
+                <p className="text-xl font-black text-rose-500">{dashboardData?.cancelled}</p>
             </CardContent></Card>
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Upcoming</p>
-                <p className="text-xl font-black text-amber-500">{stats.upcoming}</p>
+                <p className="text-xl font-black text-amber-500">{dashboardData?.upcoming}</p>
             </CardContent></Card>
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Active Bookings</p>
-                <p className="text-xl font-black text-indigo-600">{stats.totalBooked}</p>
+                <p className="text-xl font-black text-indigo-600">{dashboardData?.activeBookings}</p>
             </CardContent></Card>
             <Card className="bg-white"><CardContent className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Slots Cancelled</p>
-                <p className="text-xl font-black text-slate-400">{stats.totalCancelledSlots}</p>
+                <p className="text-xl font-black text-slate-400">{dashboardData?.slotsCancelled}</p>
             </CardContent></Card>
         </div>
 
@@ -149,37 +169,37 @@ export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) =>
                     </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-50">
-                    {paginatedTreks.map((trek) => (
-                        <tr key={trek.tbrId} className="hover:bg-slate-50/50 transition-colors group">
+                    {treks?.length > 0 && treks?.map((trek) => (
+                        <tr key={trek?.tbrId} className="hover:bg-slate-50/50 transition-colors group">
                         <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-xs font-black text-indigo-600 font-mono leading-tight">{trek.tbrId}</div>
-                            <div className="text-[10px] text-slate-400 font-bold mt-0.5">Approved: {formatDateTime(trek.approvedAt)}</div>
+                            <div className="text-xs font-black text-indigo-600 font-mono leading-tight">{trek?.tbrId}</div>
+                            <div className="text-[10px] text-slate-400 font-bold mt-0.5">Approved: {formatDateTime(trek?.date)}</div>
                         </td>
-                        <td className="px-6 py-4 text-xs font-bold text-slate-800">{trek.serviceName}</td>
+                        <td className="px-6 py-4 text-xs font-bold text-slate-800">{trek?.serviceName}</td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
-                            <span className="flex items-center gap-1.5"><MapPinIcon className="h-3 w-3"/> {trek.sourceCity}</span>
+                            <span className="flex items-center gap-1.5"><MapPinIcon className="h-3 w-3"/> {trek?.trekName}</span>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-800 font-black">{trek.destination}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-black">{trek.duration}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek.departure)}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek.arrival)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-800 font-black">{trek?.destination}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-black">{trek?.duration}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.departure)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.arrival)}</td>
                         <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
                                 <div className="flex-1 h-1.5 w-12 bg-slate-100 rounded-full overflow-hidden">
                                     <div 
-                                        className={`h-full ${trek.slots.booked/trek.slots.total > 0.8 ? 'bg-emerald-500' : 'bg-indigo-500'}`} 
-                                        style={{ width: `${(trek.slots.booked/trek.slots.total)*100}%` }}
+                                        className={`h-full ${trek?.availableSlots > 0.8 ? 'bg-emerald-500' : 'bg-indigo-500'}`} 
+                                        style={{ width: `${(trek?.availableSlots)*100}%` }}
                                     />
                                 </div>
-                                <span className="text-[10px] font-black text-slate-700">{trek.slots.booked}/{trek.slots.total}</span>
+                                <span className="text-[10px] font-black text-slate-700">{trek?.slots?.booked}/{trek?.slots?.total}</span>
                             </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                            {getStatusBadge(trek.status)}
+                            {getStatusBadge(trek?.status)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right">
                             <button 
-                                onClick={() => console.log('Ideal behavior: Redirecting to Trek Inventory Page for batch', trek.tbrId)}
+                                onClick={() => console.log('Ideal behavior: Redirecting to Trek Inventory Page for batch', trek?.tbrId)}
                                 className="p-2 text-slate-300 hover:text-indigo-600 transition-all rounded-lg hover:bg-indigo-50"
                                 title="Open Inventory Detail"
                             >
@@ -190,7 +210,7 @@ export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) =>
                     ))}
                     </tbody>
                 </table>
-                {paginatedTreks.length === 0 && (
+                {treks?.length === 0 && (
                     <div className="py-20 text-center">
                         <p className="text-xs font-black text-slate-300 uppercase tracking-widest">No matching records found in batch logs</p>
                     </div>
@@ -202,7 +222,7 @@ export const TrekManagementSection: React.FC<{ treks: Trek[] }> = ({ treks }) =>
         {/* Pagination Section */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 pb-6">
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                Showing {Math.min(filteredTreks.length, (currentPage - 1) * itemsPerPage + 1)} - {Math.min(currentPage * itemsPerPage, filteredTreks.length)} of {filteredTreks.length} batches
+                Showing {Math.min(treks.length, (currentPage - 1) * itemsPerPage + 1)} - {Math.min(currentPage * itemsPerPage, treks.length)} of {treks.length} batches
             </p>
             <div className="flex items-center gap-1">
                 <button 

@@ -14,9 +14,9 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
     const [view, setView] = useState<'disputes' | 'support'>('disputes');
 
     const stats = useMemo(() => {
-        const activeDisputes = vendor.disputes.filter(d => d.status !== 'Resolved').length;
-        const openSupport = vendor.supportTickets.filter(t => t.status !== 'Resolved').length;
-        const resolvedTotal = vendor.supportTickets.filter(t => t.status === 'Resolved').length + vendor.disputes.filter(d => d.status === 'Resolved').length;
+        const activeDisputes = vendor?.disputes?.filter(d => d.status !== 'Resolved')?.length;
+        const openSupport = vendor?.supportTickets?.filter(t => t.status !== 'Resolved')?.length;
+        const resolvedTotal = vendor?.supportTickets?.filter(t => t.status === 'Resolved')?.length + vendor?.disputes?.filter(d => d.status === 'Resolved')?.length;
         return {
             activeDisputes,
             openSupport,
@@ -90,7 +90,7 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
                                 )}
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-100">
-                                {view === 'disputes' ? vendor.disputes.map(d => (
+                                {view === 'disputes' ? vendor?.disputes?.map(d => (
                                     <tr key={d.id} className="hover:bg-slate-50/50 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="text-xs font-mono font-black text-indigo-600">{d.supportTicketId}</div>
@@ -118,7 +118,7 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
                                             </button>
                                         </td>
                                     </tr>
-                                )) : vendor.supportTickets.map(t => (
+                                )) : vendor?.supportTickets?.map(t => (
                                     <tr key={t.id} className="hover:bg-slate-50/50 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="text-xs font-mono font-black text-indigo-600">{t.id}</div>
@@ -141,7 +141,7 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
                                 ))}
                             </tbody>
                         </table>
-                        {(view === 'disputes' ? vendor.disputes : vendor.supportTickets).length === 0 && (
+                        {(view === 'disputes' ? vendor?.disputes : vendor?.supportTickets)?.length === 0 && (
                             <div className="py-20 text-center text-slate-300 font-bold uppercase tracking-widest text-xs">
                                 No records found in this category
                             </div>

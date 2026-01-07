@@ -41,10 +41,10 @@ export const AuditTrailSection: React.FC<{ logs: AuditLog[] }> = ({ logs }) => {
     const [toDate, setToDate] = useState('');
     const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
 
-    const uniqueActions = useMemo(() => ['all', ...Array.from(new Set(logs.map(log => log.action)))], [logs]);
+    const uniqueActions = useMemo(() => ['all', ...Array.from(new Set(logs?.map(log => log.action)))], [logs]);
     
     const filteredLogs = useMemo(() => {
-        return logs.filter(log => {
+        return logs?.filter(log => {
             const matchesAction = actionFilter === 'all' || log.action === actionFilter;
             
             // Simple string based date filter for demonstration
@@ -103,7 +103,7 @@ export const AuditTrailSection: React.FC<{ logs: AuditLog[] }> = ({ logs }) => {
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {filteredLogs.map((log) => (
+                                {filteredLogs?.map((log) => (
                                     <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
                                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">{log.timestamp}</td>
                                         <td className="px-6 py-4 whitespace-nowrap">
@@ -123,7 +123,7 @@ export const AuditTrailSection: React.FC<{ logs: AuditLog[] }> = ({ logs }) => {
                                 ))}
                             </tbody>
                         </table>
-                        {filteredLogs.length === 0 && (
+                        {filteredLogs?.length === 0 && (
                              <div className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
                                 No activity logs found for current filter
                             </div>

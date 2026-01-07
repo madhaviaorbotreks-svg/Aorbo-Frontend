@@ -9,6 +9,8 @@ export enum PremiumTier {
   None = 'None',
   Gold = 'Gold',
   Platinum = 'Platinum',
+  Silver = 'Silve r',
+  Bronze = 'Bronze'
 }
 
 export enum TrekStatus {
@@ -20,17 +22,36 @@ export enum TrekStatus {
 
 export interface Vendor {
   id: string;
-  companyName: string;
+  user_id:number;
+  companyName:string;
+  business_name: string;
+  business_type:string;
+  business_entity:string;
+  business_address:string;
+  gstin:string;
+  id_proof_path:string,
+  pan_card_path:string,
+  cancelled_cheque_path:string,
+  gstin_certificate_path:string,
+  msme_certificate_path:string,
+  shop_establishment_path:string,
+  bank_name:string,
   companyAddress: string;
   ownerName: string;
   ownerAddress: string;
-  location: string;
+  location:string;
+  address: string;
   yoe: number;
   premiumTier: PremiumTier;
   credibilityScore: number;
   contact: {
     email: string;
     phone: string;
+  };
+   OperatorDetails: {
+    operatorEmail: string;
+    operatorMobile: string;
+    operatorName:string;
   };
   status: VendorStatus;
   lastLogoutAddress: string;
@@ -53,6 +74,10 @@ export interface Vendor {
     ifsc: string;
     accountNumber: string;
   };
+  account_holder_name:string,
+  bankName:string,
+  account_number:string,
+  ifsc_code:string,
   rating: {
     average: number;
     cancellations: number;
@@ -97,17 +122,24 @@ export interface TrekRoute {
 
 export interface Trek {
   tbrId: string;
+  trek:string;
+  trekName:string;
+  availableSlots:number;
+  sourceCities:[];
   serviceName: string;
   sourceCity: string;
   destination: string;
   departure: string; 
   arrival: string;   
   approvedAt: string;
+  date:string;
   slots: {
     booked: number;
     total: number;
     cancelled: number;
   };
+  historical_revenue:number;
+  total_customers:number;
   duration: string;
   status: TrekStatus;
   price: number;
@@ -164,6 +196,10 @@ export interface Cancellation {
   tbrId: string;
   dateTime: string;
   reason: string;
+  trekDate:string;
+  amount:number;
+  totalTravelers:number;
+  status:String;
   type: 'Vendor' | 'Admin';
   refundStatus: 'Completed' | 'Pending' | 'Failed';
   refundAmount: number;
@@ -271,4 +307,20 @@ export interface AuditLog {
   action: string;
   reason: string;
   details: string | { field: string; oldValue: string; newValue: string; };
+}
+
+export interface DashboardData {
+  completed: number;
+  ongoing: number;
+  cancelled: number;
+  upcoming: number;
+  activeBookings: number;
+  slotsCancelled: number;
+  totalTreks?: number;
+  totalRevenue?: number;
+}
+export interface Analytics {
+  totalCancelledBatches:number,
+  totalRefundAmount:number,
+  platformRevenueLoss:number
 }

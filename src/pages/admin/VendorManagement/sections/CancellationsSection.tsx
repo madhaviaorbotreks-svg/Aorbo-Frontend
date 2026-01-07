@@ -1,14 +1,16 @@
 
-import React, { useState, useMemo } from 'react';
-import { Cancellation, Trek } from  '../../../../Type/vendorManagementTypes';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Analytics, Cancellation, Trek } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { SearchIcon, EyeIcon, CalendarIcon } from '../icons';
+import { apiV1 } from '../../../../lib/api';
 
 interface CancellationsSectionProps {
     cancellations: Cancellation[];
     treks: Trek[];
     onViewTrek: (tbrId: string) => void;
+    vendorId:string
 }
 
 const formatDateTime = (iso: string) => {
@@ -16,21 +18,59 @@ const formatDateTime = (iso: string) => {
     if (isNaN(d.getTime())) return iso;
     return d.toLocaleString('en-IN', {
         day: '2-digit', month: 'short', year: 'numeric',
-        hour: '2-digit', minute: '2-digit', hour12: true
     });
 };
 
-export const CancellationsSection: React.FC<CancellationsSectionProps> = ({ cancellations, treks, onViewTrek }) => {
+export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  treks, onViewTrek,vendorId }) => {
+  const [cancellations, setCancellations] = useState<Cancellation[]>([]);
+  const [analytics,setAnalytics]=useState<Analytics | null>(null)
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
     const [tbrSearch, setTbrSearch] = useState('');
 
-    const filteredCancellations = useMemo(() => {
-        return cancellations
-            .filter(c => c.tbrId.toLowerCase().includes(tbrSearch.toLowerCase()))
-            .sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime());
-    }, [cancellations, tbrSearch]);
+  useEffect(() => {
+    const fetchCancellations = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        const params = {
+          VendorId: vendorId,
+          search: tbrSearch || undefined
+        };
 
-    const totalRefunded = useMemo(() => cancellations.reduce((s,c)=>s+c.refundAmount,0), [cancellations]);
-    const platformLoss = useMemo(() => cancellations.reduce((s,c)=>s+c.platformShare,0), [cancellations]);
+        const response = await apiV1.getCancelTrek(params);
+        console.log('Cancellations Response:', response);
+        setAnalytics(response?.analytics)
+        setCancellations(response.data?.cancellations || response.data || response || []);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load cancellations');
+        setCancellations([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (vendorId) {
+      fetchCancellations();
+    }
+  }, [vendorId, tbrSearch]);
+
+  const filteredCancellations = useMemo(() => {
+    return cancellations
+      .filter(c => c.tbrId.toLowerCase().includes(tbrSearch.toLowerCase()))
+      .sort((a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime());
+  }, [cancellations, tbrSearch]);
+
+  const totalRefunded = useMemo(() => 
+    filteredCancellations.reduce((s, c) => s + (c.refundAmount ?? 0), 0), 
+  [filteredCancellations]);
+
+  const platformLoss = useMemo(() => 
+    filteredCancellations.reduce((s, c) => s + (c.platformShare ?? 0), 0), 
+  [filteredCancellations]);
+
+
 
     return (
         <div className="space-y-6">
@@ -39,19 +79,19 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({ canc
                 <Card className="bg-white border-l-4 border-l-rose-500 shadow-sm transition-transform hover:scale-[1.02]">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Cancelled Batches</p>
-                        <p className="text-2xl font-black text-rose-600">{cancellations.length}</p>
+                        <p className="text-2xl font-black text-rose-600">{analytics?.totalCancelledBatches}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-slate-800 shadow-sm transition-transform hover:scale-[1.02]">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Refunded Value</p>
-                        <p className="text-2xl font-black text-slate-900">₹{totalRefunded.toLocaleString()}</p>
+                        <p className="text-2xl font-black text-slate-900">₹{analytics?.totalRefundAmount?.toLocaleString()}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-rose-300 shadow-sm transition-transform hover:scale-[1.02]">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Platform Revenue Loss</p>
-                        <p className="text-2xl font-black text-rose-400">₹{platformLoss.toLocaleString()}</p>
+                        <p className="text-2xl font-black text-rose-400">₹{analytics?.platformRevenueLoss?.toLocaleString()}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-emerald-500 shadow-sm transition-transform hover:scale-[1.02]">
@@ -93,8 +133,8 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({ canc
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {filteredCancellations.map((c, i) => {
-                                    const trek = treks.find(t => t.tbrId === c.tbrId);
+                                {filteredCancellations?.length > 0 && filteredCancellations?.map((c, i) => {
+                                    const trek = treks?.find(t => t.tbrId === c.tbrId);
                                     return (
                                         <tr key={i} className="hover:bg-slate-50/50 transition-colors group">
                                             <td className="px-6 py-4 whitespace-nowrap">
@@ -102,33 +142,34 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({ canc
                                                 <div className="text-[10px] text-slate-400 font-bold mt-1 truncate max-w-[140px] uppercase">{trek?.serviceName}</div>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-[11px] text-slate-600 font-medium">
-                                                {formatDateTime(c.dateTime)}
+                                                {formatDateTime(c?.trekDate)}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-xs font-black text-slate-700">
-                                                {trek?.slots.booked} <span className="text-slate-300 font-normal">/ {trek?.slots.total}</span>
+                                                {/* {trek?.slots?.booked} <span className="text-slate-300 font-normal">/ {trek?.slots?.total}</span> */}
+                                                {c?.totalTravelers}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <p className="text-[11px] text-slate-500 font-medium max-w-xs leading-relaxed italic border-l-2 border-slate-100 pl-3">
-                                                    {c.reason}
+                                                    {c?.reason}
                                                 </p>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <Badge className={c.type === 'Admin' ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : 'bg-slate-100 text-slate-600 border-slate-200'}>
-                                                    {c.type.toUpperCase()}
+                                                    {c?.type?.toUpperCase()}
                                                 </Badge>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center gap-1.5">
                                                     <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
-                                                    <span className="text-[10px] font-black uppercase tracking-tight text-emerald-600">{c.refundStatus}</span>
+                                                    <span className="text-[10px] font-black uppercase tracking-tight text-emerald-600">{c?.status}</span>
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-900">
-                                                ₹{c.refundAmount.toLocaleString()}
+                                                ₹{c?.amount?.toLocaleString()}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-right">
                                                 <button 
-                                                    onClick={() => onViewTrek(c.tbrId)}
+                                                    onClick={() => onViewTrek(c?.tbrId)}
                                                     className="p-2 text-slate-300 hover:text-indigo-600 transition-all rounded-xl hover:bg-indigo-50" 
                                                     title="View in Trek Inventory"
                                                 >
@@ -140,7 +181,7 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({ canc
                                 })}
                             </tbody>
                         </table>
-                        {filteredCancellations.length === 0 && (
+                        {filteredCancellations?.length === 0 && (
                             <div className="py-24 text-center">
                                 <p className="text-xs font-black text-slate-300 uppercase tracking-widest mb-2">No Cancellation Records Identified</p>
                                 <p className="text-[10px] text-slate-400 italic">Try searching with a different TBR ID or batch code</p>

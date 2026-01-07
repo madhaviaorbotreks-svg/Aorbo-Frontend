@@ -73,13 +73,19 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
   // Advanced Dashboard Analytics
   const insights = useMemo(() => {
-    const totalRev = vendors.reduce((sum, v) => sum + v.wallet.totalEarnings, 0);
+   const totalRev = vendors.reduce((sum, v) => sum + (v?.wallet?.totalEarnings ?? 0), 0);
     const avgScore = vendors.length ? (vendors.reduce((sum, v) => sum + v.credibilityScore, 0) / vendors.length) : 0;
     const activeCount = vendors.filter(v => v.status === VendorStatus.Active).length;
     const suspendedCount = vendors.filter(v => v.status === VendorStatus.Suspended).length;
     const bannedCount = vendors.filter(v => v.status === VendorStatus.Banned).length;
-    const pendingDisputes = vendors.reduce((sum, v) => sum + v.disputes.filter(d => d.status === 'Pending').length, 0);
-    const totalTreks = vendors.reduce((sum, v) => sum + v.trekManagement.length, 0);
+   const pendingDisputes = vendors.reduce(
+  (sum, v) => sum + (v.disputes?.filter(d => d.status === 'Pending').length ?? 0), 
+  0
+);
+   const totalTreks = vendors.reduce(
+  (sum, v) => sum + (v.trekManagement?.length ?? 0), 
+  0
+);
     const totalVendors = vendors.length;
 
     return { 

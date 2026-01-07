@@ -36,7 +36,7 @@ export const NotificationSection: React.FC<{ notifications: Notification[] }> = 
         const sixMonthsAgo = new Date();
         sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
-        return notifications.filter(n => {
+        return notifications?.filter(n => {
             const matchesType = typeFilter === 'All' || n.type === typeFilter;
             const matchesCategory = n.category.toLowerCase().includes(categorySearch.toLowerCase());
             
@@ -48,8 +48,8 @@ export const NotificationSection: React.FC<{ notifications: Notification[] }> = 
         }).sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
     }, [notifications, typeFilter, categorySearch, fromDate, toDate]);
 
-    const paginatedNotifs = filteredNotifications.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-    const totalPages = Math.ceil(filteredNotifications.length / itemsPerPage);
+    const paginatedNotifs = filteredNotifications?.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    const totalPages = Math.ceil(filteredNotifications?.length / itemsPerPage);
 
     return (
         <div className="space-y-6">
@@ -116,7 +116,7 @@ export const NotificationSection: React.FC<{ notifications: Notification[] }> = 
                         </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-50">
-                        {paginatedNotifs.map((n) => (
+                        {paginatedNotifs?.map((n) => (
                             <tr key={n.id} className="hover:bg-slate-50/30 transition-colors">
                                 <td className="px-6 py-4 whitespace-nowrap text-[11px] font-medium text-slate-500">{formatDateTime(n.timestamp)}</td>
                                 <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold text-indigo-600">{n.id}</td>
@@ -145,7 +145,7 @@ export const NotificationSection: React.FC<{ notifications: Notification[] }> = 
                         ))}
                     </tbody>
                 </table>
-                {paginatedNotifs.length === 0 && (
+                {paginatedNotifs?.length === 0 && (
                     <div className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
                         No notifications found in history
                     </div>
