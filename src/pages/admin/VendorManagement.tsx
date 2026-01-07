@@ -7,7 +7,7 @@ import { Toast, ToastType } from './VendorManagement/ui/Toast';
 import { calculateCredibilityScore } from './VendorManagement/utils';
 
 import { vendors as initialVendors } from './VendorManagement/mockData';
-import type { Vendor, VendorStatus } from '../../Type/vendorManagementTypes';
+import { Vendor, VendorStatus } from '../../Type/vendorManagementTypes';
 
 // 🔒 BACKEND SERVICE (COMMENTED FOR NOW)
 // import { VendorService } from '@/services/vendor.service';

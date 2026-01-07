@@ -47,14 +47,14 @@ const AdminVendors = () => {
   };
 
   // UI Components helpers
-  const renderContactInfo = (op: Operator): JSX.Element => (
+  const renderContactInfo = (op: Operator) => (
     <div className="max-w-[180px]">
       <div className="text-sm font-bold text-gray-800">{op.phone}</div>
       <div className="text-xs text-gray-500 font-medium truncate" title={op.email}>{op.email}</div>
     </div>
   );
 
-  const ActionButton = ({ onClick }: { onClick: () => void }): JSX.Element => (
+  const ActionButton = ({ onClick }: { onClick: () => void }) => (
     <button 
       onClick={onClick}
       className="inline-flex items-center justify-center px-4 py-1.5 bg-white border border-gray-300 text-gray-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-gray-50 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm"
@@ -63,7 +63,7 @@ const AdminVendors = () => {
     </button>
   );
 
-  const TabButton = ({ id, label, icon: Icon, colorClass, activeColorClass, count }: any): JSX.Element => {
+  const TabButton = ({ id, label, icon: Icon, colorClass, activeColorClass, count }: any)=> {
     const isActive = activeTab === id;
     return (
       <button

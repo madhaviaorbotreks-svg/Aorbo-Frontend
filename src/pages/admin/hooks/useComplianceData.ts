@@ -14,7 +14,13 @@ interface DateRange {
 interface DashboardData {
   heatmap : any[],
   ledger : any[],
-  summary : {},
+  summary : {
+    totalbase_price: number;
+    totalPlatformFeeGst: number;
+    totalCommissionGst: number;
+    totalTcs: number;
+    totalTds: number;
+  },
   isLoading: boolean;
   error: string | null;
   handleExportCsv: () => void;
