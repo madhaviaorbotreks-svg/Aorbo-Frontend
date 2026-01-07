@@ -154,8 +154,8 @@ function App() {
                                 path="/vendor/login"
                                 element={
                                     <AuthRedirect>
-                                        {/* <VendorLogin /> */}
-                                        <Vendor/>
+                                        <VendorLogin />
+                                        {/* <Vendor/> */}
                                     </AuthRedirect>
                                 }
                             />
@@ -181,7 +181,10 @@ function App() {
                             />
                             <Route
                                 path="/vendor/registration"
-                                element={<VendorRegistration />}
+                                element={
+                                // <VendorRegistration />
+                                <Vendor/>
+                            }
                             />
                             <Route
                                 path="/vendor/otp-verification"

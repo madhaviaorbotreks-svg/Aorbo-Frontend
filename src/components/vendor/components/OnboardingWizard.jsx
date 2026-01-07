@@ -777,7 +777,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {/* Business Logo Field */}
                             {renderUploadField('businessLicense', 'Business License', false)}
-                            {renderUploadField('businessLogo', 'Business Logo', false)}
+                            {renderUploadField('buisness_logo', 'Business Logo', false)}
 
                             {/* Dynamic Required Docs */}
                             {getRequiredDocs(formData.businessEntity).map((doc) =>
