@@ -91,7 +91,7 @@ const AdminVendors = () => {
            <div className="px-4 md:px-8 pt-5 pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h1 className="text-xl font-bold text-gray-900">Operator Applications</h1>
-                <p className="text-sm text-gray-500 mt-1 mb-4">Manage onboarding, verifications, and profile updates.</p>
+                <p className="text-sm text-gray-500 mt-1 mb-4">Manage onboarding, verifications, and profile updates.++++</p>
               </div>
 
                <div className="relative group w-full md:w-auto mb-4 md:mb-0">

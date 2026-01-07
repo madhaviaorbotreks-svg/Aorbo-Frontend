@@ -53,7 +53,7 @@ const AdminApprovals = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <main className="flex-1 relative">
+      <main className="flex-1 relative">++
         {renderContent()}
       </main>
     </div>
