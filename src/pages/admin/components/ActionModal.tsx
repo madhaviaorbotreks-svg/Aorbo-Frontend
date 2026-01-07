@@ -28,7 +28,7 @@ const ActionModal: React.FC<ActionModalProps> = ({
       setReason('');
       
       // Only generate ID if approval is for a NEW operator, not an existing update
-      if (actionType === 'APPROVE' && operator.status !== ApplicationStatus.KYC_UPDATE_PENDING) {
+      if (actionType === 'APPROVED' && operator.status !== ApplicationStatus.KYC_UPDATE_PENDING) {
         const randomId = `VID-${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
         setGeneratedVendorId(randomId);
       } else {
@@ -53,7 +53,7 @@ const ActionModal: React.FC<ActionModalProps> = ({
     const isUpdate = op.status === ApplicationStatus.KYC_UPDATE_PENDING;
 
     switch (type) {
-      case 'APPROVE':
+      case 'APPROVED':
         if (isUpdate) {
            subject = `Profile Update Approved - ${op.businessName}`;
            body = `Dear ${firstName},
@@ -147,7 +147,7 @@ Admin Team`;
 
   const getHeader = () => {
     switch (actionType) {
-      case 'APPROVE':
+      case 'APPROVED':
         return (
           <div className="flex items-center space-x-2 text-violet-700">
             <CheckCircle className="w-6 h-6" />
@@ -203,7 +203,7 @@ Admin Team`;
             </div>
 
             {/* Vendor ID Display (New Approvals Only) */}
-            {actionType === 'APPROVE' && operator.status !== ApplicationStatus.KYC_UPDATE_PENDING && (
+            {actionType === 'APPROVED' && operator.status !== ApplicationStatus.KYC_UPDATE_PENDING && (
                <div className="bg-violet-50 border border-violet-100 rounded-xl p-4 flex items-center justify-between">
                  <div>
                     <label className="block text-xs font-bold text-violet-600 uppercase tracking-wide mb-1">Generated Vendor ID</label>
@@ -280,12 +280,12 @@ Admin Team`;
             type="submit"
             form="actionForm"
             className={`px-6 py-2.5 rounded-lg text-white font-bold text-sm shadow-md transform active:scale-95 transition-all flex items-center whitespace-nowrap
-              ${actionType === 'APPROVE' ? 'bg-emerald-600 hover:bg-emerald-700' : 
+              ${actionType === 'APPROVED' ? 'bg-emerald-600 hover:bg-emerald-700' : 
                 actionType === 'REVERIFY' ? 'bg-orange-500 hover:bg-orange-600' : 
                 'bg-red-600 hover:bg-red-700'}`}
           >
-            {actionType === 'APPROVE' && <CheckCircle className="w-4 h-4 mr-2" />}
-            {actionType === 'APPROVE' 
+            {actionType === 'APPROVED' && <CheckCircle className="w-4 h-4 mr-2" />}
+            {actionType === 'APPROVED' 
                ? (operator?.status === ApplicationStatus.KYC_UPDATE_PENDING ? 'Approve Updates' : 'Confirm Approval') 
                : actionType === 'REVERIFY' 
                   ? 'Send to Operator' 
