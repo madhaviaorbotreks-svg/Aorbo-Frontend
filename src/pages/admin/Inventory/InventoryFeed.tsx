@@ -1,30 +1,35 @@
-
-import React, { useState, useMemo } from 'react';
-import { MOCK_TREKS } from './inventoryData';
-import { TrekStatus, TrekPolicy } from '../../../Type/inventoryTypes';
+import React, { useMemo } from 'react';
+import { Trek, PaginationState, Filters } from '../../../Type/inventoryTypes';
 import FilterBar from './FilterBar';
 import TrekCard from './TrekCard';
 
 interface InventoryFeedProps {
   onOpenFinancials: (tbrId: string) => void;
   onOpenDetails: (tbrId: string) => void;
+  treks: Trek[];
+  pagination: PaginationState;
+  filters: Filters;
+  onPageChange: (page: number) => void;
+  onLimitChange: (limit: number) => void;
+  onFilterChange: (filters: Partial<Filters>) => void;
+  onClearFilters: () => void;
+  isLoading: boolean;
 }
 
-const InventoryFeed: React.FC<InventoryFeedProps> = ({ onOpenFinancials, onOpenDetails }) => {
-  const [filters, setFilters] = useState({
-    searchId: '',
-    operator: 'All Operators',
-    status: 'Any',
-    fromDate: '',
-    toDate: ''
-  });
-  
-  // 0 = This week, -1 = Previous week, 1 = Next week
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  const dateRange = useMemo(() => {
+const InventoryFeed: React.FC<InventoryFeedProps> = ({
+  onOpenFinancials,
+  onOpenDetails,
+  treks,
+  pagination,
+  filters,
+  onPageChange,
+  onLimitChange,
+  onFilterChange,
+  onClearFilters,
+  isLoading
+}) => {
+  // Calculate week date range based on weekOffset
+  const getWeekDateRange = (weekOffset: number) => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
     start.setDate(start.getDate() + (weekOffset * 7));
@@ -33,46 +38,93 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({ onOpenFinancials, onOpenD
     end.setDate(end.getDate() + 7);
     
     return { start, end };
-  }, [weekOffset]);
+  };
 
-  const filteredTreks = useMemo(() => {
-    return MOCK_TREKS.filter(trek => {
-      const depDate = new Date(trek.departureDate);
-      
-      const inWeek = depDate >= dateRange.start && depDate < dateRange.end;
-      const matchId = trek.id.toLowerCase().includes(filters.searchId.toLowerCase());
-      const matchOp = filters.operator === 'All Operators' || trek.operator.name === filters.operator;
-      const matchStatus = filters.status === 'Any' || trek.status === filters.status;
-      
-      return inWeek && matchId && matchOp && matchStatus;
-    }).sort((a, b) => new Date(a.departureDate).getTime() - new Date(b.departureDate).getTime());
-  }, [filters, dateRange]);
+  // Calculate current week offset from filters
+  const currentWeekOffset = useMemo(() => {
+    if (!filters.date_from) return 0;
+    
+    const fromDate = new Date(filters.date_from);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Calculate difference in weeks
+    const diffTime = fromDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return Math.floor(diffDays / 7);
+  }, [filters.date_from]);
 
-  const totalPages = Math.ceil(filteredTreks.length / itemsPerPage);
-  const paginatedTreks = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredTreks.slice(start, start + itemsPerPage);
-  }, [filteredTreks, currentPage]);
+  const dateRange = getWeekDateRange(currentWeekOffset);
+
+  const handleWeekChange = (weekOffset: number) => {
+    const newDateRange = getWeekDateRange(weekOffset);
+    
+    // Update filters with new date range for API call
+    const newFilters: Partial<Filters> = {
+      date_from: newDateRange.start.toISOString().split('T')[0], // YYYY-MM-DD format
+      date_to: newDateRange.end.toISOString().split('T')[0], // YYYY-MM-DD format
+    };
+    
+    onFilterChange(newFilters);
+    onPageChange(1); // Reset to first page
+  };
+
+  const handleLocalFilterChange = (newLocalFilters: any) => {
+    // Convert local filter format to API filter format
+    const apiFilters: Partial<Filters> = {};
+    if (newLocalFilters.searchId !== undefined) {
+      apiFilters.search = newLocalFilters.searchId;
+    }
+    if (newLocalFilters.status !== undefined && newLocalFilters.status !== 'Any') {
+      apiFilters.status = newLocalFilters.status;
+    }
+    if (newLocalFilters.operator !== undefined && newLocalFilters.operator !== 'All Operators') {
+      apiFilters.vendor_name = newLocalFilters.operator;
+    }
+    if (newLocalFilters.fromDate) {
+      apiFilters.date_from = newLocalFilters.fromDate;
+    }
+    if (newLocalFilters.toDate) {
+      apiFilters.date_to = newLocalFilters.toDate;
+    }
+    onFilterChange(apiFilters);
+    onPageChange(1);
+  };
 
   const handleClearFilters = () => {
-    setFilters({ searchId: '', operator: 'All Operators', status: 'Any', fromDate: '', toDate: '' });
-    setCurrentPage(1);
+    // Clear all filters including date range
+    const clearedFilters = {
+      search: '',
+      status: '',
+      vendor_name: '',
+      date_from: '',
+      date_to: '',
+      destination_id: '',
+    };
+    
+    onFilterChange(clearedFilters);
+    onPageChange(1);
   };
 
-  const handleWeekChange = (offset: number) => {
-    setWeekOffset(offset);
-    setCurrentPage(1);
-  };
+  const formatDateLabel = (date: Date) => 
+    date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-  const formatDateLabel = (date: Date) => date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  // Convert API filters to local filter format for FilterBar display
+  const localFilters = useMemo(() => ({
+    searchId: filters.search || '',
+    operator: filters.vendor_name || 'All Operators',
+    status: filters.status || 'Any',
+    fromDate: filters.date_from || '',
+    toDate: filters.date_to || ''
+  }), [filters]);
 
   return (
     <div className="space-y-6">
-      <FilterBar filters={filters} setFilters={setFilters} onClear={handleClearFilters} />
+      <FilterBar filters={localFilters} setFilters={handleLocalFilterChange} onClear={handleClearFilters} />
       
-      {/* Custom Week Navigator integrated into Feed */}
+      {/* Custom Week Navigator */}
       <div className="flex items-center justify-between bg-white px-6 py-3 rounded-xl shadow-sm border">
-        <button onClick={() => handleWeekChange(weekOffset - 1)} className="p-2 hover:bg-gray-100 rounded-full text-gray-600 transition">
+        <button onClick={() => handleWeekChange(currentWeekOffset - 1)} className="p-2 hover:bg-gray-100 rounded-full text-gray-600 transition">
           <i className="fas fa-chevron-left"></i>
         </button>
         
@@ -80,63 +132,118 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({ onOpenFinancials, onOpenD
           <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-1">Timeline Navigation</span>
           <div className="flex items-center space-x-6">
             <button 
-              onClick={() => handleWeekChange(weekOffset - 1)}
-              className={`text-xs font-bold transition ${weekOffset === -1 ? 'text-indigo-600 underline underline-offset-4' : 'text-gray-400 hover:text-gray-600'}`}
+              onClick={() => handleWeekChange(currentWeekOffset - 1)}
+              className={`text-xs font-bold transition ${currentWeekOffset === -1 ? 'text-indigo-600 underline underline-offset-4' : 'text-gray-400 hover:text-gray-600'}`}
             >
               PREVIOUS WEEK
             </button>
-            <div className={`px-5 py-2 rounded-xl text-sm font-black transition-all ${weekOffset === 0 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-gray-100 text-gray-600'}`} onClick={() => handleWeekChange(0)}>
-              {weekOffset === 0 ? 'THIS WEEK' : 'WEEK VIEW'}: {formatDateLabel(dateRange.start)} – {formatDateLabel(dateRange.end)}
+            <div className={`px-5 py-2 rounded-xl text-sm font-black transition-all cursor-pointer ${currentWeekOffset === 0 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100' : 'bg-gray-100 text-gray-600'}`} onClick={() => handleWeekChange(0)}>
+              {currentWeekOffset === 0 ? 'THIS WEEK' : 'WEEK VIEW'}: {formatDateLabel(dateRange.start)} – {formatDateLabel(dateRange.end)}
             </div>
             <button 
-              onClick={() => handleWeekChange(weekOffset + 1)}
-              className={`text-xs font-bold transition ${weekOffset === 1 ? 'text-indigo-600 underline underline-offset-4' : 'text-gray-400 hover:text-gray-600'}`}
+              onClick={() => handleWeekChange(currentWeekOffset + 1)}
+              className={`text-xs font-bold transition ${currentWeekOffset === 1 ? 'text-indigo-600 underline underline-offset-4' : 'text-gray-400 hover:text-gray-600'}`}
             >
               NEXT WEEK
             </button>
           </div>
         </div>
 
-        <button onClick={() => handleWeekChange(weekOffset + 1)} className="p-2 hover:bg-gray-100 rounded-full text-gray-600 transition">
+        <button onClick={() => handleWeekChange(currentWeekOffset + 1)} className="p-2 hover:bg-gray-100 rounded-full text-gray-600 transition">
           <i className="fas fa-chevron-right"></i>
         </button>
       </div>
 
-      {/* Card Grid */}
-      <div className="grid grid-cols-1 gap-6">
-        {paginatedTreks.length > 0 ? (
-          paginatedTreks.map(trek => (
-            <TrekCard 
-              key={trek.id} 
-              trek={trek} 
-              onOpenFinancials={onOpenFinancials} 
-              onOpenDetails={onOpenDetails} 
-            />
-          ))
-        ) : (
-          <div className="bg-white p-20 text-center rounded-2xl border border-dashed text-gray-400 italic">
-            No treks found for this week.
-          </div>
-        )}
-      </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex justify-center mt-8 space-x-2">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-            <button
-              key={page}
-              onClick={() => setCurrentPage(page)}
-              className={`w-10 h-10 rounded-lg border text-sm font-bold transition ${
-                currentPage === page 
-                  ? 'bg-indigo-600 text-white border-indigo-600' 
-                  : 'bg-white text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              {page}
-            </button>
-          ))}
+      {/* Items per page selector */}
+      <div className="flex justify-between items-center">
+        <div className="text-sm text-gray-500">
+          Showing {((pagination.page - 1) * pagination.limit) + 1} to {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} treks
         </div>
+        <div className="flex items-center space-x-2">
+          <span className="text-sm text-gray-500">Show:</span>
+          <select 
+            value={pagination.limit}
+            onChange={(e) => onLimitChange(Number(e.target.value))}
+            className="border rounded-lg px-3 py-1 text-sm"
+          >
+            <option value="10">10</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+          <span className="text-sm text-gray-500">per page</span>
+        </div>
+      </div>
+      {/* Loading State */}
+      {isLoading ? (
+        <div className="flex justify-center items-center py-20">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        </div>
+      ) : (
+        <>
+          {/* Card Grid */}
+          <div className="grid grid-cols-1 gap-6">
+            {treks.length > 0 ? (
+              treks.map(trek => (
+                <TrekCard 
+                  key={trek.id} 
+                  trek={trek} 
+                  onOpenFinancials={onOpenFinancials} 
+                  onOpenDetails={onOpenDetails} 
+                />
+              ))
+            ) : (
+              <div className="bg-white p-20 text-center rounded-2xl border border-dashed text-gray-400 italic">
+                No treks found for the selected filters.
+              </div>
+            )}
+          </div>
+
+          {/* Pagination */}
+          {pagination.totalPages > 1 && (
+            <div className="flex justify-center mt-8 space-x-2">
+              <button
+                onClick={() => onPageChange(pagination.page - 1)}
+                disabled={pagination.page === 1}
+                className="w-10 h-10 rounded-lg border bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                ←
+              </button>
+              {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                let pageNum;
+                if (pagination.totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (pagination.page <= 3) {
+                  pageNum = i + 1;
+                } else if (pagination.page >= pagination.totalPages - 2) {
+                  pageNum = pagination.totalPages - 4 + i;
+                } else {
+                  pageNum = pagination.page - 2 + i;
+                }
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => onPageChange(pageNum)}
+                    className={`w-10 h-10 rounded-lg border text-sm font-bold transition ${
+                      pagination.page === pageNum 
+                        ? 'bg-indigo-600 text-white border-indigo-600' 
+                        : 'bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => onPageChange(pagination.page + 1)}
+                disabled={pagination.page === pagination.totalPages}
+                className="w-10 h-10 rounded-lg border bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                →
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

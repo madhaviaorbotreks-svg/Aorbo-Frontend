@@ -36,6 +36,7 @@ export interface Accommodation {
 }
 
 export interface Trek {
+  tbrId: any;
   id: string;
   seriesId?: string; // For grouping recurring treks
   status: TrekStatus;
@@ -138,4 +139,20 @@ export interface AuditEntry {
   };
   action: string;
   reason: string;
+}
+
+export interface PaginationState {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface Filters {
+  destination_id?: string;
+  vendor_name?: string;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
 }
