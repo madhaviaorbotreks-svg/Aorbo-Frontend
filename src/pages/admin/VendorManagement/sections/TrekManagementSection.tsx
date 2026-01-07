@@ -62,7 +62,6 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
         };
 
         const response = await apiV1.getTrekManagement(params);
-        console.log('====Treks Response:', response);
         
         setTreks(response.data?.treks || response.data || response || []);
       } catch (err: any) {
