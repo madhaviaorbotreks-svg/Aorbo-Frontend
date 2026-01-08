@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { VendorsDashboard } from './VendorManagement/VendorsDashboard';
 import { VendorProfile } from './VendorManagement/VendorProfile';
@@ -8,6 +8,7 @@ import { calculateCredibilityScore } from './VendorManagement/utils';
 
 import { vendors as initialVendors } from './VendorManagement/mockData';
 import { Vendor, VendorStatus } from '../../Type/vendorManagementTypes';
+import { fetchVendors } from './VendorManagement/mockData';
 
 // 🔒 BACKEND SERVICE (COMMENTED FOR NOW)
 // import { VendorService } from '@/services/vendor.service';
@@ -16,12 +17,16 @@ const AdminVendorManagement = () => {
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
 
   // ✅ MOCK MODE (ACTIVE)
-  const [vendors, setVendors] = useState<Vendor[]>(() =>
-    initialVendors.map(v => ({
+ const [vendors, setVendors] = useState<Vendor[]>([]);
+
+useEffect(() => {
+  fetchVendors().then(fetchedVendors => {
+    setVendors(fetchedVendors.map(v => ({
       ...v,
       credibilityScore: calculateCredibilityScore(v),
-    }))
-  );
+    })));
+  });
+}, []);
 
   // 🔒 BACKEND MODE (UNCOMMENT WHEN READY)
   // const [vendors, setVendors] = useState<Vendor[]>([]);
