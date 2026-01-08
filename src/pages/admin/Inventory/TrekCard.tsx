@@ -89,7 +89,7 @@ const TrekCard: React.FC<TrekCardProps> = ({ trek, onOpenFinancials, onOpenDetai
         {/* Actions Stack */}
         <div className=" md:w-48 pl-8 flex flex-col space-y-2">
            <button 
-             onClick={() => onOpenDetails(batch.tbr_id)}
+             onClick={() => onOpenDetails(batch)}
              className=" py-2.5 bg-indigo-600 text-white rounded-lg text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition shadow-sm"
            >
              TREK DETAILS

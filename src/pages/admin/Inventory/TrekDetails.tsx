@@ -1,53 +1,66 @@
-
-import React, { useEffect, useState } from 'react';
-import { Trek, TrekStatus, Accommodation } from '../../../Type/inventoryTypes';
-import { MOCK_TREKS } from './inventoryData';
+import React, { useState, useEffect } from 'react';
+import { Trek, TrekStatus } from '../../../Type/inventoryTypes';
 
 interface TrekDetailsProps {
-  tbrId: string;
+  trek: Trek;
   onBack: () => void;
   onOpenTrek: (id: string) => void;
 }
 
-const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) => {
-  const initialTrek = MOCK_TREKS.find(t => t.id === tbrId);
-  const [trek, setTrek] = useState<Trek | null>(initialTrek || null);
+interface Accommodation {
+  night: number;
+  details: string;
+}
+
+const TrekDetails: React.FC<TrekDetailsProps> = ({ trek, onBack, onOpenTrek }) => {
   const [isEditingCaptain, setIsEditingCaptain] = useState(false);
   const [isEditingAccommodation, setIsEditingAccommodation] = useState(false);
+  const [tempCaptain, setTempCaptain] = useState({ name: '', phone: '', email: '' });
+  const [tempAccommodations, setTempAccommodations] = useState<Accommodation[]>([]);
 
-  // Local state for editing to prevent immediate global state mutation
-  const [tempCaptain, setTempCaptain] = useState(trek?.captain || { name: '', phone: '', email: '' });
-  const [tempAccommodations, setTempAccommodations] = useState<Accommodation[]>(trek?.accommodations || []);
+  // Extract data from the new structure
+  const batch = trek; // The main object is actually a batch
+  const trekDetails = trek.trek; // Trek details are nested
 
-  // Auto-scroll to top when trek ID changes
+  // Initialize data from API
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    const newTrek = MOCK_TREKS.find(t => t.id === tbrId) || null;
-    setTrek(newTrek);
-    if (newTrek) {
-      setTempCaptain(newTrek.captain);
-      setTempAccommodations(newTrek.accommodations);
+    if (trekDetails?.captain) {
+      setTempCaptain({
+        name: trekDetails.captain.name || '',
+        phone: trekDetails.captain.phone || '',
+        email: trekDetails.captain.email || ''
+      });
     }
-  }, [tbrId]);
 
-  if (!trek) return <div className="p-8 text-center font-bold text-gray-400">Trek not found</div>;
+    // Mock accommodations since API doesn't provide them
+    const mockAccommodations: Accommodation[] = [
+      { night: 1, details: 'Hotel accommodation with twin sharing' },
+      { night: 2, details: 'Camp stay with sleeping bags' },
+    ];
+    setTempAccommodations(mockAccommodations);
+  }, [trek]);
 
-  const linkedTreks = trek.seriesId ? MOCK_TREKS.filter(t => t.seriesId === trek.seriesId && t.id !== trek.id) : [];
+  if (!trek || !trekDetails) return <div className="p-8 text-center font-bold text-gray-400">Trek not found</div>;
+
+  // Get other batches for the same trek
+  const linkedTreks = trek.all_batches?.filter(b => b.tbr_id !== batch.tbr_id) || [];
 
   const statusColors: any = {
-    [TrekStatus.UPCOMING]: 'bg-blue-100 text-blue-700',
-    [TrekStatus.ACTIVE]: 'bg-green-100 text-green-700 border border-green-200',
-    [TrekStatus.COMPLETED]: 'bg-gray-100 text-gray-600',
-    [TrekStatus.CANCELLED]: 'bg-red-100 text-red-700',
+    'upcoming': 'bg-blue-100 text-blue-700',
+    'active': 'bg-green-100 text-green-700 border border-green-200',
+    'ongoing': 'bg-emerald-100 text-emerald-700',
+    'completed': 'bg-gray-100 text-gray-600',
+    'cancelled': 'bg-red-100 text-red-700',
+    'approved': 'bg-green-100 text-green-700',
   };
 
   const handleSaveCaptain = () => {
-    setTrek(prev => prev ? { ...prev, captain: tempCaptain } : null);
+    // API call to update captain would go here
     setIsEditingCaptain(false);
   };
 
   const handleSaveAccommodations = () => {
-    setTrek(prev => prev ? { ...prev, accommodations: tempAccommodations } : null);
+    // API call to update accommodations would go here
     setIsEditingAccommodation(false);
   };
 
@@ -66,6 +79,24 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
     setTempAccommodations(tempAccommodations.map(a => a.night === night ? { ...a, details } : a));
   };
 
+  // Format dates
+  const formatDate = (dateString: string) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-GB', { 
+      day: '2-digit', 
+      month: 'short', 
+      year: 'numeric' 
+    });
+  };
+
+  // Get trek stages for route map
+  const trekStages = trek.trek_stages || [];
+
+  // Get images from API
+  const images = trekDetails.images || [];
+  const coverImage = images.find(img => img.is_cover) || images[0];
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-top-4 duration-500 pb-20">
       {/* Header Bar */}
@@ -76,12 +107,12 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
           </button>
           <div>
             <div className="flex items-center space-x-3">
-              <span className="text-xs font-bold text-gray-400">{trek.id}</span>
+              <span className="text-xs font-bold text-gray-400">{batch.tbr_id}</span>
               <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase rounded">
-                {trek.policy} POLICY
+                STANDARD POLICY
               </span>
             </div>
-            <h2 className="text-2xl font-black text-gray-900 leading-tight">{trek.serviceName}</h2>
+            <h2 className="text-2xl font-black text-gray-900 leading-tight">{trekDetails.title}</h2>
           </div>
         </div>
         <div className="flex space-x-3">
@@ -105,18 +136,17 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
             </div>
             <div className="grid grid-cols-4 gap-4 h-[400px]">
               <div className="col-span-2 row-span-2 relative rounded-[2rem] overflow-hidden shadow-lg border border-gray-100">
-                {trek.gallery[0].type === 'video' ? (
-                  <video src={trek.gallery[0].url} className="w-full h-full object-cover" controls autoPlay muted loop />
+                {coverImage ? (
+                  <img src={`http://72.61.239.111:3001/${coverImage.url}`} className="w-full h-full object-cover" />
                 ) : (
-                  <img src={trek.gallery[0].url} className="w-full h-full object-cover" />
+                  <div className="w-full h-full bg-gray-100 flex items-center justify-center">
+                    <i className="fas fa-mountain text-4xl text-gray-300"></i>
+                  </div>
                 )}
-                <div className="absolute top-4 right-4 bg-black/40 p-2 rounded-full text-white backdrop-blur-sm">
-                  <i className="fas fa-volume-mute"></i>
-                </div>
               </div>
-              {trek.gallery.slice(1, 5).map((item, idx) => (
+              {images.slice(1, 5).map((item, idx) => (
                 <div key={idx} className="relative rounded-2xl overflow-hidden shadow-md border border-gray-100 group">
-                  <img src={item.url} className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
+                  <img src={`http://72.61.239.111:3001/${item.url}`} className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
                 </div>
               ))}
             </div>
@@ -129,84 +159,106 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
             </h3>
             <div className="relative pl-10 space-y-12">
               <div className="absolute left-[2.25rem] top-2 bottom-2 w-px bg-white/20 border-l border-dashed"></div>
-              {trek.routeMap.map((stop, i) => (
+              {trekStages.map((stage, i) => (
                 <div key={i} className="relative flex items-start">
                   <div className={`absolute -left-10 mt-1 h-5 w-5 rounded-full z-10 border-4 border-[#0b1222] ${
-                    stop.type === 'BOARDING' ? 'bg-emerald-500' : stop.type === 'TREK POINT' ? 'bg-indigo-500' : 'bg-red-500'
+                    stage.stage_name === 'boarding' ? 'bg-emerald-500' : stage.stage_name === 'meeting' ? 'bg-indigo-500' : 'bg-red-500'
                   }`}></div>
                   <div>
                     <div className="flex items-center space-x-3 mb-1">
                       <span className="text-[10px] font-black uppercase tracking-widest opacity-60">
-                        {stop.type} {stop.mode && `• ${stop.mode}`}
+                        {stage.stage_name.toUpperCase()} • {stage.means_of_transport}
                       </span>
                     </div>
-                    <div className="text-xl font-black">{stop.location}</div>
-                    <div className="text-sm opacity-50 font-bold">{trek.departureDate}, {stop.dateTime}</div>
+                    <div className="text-xl font-black">{stage.destination}</div>
+                    <div className="text-sm opacity-50 font-bold">{stage.date_time}</div>
+                    {stage.city && (
+                      <div className="text-xs opacity-70 mt-1">
+                        <i className="fas fa-map-marker-alt mr-1"></i> {stage.city.cityName}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Itinerary */}
+          {/* Inclusions & Exclusions */}
           <section className="space-y-6">
             <h3 className="text-indigo-600 text-xs font-black uppercase tracking-widest flex items-center">
-              <i className="fas fa-map-marked mr-3"></i> Detailed Itinerary
+              <i className="fas fa-check-circle mr-3"></i> Inclusions & Exclusions
             </h3>
-            <div className="space-y-4">
-              {trek.itinerary.map(day => (
-                <div key={day.day} className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm hover:shadow-md transition group">
-                  <div className="flex items-start space-x-8">
-                    <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-black rounded-lg shrink-0 uppercase tracking-widest">
-                      DAY {day.day}
-                    </span>
-                    <div className="flex-1">
-                      <h4 className="text-xl font-black text-gray-900 mb-6 group-hover:text-indigo-600 transition">{day.title}</h4>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-12">
-                        {day.activities.map((act, i) => (
-                          <div key={i} className="flex items-center text-sm font-bold text-gray-600">
-                            <i className="fas fa-check-circle text-emerald-500 mr-3 opacity-60"></i>
-                            {act}
-                          </div>
-                        ))}
-                      </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="bg-emerald-50 p-8 rounded-[2rem] border border-emerald-100">
+                <h4 className="text-emerald-700 text-sm font-black uppercase tracking-widest mb-4">Inclusions</h4>
+                <div className="space-y-3">
+                  {trekDetails.inclusions_data?.map((item, index) => (
+                    <div key={index} className="flex items-center text-sm font-bold text-gray-700">
+                      <i className="fas fa-check-circle text-emerald-500 mr-3"></i>
+                      {item.name}
                     </div>
-                  </div>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-red-50 p-8 rounded-[2rem] border border-red-100">
+                <h4 className="text-red-700 text-sm font-black uppercase tracking-widest mb-4">Exclusions</h4>
+                <div className="space-y-3">
+                  {trekDetails.exclusions?.map((item, index) => (
+                    <div key={index} className="flex items-center text-sm font-bold text-gray-700">
+                      <i className="fas fa-times-circle text-red-500 mr-3"></i>
+                      {item}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Activities */}
+          <section className="space-y-6">
+            <h3 className="text-indigo-600 text-xs font-black uppercase tracking-widest flex items-center">
+              <i className="fas fa-hiking mr-3"></i> Activities
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {trekDetails.activities_data?.map((activity, index) => (
+                <div key={index} className="bg-white p-6 rounded-[1.5rem] border border-gray-100 shadow-sm hover:shadow-md transition">
+                  <div className="text-sm font-black text-gray-900">{activity.name}</div>
+                  <div className="text-xs text-indigo-600 font-bold mt-1">{activity.category_name}</div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Linked TBRs (Other Recurring Batches) */}
+          {/* Linked TBRs (Other Batches) */}
           {linkedTreks.length > 0 && (
             <section className="pt-12 border-t space-y-8">
               <div className="flex items-center justify-between">
                 <h3 className="text-gray-900 text-xl font-black flex items-center">
-                  <i className="fas fa-sync-alt mr-3 text-indigo-500 animate-spin-slow"></i> Other Recurring Batches
+                  <i className="fas fa-sync-alt mr-3 text-indigo-500 animate-spin-slow"></i> Other Batches
                 </h3>
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Series ID: {trek.seriesId}</span>
+                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Trek ID: {trekDetails.id}</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {linkedTreks.map(t => (
                   <div 
-                    key={t.id} 
-                    onClick={() => onOpenTrek(t.id)} 
+                    key={t.tbr_id} 
+                    onClick={() => onOpenTrek(t.tbr_id)} 
                     className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm hover:border-indigo-300 hover:shadow-xl transition-all cursor-pointer group"
                   >
                     <div className="flex justify-between items-start mb-4">
                       <div>
-                        <div className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">{t.id}</div>
-                        <div className="text-sm font-black text-gray-800">{t.departureDate}</div>
+                        <div className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">{t.tbr_id}</div>
+                        <div className="text-sm font-black text-gray-800">{formatDate(t.start_date)}</div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${statusColors[t.status]}`}>
-                        {t.status}
+                      <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase bg-gray-100 text-gray-600`}>
+                        BATCH
                       </span>
                     </div>
                     <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden mb-2">
-                      <div className="bg-indigo-500 h-full transition-all duration-1000" style={{ width: `${(t.slots.booked/t.slots.total)*100}%` }}></div>
+                      <div className="bg-indigo-500 h-full transition-all duration-1000" style={{ width: `${(t.booked_slots/t.capacity)*100}%` }}></div>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-[9px] font-black text-gray-400 uppercase">{t.slots.booked}/{t.slots.total} Slots Filled</span>
+                      <span className="text-[9px] font-black text-gray-400 uppercase">{t.booked_slots}/{t.capacity} Slots Filled</span>
                       <i className="fas fa-chevron-right text-gray-200 group-hover:text-indigo-400 transition text-xs"></i>
                     </div>
                   </div>
@@ -224,19 +276,23 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                 <div className="absolute top-0 right-0 p-1 opacity-10">
                   <i className="fas fa-award text-4xl text-amber-600"></i>
                 </div>
-                <div className="text-[9px] font-black text-amber-600 uppercase tracking-widest mb-2">PREMIUM CTA BADGE</div>
-                <span className="px-4 py-2 bg-amber-500 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-amber-200">
-                  BESTSELLER
+                <div className="text-[9px] font-black text-amber-600 uppercase tracking-widest mb-2">TREK STATUS</div>
+                <span className={`px-4 py-2 rounded-xl shadow-lg text-xs font-black uppercase ${
+                  trekDetails.trek_status === 'approved' ? 'bg-green-100 text-green-700 shadow-green-200' :
+                  trekDetails.status === 'active' ? 'bg-emerald-100 text-emerald-700 shadow-emerald-200' :
+                  'bg-blue-100 text-blue-700 shadow-blue-200'
+                }`}>
+                  {trekDetails.trek_status || trekDetails.status || 'PENDING'}
                 </span>
              </div>
 
              <div className="space-y-8">
                 <div>
-                   <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Departure From</div>
+                   <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">Departure Cities</div>
                    <div className="flex flex-wrap gap-2">
-                      {trek.sourceCities.map(city => (
-                        <span key={city} className="px-4 py-2 bg-indigo-50 text-indigo-700 text-xs font-black rounded-2xl border border-indigo-100">
-                          {city}
+                      {trekDetails.cities_data?.map(city => (
+                        <span key={city.id} className="px-4 py-2 bg-indigo-50 text-indigo-700 text-xs font-black rounded-2xl border border-indigo-100">
+                          {city.cityName}
                         </span>
                       ))}
                    </div>
@@ -248,18 +304,18 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                    </div>
                    <div>
                       <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Destination</div>
-                      <div className="text-lg font-black text-gray-900 leading-tight">{trek.destinations[0]}</div>
+                      <div className="text-lg font-black text-gray-900 leading-tight">{trekDetails.destinationData?.name || 'Unknown Destination'}</div>
                    </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                    <div className="bg-gray-50/80 p-5 rounded-3xl border border-gray-100">
                       <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Capacity</div>
-                      <div className="text-md font-black text-gray-900">{trek.slots.total} Seats</div>
+                      <div className="text-md font-black text-gray-900">{batch.capacity} Seats</div>
                    </div>
                    <div className="bg-gray-50/80 p-5 rounded-3xl border border-gray-100">
                       <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Duration</div>
-                      <div className="text-md font-black text-gray-900">{trek.duration}</div>
+                      <div className="text-md font-black text-gray-900"> {trekDetails.duration_days}D/{trekDetails.duration_nights}N </div>
                    </div>
                 </div>
 
@@ -278,7 +334,7 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                          <button onClick={handleSaveCaptain} className="text-emerald-600 text-[10px] font-black uppercase hover:underline">
                            Save
                          </button>
-                         <button onClick={() => { setIsEditingCaptain(false); setTempCaptain(trek.captain); }} className="text-red-600 text-[10px] font-black uppercase hover:underline">
+                         <button onClick={() => { setIsEditingCaptain(false); setTempCaptain(trekDetails.captain || { name: '', phone: '', email: '' }); }} className="text-red-600 text-[10px] font-black uppercase hover:underline">
                            Cancel
                          </button>
                        </div>
@@ -289,10 +345,10 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                       <div className="absolute top-0 right-0 -mr-4 -mt-4 h-12 w-12 bg-orange-50 rounded-full"></div>
                       {!isEditingCaptain ? (
                         <>
-                          <div className="text-md font-black text-gray-900 uppercase tracking-tight">{trek.captain.name}</div>
+                          <div className="text-md font-black text-gray-900 uppercase tracking-tight">{trekDetails.captain?.name || 'Not Assigned'}</div>
                           <div className="space-y-2">
-                             <div className="text-xs text-gray-500 font-bold flex items-center"><i className="fas fa-phone-alt mr-3 text-indigo-400"></i> {trek.captain.phone}</div>
-                             <div className="text-xs text-gray-500 font-bold flex items-center"><i className="fas fa-envelope mr-3 text-indigo-400"></i> {trek.captain.email}</div>
+                             <div className="text-xs text-gray-500 font-bold flex items-center"><i className="fas fa-phone-alt mr-3 text-indigo-400"></i> {trekDetails.captain?.phone || 'N/A'}</div>
+                             <div className="text-xs text-gray-500 font-bold flex items-center"><i className="fas fa-envelope mr-3 text-indigo-400"></i> {trekDetails.captain?.email || 'N/A'}</div>
                           </div>
                         </>
                       ) : (
@@ -333,15 +389,15 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                    <div className="text-[10px] font-black text-emerald-700 uppercase tracking-widest mb-6">Pricing Highlights</div>
                    <div className="flex flex-col mb-4">
                      <span className="text-[9px] font-black text-gray-400 uppercase">Standard Base Price</span>
-                     <span className="text-lg text-gray-400 line-through font-bold">₹{trek.pricing.original.toLocaleString()}</span>
+                     <span className="text-lg text-gray-400 line-through font-bold">₹{parseFloat(trekDetails.base_price || '0').toLocaleString()}</span>
                    </div>
                    <div className="flex items-end justify-between">
                       <div className="flex flex-col">
                         <span className="text-[9px] font-black text-emerald-700 uppercase">Discounted Fare (Per Head)</span>
-                        <span className="text-4xl font-black text-emerald-900 leading-none">₹{trek.pricing.discounted?.toLocaleString()}</span>
+                        <span className="text-4xl font-black text-emerald-900 leading-none">₹{(parseFloat(trekDetails.base_price || '0') - (trekDetails.has_discount ? parseFloat(trekDetails.discount_value || '0') : 0)).toLocaleString()}</span>
                       </div>
                       <span className="px-3 py-1.5 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-xl shadow-sm">
-                        ₹{trek.pricing.original - (trek.pricing.discounted || 0)} OFF
+                        ₹{trekDetails.discount_value} OFF
                       </span>
                    </div>
                 </div>
@@ -363,7 +419,7 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                    <button onClick={handleSaveAccommodations} className="text-emerald-600 text-[10px] font-black uppercase hover:underline">
                      Save
                    </button>
-                   <button onClick={() => { setIsEditingAccommodation(false); setTempAccommodations(trek.accommodations); }} className="text-red-600 text-[10px] font-black uppercase hover:underline">
+                   <button onClick={() => { setIsEditingAccommodation(false); setTempAccommodations(tempAccommodations); }} className="text-red-600 text-[10px] font-black uppercase hover:underline">
                      Cancel
                    </button>
                  </div>
@@ -371,7 +427,7 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
              </div>
              
              <div className="space-y-4">
-                {(!isEditingAccommodation ? trek.accommodations : tempAccommodations).map((acc, index) => (
+                {tempAccommodations.map((acc) => (
                   <div key={acc.night} className="relative flex items-center space-x-5 p-5 bg-gray-50 rounded-3xl hover:bg-indigo-50/30 transition group cursor-default">
                      <div className="h-7 w-7 rounded-full bg-white flex items-center justify-center border border-indigo-100 group-hover:bg-indigo-600 group-hover:border-indigo-600 transition shadow-sm shrink-0">
                         <i className="fas fa-check text-[10px] text-indigo-600 group-hover:text-white transition"></i>
@@ -419,25 +475,32 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ tbrId, onBack, onOpenTrek }) 
                <span className="text-[8px] text-gray-400 font-bold tracking-tighter">(READ ONLY)</span>
              </div>
              <div className="flex items-center space-x-5">
-                <img src={trek.operator.logo} className="h-20 w-20 rounded-[2rem] border-4 border-white shadow-xl object-cover" />
+                <div className="h-20 w-20 rounded-[2rem] border-4 border-white shadow-xl bg-indigo-100 flex items-center justify-center">
+                  <i className="fas fa-building text-2xl text-indigo-500"></i>
+                </div>
                 <div>
-                   <div className="text-xl font-black text-gray-900 leading-none mb-2">{trek.operator.name}</div>
+                   <div className="text-xl font-black text-gray-900 leading-none mb-2">
+                     {trekDetails.vendor?.user?.name || 'Unknown Vendor'}
+                   </div>
                    <div className="flex items-center space-x-3">
-                      <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-black rounded-lg uppercase tracking-widest">{trek.operator.tier}</span>
-                      <span className="text-[10px] font-black text-gray-300">V1.4.2</span>
+                      <span className="px-3 py-1 bg-indigo-600 text-white text-[10px] font-black rounded-lg uppercase tracking-widest">
+                        {trekDetails.vendor?.status || 'active'}
+                      </span>
+                      <span className="text-[10px] font-black text-gray-300">ID: {trekDetails.vendor?.id}</span>
                    </div>
                 </div>
              </div>
              <div className="space-y-4 pt-6 border-t border-dashed">
-                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Credibility & Rating</div>
-                <div className="bg-amber-50/50 p-5 rounded-3xl border border-amber-100 flex items-center space-x-4">
-                   <div className="h-10 w-10 bg-amber-400 text-white rounded-full flex items-center justify-center text-lg shadow-lg shadow-amber-200">
-                     <i className="fas fa-star"></i>
-                   </div>
-                   <div>
-                     <span className="text-2xl font-black text-gray-800">{trek.operator.credibilityScore}</span>
-                     <span className="text-xs text-amber-600 font-bold ml-1">/ 5.0 Rating</span>
-                   </div>
+                <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Contact Information</div>
+                <div className="space-y-3">
+                  <div className="flex items-center text-sm text-gray-600">
+                    <i className="fas fa-envelope text-indigo-400 mr-3 w-5"></i>
+                    {trekDetails.vendor?.user?.email || 'N/A'}
+                  </div>
+                  <div className="flex items-center text-sm text-gray-600">
+                    <i className="fas fa-phone text-indigo-400 mr-3 w-5"></i>
+                    {trekDetails.vendor?.user?.phone || 'N/A'}
+                  </div>
                 </div>
              </div>
           </div>

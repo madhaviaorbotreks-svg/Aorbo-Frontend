@@ -13,6 +13,7 @@ type Tab = 'inventory' | 'requests' | 'audit' | 'financials' | 'trek-details';
 const AdminInventory = () => {
   const [activeTab, setActiveTab] = useState<Tab>('inventory');
   const [selectedTbrId, setSelectedTbrId] = useState<string | null>(null);
+  const [selectedTrek, setSelectedTrek] = useState<any>(null);
   const [pendingRequests, setPendingRequests] = useState<VendorRequest[]>(MOCK_REQUESTS);
   const [decisionHistory, setDecisionHistory] = useState<VendorRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(MOCK_AUDIT_LOGS);
@@ -121,13 +122,15 @@ const AdminInventory = () => {
     setPagination(prev => ({ ...prev, page: 1 }));
   };
 
-  const handleOpenFinancials = (tbrId: string) => {
-    setSelectedTbrId(tbrId);
+  const handleOpenFinancials = (trek: any) => {
+    setSelectedTrek(trek);
+    setSelectedTbrId(trek);
     setActiveTab('financials');
   };
 
-  const handleOpenTrekDetails = (tbrId: string) => {
-    setSelectedTbrId(tbrId);
+  const handleOpenTrekDetails = (trek: any) => {
+    setSelectedTrek(trek);
+    setSelectedTbrId(trek);
     setActiveTab('trek-details');
   };
 
@@ -269,7 +272,7 @@ const AdminInventory = () => {
             )}
             {activeTab === 'trek-details' && selectedTbrId && (
               <TrekDetails 
-                tbrId={selectedTbrId} 
+                trek={selectedTrek}
                 onBack={() => handleTabChange('inventory')} 
                 onOpenTrek={handleOpenTrekDetails}
               />

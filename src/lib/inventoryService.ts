@@ -1,5 +1,5 @@
 import { getAuthToken } from './auth';
-const API_BASE = 'http://72.61.239.111:3001/api';
+const API_BASE = `${import.meta.env.VITE_API_BASE_URL}/api`;
 const token = getAuthToken();
 
 const api = async (url: string, options?: RequestInit) => {
