@@ -137,7 +137,7 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ trek, onBack, onOpenTrek }) =
             <div className="grid grid-cols-4 gap-4 h-[400px]">
               <div className="col-span-2 row-span-2 relative rounded-[2rem] overflow-hidden shadow-lg border border-gray-100">
                 {coverImage ? (
-                  <img src={`http://72.61.239.111:3001/${coverImage.url}`} className="w-full h-full object-cover" />
+                  <img src={`${import.meta.env.VITE_IMAGE_URL}${coverImage.url}`} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-gray-100 flex items-center justify-center">
                     <i className="fas fa-mountain text-4xl text-gray-300"></i>
@@ -146,7 +146,7 @@ const TrekDetails: React.FC<TrekDetailsProps> = ({ trek, onBack, onOpenTrek }) =
               </div>
               {images.slice(1, 5).map((item, idx) => (
                 <div key={idx} className="relative rounded-2xl overflow-hidden shadow-md border border-gray-100 group">
-                  <img src={`http://72.61.239.111:3001/${item.url}`} className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
+                  <img src={`${import.meta.env.VITE_IMAGE_URL}/${item.url}`} className="w-full h-full object-cover group-hover:scale-110 transition duration-500" />
                 </div>
               ))}
             </div>

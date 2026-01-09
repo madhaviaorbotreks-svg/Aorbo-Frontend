@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { AuditLogEntry } from '../../../../types';
 import { ClipboardList, CheckCircle2, XCircle, Filter, ChevronDown, User, Calendar } from 'lucide-react';
 
@@ -11,15 +11,49 @@ interface AuditLogsTabProps {
 }
 
 const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ 
-  stats, groupedLogs, logFilters, setLogFilters, uniqueAdmins 
+  stats, groupedLogs: allGroupedLogs, logFilters, setLogFilters, uniqueAdmins 
 }) => {
   
-  const formatTime = (dateStr: string) => {
-    try {
-      const parts = dateStr.split(' ');
-      return parts.length > 1 ? parts[1] : dateStr;
-    } catch { return dateStr; }
-  };
+  // Apply filters to the grouped logs
+  const filteredGroupedLogs = useMemo(() => {
+    const result: Record<string, AuditLogEntry[]> = {};
+    Object.entries(allGroupedLogs).forEach(([date, logs]) => {
+      const filteredLogs = logs.filter(log => {
+        if (logFilters.action !== 'ALL') {
+          const statusMap: Record<string, string> = {
+            'APPROVE': 'APPROVED',
+            'REJECT': 'REJECTED',
+            'REVERIFY': 'REVERIFY'
+          };
+          const expectedStatus = statusMap[logFilters.action] || logFilters.action;
+          if (log.application_status !== expectedStatus) {
+            return false;
+          }
+        }
+        if (logFilters.admin !== 'ALL') {
+          const adminName = log.adminName || 'Super Admin';
+          if (adminName !== logFilters.admin) {
+            return false;
+          }
+        }
+        if (logFilters.date) {
+          const logDate = new Date(log.updated_at);
+          const filterDate = new Date(logFilters.date);
+          const logDateStr = logDate.toISOString().split('T')[0];
+          const filterDateStr = filterDate.toISOString().split('T')[0];
+          if (logDateStr !== filterDateStr) {
+            return false;
+          }
+        }
+        return true;
+      });
+      if (filteredLogs.length > 0) {
+        result[date] = filteredLogs;
+      }
+    });
+    
+    return result;
+  }, [allGroupedLogs, logFilters]);
 
   const formatOnlyTime = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -75,7 +109,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
               onChange={(e) => setLogFilters({...logFilters, action: e.target.value})}
             >
               <option value="ALL">All Actions</option>
-              <option value="APPROVE">Approved</option>
+              <option value="APPROVED">Approved</option>
               <option value="REJECT">Rejected</option>
               <option value="REVERIFY">Re-verification</option>
             </select>
@@ -122,7 +156,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
 
       {/* 3. Grouped Logs Display */}
       <div className="space-y-8">
-         {Object.keys(groupedLogs).map(dateGroup => (
+         {Object.keys(filteredGroupedLogs).map(dateGroup => (
            <div key={dateGroup} className="animate-in fade-in slide-in-from-bottom-2 duration-300">
              <h3 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-3 ml-1 flex items-center">
                 <span className="w-2 h-2 bg-indigo-500 rounded-full mr-2"></span>
@@ -140,7 +174,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 bg-white">
-                     {groupedLogs[dateGroup].map(log => (
+                     {filteredGroupedLogs[dateGroup].map(log => (
                         <tr key={log.id} className="hover:bg-gray-50 transition-colors">
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">
                                 {formatOnlyTime(log.updated_at)}
@@ -148,13 +182,13 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                             <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                     <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 mr-2 border border-slate-200">
-                                      {/* {log.adminName.substring(0, 2).toUpperCase()} */}SA
+                                      {log.adminName?.substring(0, 2).toUpperCase() || "SA"}
                                     </div>
                                     <span className="text-sm font-medium text-gray-700 truncate max-w-[120px]" title={log.adminName||"Super Admin"}>{log.adminName||'Super Admin'}</span>
                                 </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                                {log.application_status === 'APPROVE' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">Approved</span>}
+                                {log.application_status === 'APPROVED' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700 border border-green-200">Approved</span>}
                                 {log.application_status === 'REJECTED' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">Rejected</span>}
                                 {log.application_status === 'REVERIFY' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">Re-verify</span>}
                             </td>
@@ -172,7 +206,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
              </div>
            </div>
          ))}
-         {Object.keys(groupedLogs).length === 0 && (
+         {Object.keys(filteredGroupedLogs).length === 0 && (
             <div className="text-center py-12 bg-white rounded-lg border border-dashed border-gray-300">
                <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                <p className="text-gray-500 font-medium">No logs found matching your filters.</p>
