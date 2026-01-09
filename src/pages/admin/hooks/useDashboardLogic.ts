@@ -45,42 +45,41 @@ export const useDashboardLogic = () => {
   /* ---------------- Fetch Data ---------------- */
 
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      setApiError(false);
-
-      try {
-        if (activeTab === 'AUDIT_LOGS') {
-          const res:any = await api.fetchAuditLogs();
-          setGroupedLogs(res.slots || []);
-          setStats({
-            total: res.total_actions ?? 0,
-            approved:  res.total_approved ?? 0,
-            rejected: res.total_rejected ?? 0,
-          });
-          const admins = new Set<string>();
-          Object.values(res.slots || {}).forEach((logs: any[]) => {
-            logs.forEach(log => {
-              if (log.user?.name) admins.add(log.user.name);
-            });
-          });
-          setUniqueAdmins([...admins]);
-        } else {
-          const status = statusByTab[activeTab] ?? undefined;
-          const data = await api.fetchOperators(status, searchTerm);
-          setOperators(data.map(mapVendorToOperator));
-        }
-      } catch (e) {
-        console.error(e);
-        setApiError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
   }, [activeTab, searchTerm]);
 
+  const fetchData = async () => {
+    setLoading(true);
+    setApiError(false);
+
+    try {
+      if (activeTab === 'AUDIT_LOGS') {
+        const res:any = await api.fetchAuditLogs();
+        setGroupedLogs(res.slots || []);
+        setStats({
+          total: res.total_actions ?? 0,
+          approved:  res.total_approved ?? 0,
+          rejected: res.total_rejected ?? 0,
+        });
+        const admins = new Set<string>();
+        Object.values(res.slots || {}).forEach((logs: any[]) => {
+          logs.forEach(log => {
+            if (log.user?.name) admins.add(log.user.name);
+          });
+        });
+        setUniqueAdmins([...admins]);
+      } else {
+        const status = statusByTab[activeTab] ?? undefined;
+        const data = await api.fetchOperators(status, searchTerm);
+        setOperators(data.map(mapVendorToOperator));
+      }
+    } catch (e) {
+      console.error(e);
+      setApiError(true);
+    } finally {
+      setLoading(false);
+    }
+  };
   /* ---------------- Actions ---------------- */
 
   const handleAction = async ( operatorId: string, type: ActionType, payload: any) => {
@@ -109,6 +108,7 @@ export const useDashboardLogic = () => {
     uniqueAdmins,
     logFilters,
     setLogFilters,
+    refetch: fetchData,
     handleAction
   };
 };

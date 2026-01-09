@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Operator, ActionType, ApplicationStatus } from '../../../types';
 import OperatorDetailModal from './components/OperatorDetailModal';
 import ActionModal from './components/ActionModal';
@@ -16,7 +16,7 @@ const AdminVendors = () => {
     loading, apiError,
     filteredOperators,
     groupedLogs, stats, uniqueAdmins, logFilters, setLogFilters,
-    handleAction, simulateUpdate
+    handleAction, refetch
   } = useDashboardLogic();
 
   // Local Modal State
@@ -41,7 +41,7 @@ const AdminVendors = () => {
 
   const onConfirmAction = async (payload: any): Promise<void> => {
     if (actionModal.operator && actionModal.type) {
-      await handleAction(actionModal.operator.userId, actionModal.type, payload);
+      const success = await handleAction(actionModal.operator.userId, actionModal.type, payload);
       setActionModal({ isOpen: false, type: null, operator: null });
     }
   };
@@ -190,7 +190,7 @@ const AdminVendors = () => {
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-right">
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (
-                                   <button onClick={() => simulateUpdate(op.id)} className="text-blue-500 text-[10px] font-bold hover:underline">[Simulate Update]</button>
+                                   <button className="text-blue-500 text-[10px] font-bold hover:underline">[Simulate Update]</button>
                                 ) : (
                                    <ActionButton onClick={() => handleOpenDetail(op)} />
                                 )}
