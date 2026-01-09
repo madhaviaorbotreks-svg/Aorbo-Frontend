@@ -344,3 +344,37 @@ export interface WalletBalance {
     "30days": AnalyticsPeriod;
   };
 }
+export interface Dispute {
+  id: string;
+  dispute_id: string;
+  booking_id: number;
+  amount: number;
+  amount_per_person: number;
+  total_travelers: number;
+  reason: string;
+  status: string;// "open" | "in_progress" | "resolved" | "closed";
+  issue_type: string;
+  issue_category: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  sla: string;            // e.g. "72h"
+  sla_hours: number;
+  created_at: string;     // ISO date string
+  updated_at: string;     // ISO date string
+  trek_title: string;
+  batch_tbr_id: string;
+  batch_start_date: string; // YYYY-MM-DD
+  booking_status: "pending" | "confirmed" | "cancelled";
+  resolution_notes: string;
+  resolved_at: string;
+}
+export interface Withdrawal {
+  id: number;
+  withdrawal_id: string;
+  amount: number;
+  tbrs_count: number;
+  status: "pending" | "approved" | "rejected" | "processing" | "completed";
+  notes: string;
+  rejected_reason: string | null;
+  withdrawal_date: string;       // ISO date string
+  status_change_date: string;    // ISO date string
+}

@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { Wallet, Cancellation, Vendor, Trek, WithdrawalRequest, Dispute, TrekStatus, WalletBalance } from  '../../../../Type/vendorManagementTypes';
+import { Wallet, Cancellation, Vendor, Trek, WithdrawalRequest, Dispute, TrekStatus, WalletBalance, Withdrawal } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { 
@@ -20,50 +20,62 @@ interface WalletSectionProps {
 }
 
 export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, vendor, onUpdate, showToast }) => {
-    // Shared filters
     const [wdrSearch, setWdrSearch] = useState('');
-    const [tbrSearch, setTbrSearch] = useState('');
-    const [disSearch, setDisSearch] = useState('');
-    
-    // Pagination states
     const [wdrPage, setWdrPage] = useState(1);
-    const [tbrPage, setTbrPage] = useState(1);
-    const wdrItemsPerPage = 5;
-    const tbrItemsPerPage = 4;
-
     const [wdrStatus, setWdrStatus] = useState('All');
     const [wdrFromDate, setWdrFromDate] = useState('');
     const [wdrToDate, setWdrToDate] = useState('');
-
-    const [tbrFromDate, setTbrFromDate] = useState('');
-    const [tbrToDate, setTbrToDate] = useState('');
-
-    const [disFromDate, setDisFromDate] = useState('');
-    const [disToDate, setDisToDate] = useState('');
     const [walletBalance, setWalletBalance] = useState<WalletBalance | null>(null);
+    const [disputes, setDisputes] = useState<Dispute[]>([]);
+    const [batches, setBatches] = useState<any[]>([]);
+    const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
     const fetchWalletBalance = useCallback(
     async (vendorId: string) => {
         try {
-        const queryParams = {
-            vendorId,
-        };
-        const response = await apiVendorManagement.wallet_balance(queryParams);
-        setWalletBalance(response?.data ?? null);
+            const queryParams = { vendorId, };
+            const response = await apiVendorManagement.wallet_balance(queryParams);
+            setWalletBalance(response?.data ?? null);
         } catch (error) {
-        console.error("Failed to fetch wallet balance", error);
-        setWalletBalance(null);
+            console.error("Failed to fetch wallet balance", error);
+            setWalletBalance(null);
         }
-    },
-    []
-    );
+    },[]);
+
 
     useEffect(() => {
     if (userId) {
         fetchWalletBalance('1');
+        fetchDisputeList('1');
+        fetchBatchList('1');
+        fetchWithdrowalList('1');
     }
     }, [userId, fetchWalletBalance]);
 
 
+    const fetchDisputeList= async(vendorId:string)=>{
+            const queryParams = { vendorId, };
+            const response = await apiVendorManagement.disputeList(queryParams);
+            if(response?.success){
+                setDisputes(response?.data?.resolved?.disputes);
+            };
+    };
+
+    
+    const fetchBatchList= async(vendorId:string)=>{
+            const queryParams = { vendorId, };
+            const response = await apiVendorManagement.batchTBRwiseList(queryParams);
+            if(response?.success){
+                setBatches(response?.data?.tbr_breakdown);
+            };
+    };
+    
+    const fetchWithdrowalList= async(vendorId:string)=>{
+            const queryParams = { vendorId, };
+            const response = await apiVendorManagement.walletHistoryList(queryParams);
+            if(response?.success){
+                setWithdrawals(response?.data?.withdrawals);
+            };
+    };
     const formatDateTime = (iso: string) => {
         const d = new Date(iso);
         if (isNaN(d.getTime())) return iso;
@@ -72,23 +84,6 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
             hour: '2-digit', minute: '2-digit', hour12: true
         });
     };
-
-    // Real-time Analytics Calculation (This Month)
-    const analytics = useMemo(() => {
-        const now = new Date();
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-        
-        const monthlyTreks = vendor?.trekManagement?.filter(t => new Date(t.departure) >= startOfMonth);
-        const monthlyEarnings = monthlyTreks?.filter(t => t.status === TrekStatus.Completed).reduce((s, t) => s + (t.financialBreakdown?.netAmount || 0), 0);
-        const monthlyRefunds = monthlyTreks?.reduce((s, t) => s + (t.financialBreakdown?.cancellationAmount || 0), 0);
-        const monthlyCancellations = monthlyTreks?.filter(t => t.status === TrekStatus.Cancelled).length;
-
-        return {
-            earnings: monthlyEarnings,
-            refunds: monthlyRefunds,
-            cancellations: monthlyCancellations
-        };
-    }, [vendor.trekManagement]);
 
     // Overview Card Component
     const OverviewCard = ({ label, value, subtext, colorClass }: { label: string, value: string, subtext: string, colorClass: string }) => (
@@ -114,45 +109,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
         </div>
     );
 
-    // Filtering & Pagination for Withdrawals
-    const filteredWithdrawals = useMemo(() => {
-        return (wallet?.withdrawals || []).filter(w => {
-            const matchesSearch = w.id.toLowerCase().includes(wdrSearch.toLowerCase()) || w.details.toLowerCase().includes(wdrSearch.toLowerCase());
-            const matchesStatus = wdrStatus === 'All' || w.status === wdrStatus;
-            
-            const wDate = new Date(w.date).getTime();
-            const start = wdrFromDate ? new Date(wdrFromDate).getTime() : 0;
-            const end = wdrToDate ? new Date(wdrToDate).getTime() : Infinity;
-            const matchesDate = wDate >= start && wDate <= end;
-
-            return matchesSearch && matchesStatus && matchesDate;
-        }).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [wallet?.withdrawals, wdrSearch, wdrStatus, wdrFromDate, wdrToDate]);
-
-    const totalWdrPages = Math.ceil(filteredWithdrawals.length / wdrItemsPerPage);
-    const paginatedWithdrawals = filteredWithdrawals.slice((wdrPage - 1) * wdrItemsPerPage, wdrPage * wdrItemsPerPage);
-
-    // Filtering & Pagination for TBR Breakdown
-    const filteredTreks = useMemo(() => {
-        return vendor?.trekManagement
-            ?.filter(t => {
-                const matchesSearch = t.tbrId.toLowerCase().includes(tbrSearch.toLowerCase()) || t.serviceName.toLowerCase().includes(tbrSearch.toLowerCase());
-                const tDate = new Date(t.departure).getTime();
-                const start = tbrFromDate ? new Date(tbrFromDate).getTime() : 0;
-                const end = tbrToDate ? new Date(tbrToDate).getTime() : Infinity;
-                return matchesSearch && tDate >= start && tDate <= end;
-            })
-            ?.sort((a, b) => {
-                if (a.status === TrekStatus.Completed && b.status !== TrekStatus.Completed) return -1;
-                if (a.status !== TrekStatus.Completed && b.status === TrekStatus.Completed) return 1;
-                return new Date(b.departure).getTime() - new Date(a.departure).getTime();
-            });
-    }, [vendor?.trekManagement, tbrSearch, tbrFromDate, tbrToDate]);
-
-    const totalTbrPages = Math.ceil(filteredTreks?.length / tbrItemsPerPage);
-    const paginatedTreks = filteredTreks?.slice((tbrPage - 1) * tbrItemsPerPage, tbrPage * tbrItemsPerPage);
-
-    const handleWdrAction = (id: string, action: 'Approve' | 'Reject') => {
+    const handleWdrAction = (id: any, action: 'Approve' | 'Reject') => {
         const updatedWithdrawals = wallet.withdrawals.map(w => 
             w.id === id ? { ...w, status: action === 'Approve' ? 'Paid' as const : 'Rejected' as const } : w
         );
@@ -216,20 +173,20 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {paginatedWithdrawals.map(w => (
+                                {withdrawals.map(w => (
                                     <tr key={w.id} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(w.date)}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(w.withdrawal_date)}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold text-slate-400">{w.id}</td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-800">₹{w.amount.toLocaleString()}</td>
-                                        <td className="px-6 py-4 text-xs text-slate-500">{w.details}</td>
+                                        <td className="px-6 py-4 text-xs text-slate-500">{w.notes}</td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <Badge className={w.status === 'Paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}>{w.status}</Badge>
+                                            <Badge className={w.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}>{w.status}</Badge>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right">
-                                            {w.status === 'Pending' && (
+                                            {w.status === 'pending' && (
                                                 <div className="flex gap-2">
-                                                    <button onClick={() => handleWdrAction(w.id, 'Approve')} className="text-[10px] font-black text-emerald-600">Approve</button>
-                                                    <button onClick={() => handleWdrAction(w.id, 'Reject')} className="text-[10px] font-black text-rose-600">Reject</button>
+                                                    <button onClick={() => handleWdrAction(w.id, "Approve")} className="text-[10px] font-black text-emerald-600">Approve</button>
+                                                    <button onClick={() => handleWdrAction(w.id, "Reject")} className="text-[10px] font-black text-rose-600">Reject</button>
                                                 </div>
                                             )}
                                         </td>
@@ -239,13 +196,13 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                         </table>
                     </div>
                 </Card>
-                <div className="flex justify-between items-center px-4">
+                {/* <div className="flex justify-between items-center px-4">
                     <span className="text-[10px] font-black text-slate-400">Page {wdrPage} of {totalWdrPages || 1}</span>
                     <div className="flex gap-1">
                         <button disabled={wdrPage === 1} onClick={() => setWdrPage(p => p - 1)} className="px-3 py-1 bg-white border border-slate-200 rounded text-xs font-black">PREV</button>
                         <button disabled={wdrPage === totalWdrPages || totalWdrPages === 0} onClick={() => setWdrPage(p => p + 1)} className="px-3 py-1 bg-white border border-slate-200 rounded text-xs font-black">NEXT</button>
                     </div>
-                </div>
+                </div> */}
             </div>
 
             <div className="space-y-6">
@@ -253,41 +210,39 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                     <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">TBR-wise Batch Financials</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {paginatedTreks?.map((trek) => {
-                        const f = trek.financialBreakdown;
-                        if (!f) return null;
+                    {batches?.map((batch:any) => {
                         return (
-                            <Card key={trek.tbrId} className="shadow-sm border-slate-100 group hover:border-indigo-200 transition-all">
+                            <Card key={batch.tbrId} className="shadow-sm border-slate-100 group hover:border-indigo-200 transition-all">
                                 <CardContent className="p-5 space-y-4">
                                     <div className="flex justify-between items-start">
                                         <div>
-                                            <p className="text-[10px] font-black text-indigo-500 uppercase font-mono">{trek.tbrId}</p>
-                                            <h4 className="text-sm font-black text-slate-800 truncate max-w-[200px]">{trek.serviceName}</h4>
-                                            <p className="text-[10px] text-slate-400 font-bold mt-1">Dep: {formatDateTime(trek.departure)}</p>
-                                            <p className="text-[10px] text-slate-400 font-bold">Arr: {formatDateTime(trek.arrival)}</p>
+                                            <p className="text-[10px] font-black text-indigo-500 uppercase font-mono">{batch?.tbr_id}</p>
+                                            <h4 className="text-sm font-black text-slate-800 truncate max-w-[200px]">{batch.trek_name}</h4>
+                                            <p className="text-[10px] text-slate-400 font-bold mt-1">Dep: {formatDateTime(batch.start_date)}</p>
+                                            <p className="text-[10px] text-slate-400 font-bold">Arr: {formatDateTime(batch.end_date)}</p>
                                         </div>
                                         <div className="text-right">
                                             <button className="p-1.5 text-slate-300 hover:text-indigo-600 mb-2 inline-block"><EyeIcon className="h-5 w-5" /></button>
                                             <p className="text-[9px] font-bold text-slate-400 uppercase">Net Settlement</p>
-                                            <p className="text-lg font-black text-slate-900">₹{f.netAmount.toLocaleString()}</p>
+                                            <p className="text-lg font-black text-slate-900">₹{batch.base_price.toLocaleString()}</p>
                                         </div>
                                     </div>
                                     <div className="grid grid-cols-2 gap-4 border-t border-slate-50 pt-4">
-                                        <div className="flex justify-between text-[11px] font-bold"><span className="text-slate-400">Gross</span><span className="text-slate-800">₹{f.bookingsAmount.toLocaleString()}</span></div>
-                                        <div className="flex justify-between text-[11px] font-bold"><span className="text-slate-400">Platform</span><span className="text-rose-400">-₹{f.platformCharges.toLocaleString()}</span></div>
+                                        <div className="flex justify-between text-[11px] font-bold"><span className="text-slate-400">Gross</span><span className="text-slate-800">₹{batch.summary.gross_amount.toLocaleString()}</span></div>
+                                        <div className="flex justify-between text-[11px] font-bold"><span className="text-slate-400">Platform</span><span className="text-rose-400">-₹{batch.platform_commission.toLocaleString()}</span></div>
                                     </div>
                                 </CardContent>
                             </Card>
                         );
                     })}
                 </div>
-                <div className="flex justify-between items-center px-4">
+                {/* <div className="flex justify-between items-center px-4">
                     <span className="text-[10px] font-black text-slate-400">Page {tbrPage} of {totalTbrPages || 1}</span>
                     <div className="flex gap-2">
                         <button disabled={tbrPage === 1} onClick={() => setTbrPage(p => p - 1)} className="p-1.5 hover:text-indigo-600"><ChevronRightIcon className="h-4 w-4 rotate-180" /></button>
                         <button disabled={tbrPage === totalTbrPages || totalTbrPages === 0} onClick={() => setTbrPage(p => p + 1)} className="p-1.5 hover:text-indigo-600"><ChevronRightIcon className="h-4 w-4" /></button>
                     </div>
-                </div>
+                </div> */}
             </div>
 
             <div className="space-y-6">
@@ -303,13 +258,13 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {vendor?.disputes?.filter(d => d.status !== 'Resolved')?.map(d => (
+                                {disputes?.filter(d => d.status !== 'Resolved')?.map(d => (
                                     <tr key={d.id} className="hover:bg-slate-50/50 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold text-rose-500">{d.id}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-bold">{d.bookingId}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-800">₹5,000</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-xs font-mono font-bold text-rose-500">{d.dispute_id}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-bold">{d.booking_id}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-800">{`₹${d?.amount || 0}`}</td>
                                         <td className="px-6 py-4 whitespace-nowrap"><Badge className="bg-rose-100 text-rose-700">{d.status}</Badge></td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(d.dateTime)}</td>
+                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(d?.resolved_at)}</td>
                                     </tr>
                                 ))}
                             </tbody>
