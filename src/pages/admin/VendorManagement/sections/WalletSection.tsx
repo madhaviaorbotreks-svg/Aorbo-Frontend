@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo } from 'react';
-import { Wallet, Cancellation, Vendor, Trek, WithdrawalRequest, Dispute, TrekStatus } from  '../../../../Type/vendorManagementTypes';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { Wallet, Cancellation, Vendor, Trek, WithdrawalRequest, Dispute, TrekStatus, WalletBalance } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { 
@@ -8,8 +8,10 @@ import {
     ChevronRightIcon, TrendingUpIcon, TrendingDownIcon, EyeIcon 
 } from '../icons';
 import { ToastType } from '../ui/Toast';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface WalletSectionProps {
+  userId: string;
   wallet: Wallet;
   cancellations: Cancellation[];
   vendor: Vendor;
@@ -17,7 +19,7 @@ interface WalletSectionProps {
   showToast: (message: string, type?: ToastType) => void;
 }
 
-export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, onUpdate, showToast }) => {
+export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, vendor, onUpdate, showToast }) => {
     // Shared filters
     const [wdrSearch, setWdrSearch] = useState('');
     const [tbrSearch, setTbrSearch] = useState('');
@@ -38,6 +40,29 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
 
     const [disFromDate, setDisFromDate] = useState('');
     const [disToDate, setDisToDate] = useState('');
+    const [walletBalance, setWalletBalance] = useState<WalletBalance | null>(null);
+    const fetchWalletBalance = useCallback(
+    async (vendorId: string) => {
+        try {
+        const queryParams = {
+            vendorId,
+        };
+        const response = await apiVendorManagement.wallet_balance(queryParams);
+        setWalletBalance(response?.data ?? null);
+        } catch (error) {
+        console.error("Failed to fetch wallet balance", error);
+        setWalletBalance(null);
+        }
+    },
+    []
+    );
+
+    useEffect(() => {
+    if (userId) {
+        fetchWalletBalance('1');
+    }
+    }, [userId, fetchWalletBalance]);
+
 
     const formatDateTime = (iso: string) => {
         const d = new Date(iso);
@@ -145,19 +170,19 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ wallet, vendor, on
             <div className="space-y-4">
                 <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Wallet Overview</h3>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <OverviewCard label="Available Balance" value={`₹${wallet?.availableBalance?.toLocaleString()}`} subtext="Funds eligible for immediate withdrawal requests" colorClass="border-l-emerald-400" />
-                    <OverviewCard label="Locked Balance" value={`₹${wallet?.lockedBalance?.toLocaleString()}`} subtext="Earnings from ongoing treks or under verification" colorClass="border-l-amber-400" />
-                    <OverviewCard label="Pending Refunds" value={`₹${wallet?.pendingRefundBalance?.toLocaleString()}`} subtext="Balance reserved for active cancellation claims" colorClass="border-l-rose-400" />
-                    <OverviewCard label="Total Earnings" value={`₹${wallet?.totalEarnings?.toLocaleString()}`} subtext="Total net revenue accrued by the vendor platform" colorClass="border-l-indigo-400" />
+                    <OverviewCard label="Available Balance" value={`₹${walletBalance?.availableBalance?.toLocaleString()}`} subtext="Funds eligible for immediate withdrawal requests" colorClass="border-l-emerald-400" />
+                    <OverviewCard label="Locked Balance" value={`₹${walletBalance?.lockedBalance?.toLocaleString()}`} subtext="Earnings from ongoing treks or under verification" colorClass="border-l-amber-400" />
+                    <OverviewCard label="Pending Refunds" value={`₹${walletBalance?.totalBalance?.toLocaleString()}`} subtext="Balance reserved for active cancellation claims" colorClass="border-l-rose-400" />
+                    <OverviewCard label="Total Earnings" value={`₹${walletBalance?.totalEarnings?.toLocaleString()}`} subtext="Total net revenue accrued by the vendor platform" colorClass="border-l-indigo-400" />
                 </div>
             </div>
 
             <div className="space-y-4">
                 <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Analytics (This Month)</h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <InsightBox label="Earnings" value={`₹${analytics?.earnings?.toLocaleString()}`} icon={<TrendingUpIcon className="h-5 w-5" />} />
-                    <InsightBox label="Refund Liability" value={`₹${analytics?.refunds?.toLocaleString()}`} icon={<TrendingDownIcon className="h-5 w-5 text-rose-400" />} />
-                    <InsightBox label="Cancellations" value={analytics?.cancellations?.toString()} icon={<XCircleIcon className="h-5 w-5" />} />
+                    <InsightBox label="Earnings" value={`₹${walletBalance?.analytics?.['30days'].earnings?.toLocaleString()}`} icon={<TrendingUpIcon className="h-5 w-5" />} />
+                    <InsightBox label="Refund Liability" value={`₹${walletBalance?.analytics?.['30days']?.refunds?.toLocaleString()}`} icon={<TrendingDownIcon className="h-5 w-5 text-rose-400" />} />
+                    <InsightBox label="Cancellations" value={`${walletBalance?.analytics?.['30days']?.cancellations?.toLocaleString()}`} icon={<XCircleIcon className="h-5 w-5" />} />
                 </div>
             </div>
 

@@ -1,0 +1,32 @@
+import { apiCall } from "./api";
+export const apiVendorManagement = {
+    // completeKYC: (tempToken:any) =>
+    //     apiCall("/api/vendor/registration/complete-kyc", {
+    //         method: "POST",
+    //         body: JSON.stringify({ tempToken }),
+    // }),
+    wallet_balance: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/trekdetails/wallet_balance${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    walletHistoryList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/trekdetails/wallet_history${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    batchTBRwiseList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+          `/api/vendor/trekdetails/wallet_batch_list${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    disputeList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+          `/api/vendor/trekdetails/disputes_data${queryString ? `?${queryString}` : ""}`
+        );
+    }
+  };

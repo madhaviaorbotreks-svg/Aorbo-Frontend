@@ -324,3 +324,23 @@ export interface Analytics {
   totalRefundAmount:number,
   platformRevenueLoss:number
 }
+
+export interface AnalyticsPeriod {
+  earnings: number;
+  refunds: number;
+  cancellations: number;
+}
+
+export interface WalletBalance {
+  availableBalance: number;
+  lockedBalance: number;
+  totalEarnings: number;
+  totalBalance: number;
+  lastWithdrawalDate: string | null;
+  nextWithdrawalDate: string;
+  canWithdrawNow: boolean;
+  analytics: {
+    "7days": AnalyticsPeriod;
+    "30days": AnalyticsPeriod;
+  };
+}
