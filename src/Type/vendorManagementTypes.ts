@@ -388,3 +388,12 @@ export interface VendorInfo {
   approved_coupons: number;
   rejected_coupons: number;
 }
+
+export interface RatingSummary {
+  trekId: number;
+  trekName: string;
+  averageRating: number;
+  totalRatings: number;
+  totalBatches: number;
+  uniqueCustomers: number;
+}

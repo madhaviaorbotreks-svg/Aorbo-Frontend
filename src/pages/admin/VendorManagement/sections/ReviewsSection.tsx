@@ -1,39 +1,84 @@
 
-import React, { useState, useMemo } from 'react';
-import { Vendor, ReviewSummary } from  '../../../../Type/vendorManagementTypes';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Vendor, ReviewSummary, RatingSummary } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { StarIcon, SearchIcon, EyeIcon, ListIcon, ArrowUpIcon, ArrowDownIcon } from '../icons';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface ReviewsSectionProps {
+    userId: string;
     vendor: Vendor;
 }
+const mapRatingCategory = ( category: 'All' | 'Excellent' | 'Good' | 'Average' | 'Poor') => {
+  switch (category) {
+    case 'Excellent':
+      return 'excellent';
+    case 'Good':
+      return 'good';
+    case 'Average':
+      return 'average';
+    case 'Poor':
+      return 'poor';
+    default:
+      return undefined;
+  }
+};
 
-export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ vendor }) => {
+const mapSort = (sort: 'high' | 'low' | 'most') => {
+  if (sort === 'most') return 'mostReviews';
+  return sort;
+};
+
+export const ReviewsSection: React.FC<ReviewsSectionProps> = ({userId}) => {
     const [searchTerm, setSearchTerm] = useState('');
     const [ratingCategory, setRatingCategory] = useState<'All' | 'Excellent' | 'Good' | 'Average' | 'Poor'>('All');
     const [sortBy, setSortBy] = useState<'high' | 'low' | 'most'>('high');
 
-    const summaries = vendor.reviewSummaries || [];
+    const [dashboard, setDashboard]=useState({totalDestinations: 0, totalReviews: 0, goodReviews: 0, badReviews:0});
 
-    const filteredSummaries = useMemo(() => {
-        return summaries
-            .filter(s => {
-                const matchesSearch = s.destination.toLowerCase().includes(searchTerm.toLowerCase());
-                const rating = s.averageRating;
-                if (ratingCategory === 'All') return matchesSearch;
-                if (ratingCategory === 'Excellent') return matchesSearch && rating >= 4.5;
-                if (ratingCategory === 'Good') return matchesSearch && rating >= 3.75 && rating < 4.5;
-                if (ratingCategory === 'Average') return matchesSearch && rating >= 2.25 && rating < 3.75;
-                if (ratingCategory === 'Poor') return matchesSearch && rating < 2.25;
-                return matchesSearch;
-            })
-            .sort((a, b) => {
-                if (sortBy === 'high') return b.averageRating - a.averageRating;
-                if (sortBy === 'low') return a.averageRating - b.averageRating;
-                if (sortBy === 'most') return b.totalReviews - a.totalReviews;
-                return 0;
-            });
-    }, [summaries, searchTerm, ratingCategory, sortBy]);
+    const [ratings, setRatings] = useState<RatingSummary[]>([]);
+    const [showClearButton, setShowClearButton] = useState(false);
+
+    useEffect(() => {
+      if (userId) {fetchReviewList();}
+    }, [userId, searchTerm, ratingCategory, sortBy]);
+
+    useEffect(() => {
+      const isFilterActive = searchTerm !== '' || ratingCategory !== 'All' || sortBy !== 'high';
+      setShowClearButton(isFilterActive);
+    }, [searchTerm, ratingCategory, sortBy]);
+
+    const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
+    useEffect(() => {
+        const timer = setTimeout(() => { setDebouncedSearch(searchTerm); }, 400);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    const fetchReviewList = async () => {
+        const queryParams: Record<string, any> = {
+            vendorId: '1', page: 1, limit: 1000,
+        };
+        if (searchTerm) {
+            queryParams.search = searchTerm;
+        }
+        if (ratingCategory !== 'All') {
+            queryParams.ratingCategory = mapRatingCategory(ratingCategory);
+        }
+        if (sortBy) {
+            queryParams.sort = mapSort(sortBy);
+        }
+        const response = await apiVendorManagement.reviewAnalytics(queryParams);
+        if(response?.success){
+            setRatings(response?.data?.ratingSummary);
+            setDashboard(response?.data?.dashboard);
+        };
+    };
+
+    const handleClearFilters = () => {
+        setSearchTerm('');
+        setRatingCategory('All');
+        setSortBy('high');
+    };
 
     const getProgressColor = (rating: number) => {
         if (rating >= 4.5) return 'bg-emerald-500';
@@ -71,13 +116,13 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ vendor }) => {
                 <Card className="bg-white border-l-4 border-l-indigo-600">
                     <CardContent className="p-6">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Destinations</p>
-                        <p className="text-3xl font-black text-slate-900">{summaries.length}</p>
+                        <p className="text-3xl font-black text-slate-900">{ dashboard?.totalDestinations }</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-teal-600">
                     <CardContent className="p-6">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Reviews</p>
-                        <p className="text-3xl font-black text-slate-900">{summaries.reduce((acc, curr) => acc + curr.totalReviews, 0).toLocaleString()}</p>
+                        <p className="text-3xl font-black text-slate-900">{ dashboard?.totalReviews }</p>
                     </CardContent>
                 </Card>
             </div>
@@ -133,44 +178,43 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ vendor }) => {
                             </button>
                         </div>
                     </div>
+                    <button onClick={handleClearFilters} disabled={!showClearButton}
+                        className={`flex items-center justify-center gap-2 px-4 py-2.5 border rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                            showClearButton ? 'border-slate-300 text-slate-600 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-800 active:bg-slate-100' : 'border-slate-200 text-slate-300 cursor-not-allowed'
+                        }`}
+                    >Clear
+                    </button>
                 </div>
             </Card>
 
             {/* Grid of Destination Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredSummaries.map((summary, idx) => (
+                {ratings.map((rating, idx) => (
                     <Card key={idx} className="group hover:border-indigo-300 transition-all cursor-pointer bg-white">
-                        <CardContent className="p-6 relative">
-                            <button 
-                                onClick={() => console.log('Ideal behavior: Navigating to Reviews detail page for', summary.destination)}
-                                className="absolute top-6 right-6 p-2 text-slate-300 group-hover:text-indigo-600 group-hover:bg-indigo-50 rounded-lg transition-all"
-                            >
-                                <EyeIcon className="h-5 w-5" />
-                            </button>
-                            
+                        <CardContent className="p-6 relative">                            
                             <div className="space-y-1">
-                                <h4 className="text-xl font-black text-slate-800 tracking-tight">{summary.destination}</h4>
+                                <h4 className="text-xl font-black text-slate-800 tracking-tight">{rating?.trekName}</h4>
                                 <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                    <ListIcon className="h-3.5 w-3.5" /> {summary.uniqueBatches} Unique Batches
+                                    <ListIcon className="h-3.5 w-3.5" /> {rating?.totalBatches} Unique Batches
                                 </div>
                             </div>
 
                             <div className="mt-6 flex items-end gap-3">
-                                <span className="text-5xl font-black text-slate-900 leading-none">{summary.averageRating.toFixed(1)}</span>
+                                <span className="text-5xl font-black text-slate-900 leading-none">{rating.averageRating.toFixed(1)}</span>
                                 <div className="space-y-1 pb-1">
-                                    {renderStars(summary.averageRating)}
+                                    {renderStars(rating?.averageRating)}
                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Average Rating</p>
                                 </div>
                             </div>
 
                             <div className="mt-8 space-y-4">
                                 <div className="flex justify-between items-center text-xs font-black text-slate-500">
-                                    <span>{summary.totalReviews} total reviews</span>
+                                    <span>{rating?.totalRatings} total reviews</span>
                                 </div>
                                 <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                                     <div 
-                                        className={`h-full transition-all duration-1000 ${getProgressColor(summary.averageRating)}`}
-                                        style={{ width: `${(summary.averageRating / 5) * 100}%` }}
+                                        className={`h-full transition-all duration-1000 ${getProgressColor(rating.averageRating)}`}
+                                        style={{ width: `${(rating?.averageRating / 5) * 100}%` }}
                                     />
                                 </div>
                             </div>
@@ -179,7 +223,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({ vendor }) => {
                 ))}
             </div>
 
-            {filteredSummaries.length === 0 && (
+            {ratings.length === 0 && (
                 <div className="py-20 text-center">
                     <p className="text-xs font-black text-slate-300 uppercase tracking-widest">No matching reviews found in your destination hub</p>
                 </div>
