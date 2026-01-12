@@ -47,4 +47,10 @@ export const apiVendorManagement = {
           `/api/vendor/trekdetails/review_analytics${queryString ? `?${queryString}` : ""}`
         );
     },
+    notificationList: (vendorId: number | string, params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return apiCall(
+        `/api/vendor/vindetails/get_notification_list/${vendorId}${queryString ? `?${queryString}` : ""}`
+      );
+    },
   };

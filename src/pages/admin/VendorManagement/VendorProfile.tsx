@@ -48,7 +48,7 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
       case 'Wallet': return <WalletSection userId={vendor?.id} wallet={vendor.wallet} cancellations={vendor.cancellations} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
       case 'Coupons': return <CouponsSection userId={vendor?.id} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
       case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.id} vendor={vendor} />;
-      case 'Notification': return <NotificationSection notifications={vendor.notifications} />;
+      case 'Notification': return <NotificationSection vendorId={vendor?.id} notifications={vendor.notifications} />;
       case 'Audit Trial': return <AuditTrailSection logs={vendor.auditTrail} />;
       default: return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
     }

@@ -296,6 +296,11 @@ export interface Notification {
   category: 'Booking' | 'Approval' | 'Dispute' | 'Resolved' | 'Cancellations' | 'Wallet';
   message: string;
   status: 'Sent' | 'Delivered' | 'Failed';
+  createdAt: string;
+  customer_id: number;
+  notification_id: string;
+  updatedAt: string;
+  vendor_id: number;
 }
 
 export interface AuditLog {
