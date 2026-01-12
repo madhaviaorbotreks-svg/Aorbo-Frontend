@@ -115,7 +115,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
                             <table className="min-w-full divide-y divide-slate-200">
                                 <thead className="bg-slate-50/50">
                                     <tr>
-                                        {['Coupon Details', 'Description', 'Type', 'Start Date & Time', 'Expiry Date & Time', 'Users Attracted', 'Assigned Treks', 'Action'].map(h => (
+                                        {['Coupon Details', 'Description', 'Type', 'Start Date & Time', 'Expiry Date & Time', 'Users Attracted', 'Assigned Treks'].map(h => (
                                             <th key={h} className="px-6 py-3 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">{h}</th>
                                         ))}
                                     </tr>
@@ -150,7 +150,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
                                                     { coupon?.assigned_trek_name}
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-4 text-right">
+                                            {/* <td className="px-6 py-4 text-right">
                                                 {(activeTab === 'active' || (activeTab === 'expired' && coupon.assignedTbrIds.length > 0)) && (
                                                     <button 
                                                         onClick={() => console.log('Ideal behavior: Navigating to Coupon Management for code', coupon.code)}
@@ -160,7 +160,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
                                                         <EyeIcon className="h-5 w-5" />
                                                     </button>
                                                 )}
-                                            </td>
+                                            </td> */}
                                         </tr>
                                     ))}
                                 </tbody>

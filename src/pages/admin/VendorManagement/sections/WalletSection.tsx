@@ -222,7 +222,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                                             <p className="text-[10px] text-slate-400 font-bold">Arr: {formatDateTime(batch.end_date)}</p>
                                         </div>
                                         <div className="text-right">
-                                            <button className="p-1.5 text-slate-300 hover:text-indigo-600 mb-2 inline-block"><EyeIcon className="h-5 w-5" /></button>
+                                            {/* <button className="p-1.5 text-slate-300 hover:text-indigo-600 mb-2 inline-block"><EyeIcon className="h-5 w-5" /></button> */}
                                             <p className="text-[9px] font-bold text-slate-400 uppercase">Net Settlement</p>
                                             <p className="text-lg font-black text-slate-900">₹{batch.base_price.toLocaleString()}</p>
                                         </div>

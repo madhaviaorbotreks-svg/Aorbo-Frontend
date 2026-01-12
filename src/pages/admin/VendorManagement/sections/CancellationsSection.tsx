@@ -127,7 +127,7 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  tre
                         <table className="min-w-full divide-y divide-slate-100">
                             <thead className="bg-slate-50/30">
                                 <tr>
-                                    {['Batch Reference', 'Cancellation Date', 'Participants', 'Incident Reason', 'Entity', 'Refund Status', 'Value', 'Action'].map(header => (
+                                    {['Batch Reference', 'Cancellation Date', 'Participants', 'Incident Reason', 'Entity', 'Refund Status', 'Value'].map(header => (
                                         <th key={header} className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">{header}</th>
                                     ))}
                                 </tr>
@@ -167,7 +167,7 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  tre
                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-900">
                                                 ₹{c?.amount?.toLocaleString()}
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                            {/* <td className="px-6 py-4 whitespace-nowrap text-right">
                                                 <button 
                                                     onClick={() => onViewTrek(c?.tbrId)}
                                                     className="p-2 text-slate-300 hover:text-indigo-600 transition-all rounded-xl hover:bg-indigo-50" 
@@ -175,7 +175,7 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  tre
                                                 >
                                                     <EyeIcon className="h-5 w-5" />
                                                 </button>
-                                            </td>
+                                            </td> */}
                                         </tr>
                                     );
                                 })}

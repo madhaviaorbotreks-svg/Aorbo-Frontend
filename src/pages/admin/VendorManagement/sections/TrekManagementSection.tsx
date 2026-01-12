@@ -162,13 +162,19 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
                 <table className="min-w-full divide-y divide-slate-100">
                     <thead className="bg-slate-50/50">
                     <tr>
-                        {['Trek Details', 'Service Name', 'Source Cities', 'Destination', 'Duration', 'Departure (D/T)', 'Arrival (D/T)', 'Slots Fill', 'Batch Status', 'Action'].map(header => (
+                        {['Trek Details', 'Service Name', 'Source Cities', 'Destination', 'Duration', 'Departure (D/T)', 'Arrival (D/T)', 'Slots Fill', 'Batch Status'].map(header => (
                         <th key={header} className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">{header}</th>
                         ))}
                     </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-slate-50">
-                    {treks?.length > 0 && treks?.map((trek) => (
+                    {treks?.length > 0 && treks?.map((trek) => {
+                        const totalSlots = trek?.totalSlots ?? 0;
+                        const bookedSlots = trek?.bookedSlots ?? 0;
+                        const availableSlots = Math.max(totalSlots - bookedSlots, 0);
+                        const availabilityPercent =
+                        totalSlots > 0 ? Math.min((availableSlots / totalSlots) * 100, 100) : 0;
+                        return  (
                         <tr key={trek?.tbrId} className="hover:bg-slate-50/50 transition-colors group">
                         <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-xs font-black text-indigo-600 font-mono leading-tight">{trek?.tbrId}</div>
@@ -184,18 +190,19 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.arrival)}</td>
                         <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                                <div className="flex-1 h-1.5 w-12 bg-slate-100 rounded-full overflow-hidden">
+                                <div className="w-12 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                     <div 
-                                        className={`h-full ${trek?.availableSlots > 0.8 ? 'bg-emerald-500' : 'bg-indigo-500'}`} 
-                                        style={{ width: `${(trek?.availableSlots)*100}%` }}
+                                        className={`h-full transition-all duration-300 ${ availabilityPercent > 80 ? "bg-emerald-500" : availabilityPercent > 40 ? "bg-indigo-500" : "bg-rose-500"}`}
+                                        style={{ width: `${availabilityPercent}%` }}
                                     />
                                 </div>
-                                <span className="text-[10px] font-black text-slate-700">{trek?.slots?.booked}/{trek?.slots?.total}</span>
+                                <span className="text-[10px] font-semibold text-slate-700">{trek?.bookedSlots}/{trek?.totalSlots}</span>
                             </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                             {getStatusBadge(trek?.status)}
                         </td>
+                        {/* 
                         <td className="px-6 py-4 whitespace-nowrap text-right">
                             <button 
                                 onClick={() => console.log('Ideal behavior: Redirecting to Trek Inventory Page for batch', trek?.tbrId)}
@@ -205,8 +212,9 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
                                 <EyeIcon className="h-5 w-5" />
                             </button>
                         </td>
+                        */}
                         </tr>
-                    ))}
+                    )})}
                     </tbody>
                 </table>
                 {treks?.length === 0 && (
