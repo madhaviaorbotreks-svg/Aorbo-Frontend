@@ -28,5 +28,23 @@ export const apiVendorManagement = {
         return apiCall(
           `/api/vendor/trekdetails/disputes_data${queryString ? `?${queryString}` : ""}`
         );
-    }
+    },
+    couponList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+          `/api/vendor/trekdetails/coupon_list${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    couponAuditList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+          `/api/vendor/trekdetails/coupon_audit_list${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    reviewAnalytics: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+          `/api/vendor/trekdetails/review_analytics${queryString ? `?${queryString}` : ""}`
+        );
+    },
   };

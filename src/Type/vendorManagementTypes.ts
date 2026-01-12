@@ -378,3 +378,13 @@ export interface Withdrawal {
   withdrawal_date: string;       // ISO date string
   status_change_date: string;    // ISO date string
 }
+export interface VendorInfo {
+  vendor_id: string;
+  total_coupons: number;
+  active_coupons: number;
+  inactive_coupons: number;
+  expired_coupons: number;
+  pending_coupons: number;
+  approved_coupons: number;
+  rejected_coupons: number;
+}

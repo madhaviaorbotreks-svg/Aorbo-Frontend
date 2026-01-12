@@ -1,26 +1,42 @@
 
-import React, { useState, useMemo } from 'react';
-import { Vendor, Coupon, PremiumTier } from  '../../../../Type/vendorManagementTypes';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Vendor, Coupon, PremiumTier, VendorInfo } from  '../../../../Type/vendorManagementTypes';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { EyeIcon } from '../icons';
 import { ToastType } from '../ui/Toast';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface CouponsSectionProps {
+    userId:string;
     vendor: Vendor;
     onUpdate: (vendor: Vendor) => void;
     showToast: (message: string, type?: ToastType) => void;
 }
 
-export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate, showToast }) => {
-    const [activeTab, setActiveTab] = useState<'running' | 'expired'>('running');
-    const { coupons } = vendor;
+export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, onUpdate, showToast }) => {
+    const [coupons, setCoupons] = useState<any[]>([]);
+    const [vendorInfo, setVendorInfo] = useState<VendorInfo>({  vendor_id: "", total_coupons: 0, active_coupons: 0,
+      inactive_coupons: 0, expired_coupons: 0, pending_coupons: 0, approved_coupons: 0, rejected_coupons: 0,});
+// vendor_info
+     useEffect(() => {
+        if (userId) {
+            fetchCouponsList('1','inactive');
+            // inactive/active/expired
+        }
+    }, [userId]);
 
-    // Summary Box Calculations
-    const totalCoupons = coupons?.length;
-    const usersAttracted = coupons?.reduce((sum, c) => sum + c.usersAttracted, 0);
-    const availableCount = coupons?.filter(c => c.status === 'Active').length;
-    const expiredCount = coupons?.filter(c => c.status === 'Expired').length;
+
+    const fetchCouponsList= async(vendorId:string, status:string)=>{
+            const queryParams = { vendorId,status };
+            const response = await apiVendorManagement.couponList(queryParams);
+            if(response?.success){
+                setVendorInfo(response?.vendor_info);
+                setCoupons(response?.data|| []);
+            };
+    };
+
+    const [activeTab, setActiveTab] = useState<'inactive' |'active' | 'expired'>('active');
 
     // Tier based limits
     const getTrekLimit = (tier: PremiumTier) => {
@@ -32,14 +48,6 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
     };
     const trekLimit = getTrekLimit(vendor.premiumTier);
 
-    const filteredCoupons = useMemo(() => {
-        if (activeTab === 'running') {
-            return coupons?.filter(c => c.status === 'Active');
-        } else {
-            return coupons?.filter(c => c.status === 'Expired');
-        }
-    }, [coupons, activeTab]);
-
     return (
         <div className="space-y-6 pb-12">
             {/* Header Summary Boxes */}
@@ -47,25 +55,25 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                 <Card className="bg-white border-l-4 border-l-indigo-500 shadow-sm">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Coupons</p>
-                        <p className="text-2xl font-black text-slate-800">{totalCoupons}</p>
+                        <p className="text-2xl font-black text-slate-800">{vendorInfo?.total_coupons}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-teal-500 shadow-sm">
                     <CardContent className="p-4">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Users Attracted</p>
-                        <p className="text-2xl font-black text-slate-800">{usersAttracted?.toLocaleString()}</p>
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Approved Coupons</p>
+                        <p className="text-2xl font-black text-slate-800">{vendorInfo?.approved_coupons}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-emerald-500 shadow-sm">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Available</p>
-                        <p className="text-2xl font-black text-emerald-600">{availableCount}</p>
+                        <p className="text-2xl font-black text-emerald-600">{vendorInfo?.active_coupons}</p>
                     </CardContent>
                 </Card>
                 <Card className="bg-white border-l-4 border-l-rose-500 shadow-sm">
                     <CardContent className="p-4">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Expired</p>
-                        <p className="text-2xl font-black text-rose-600">{expiredCount}</p>
+                        <p className="text-2xl font-black text-rose-600">{vendorInfo?.expired_coupons}</p>
                     </CardContent>
                 </Card>
             </div>
@@ -74,10 +82,16 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
             <div className="space-y-4">
                 <div className="flex space-x-1 bg-slate-100 p-1 rounded-xl w-fit">
                     <button 
-                        onClick={() => setActiveTab('running')} 
-                        className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'running' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                        onClick={() => setActiveTab('active')} 
+                        className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'active' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                         ACTIVE / RUNNING
+                    </button>
+                    <button 
+                        onClick={() => setActiveTab('inactive')} 
+                        className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'inactive' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                    >
+                       INACTIVE
                     </button>
                     <button 
                         onClick={() => setActiveTab('expired')} 
@@ -107,38 +121,37 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-slate-100">
-                                    {filteredCoupons?.map((coupon) => (
+                                    {coupons?.map((coupon) => (
                                         <tr key={coupon.id} className="hover:bg-slate-50/50 transition-colors">
                                             <td className="px-6 py-4">
-                                                <div className="text-xs font-black text-indigo-600 font-mono">{coupon.code}</div>
-                                                <div className="text-[10px] text-slate-400 mt-0.5">Created: {coupon.creationDate}</div>
+                                                <div className="text-xs font-black text-indigo-600 font-mono">{coupon.title}</div>
+                                                {/* <div className="text-[10px] text-slate-400 mt-0.5">Created: {coupon.creationDate}</div> */}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <p className="text-[11px] text-slate-500 italic max-w-xs leading-relaxed">{coupon.description}</p>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <Badge className="bg-slate-100 text-slate-700 text-[9px] uppercase font-black">
-                                                    {coupon.type} ({coupon.type === 'Percentage' ? `${coupon.discountValue}%` : `₹${coupon.discountValue}`})
+                                                    {coupon.discount_type === 'percentage' ? `Percent ` : `Fixed `}
+                                                    ({coupon.discount_type === 'percentage' ? `${coupon.discount_value}%` : `₹${coupon.discount_value}`})
                                                 </Badge>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">
-                                                {coupon.startDate}
+                                                {coupon.valid_from}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">
-                                                {coupon.expiryDate}
+                                                {coupon.valid_until}
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-800">
-                                                {coupon.usersAttracted.toLocaleString()}
+                                                {coupon?.current_uses}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-wrap gap-1 max-w-[200px]">
-                                                    {coupon.assignedTbrIds.length > 0 ? coupon.assignedTbrIds.map(tbr => (
-                                                        <span key={tbr} className="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 font-mono text-[9px] font-bold rounded border border-indigo-100">{tbr}</span>
-                                                    )) : <span className="text-[9px] text-slate-300 italic font-bold">Unassigned</span>}
+                                                    { coupon?.assigned_trek_name}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4 text-right">
-                                                {(activeTab === 'running' || (activeTab === 'expired' && coupon.assignedTbrIds.length > 0)) && (
+                                                {(activeTab === 'active' || (activeTab === 'expired' && coupon.assignedTbrIds.length > 0)) && (
                                                     <button 
                                                         onClick={() => console.log('Ideal behavior: Navigating to Coupon Management for code', coupon.code)}
                                                         className="p-2 text-slate-300 hover:text-indigo-600 transition-colors"
@@ -152,7 +165,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ vendor, onUpdate
                                     ))}
                                 </tbody>
                             </table>
-                            {filteredCoupons?.length === 0 && (
+                            {coupons?.length === 0 && (
                                 <div className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
                                     No coupons found in this category
                                 </div>
