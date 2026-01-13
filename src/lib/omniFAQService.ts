@@ -5,4 +5,9 @@ export const apiOmniFAQ = {
         return apiCall(`/api/vendor/vindetails/faq`);
     },
     deletePickupPoint: (id:string) => apiCall(`/api/vendor/vindetails/faq/${id}`, { method: "DELETE" }),
+    createFaq: (faqData:any) =>
+        apiCall("/api/vendor/vindetails/faq", {
+            method: "POST",
+            body: JSON.stringify(faqData),
+        }),
   };

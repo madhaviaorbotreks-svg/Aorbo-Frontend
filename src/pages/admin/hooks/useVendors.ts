@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { Vendor } from '../../../Type/vendorManagementTypes';
-import { apiVendor } from '../../../lib/api';
+import { apiVendorManagement } from '../../../lib/vendorManaService';
 
 interface VendorParams {
   page?: number;
@@ -30,7 +30,7 @@ export const useVendors = (initialParams: VendorParams = {}) => {
         ...params,
       };
 
-      const response = await apiVendor.getVendorManagementList(queryParams);
+      const response = await apiVendorManagement.getVendorManagementList(queryParams);
       
       // Adjust based on your API response structure - log response to confirm
       // Common patterns:

@@ -263,7 +263,8 @@ const FAQEditor: React.FC<{
       setFormData({
         question: initialData.question,
         answer: initialData.answer,
-        categoryId: initialData.categoryId,
+        category_name: 'booking',
+        role_type:'customer',
         tags: initialData.tags,
         audience: initialData.audience
       });
@@ -271,8 +272,9 @@ const FAQEditor: React.FC<{
       setFormData({
         question: '',
         answer: '',
-        categoryId: activeCategoryId || categories[0]?.id || '',
+        category_name:  'booking',
         tags: [],
+        role_type:'customer',
         audience: currentAudience
       });
     }
@@ -287,7 +289,7 @@ const FAQEditor: React.FC<{
   if (!isOpen) return null;
 
   return (
-    <Modal isOpen={true} onClose={onClose} title={initialData ? 'Edit FAQ' : 'New FAQ'}>
+    <Modal isOpen={true} onClose={onClose}  title={initialData ? 'Edit FAQ' : 'New FAQ'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 mb-1">Question</label>
@@ -534,26 +536,44 @@ export default function AdminOmniFAQ() {
     setStatusFilter('ALL');
   }, [selectedAudience, selectedCategoryId, viewMode]);
 
-  const filteredCategories = useMemo(() => 
-    state.categories.filter(c => c.audience === selectedAudience), 
-    [state.categories, selectedAudience]
+const filteredCategories = useMemo(() => {
+  if (!Array.isArray(state.categories)) return [];
+  return state.categories.filter(
+    c => c.audience === selectedAudience
   );
+}, [state.categories, selectedAudience]);
+
   
-  const allAudienceFaqs = useMemo(() => 
-    state.faqs.filter(f => f.audience === selectedAudience), 
-    [state.faqs, selectedAudience]
-  );
+ const allAudienceFaqs = useMemo(() => {
+  if (!Array.isArray(state.faqs)) return [];
+  return state.faqs.filter(f => f.audience === selectedAudience);
+}, [state.faqs, selectedAudience]);
+
 
   const tabCounts = useMemo(() => {
-    let source = allAudienceFaqs;
-    if (selectedCategoryId) source = source.filter(f => f.categoryId === selectedCategoryId);
-    return {
-      live: source.filter(f => f.status === FAQStatus.PUBLISHED || f.status === FAQStatus.INACTIVE).length,
-      drafts: source.filter(f => f.status === FAQStatus.DRAFT).length,
-      archived: source.filter(f => f.status === FAQStatus.ARCHIVED).length,
-      history: state.logs.filter(l => l.audience === selectedAudience).length
-    };
-  }, [allAudienceFaqs, selectedCategoryId, state.logs, selectedAudience]);
+  let source = allAudienceFaqs;
+
+  if (selectedCategoryId) {
+    source = source.filter(f => f.categoryId === selectedCategoryId);
+  }
+
+  const logs = Array.isArray(state.logs) ? state.logs : [];
+
+  return {
+    live: source.filter(
+      f =>
+        f.status === FAQStatus.PUBLISHED ||
+        f.status === FAQStatus.INACTIVE
+    ).length,
+
+    drafts: source.filter(f => f.status === FAQStatus.DRAFT).length,
+
+    archived: source.filter(f => f.status === FAQStatus.ARCHIVED).length,
+
+    history: logs.filter(l => l.audience === selectedAudience).length,
+  };
+}, [allAudienceFaqs, selectedCategoryId, state.logs, selectedAudience]);
+
 
   const filteredFaqs = useMemo(() => {
     let list = allAudienceFaqs;
@@ -578,7 +598,7 @@ export default function AdminOmniFAQ() {
 
   const groupedLogs = useMemo(() => {
     const groups: Record<string, AuditLog[]> = {};
-    state.logs.filter(l => l.audience === selectedAudience).forEach(log => {
+    Array.isArray(state.logs) && state.logs.filter(l => l.audience === selectedAudience).forEach(log => {
       const date = new Date(log.timestamp).toLocaleDateString(undefined, { 
         weekday: 'long', 
         year: 'numeric', 
@@ -688,11 +708,11 @@ export default function AdminOmniFAQ() {
     try {
       if (faqData.id) {
         const upd = { ...editingFaq!, ...faqData, updatedAt: new Date().toISOString() } as FAQ;
-        await api.faqs.update(upd.id!, upd);
+        await apiOmniFAQ.createFaq( upd);
         dispatch({ type: 'UPDATE_FAQ', payload: upd });
         await logAction('FAQ', 'UPDATE', 'FAQ Updated');
       } else {
-        const newFaq = await api.faqs.create(faqData as FAQ);
+        const newFaq = await apiOmniFAQ.createFaq(faqData as FAQ);
         dispatch({ type: 'ADD_FAQ', payload: newFaq });
         await logAction('FAQ', 'CREATE', 'FAQ Created');
       }

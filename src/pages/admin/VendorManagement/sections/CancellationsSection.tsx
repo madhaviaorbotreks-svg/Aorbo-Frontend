@@ -4,7 +4,7 @@ import { Analytics, Cancellation, Trek } from  '../../../../Type/vendorManagemen
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { SearchIcon, EyeIcon, CalendarIcon } from '../icons';
-import { apiV1 } from '../../../../lib/api';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface CancellationsSectionProps {
     cancellations: Cancellation[];
@@ -39,7 +39,7 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  tre
           search: tbrSearch || undefined
         };
 
-        const response = await apiV1.getCancelTrek(params);
+        const response = await apiVendorManagement.getCancelTrek(params);
         console.log('Cancellations Response:', response);
         setAnalytics(response?.analytics)
         setCancellations(response.data?.cancellations || response.data || response || []);

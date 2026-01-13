@@ -1,11 +1,11 @@
-import apiVendor, { apiV1 } from "../../../lib/api";
+import { apiVendorManagement } from "../../../lib/vendorManaService";
 import type { Vendor } from "../../../Type/vendorManagementTypes";
 
 let vendors: Vendor[] = []; // ✅ Empty static array
 
 const fetchVendors = async () => {
   try {
-    const response = await apiV1.getVendorManagementList({
+    const response = await apiVendorManagement.getVendorManagementList({
       page: 1,
       limit: 40, 
     });

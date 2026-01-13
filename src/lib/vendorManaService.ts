@@ -5,6 +5,34 @@ export const apiVendorManagement = {
     //         method: "POST",
     //         body: JSON.stringify({ tempToken }),
     // }),
+    getVendorManagementList: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/vindetails/vendormangement/list/${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getTrekRoute:(userId:string) =>
+        apiCall(`/api/vendor/vindetails/trek-summary/list?user_id=${userId}`),
+    getAdminTreks: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/trekdetails/admin_treks/${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getTrekDashboard:()=>
+        apiCall(`/api/vendor/trekdetails/dashboard_treks`),
+     getTrekManagement: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/trekdetails/trek_list_booking/${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getCancelTrek: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/vendor/trekdetails/cancle_trek/${queryString ? `?${queryString}` : ""}`
+        );
+    },
     wallet_balance: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(

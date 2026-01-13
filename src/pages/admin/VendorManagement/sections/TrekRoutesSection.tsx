@@ -4,7 +4,7 @@ import { TrekRouteSummary, Trek, TrekStatus } from  '../../../../Type/vendorMana
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { SearchIcon, XCircleIcon, EyeIcon, ChevronRightIcon } from '../icons';
 import { Badge } from '../ui/Badge';
-import { apiV1 } from '../../../../lib/api';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface TrekRoutesSectionProps {
  userId:number,
@@ -49,7 +49,7 @@ const RouteDetailModal: React.FC<{ destination: string;userId:number,vendorId:st
           vendorId:vendorId                         
         };
 
-        const response = await (apiV1 as any).getAdminTreks?.(params) 
+        const response = await (apiVendorManagement as any).getAdminTreks?.(params) 
         
         setTreks(response.data?.batches || response.data || response || []);
       } catch (err: any) {
@@ -223,7 +223,7 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,ve
         setLoading(true);
         setError(null);
         
-        const response = await (apiV1 as any).getTrekRoute?.(
+        const response = await (apiVendorManagement as any).getTrekRoute?.(
           userId,
         ) 
         

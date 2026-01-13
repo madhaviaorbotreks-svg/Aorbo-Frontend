@@ -4,7 +4,7 @@ import { Trek, TrekStatus ,DashboardData} from  '../../../../Type/vendorManageme
 import { Badge } from '../ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/Card';
 import { SearchIcon, CalendarIcon, CheckCircleIcon, ClockIcon, XCircleIcon, MapPinIcon, EyeIcon } from '../icons';
-import { apiV1 } from '../../../../lib/api';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 const getStatusBadge = (status: TrekStatus) => {
   switch (status) {
@@ -33,7 +33,7 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
   useEffect(() => {
     const fetchDashboardTreks = async () => {
       try {
-        const response = await apiV1.getTrekDashboard();
+        const response = await apiVendorManagement.getTrekDashboard();
         setDashboardData( response.data || response || []);
       } catch (err: any) {
         setDashboardData(null);
@@ -61,7 +61,7 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
           place: destSearch || universalSearch || ''  
         };
 
-        const response = await apiV1.getTrekManagement(params);
+        const response = await apiVendorManagement.getTrekManagement(params);
         
         setTreks(response.data?.treks || response.data || response || []);
       } catch (err: any) {
