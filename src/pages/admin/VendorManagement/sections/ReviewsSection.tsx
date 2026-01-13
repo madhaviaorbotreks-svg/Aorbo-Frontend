@@ -7,7 +7,6 @@ import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface ReviewsSectionProps {
     userId: string;
-    vendor: Vendor;
 }
 const mapRatingCategory = ( category: 'All' | 'Excellent' | 'Good' | 'Average' | 'Poor') => {
   switch (category) {

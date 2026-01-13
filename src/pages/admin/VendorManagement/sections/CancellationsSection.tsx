@@ -150,12 +150,12 @@ export const CancellationsSection: React.FC<CancellationsSectionProps> = ({  tre
                                             </td>
                                             <td className="px-6 py-4">
                                                 <p className="text-[11px] text-slate-500 font-medium max-w-xs leading-relaxed italic border-l-2 border-slate-100 pl-3">
-                                                    {c?.reason}
+                                                    {c?.cancelReason}
                                                 </p>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <Badge className={c.type === 'Admin' ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : 'bg-slate-100 text-slate-600 border-slate-200'}>
-                                                    {c?.type?.toUpperCase()}
+                                                    {c?.cancelBy}
                                                 </Badge>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">

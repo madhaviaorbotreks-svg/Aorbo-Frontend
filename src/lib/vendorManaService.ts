@@ -53,4 +53,8 @@ export const apiVendorManagement = {
         `/api/vendor/vindetails/get_notification_list/${vendorId}${queryString ? `?${queryString}` : ""}`
       );
     },
+    auditList: (vendorId: number | string, params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return apiCall(`/api/vendor/trekdetails/access-logs?vendor_id=${vendorId}`);
+    },
   };

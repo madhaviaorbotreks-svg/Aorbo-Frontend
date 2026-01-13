@@ -12,14 +12,9 @@ import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface WalletSectionProps {
   userId: string;
-  wallet: Wallet;
-  cancellations: Cancellation[];
-  vendor: Vendor;
-  onUpdate: (vendor: Vendor) => void;
-  showToast: (message: string, type?: ToastType) => void;
 }
 
-export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, vendor, onUpdate, showToast }) => {
+export const WalletSection: React.FC<WalletSectionProps> = ({ userId }) => {
     const [wdrSearch, setWdrSearch] = useState('');
     const [wdrPage, setWdrPage] = useState(1);
     const [wdrStatus, setWdrStatus] = useState('All');
@@ -110,11 +105,11 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
     );
 
     const handleWdrAction = (id: any, action: 'Approve' | 'Reject') => {
-        const updatedWithdrawals = wallet.withdrawals.map(w => 
-            w.id === id ? { ...w, status: action === 'Approve' ? 'Paid' as const : 'Rejected' as const } : w
-        );
-        onUpdate({ ...vendor, wallet: { ...wallet, withdrawals: updatedWithdrawals } });
-        showToast(`Withdrawal ${id} ${action}d successfully.`, action === 'Approve' ? 'success' : 'info');
+        // const updatedWithdrawals = wallet.withdrawals.map(w => 
+        //     w.id === id ? { ...w, status: action === 'Approve' ? 'Paid' as const : 'Rejected' as const } : w
+        // );
+        // onUpdate({ wallet: { ...wallet, withdrawals: updatedWithdrawals } });
+        // showToast(`Withdrawal ${id} ${action}d successfully.`, action === 'Approve' ? 'success' : 'info');
     };
 
     return (
@@ -269,7 +264,7 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId, wallet, ve
                                 ))}
                             </tbody>
                         </table>
-                        {vendor?.disputes?.filter(d => d.status !== 'Resolved')?.length === 0 && (
+                        {disputes?.filter(d => d.status !== 'Resolved')?.length === 0 && (
                             <div className="py-12 text-center text-slate-300 font-bold uppercase text-[10px]">No active dispute holds</div>
                         )}
                     </div>

@@ -162,7 +162,7 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
                 <table className="min-w-full divide-y divide-slate-100">
                     <thead className="bg-slate-50/50">
                     <tr>
-                        {['Trek Details', 'Service Name', 'Source Cities', 'Destination', 'Duration', 'Departure (D/T)', 'Arrival (D/T)', 'Slots Fill', 'Batch Status'].map(header => (
+                        {['Trek Details', 'Source Cities', 'Destination', 'Duration', 'Departure (D/T)', 'Arrival (D/T)', 'Slots Fill', 'Batch Status'].map(header => (
                         <th key={header} className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">{header}</th>
                         ))}
                     </tr>
@@ -180,14 +180,14 @@ export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId 
                             <div className="text-xs font-black text-indigo-600 font-mono leading-tight">{trek?.tbrId}</div>
                             <div className="text-[10px] text-slate-400 font-bold mt-0.5">Approved: {formatDateTime(trek?.date)}</div>
                         </td>
-                        <td className="px-6 py-4 text-xs font-bold text-slate-800">{trek?.serviceName}</td>
+                        {/* <td className="px-6 py-4 text-xs font-bold text-slate-800">{trek?.trekName}</td> */}
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">
                             <span className="flex items-center gap-1.5"><MapPinIcon className="h-3 w-3"/> {trek?.trekName}</span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-800 font-black">{trek?.destination}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-black">{trek?.duration}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.departure)}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.arrival)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-black">  {trek?.duration?.replace(/(\d+)\s*Days?\s*(\d+)\s*Nights?/i, "$1D/$2N")}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.Start_date)}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 font-medium">{formatDateTime(trek?.end_date)}</td>
                         <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-1.5 bg-slate-100 rounded-full overflow-hidden">

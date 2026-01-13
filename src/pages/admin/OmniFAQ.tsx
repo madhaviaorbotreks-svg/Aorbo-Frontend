@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Audience, FAQ, Category, AppState, Action, FAQStatus, AuditLog } from './../../Type/OmniFAQTypes';
 import { api } from '../../lib/omniFAQapi';
+import { apiOmniFAQ } from '../../lib/omniFAQService';
 
 // --- GENERATOR ID UTILS ---
 const generateId = () => Math.random().toString(36).substr(2, 9);
@@ -509,9 +510,9 @@ export default function AdminOmniFAQ() {
     setIsLoading(true);
     try {
       const [faqs, categories, logs] = await Promise.all([
-        api.faqs.list(selectedAudience),
-        api.categories.list(selectedAudience),
-        api.logs.list(selectedAudience)
+        apiOmniFAQ?.faqList({}),
+        apiOmniFAQ?.faqList({}),
+        apiOmniFAQ?.faqList({})
       ]);
       dispatch({ type: 'SET_DATA', payload: { faqs, categories, logs } });
     } catch (error) {

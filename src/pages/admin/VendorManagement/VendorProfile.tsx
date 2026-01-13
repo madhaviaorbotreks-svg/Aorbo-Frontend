@@ -45,11 +45,11 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
       case 'Trek Management': return <TrekManagementSection vendorId={vendor?.id} />;
       case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={vendor?.id} />;
       case 'Support & Disputes': return <SupportAndDisputesSection vendor={vendor} />;
-      case 'Wallet': return <WalletSection userId={vendor?.id} wallet={vendor.wallet} cancellations={vendor.cancellations} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
+      case 'Wallet': return <WalletSection userId={vendor?.id} />;
       case 'Coupons': return <CouponsSection userId={vendor?.id} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
-      case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.id} vendor={vendor} />;
-      case 'Notification': return <NotificationSection vendorId={vendor?.id} notifications={vendor.notifications} />;
-      case 'Audit Trial': return <AuditTrailSection logs={vendor.auditTrail} />;
+      case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.id} />;
+      case 'Notification': return <NotificationSection vendorId={vendor?.id} />;
+      case 'Audit Trial': return <AuditTrailSection vendorId={vendor?.id} />;
       default: return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
     }
   };
