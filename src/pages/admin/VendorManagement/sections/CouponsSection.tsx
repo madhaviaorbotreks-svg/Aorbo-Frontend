@@ -21,7 +21,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
 // vendor_info
      useEffect(() => {
         if (userId) {
-            fetchCouponsList('1','inactive');
+            fetchCouponsList(userId,'inactive');
             // inactive/active/expired
         }
     }, [userId]);

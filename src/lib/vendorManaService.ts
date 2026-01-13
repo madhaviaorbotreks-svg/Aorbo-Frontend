@@ -55,6 +55,6 @@ export const apiVendorManagement = {
     },
     auditList: (vendorId: number | string, params = {}) => {
       const queryString = new URLSearchParams(params).toString();
-      return apiCall(`/api/vendor/trekdetails/access-logs?vendor_id=${vendorId}`);
+      return apiCall(`/api/vendor/trekdetails/access-logs?vendor_id=${vendorId}${queryString ? `&${queryString}` : ""}`);
     },
   };

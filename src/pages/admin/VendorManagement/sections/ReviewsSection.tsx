@@ -55,7 +55,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = ({userId}) => {
 
     const fetchReviewList = async () => {
         const queryParams: Record<string, any> = {
-            vendorId: '1', page: 1, limit: 1000,
+            vendorId: userId, page: 1, limit: 1000,
         };
         if (searchTerm) {
             queryParams.search = searchTerm;

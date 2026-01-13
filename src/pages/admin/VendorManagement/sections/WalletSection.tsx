@@ -39,10 +39,10 @@ export const WalletSection: React.FC<WalletSectionProps> = ({ userId }) => {
 
     useEffect(() => {
     if (userId) {
-        fetchWalletBalance('1');
-        fetchDisputeList('1');
-        fetchBatchList('1');
-        fetchWithdrowalList('1');
+        fetchWalletBalance(userId);
+        fetchDisputeList(userId);
+        fetchBatchList(userId);
+        fetchWithdrowalList(userId);
     }
     }, [userId, fetchWalletBalance]);
 

@@ -206,6 +206,8 @@ export interface Cancellation {
   bookingPolicy: 'Standard' | 'Flexible';
   platformShare: number;
   vendorShare: number;
+  cancelReason:String;
+  cancelBy:String;
 }
 
 export interface Dispute {
