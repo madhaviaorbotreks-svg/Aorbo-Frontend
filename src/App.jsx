@@ -96,7 +96,7 @@ import AdminFinanceSales from "./pages/admin/finance/Sales";
 import AdminFinanceSettlements from "./pages/admin/finance/Settlements";
 import AdminFinanceTax from "./pages/admin/finance/Tax";
 import AdminFinanceManualPayments from "./pages/admin/finance/ManualPayments";
-import AdminRoles from "./pages/admin/Roles";
+import AdminRoles from "./pages/admin/Roles.tsx";
 import AdminRolesAdmin from "./pages/admin/roles/Admin";
 import AdminRolesPermissions from "./pages/admin/roles/Permissions";
 import AdminRolesActivity from "./pages/admin/roles/Activity";
