@@ -135,7 +135,7 @@ const AdminSupportDashboard = () => {
   }
 
   return <Dashboard 
-    user={currentUser} 
+    // user={currentUser} 
     users={users}
     tickets={tickets} 
     onSwitchUser={() => handleSetCurrentUser(null)} 

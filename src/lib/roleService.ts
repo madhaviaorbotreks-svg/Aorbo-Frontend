@@ -35,4 +35,10 @@ export const apiRole = {
             method: "POST", body: JSON.stringify(data),
         }),
     deleteUser: (id:number) => apiCall(`/api/admin/user_register/${id}`, { method: "DELETE" }),
+    supportDashboard: (id:number,params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/support_dashboard/get_report/${id}${queryString ? `?${queryString}` : ""}`
+        );
+    },
 };

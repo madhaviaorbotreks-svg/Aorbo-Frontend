@@ -148,3 +148,10 @@ export interface Ticket {
   categoryDetails?: CategoryDetails;
   initialLiveChatAgent?: LiveChatAgent;
 }
+
+export interface DashboardStats {
+  active: number;
+  critical: number;
+  queue: number;
+  sla: number;
+}

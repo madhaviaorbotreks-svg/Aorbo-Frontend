@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { User, Ticket, Role, Status, Priority, IssueType, Comment, HistoryEvent, HistoryEventType, Notification, NotificationType, NotificationSettings } from '../../../Type/SupportDashboardTypes';
+import { User, Ticket, Role, Status, Priority, IssueType, Comment, HistoryEvent, HistoryEventType, Notification, NotificationType, NotificationSettings, DashboardStats } from '../../../Type/SupportDashboardTypes';
 import Header from './Header';
 import StatsCard from './StatsCard';
 import TicketTable from './TicketTable';
@@ -13,9 +13,10 @@ import { SearchIcon, AdjustmentsHorizontalIcon, XIcon } from './icons';
 import ToastContainer from './ToastContainer';
 import NotificationSettingsModal from './NotificationSettingsModal';
 import ProofModal from './ProofModal';
-
+import { useAuth } from "../../../contexts/AuthContext";
+import { apiRole } from "./../../../lib/roleService";
 interface DashboardProps {
-  user: User;
+  // user: User;
   users: User[];
   tickets: Ticket[];
   onSwitchUser: () => void;
@@ -29,7 +30,9 @@ type ActiveTicketView = 'queue' | 'opened';
 type ActionType = 'escalate' | 'resolve';
 type ViewType = 'queue' | 'opened' | 'resolved';
 
-const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUser, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
+const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
+  const { user, isLoading } = useAuth();
+  const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>('myTickets');
   const [activeSubView, setActiveSubView] = useState<ActiveTicketView>('opened');
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -53,6 +56,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
     ticketResolved: true,
   });
 
+  useEffect(()=>{
+    fetchDashboardSupport();
+  },[])
+
+  const fetchDashboardSupport= async ()=>{
+    const response=await apiRole.supportDashboard(6 ,{});
+    console.log(response);
+    setDashboard(response?.counts)
+
+  }
   const teamAgents = useMemo(() => users.filter(u => u.team === user.team), [users, user.team]);
 
   const myTickets = useMemo(() => tickets.filter(t => t.assignedAgentId === user.id), [tickets, user.id]);
@@ -364,10 +377,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
               )}
                {(activeTab === 'myTickets' || activeTab === 'teamTickets') && (
                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8" id="stats-cards-container">
-                    <StatsCard title={isTeamView ? "Total Team Tickets" : "My Active Tickets"} value={stats.total} />
-                    <StatsCard title="Critical Priority" value={stats.critical} />
-                    <StatsCard title="In Queue" value={stats.queued} />
-                    <StatsCard title="SLA Breaches" value={stats.overdue} />
+                    <StatsCard title={isTeamView ? "Total Team Tickets" : "My Active Tickets"} value={dashboard?.active ?? 0}/>
+                    <StatsCard title="Critical Priority" value={dashboard?.critical ?? 0} />
+                    <StatsCard title="In Queue" value={dashboard?.queue ?? 0} />
+                    <StatsCard title="SLA Breaches" value={dashboard?.sla ?? 0} />
                 </div>
               )}
               {showFilters && 
