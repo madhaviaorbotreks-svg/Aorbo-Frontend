@@ -20,13 +20,14 @@ interface AdminUser {
   role: Role;
 }
 
-interface AdminUserForm extends Omit<AdminUser, 'id' | 'phone' | 'passwordHash' | 'status' | 'createdAt' | 'updatedAt' | 'role'> {
+interface AdminUserForm extends Omit<AdminUser, 'id' | 'passwordHash' | 'status' | 'createdAt' | 'updatedAt' | 'role'> {
   password: string;
 }
 
 const emptyForm: AdminUserForm = {
   name: "",
   email: "",
+  phone: "",
   password: "",
   roleId: 0,
   prefix: "",
@@ -82,6 +83,7 @@ const AdminRoles = () => {
     setForm({
       name: "",
       email: "",
+      phone: "",
       password: "",
       roleId: roles[0]?.id || 0,
       prefix: ""
@@ -95,6 +97,7 @@ const AdminRoles = () => {
     setForm({
       name: user.name,
       email: user.email,
+      phone: user.phone || "",
       password: "", // Don't show existing password
       roleId: user.roleId,
       prefix: user.prefix,
@@ -104,9 +107,22 @@ const AdminRoles = () => {
     setOpen(true);
   };
 
+  const handleRoleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newRoleId = Number(e.target.value);
+    setForm(prev => ({ 
+      ...prev, 
+      roleId: newRoleId,
+      prefix: "" // Reset prefix when role changes
+    }));
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
+    if (name === "roleId") {
+      handleRoleChange(e as React.ChangeEvent<HTMLSelectElement>);
+    } else {
+      setForm(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async () => {
@@ -114,7 +130,8 @@ const AdminRoles = () => {
       const userData = {
         name: form.name,
         email: form.email,
-        roleId: form.roleId,
+        phone: form.phone || null,
+        role_id: form.roleId,
         prefix: form.prefix,
       };
 
@@ -149,10 +166,10 @@ const AdminRoles = () => {
 
   const handleDelete = async (id: number) => {
     if (window.confirm("Are you sure you want to delete this user?")) {
-      // const response = await apiRole.deleteUser(id);
-      // if (response?.success) {
-      //   fetchUserList();
-      // }
+      const response = await apiRole.deleteUser(id);
+      if (response?.success) {
+        fetchUserList();
+      }
     }
   };
 
@@ -164,6 +181,13 @@ const AdminRoles = () => {
   const getAvailablePrefixes = () => {
     const selectedRole = roles.find(r => r.id === form.roleId);
     return selectedRole?.prefix || [];
+  };
+
+  // Check if current prefix is valid for the selected role
+  const isCurrentPrefixValid = () => {
+    if (!form.prefix) return false;
+    const availablePrefixes = getAvailablePrefixes();
+    return availablePrefixes.includes(form.prefix);
   };
 
   return (
@@ -191,6 +215,7 @@ const AdminRoles = () => {
               <th className="px-4 py-3 font-semibold text-gray-700">Email</th>
               <th className="px-4 py-3 font-semibold text-gray-700">Role</th>
               <th className="px-4 py-3 font-semibold text-gray-700">Prefix</th>
+              <th className="px-4 py-3 font-semibold text-gray-700">Phone</th>
               <th className="px-4 py-3 font-semibold text-gray-700">Status</th>
               <th className="px-4 py-3 font-semibold text-gray-700">Actions</th>
             </tr>
@@ -198,13 +223,13 @@ const AdminRoles = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-gray-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
                   Loading users...
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-gray-500">
+                <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
                   No users found
                 </td>
               </tr>
@@ -212,12 +237,7 @@ const AdminRoles = () => {
               users.map(user => (
                 <tr key={user.id} className="border-t border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3">
-                    <div>
-                      <span className="font-medium text-gray-800">{user.name}</span>
-                      {user.phone && (
-                        <p className="text-xs text-gray-500 mt-1">{user.phone}</p>
-                      )}
-                    </div>
+                    <span className="font-medium text-gray-800">{user.name}</span>
                   </td>
                   <td className="px-4 py-3 text-gray-600">{user.email}</td>
                   <td className="px-4 py-3">
@@ -229,6 +249,9 @@ const AdminRoles = () => {
                     <span className="px-2 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full font-medium">
                       {user.prefix}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 text-gray-600">
+                    {user.phone || "-"}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-1 text-xs rounded-full font-medium ${
@@ -288,6 +311,20 @@ const AdminRoles = () => {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Phone Number
+                </label>
+                <input
+                  name="phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={handleChange}
+                  placeholder="+1234567890"
+                  className="w-full border border-gray-300 px-3 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Email *
                 </label>
                 <input
@@ -337,12 +374,19 @@ const AdminRoles = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Prefix *
+                    {isEdit && !isCurrentPrefixValid() && (
+                      <span className="text-red-500 text-xs ml-2">(Invalid for selected role - please reselect)</span>
+                    )}
                   </label>
                   <select
                     name="prefix"
                     value={form.prefix}
                     onChange={handleChange}
-                    className="w-full border border-gray-300 px-3 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white"
+                    className={`w-full border px-3 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:border-transparent ${
+                      isEdit && !isCurrentPrefixValid() 
+                        ? 'border-red-300 focus:ring-red-500' 
+                        : 'border-gray-300 focus:ring-indigo-500'
+                    } bg-white`}
                   >
                     <option value="">Select a prefix</option>
                     {getAvailablePrefixes().map((prefix, index) => (

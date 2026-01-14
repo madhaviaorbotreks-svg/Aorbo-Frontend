@@ -22,7 +22,7 @@ export const apiRole = {
     },
     createUser: (data={}) =>
         apiCall("/api/admin/user_register", {
-            method: "POST", body: JSON.stringify({ data }),
+            method: "POST", body: JSON.stringify(data),
         }),
-    // deletePickupPoint: (id:string) => apiCall(`/api/vendor/vindetails/faq/${id}`, { method: "DELETE" }),
+    deleteUser: (id:number) => apiCall(`/api/admin/user_register/${id}`, { method: "DELETE" }),
 };
