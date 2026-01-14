@@ -1,16 +1,17 @@
 
 export enum Audience {
-  USER = 'User App',
-  VENDOR = 'Vendor App',
+  USER = "user",
+  VENDOR = 'vendor',
   WEB = 'Website',
   CHATBOT = 'AI Chatbot',
 }
 
 export enum FAQStatus {
   DRAFT = 'DRAFT',
-  PUBLISHED = 'PUBLISHED',
+  LIVE = 'LIVE',
+  PUBLISHED='PUBLISHED',
   INACTIVE = 'INACTIVE',
-  ARCHIVED = 'ARCHIVED',
+  ARCHIVED = 'ARCHIVE',
 }
 
 export interface Category {
@@ -18,26 +19,65 @@ export interface Category {
   name: string;
   parentId: string | null;
   audience: Audience;
-  displayLimit: number; // Top N
-  isActive: boolean;
-  color: string;
-  iconName: string;
+  display_limit: number; // Top 
+  isActive: string;
+  status: string;
+  colors: string;
+  folder_name: string;
   updatedAt?: string;
-}
 
-export interface FAQ {
+}
+export interface FAQ{
   id: string;
+  role_type: string;
   question: string;
   answer: string;
-  categoryId: string;
+  category_id: string;
+  category_name: string;
   audience: Audience;
   status: FAQStatus;
   tags: string[];
   isPinned: boolean;
+  top_list:boolean;
   enableChatSupport: boolean; // New field: Controls chat option on negative feedback
   source: 'MANUAL' | 'AI_GENERATED';
   lastUpdated: string;
-  previousStatus?: FAQStatus; // Stores status before category deactivation
+  previousStatus?: FAQStatus;
+}
+
+// 1. Category object from response
+export interface FAQCategory {
+  id: number;
+  name: string;
+  colors: string;
+  folder_name: string;
+}
+
+// 2. Real API FAQ item (matches your JSON exactly)
+export interface ApiFAQ {
+  id: number;  // number, not string
+  category_id: number;
+  question: string;
+  answer: string;
+  tag: string[] | null;  // array or null
+  role_type: string;
+  status: 'LIVE' | 'DRAFT' | 'ARCHIVE' | 'AUDIT';
+  top_list: boolean;
+  createdAt: string;
+  updatedAt: string;
+  category: FAQCategory;
+}
+
+// 3. Complete API response structure
+export interface FAQApiResponse {
+  success: boolean;
+  data: ApiFAQ[];
+  counts: {
+    LIVE: number;
+    DRAFT: number;
+    ARCHIVE: number;
+    AUDIT: number;
+  };
 }
 
 export interface AuditLog {

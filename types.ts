@@ -41,6 +41,7 @@ export interface FieldChange {
 
 export interface Operator {
   id: string;
+  vendor_id: string;
   userId: string;
   operatorName: string;
   businessName: string;

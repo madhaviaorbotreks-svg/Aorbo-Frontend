@@ -86,7 +86,7 @@ export const useDashboardLogic = () => {
   try {
     const updated = await api.performOperatorAction(operatorId, type, payload);
     setOperators(prev =>
-      prev.map(op => (op.id === updated.id ? updated : op))
+      prev.map(op => (op.id === updated.vendor_id ? updated : op))
     );
     return true;
   } catch {

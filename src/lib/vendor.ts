@@ -82,7 +82,7 @@ export const performOperatorAction = async (
 
     if (!response.ok) throw new Error('Action failed');
     const data = await response.json();
-    return data.operator;
+    return data.data;
   } catch (error) {
     console.error('API Action Error:', error);
     throw error;
