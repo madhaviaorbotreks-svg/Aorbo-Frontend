@@ -4,8 +4,11 @@ import { User, Ticket, Status, Priority, IssueType, HistoryEventType, Role, Team
 import { USERS, TICKETS, LIVE_CHAT_AGENTS } from './SupportDashboard/constants';
 import UserSelectionScreen from './SupportDashboard/UserSelectionScreen';
 import Dashboard from './SupportDashboard/Dashboard';
+import { useAuth } from "../../contexts/AuthContext";
 
 const AdminSupportDashboard = () => {
+  const { user, isLoading } = useAuth();
+  console.log(user, isLoading);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>(TICKETS);
   const [users, setUsers] = useState<User[]>(USERS);

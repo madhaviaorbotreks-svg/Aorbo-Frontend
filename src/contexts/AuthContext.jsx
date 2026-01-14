@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from "react";
 import { api, apiAdmin, apiVendor } from "@/lib/api";
 import { safeStorage } from "@/lib/storage";
+import { apiRole } from "../lib/roleService";
 
 const AuthContext = createContext(undefined);
 
@@ -68,6 +69,31 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const roleLogin = async (email, password, role_id) => {
+        setIsLoading(true);
+        try {
+            let data;
+            data = await apiRole.login(email, password, role_id);
+            const { token, user } = data.data || data;
+            const userData = {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user?.role_id,
+                status: user.status,
+            };
+            setUser(userData);
+            if (userData && token) {
+                safeStorage.setJSON("aorboUser", userData);
+                safeStorage.setItem("aorboToken", token);
+            }
+        } catch (err) {
+            throw err;
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const register = async (name, email, phone, password) => {
         setIsLoading(true);
         try {
@@ -94,6 +120,7 @@ export const AuthProvider = ({ children }) => {
     const value = {
         user,
         isLoading,
+        roleLogin,
         login,
         register,
         logout,

@@ -65,6 +65,18 @@ const Index = () => {
                                     Vendor
                                 </Link>
                                 <Link
+                                    to="/account/login"
+                                    className="text-white hover:text-gray-200 transition-colors"
+                                >
+                                    Account Team
+                                </Link>
+                                <Link
+                                    to="/technical/login"
+                                    className="text-white hover:text-gray-200 transition-colors"
+                                >
+                                    Technical Team
+                                </Link>
+                                <Link
                                     to="/register"
                                     className="bg-white text-aorbo-teal px-4 py-2 rounded-md font-medium hover:bg-gray-100 transition-colors"
                                 >

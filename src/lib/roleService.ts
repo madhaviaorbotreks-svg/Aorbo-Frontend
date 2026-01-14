@@ -14,6 +14,16 @@ interface ApiResponse<T = any> {
 }
 
 export const apiRole = {
+    login: (email="", password="", role_id="") =>
+        apiCall("/api/admin/user_register/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password, role_id }),
+        }),
+    logout: () =>
+        apiCall("/api/vendor/auth/logout", {
+            method: "POST",
+        }),
+    getProfile: () => apiCall("/api/vendor/auth/profile"),
     roleList: (params = {}) => {
         return apiCall(`/api/admin/role`);
     },

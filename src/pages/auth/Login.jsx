@@ -102,6 +102,32 @@ const Login = () => {
                                     Vendor Login
                                 </Link>
                             </div>
+                            <div>
+                                <Link
+                                    to="/account/login"
+                                    className="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-3 rounded-md font-medium flex items-center justify-center transition-colors"
+                                >
+                                    <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center mr-3">
+                                        <span className="text-yellow-600 font-bold text-sm">
+                                            A
+                                        </span>
+                                    </div>
+                                    Account Team
+                                </Link>
+                            </div>
+                            <div>
+                                <Link
+                                    to="/technical/login"
+                                    className="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-md font-medium flex items-center justify-center transition-colors"
+                                >
+                                    <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center mr-3">
+                                        <span className="text-blue-600 font-bold text-sm">
+                                            T
+                                        </span>
+                                    </div>
+                                    Technical Team
+                                </Link>
+                            </div>
                         </div>
                         <div className="mt-6">
                             <div className="relative">

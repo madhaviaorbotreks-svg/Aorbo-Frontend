@@ -123,6 +123,8 @@ import AdminVendorManagement from "./pages/admin/VendorManagement.tsx";
 import Vendor from "./pages/TrekVendor/Vendor.jsx";
 import VendorCommission from "./pages/admin/VendorCommission.tsx";
 import AdminSupportDashboard from "./pages/admin/SupportDashboard.tsx";
+import RoleLogin from "./pages/auth/RoleLogin";
+import RoleLayout from "./layouts/RoleLayout.jsx";
 
 const queryClient = new QueryClient();
 
@@ -156,6 +158,22 @@ function App() {
                                     <AuthRedirect>
                                         <VendorLogin />
                                         {/* <Vendor/> */}
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/account/login"
+                                element={
+                                    <AuthRedirect>
+                                        <RoleLogin roleType={5}/>
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/technical/login"
+                                element={
+                                    <AuthRedirect>
+                                        <RoleLogin roleType={4}/>
                                     </AuthRedirect>
                                 }
                             />
@@ -566,6 +584,27 @@ function App() {
                                     element={<Registration />}
                                 />
                             </Route>
+                            <Route
+                                path="/account"
+                                element={
+                                    <Protected role={5}>
+                                        <RoleLayout roleType={5} />
+                                    </Protected>
+                                }
+                            >
+                                <Route index element={<AdminSupportDashboard />} />
+                            </Route>
+                            <Route
+                                path="/technical"
+                                element={
+                                    <Protected role={4}>
+                                        <RoleLayout roleType={4} />
+                                    </Protected>
+                                }
+                            >
+                                <Route index element={<AdminSupportDashboard />} />
+                            </Route>
+                            
                             <Route path="*" element={<NotFound />} />
                         </Routes>
                         <Toaster />
