@@ -16,7 +16,7 @@ const RoleLogin = ({roleType}) => {
     // Redirect if user is already authenticated
     useEffect(() => {
         if (!isLoading && user) {
-            if (roleType == 4) {
+            if (roleType == 5) {
                 navigate("/account", { replace: true });
             } else {
                 navigate("/technical", { replace: true });
@@ -59,9 +59,9 @@ const RoleLogin = ({roleType}) => {
             const storedUser = localStorage.getItem("aorboUser");
             if (storedUser) {
                 const user = JSON.parse(storedUser);
-                if (roleType == 4) {
+                if (roleType == 5) {
                     navigate("/account");
-                } else if (roleType == 5) {
+                } else if (roleType == 4) {
                     navigate("/technical");
                 } else {
                     toast.error("Access denied. Role user account required.");
@@ -98,7 +98,7 @@ const RoleLogin = ({roleType}) => {
                         </div>
                     </div>
                     <h2 className="mt-6 text-3xl font-bold text-center text-white">
-                        {roleType=== 5 ? "Account":"Technical"} Portal
+                        {roleType== 5 ? "Account":"Technical"} Portal
                     </h2>
                     <p className="mt-2 text-sm text-center text-green-200">
                         Manage your treks and bookings
@@ -112,7 +112,7 @@ const RoleLogin = ({roleType}) => {
                                     htmlFor="email"
                                     className="block text-sm font-medium text-green-100"
                                 >
-                                    {roleType=== 5 ? "Account":"Technical"} Email
+                                    {roleType== 5 ? "Account":"Technical"} Email
                                 </label>
                                 <div className="mt-1">
                                     <Input
@@ -191,7 +191,7 @@ const RoleLogin = ({roleType}) => {
                                     ) : (
                                         <div className="flex items-center">
                                             <MapPin className="mr-2 h-4 w-4" />
-                                            Access {roleType=== 5 ? "Account":"Technical"} Portal
+                                            Access {roleType== 5 ? "Account":"Technical"} Portal
                                         </div>
                                     )}
                                 </Button>
