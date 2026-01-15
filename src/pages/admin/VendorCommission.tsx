@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Sector, SectorName, VendorStatus, CommissionHistoryEntry, ModalState, TourStep } from '../../Type/vendorCommissionTypes';
 import Header from './VendorCommission/Header';
 import SectorCard from './VendorCommission/SectorCard';
@@ -7,6 +7,7 @@ import CommissionEditorModal from './VendorCommission/CommissionEditorModal';
 import CommissionHistoryModal from './VendorCommission/CommissionHistoryModal';
 import VendorsListModal from './VendorCommission/VendorsListModal';
 import TourGuide from './VendorCommission/TourGuide';
+import { apiVendorCommission } from '../../lib/apiVendorCommission';
 
 // --- Credibility Score Calculation Logic (Updated) ---
 // Formula: (Rating × 0.60) + (Dispute Score × 0.25) + (Cancellation Score × 0.15)
@@ -141,6 +142,7 @@ const generateMockVendors = (count: number, targetScoreRange: [number, number]) 
 
 const INITIAL_SECTORS: Sector[] = [
   {
+    id:'1',
     name: SectorName.High,
     currentCommission: 10,
     validFrom: new Date('2025-08-18T00:00:00Z'),
@@ -150,6 +152,7 @@ const INITIAL_SECTORS: Sector[] = [
     history: [],
   },
   {
+    id:'2',
     name: SectorName.Medium,
     currentCommission: 12.5,
     validFrom: new Date(),
@@ -159,6 +162,7 @@ const INITIAL_SECTORS: Sector[] = [
     history: [],
   },
   {
+    id:'3',
     name: SectorName.Low,
     currentCommission: 15,
     validFrom: new Date('2025-11-18T00:00:00Z'),
@@ -301,7 +305,42 @@ export default function VendorCommission() {
     // Tour State
     const [isTourOpen, setIsTourOpen] = useState(false);
     const [tourStepIndex, setTourStepIndex] = useState(0);
-
+    const fetchData = useCallback(async () => {
+        try {
+          // Replace with your actual API service (apiVendorCommission)
+          const [sectorsData] = await Promise.all([
+            apiVendorCommission?.commissionList({}) // Your service method
+          ]);
+          console.log('==>sectordata',sectorsData)
+          if (sectorsData?.success && Array.isArray(sectorsData.data)) {
+            const mappedSectors = sectorsData.data.map((item: any): Sector => ({
+              id:item?.id,
+              name: item.sector_type as SectorName,
+              currentCommission: parseFloat(item.platform_commission),
+              validFrom: new Date(item.start_date),
+              validTo: new Date(item.end_date),
+              isLocked: item.status === 'LOCKED',
+              vendors: generateMockVendors(
+                item.sector_type === SectorName.Low ? 58 :
+                item.sector_type === SectorName.Medium ? 115 : 32,
+                item.sector_type === SectorName.High ? [4.0, 5.0] :
+                item.sector_type === SectorName.Medium ? [2.5, 3.99] : [0.0, 2.49]
+              ),
+              history: [],
+            }));
+            setSectors(mappedSectors);
+          }
+        } catch (error) {
+          console.error("Fetch failure", error);
+          
+        } finally {
+        }
+      }, []); // Empty deps since no filters like your FAQ example
+    
+      // Fetch data on mount
+      useEffect(() => {
+        fetchData();
+      }, [fetchData]);
     const handleOpenModal = (name: 'edit' | 'history', sector: Sector) => {
         switch (name) {
             case 'edit':
@@ -349,46 +388,79 @@ export default function VendorCommission() {
         }
     };
 
-    const handleUpdateCommission = (
-        sectorName: SectorName,
-        newCommission: number,
-        newValidFrom: Date,
-        newValidTo: Date
-    ) => {
+   // Add this to your service imports at the top
+// assuming you have: import { apiVendorCommission } from './path-to-your-service';
+
+const handleUpdateCommission = async (
+    sectorId: string,
+    sectorName: SectorName,
+    newCommission: number,
+    newValidFrom: Date,
+    newValidTo: Date
+  ) => {
+    console.log('==>ccc', newValidTo);
+    try {
+      const commissionData = {
+        platform_commission: newCommission,
+        start_date: newValidFrom.toISOString().split('T')[0],
+        end_date: newValidTo.toISOString().split('T')[0],
+        quick_range_months: 3,
+      };
+      console.log('==>commissiond', commissionData);
+  
+      const response = await apiVendorCommission.updateCommission(sectorId, commissionData);
+      
+      if (response.success) {
         setSectors(prevSectors =>
-            prevSectors.map(sector => {
-                if (sector.name === sectorName) {
-                    const historyEntry: CommissionHistoryEntry = {
-                        timestamp: new Date(),
-                        user: 'SuperAdmin',
-                        oldCommission: sector.currentCommission,
-                        newCommission,
-                        oldValidFrom: sector.validFrom,
-                        newValidFrom,
-                        oldValidTo: sector.validTo,
-                        newValidTo,
-                    };
-
-                    return {
-                        ...sector,
-                        currentCommission: newCommission,
-                        validFrom: newValidFrom,
-                        validTo: newValidTo,
-                        isLocked: true,
-                        history: [historyEntry, ...sector.history],
-                    };
-                }
-                return sector;
-            })
+          prevSectors.map(sector => {
+            if (sector.name === sectorName) {
+              const historyEntry: CommissionHistoryEntry = {
+                timestamp: new Date(),
+                user: 'SuperAdmin',
+                oldCommission: sector.currentCommission,
+                newCommission,
+                oldValidFrom: sector.validFrom,
+                newValidFrom,
+                oldValidTo: sector.validTo,
+                newValidTo,
+              };
+  
+              // ✅ FIXED: Explicitly type as Sector and ensure all required fields
+              const updatedSector: Sector = {
+                ...sector,
+                id: sectorId,
+                currentCommission: newCommission,
+                validFrom: newValidFrom,
+                validTo: newValidTo,
+                isLocked: true,
+                history: [historyEntry, ...sector.history],
+                // Ensure vendors and other required fields are preserved
+                vendors: sector.vendors || [],
+                name: sector.name,
+              };
+              return updatedSector;
+            }
+            // ✅ FIXED: Explicit return for non-matching sectors
+            return sector;
+          })
         );
-        
-        // Step 12 -> 13: User clicked Save
+  
         if (isTourOpen && tourStepIndex === 11) {
-            setTourStepIndex(12);
+          setTourStepIndex(12);
         }
-
-        setActiveModal(null); // Close modal directly
-    };
+  
+       
+      }
+    } catch (error) {
+      console.error("Update commission failed:", error);
+     
+    } finally {
+      setActiveModal(null);
+    }
+  };
+  
+  
+      
     
     const activeModalComponent = useMemo(() => {
         if (!activeModal) return null;

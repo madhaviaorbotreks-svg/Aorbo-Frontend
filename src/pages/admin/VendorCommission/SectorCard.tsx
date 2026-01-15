@@ -12,6 +12,7 @@ interface SectorCardProps {
 
 const SectorCard: React.FC<SectorCardProps> = ({ sector, onEdit, onHistory, onViewVendors }) => {
   // Define distinct color themes for each sector
+  console.log('==>sectorname',sector)
   const getTheme = () => {
     switch (sector.name) {
       case SectorName.High:
