@@ -30,7 +30,7 @@ function appReducer(state: AppState, action: Action): AppState {
     case 'SET_DATA':
       return action.payload;
     case 'ADD_FAQ':
-      return { ...state, faqs: [action.payload, ...state.faqs] };
+      return { ...state, faqs: [action.payload, ...state.faqs.data] };
     case 'UPDATE_FAQ':
       return { ...state, faqs: state.faqs.data.map(f => f.id === action.payload.id ? action.payload : f) };
     case 'DELETE_FAQ':
@@ -51,8 +51,16 @@ function appReducer(state: AppState, action: Action): AppState {
       const payloadIds = new Set(action.payload.map(c => c.id));
       const untouched = state.categories.filter(c => !payloadIds.has(c.id));
       return { ...state, categories: [...action.payload, ...untouched] };
-    case 'BULK_DELETE_FAQS':
-      return { ...state, faqs: state.faqs.data.filter(f => !action.payload.includes(f.id)) };
+      case 'BULK_DELETE_FAQS':
+        const idsToDelete = Array.isArray(action.payload) ? action.payload : [];
+        return { 
+          ...state, 
+          faqs: {
+            ...state.faqs,
+            data: (state.faqs?.data ?? []).filter(f => !idsToDelete.includes(f.id))
+          }
+        };
+      
     case 'BULK_UPDATE_STATUS':
       return { 
         ...state, 
@@ -489,7 +497,7 @@ console.log('tabcounts',tabCounts)
         type: 'UPDATE_CATEGORY', 
         payload: { ...cat, status: newStatus, updatedAt: new Date().toISOString() } 
       });
-      
+      await fetchData()
       // await logAction('CATEGORY', 'TOGGLE_STATUS', `Category ${newStatus === 'ACTIVE' ? 'activated' : 'deactivated'}`);
     } catch (error) {
       console.error('Toggle failed:', error);
@@ -678,7 +686,7 @@ console.log('tabcounts',tabCounts)
               <button onClick={() => handleBulkStatus(FAQStatus.LIVE)} className="text-sm font-medium hover:text-indigo-400">Publish</button>
               <button onClick={() => setIsBulkMoveOpen(true)} className="text-sm font-medium hover:text-indigo-400">Move</button>
               <button onClick={() => handleBulkStatus(FAQStatus.ARCHIVED)} className="text-sm font-medium hover:text-amber-400">Archive</button>
-              <button onClick={() => {handleBulkDelete()}} className="text-sm font-medium hover:text-red-400">aDelete</button>
+              <button onClick={() => {handleBulkDelete()}} className="text-sm font-medium hover:text-red-400">Delete</button>
             </div>
           )}
         </main>

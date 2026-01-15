@@ -93,7 +93,7 @@ const AVAILABLE_ICONS = Object.keys(ICON_MAP);
       display_limit: limit,
       colors:color,
       folder_name: iconName,
-      status: initialData ? initialData.isActive : true // Default active for new
+      status: initialData ? initialData.isActive : 'ACTIVE' // Default active for new
     });
     onClose();
   };
