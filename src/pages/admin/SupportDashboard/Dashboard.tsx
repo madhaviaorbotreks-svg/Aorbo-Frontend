@@ -16,7 +16,6 @@ import ProofModal from './ProofModal';
 import { useAuth } from "../../../contexts/AuthContext";
 import { apiRole } from "./../../../lib/roleService";
 interface DashboardProps {
-  // user: User;
   users: User[];
   tickets: Ticket[];
   onSwitchUser: () => void;
@@ -43,7 +42,7 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
   
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<Status | null>(null);
+  const [statusFilter, setStatusFilter] = useState<keyof typeof Status | null>(null);
   const [priorityFilter, setPriorityFilter] = useState<Priority | null>(null);
   const [issueTypeFilter, setIssueTypeFilter] = useState<IssueType | null>(null);
   const [agentFilter, setAgentFilter] = useState<number | null>(null);
@@ -57,16 +56,58 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
     ticketResolved: true,
   });
 
-  useEffect(()=>{
+  // Build query params based on filters
+  const buildQueryParams = () => {
+    const params: Record<string, string> = {};
+    if (searchQuery) {
+      params.search = searchQuery;
+    }
+    if (statusFilter) {
+      params.status = statusFilter.toLowerCase();
+    }
+    if (priorityFilter) {
+      params.priority = priorityFilter.toLowerCase();
+    }
+    if (issueTypeFilter) {
+      params.issue_type = issueTypeFilter.toLowerCase().replace(/\s+/g, '_');
+    }
+    // Add view type based on active tab and subview
+    if (activeTab === 'myTickets' || activeTab === 'teamTickets') {
+      if (activeSubView === 'queue') {
+        params.view = 'queue';
+      } else if (activeSubView === 'opened') {
+        params.view = 'opened';
+      }
+    } else if (activeTab === 'resolvedTickets') {
+      params.view = 'resolved';
+    }
+    // Add agent filter if applicable
+    if (agentFilter && isTeamView) {
+      params.agent_id = agentFilter.toString();
+    }
+    return params;
+  };
+
+  // Fetch dashboard data with filters
+  const fetchDashboardSupport = async () => {
+    try {
+      const queryParams = buildQueryParams();
+      const response = await apiRole.supportDashboard(6, queryParams);
+      
+      if (response?.success) {
+        setAssignedReports(response?.data?.assignedReports || []);
+        setDashboard(response?.counts || null);
+      }
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+    }
+  };
+
+  // Fetch data when filters change
+  useEffect(() => {
     fetchDashboardSupport();
-  },[])
+  }, [activeTab, activeSubView, searchQuery, statusFilter, priorityFilter, issueTypeFilter, agentFilter]);
 
-  const fetchDashboardSupport= async ()=>{
-    const response=await apiRole.supportDashboard(6 ,{});
-    setAssignedReports(response?.data?.assignedReports);
-    setDashboard(response?.counts)
-
-  }
   const teamAgents = useMemo(() => users.filter(u => u.team === user.team), [users, user.team]);
 
   const myTickets = useMemo(() => tickets.filter(t => t.assignedAgentId === user.id), [tickets, user.id]);
@@ -124,59 +165,15 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
   
   const activeFiltersCount = [statusFilter, priorityFilter, issueTypeFilter, agentFilter].filter(f => f !== null).length;
 
-  const { ticketsToShow, viewType } = useMemo(() => {
-    let sourceTickets: Ticket[] = [];
-    let currentViewType: ViewType = 'opened';
+  // Determine if team view is active
+  const isTeamView = user.role === Role.TeamHead && (activeTab === 'teamTickets' || activeTab === 'resolvedTickets');
 
-    if (activeTab === 'myTickets') {
-        sourceTickets = myTickets;
-        currentViewType = activeSubView;
-    } else if (activeTab === 'teamTickets') {
-        sourceTickets = teamTickets.filter(t => ![Status.Resolved, Status.Closed].includes(t.status));
-        currentViewType = activeSubView;
-    } else if (activeTab === 'resolvedTickets') {
-        sourceTickets = teamTickets.filter(t => [Status.Resolved, Status.Closed].includes(t.status));
-        currentViewType = 'resolved';
-    }
-
-    if (activeTab !== 'resolvedTickets') {
-        sourceTickets = sourceTickets.filter(ticket => {
-            const isOpened = ticket.startedAt !== null && ![Status.Resolved, Status.Closed].includes(ticket.status);
-            const isQueued = ticket.startedAt === null && ![Status.Resolved, Status.Closed].includes(ticket.status);
-
-            if (activeSubView === 'queue') return isQueued;
-            if (activeSubView === 'opened') return isOpened;
-            return false;
-        });
-    }
-
-    const searched = sourceTickets.filter(ticket => {
-      if (searchQuery.trim() === '') return true;
-      const lowerCaseQuery = searchQuery.toLowerCase();
-      return (
-          ticket.id.toLowerCase().includes(lowerCaseQuery) ||
-          ticket.requester.name.toLowerCase().includes(lowerCaseQuery) ||
-          ticket.issueReason.toLowerCase().includes(lowerCaseQuery)
-      );
-    });
-
-    const filtered = searched.filter(ticket => {
-        if (statusFilter !== null && ticket.status !== statusFilter) return false;
-        if (priorityFilter !== null && ticket.priority !== priorityFilter) return false;
-        if (issueTypeFilter !== null && ticket.issueType !== issueTypeFilter) return false;
-        if (user.role === Role.TeamHead && (activeTab === 'teamTickets' || activeTab === 'resolvedTickets') && agentFilter !== null && ticket.assignedAgentId !== agentFilter) return false;
-        return true;
-    });
-
-    return { ticketsToShow: filtered, viewType: currentViewType };
-
-  }, [myTickets, teamTickets, activeTab, activeSubView, user.role, statusFilter, priorityFilter, issueTypeFilter, agentFilter, searchQuery]);
-  
   const clearAllFilters = () => {
     setStatusFilter(null);
     setPriorityFilter(null);
     setIssueTypeFilter(null);
     setAgentFilter(null);
+    setSearchQuery('');
   };
   
   const getFilterPills = () => {
@@ -188,6 +185,7 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
         const agentName = users.find(u => u.id === agentFilter)?.name;
         if (agentName) pills.push({ type: 'Agent', value: agentName, clear: () => setAgentFilter(null) });
     }
+    if (searchQuery) pills.push({ type: 'Search', value: searchQuery, clear: () => setSearchQuery('') });
     return pills;
   };
 
@@ -286,24 +284,6 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
 
     setActionModalState(null);
   };
-  
-  const isTeamView = user.role === Role.TeamHead && (activeTab === 'teamTickets' || activeTab === 'resolvedTickets');
-
-  const statsSource = useMemo(() => {
-    if (activeTab === 'myTickets') return myTickets;
-    if (activeTab === 'teamTickets' || activeTab === 'resolvedTickets') return teamTickets;
-    return [];
-  }, [activeTab, myTickets, teamTickets]);
-
-
-  const stats = useMemo(() => {
-    return {
-      total: statsSource.filter(t => ![Status.Resolved, Status.Closed].includes(t.status)).length,
-      critical: statsSource.filter(t => t.priority === Priority.Critical && ![Status.Resolved, Status.Closed].includes(t.status)).length,
-      overdue: statsSource.filter(isTicketOverdue).length,
-      queued: statsSource.filter(t => t.startedAt === null && ![Status.Resolved, Status.Closed].includes(t.status)).length,
-    };
-  }, [statsSource, isTicketOverdue]);
 
   const handleViewTicket = (ticket: Ticket) => setSelectedTicket(ticket);
   const handleCloseModal = () => setSelectedTicket(null);
@@ -402,12 +382,12 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
                         
                         <div className="flex flex-wrap gap-3 w-full lg:w-auto items-center justify-end">
                             <select 
-                                value={statusFilter || ''} 
-                                onChange={(e) => setStatusFilter(e.target.value as Status || null)}
+                                value={statusFilter || ""}
+                                onChange={(e) => setStatusFilter(e.target.value ? (e.target.value as keyof typeof Status) : null)}
                                 className="bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5 min-w-[140px] shadow-sm cursor-pointer hover:border-indigo-300 transition-colors"
                             >
                                 <option value="">All Statuses</option>
-                                {Object.values(Status).map(s => <option key={s} value={s}>{s}</option>)}
+                                {(Object.keys(Status) as Array<keyof typeof Status>).map(k => (<option key={k} value={k}>{Status[k]}</option>))}
                             </select>
 
                             <select 
@@ -469,7 +449,7 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
                     tickets={assignedReports} 
                     users={users}
                     user={user}
-                    viewType={viewType}
+                    viewType={activeTab === 'resolvedTickets' ? 'resolved' : activeSubView === 'queue' ? 'queue' : 'opened'}
                     onViewTicket={handleViewTicket} 
                     onStartTicket={handleStartTicket}
                     onResolveTicket={(ticket) => setActionModalState({ ticket, action: 'resolve' })}
