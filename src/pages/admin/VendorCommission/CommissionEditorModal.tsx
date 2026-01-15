@@ -27,6 +27,7 @@ interface CommissionEditorModalProps {
   sector: Sector;
   onClose: () => void;
   onSave: (
+    sectorId: string, 
     sectorName: Sector['name'],
     newCommission: number,
     newValidFrom: Date,
@@ -44,7 +45,6 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
   
   const startPickerRef = useRef<HTMLDivElement>(null);
   const endPickerRef = useRef<HTMLDivElement>(null);
-
   useOnClickOutside(startPickerRef, () => setStartPickerOpen(false));
   useOnClickOutside(endPickerRef, () => setEndPickerOpen(false));
 
@@ -58,14 +58,19 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
 
   const handleSave = () => {
     if (isFormValid && validFrom && validTo) {
+      console.log('==>validto', validTo);
+  
+      // FIXED: Pass parameters in correct order for handleUpdateCommission
       onSave(
-        sector.name,
-        parseFloat(commission),
-        validFrom,
-        validTo
+        sector.id?.toString() || '', // 1st: sectorId (string)
+        sector.name,                 // 2nd: sectorName  
+        parseFloat(commission),      // 3rd: newCommission
+        validFrom,                   // 4th: newValidFrom
+        validTo                      // 5th: newValidTo
       );
     }
   };
+  
 
   const setQuickRange = (months: number) => {
     const from = new Date();
@@ -82,6 +87,7 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
     setValidTo(date);
     setEndPickerOpen(false);
   };
+  console.log('==>secor',sector)
 
   return (
     <Modal onClose={onClose} title={`Edit Settings: ${sector.name}`}>
@@ -110,7 +116,7 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
                 Validity Period (Start)
             </label>
             <button onClick={() => setStartPickerOpen(p => !p)} className="mt-1 w-full flex justify-between items-center text-left px-3 py-2 bg-white border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:text-sm">
-                <span className={validFrom ? 'text-slate-900' : 'text-slate-400'}>{validFrom ? formatDateForDisplay(validFrom) : 'Select a date'}</span>
+                <span className={validFrom ? 'text-slate-900' : 'text-slate-400'}>{sector?.validFrom ? formatDateForDisplay(sector?.validFrom) : 'Select a date'}</span>
                 <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
             </button>
             {isStartPickerOpen && (
@@ -130,7 +136,7 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
                 Validity Period (End)
             </label>
             <button onClick={() => setEndPickerOpen(p => !p)} className="mt-1 w-full flex justify-between items-center text-left px-3 py-2 bg-white border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:text-sm">
-                <span className={validTo ? 'text-slate-900' : 'text-slate-400'}>{validTo ? formatDateForDisplay(validTo) : 'Select a date'}</span>
+                <span className={validTo ? 'text-slate-900' : 'text-slate-400'}>{sector?.validTo ? formatDateForDisplay(sector?.validTo) : 'Select a date'}</span>
                 <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
             </button>
              {isEndPickerOpen && (

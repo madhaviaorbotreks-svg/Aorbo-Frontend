@@ -1,8 +1,8 @@
 
 export enum SectorName {
-  Low = 'Low Credibility',
-  Medium = 'Medium Credibility',
-  High = 'High Credibility',
+  Low = 'LOW',
+  Medium = 'MEDIUM',
+  High = 'HIGH',
 }
 
 export enum VendorStatus {
@@ -41,6 +41,7 @@ export interface CommissionHistoryEntry {
 }
 
 export interface Sector {
+  id:String,
   name: SectorName;
   currentCommission: number;
   validFrom: Date;

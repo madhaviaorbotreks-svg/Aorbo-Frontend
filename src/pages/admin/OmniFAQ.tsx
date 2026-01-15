@@ -493,6 +493,7 @@ console.log('tabcounts',tabCounts)
         dispatch({ type: 'DEACTIVATE_CATEGORY_FAQS', payload: id });
       }
       
+
       dispatch({ 
         type: 'UPDATE_CATEGORY', 
         payload: { ...cat, status: newStatus, updatedAt: new Date().toISOString() } 
@@ -589,7 +590,6 @@ console.log('tabcounts',tabCounts)
     }
   };
   const handleBulkDelete = async () => {
-    console.log('==>hey')
     const ids = Array.from(selectedFaqIds);
     setIsActionLoading(true);
     try {
