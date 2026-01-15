@@ -226,33 +226,33 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
                         {/* Left Column - Requester Info */}
                         <div className="md:col-span-1 space-y-4">
                             <InfoSection title="Requester Information">
-                                <InfoItem label="Name" value={ticket.requester.name} />
-                                <InfoItem label="Phone" value={ticket.requester.phone} />
-                                <InfoItem label="Email" value={ticket.requester.email} />
-                                <InfoItem label="Type" value={ticket.requester.type} />
+                                <InfoItem label="Name" value={ticket.customer.name} />
+                                <InfoItem label="Phone" value={ticket.customer.phone} />
+                                <InfoItem label="Email" value={ticket.customer.email} />
+                                <InfoItem label="Status" value={ticket.customer.status} />
                             </InfoSection>
                             <InfoSection title="Ticket Details">
-                                <InfoItem label="Issue Type" value={ticket.issueType} />
-                                <InfoItem label="Category" value={ticket.category} />
+                                <InfoItem label="Issue Type" value={ticket.issue_type.replace(/_/g, ' ')} />
+                                <InfoItem label="Category" value={ticket.issue_category.replace(/_/g, ' ')} />
                                 <InfoItem label="Priority" value={<Badge priority={ticket.priority} />} />
                                 <InfoItem label="Agent" value={teamAgents.find(a => a.id === ticket.assignedAgentId)?.name || 'N/A'} />
                                 <InfoItem label="Status" value={<Badge status={ticket.status} />} />
                                 <InfoItem label="SLA Deadline" value={slaDeadline ? slaDeadline.toLocaleString() : 'Not started'} />
-                                <InfoItem label="Ticket Age" value={formatDistanceToNow(new Date(ticket.createdAt), { addSuffix: true })} />
-                                <InfoItem label="Created" value={new Date(ticket.createdAt).toLocaleString()} />
-                                <InfoItem label="Last Updated" value={new Date(ticket.lastUpdatedAt).toLocaleString()} />
+                                <InfoItem label="Ticket Age" value={formatDistanceToNow(new Date(ticket.created_at), { addSuffix: true })} />
+                                <InfoItem label="Created" value={new Date(ticket.created_at).toLocaleString()} />
+                                <InfoItem label="Last Updated" value={new Date(ticket.resolved_at).toLocaleString()} />
                             </InfoSection>
                         </div>
 
                         {/* Right Column - Issue and Comments */}
                         <div className="md:col-span-2 space-y-6">
                             <InfoSection title="Issue Reason">
-                                <p className="text-slate-700 text-sm">{ticket.issueReason}</p>
+                                <p className="text-slate-700 text-sm">{ticket.reason || "NA"}</p>
                             </InfoSection>
 
                             <InfoSection title="Comments">
                                 <div className="space-y-4 max-h-60 overflow-y-auto pr-2">
-                                {ticket.comments.length > 0 ? (
+                                {/* {ticket.comments.length > 0 ? (
                                     [...ticket.comments].reverse().map(comment => (
                                     <div key={comment.id} className="text-sm bg-slate-50 p-3 rounded-md">
                                         <div className="flex justify-between items-center mb-1">
@@ -262,7 +262,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
                                         <p className="text-slate-600">{comment.text}</p>
                                     </div>
                                     ))
-                                ) : <p className="text-slate-500 text-sm">No comments yet.</p>}
+                                ) : <p className="text-slate-500 text-sm">No comments yet.</p>} */}
                                 </div>
                             </InfoSection>
                         </div>

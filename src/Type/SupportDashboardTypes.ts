@@ -122,31 +122,38 @@ export interface LiveChatAgent {
 }
 
 export interface Ticket {
-  id: string;
-  requester: {
-    id: string; // e.g. 'US015' or 'VD013'
+  id: number;
+  booking_id: number;
+  customer_id: number;
+  ticket_id: string;
+  vendor_id: number;
+  Escalate_status: string;
+  Escalate_reason: string;
+  name: string;
+  phone_number: string;
+  email: string;
+  issue_type: string;
+  issue_category: string;
+  description: string;
+  last_comment:string;
+  status: string;
+  priority: 'low' | 'medium' | 'high' | 'critical';
+  sla: string;
+  assigned_to: number;
+  disputed_amount: string;
+  favoue_status: string | null;
+  favour_amount: string | null;
+  resolution_notes: string;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  customer: {
+    id: number;
     name: string;
-    phone: string;
     email: string;
-    type: 'User' | 'Vendor';
+    phone: string;
+    status: string;
   };
-  issueType: IssueType;
-  category: string;
-  priority: Priority;
-  status: Status;
-  assignedAgentId: number;
-  createdAt: string;
-  startedAt: string | null;
-  lastUpdatedAt: string;
-  issueReason: string;
-  comments: Comment[];
-  history: HistoryEvent[];
-  source: 'Live Chat' | 'Web Form' | 'Email';
-  liveChatInfo?: LiveChatInfo;
-  proofImageUrl?: string;
-  trekDetails?: TrekDetails;
-  categoryDetails?: CategoryDetails;
-  initialLiveChatAgent?: LiveChatAgent;
 }
 
 export interface DashboardStats {

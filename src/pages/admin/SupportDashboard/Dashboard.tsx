@@ -33,6 +33,7 @@ type ViewType = 'queue' | 'opened' | 'resolved';
 const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
   const { user, isLoading } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
+  const [assignedReports, setAssignedReports] =  useState([]);
   const [activeTab, setActiveTab] = useState<MainTab>('myTickets');
   const [activeSubView, setActiveSubView] = useState<ActiveTicketView>('opened');
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -62,7 +63,7 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
 
   const fetchDashboardSupport= async ()=>{
     const response=await apiRole.supportDashboard(6 ,{});
-    console.log(response);
+    setAssignedReports(response?.data?.assignedReports);
     setDashboard(response?.counts)
 
   }
@@ -465,7 +466,7 @@ const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onU
               
               <div id="ticket-table-container">
                   <TicketTable 
-                    tickets={ticketsToShow} 
+                    tickets={assignedReports} 
                     users={users}
                     user={user}
                     viewType={viewType}
