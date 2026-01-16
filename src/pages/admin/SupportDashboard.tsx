@@ -5,16 +5,30 @@ import { USERS, TICKETS, LIVE_CHAT_AGENTS } from './SupportDashboard/constants';
 import UserSelectionScreen from './SupportDashboard/UserSelectionScreen';
 import Dashboard from './SupportDashboard/Dashboard';
 import { useAuth } from "../../contexts/AuthContext";
+import { apiRole } from "./../../lib/roleService";
 
 const AdminSupportDashboard = () => {
   const { user, isLoading } = useAuth();
-  console.log(user, isLoading);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>(TICKETS);
-  const [users, setUsers] = useState<User[]>(USERS);
+  const [users, setUsers] = useState<User[]>([]);
 
   // Simulation State
   const ticketCounter = useRef(1000);
+  useEffect(()=>{
+    fetchUserList();
+  },[])
+
+  const fetchUserList = async () => {
+    try {
+      const response = await apiRole.userList({});
+      if (response?.success) {
+        setUsers(response?.data || []);
+      }
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+    }
+  };
 
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>({
     slaWarning: true,
@@ -135,7 +149,7 @@ const AdminSupportDashboard = () => {
   }
 
   return <Dashboard 
-    // user={currentUser} 
+    user={currentUser} 
     users={users}
     tickets={tickets} 
     onSwitchUser={() => handleSetCurrentUser(null)} 

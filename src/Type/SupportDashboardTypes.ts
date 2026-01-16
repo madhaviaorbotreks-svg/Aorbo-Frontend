@@ -8,6 +8,10 @@ export enum Team {
   Technical = 'Technical',
   Accounts = 'Accounts',
 }
+export enum TeamRoleId {
+  Technical = 4,
+  Accounts = 5,
+}
 
 export enum Priority {
   Critical = 'Critical',

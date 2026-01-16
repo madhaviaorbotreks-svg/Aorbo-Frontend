@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { User, Role, Team } from '../../../Type/SupportDashboardTypes';
+import { User, Role, TeamRoleId } from '../../../Type/SupportDashboardTypes';
 import { UserIcon, BriefcaseIcon } from './icons';
 
 interface UserSelectionScreenProps {
@@ -9,8 +9,8 @@ interface UserSelectionScreenProps {
 }
 
 const UserSelectionScreen: React.FC<UserSelectionScreenProps> = ({ users, onSelectUser }) => {
-  const technicalTeam = users.filter(u => u.team === Team.Technical);
-  const accountsTeam = users.filter(u => u.team === Team.Accounts);
+  const technicalTeam = users.filter(u => u.roleId === TeamRoleId.Technical);
+  const accountsTeam = users.filter(u => u.roleId === TeamRoleId.Accounts);
 
   const UserCard: React.FC<{ user: User }> = ({ user }) => (
     <button
@@ -18,14 +18,14 @@ const UserSelectionScreen: React.FC<UserSelectionScreenProps> = ({ users, onSele
       className="flex flex-col items-center justify-center p-6 bg-white/80 backdrop-blur-sm border border-slate-100 rounded-xl shadow-sm hover:shadow-xl hover:border-indigo-300 hover:scale-105 transition-all duration-300 text-center w-40 h-40 group"
     >
       <div className="bg-slate-100 p-3 rounded-full mb-3 group-hover:bg-indigo-100 transition-colors">
-        {user.role === Role.Agent ? (
+        {user.prefix === Role.Agent ? (
             <UserIcon className="w-8 h-8 text-slate-500 group-hover:text-indigo-600 transition-colors" />
         ) : (
             <BriefcaseIcon className="w-8 h-8 text-slate-500 group-hover:text-indigo-600 transition-colors" />
         )}
       </div>
       <span className="font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">{user.name}</span>
-      <span className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-1">{user.role}</span>
+      <span className="text-xs font-medium text-slate-500 uppercase tracking-wide mt-1">{user?.prefix}</span>
     </button>
   );
   
