@@ -11,7 +11,7 @@ const AdminSupportDashboard = () => {
   const { user, isLoading } = useAuth();
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>(TICKETS);
-  const [users, setUsers] = useState<User[]>(USERS);
+  const [users, setUsers] = useState<User[]>([]);
 
   // Simulation State
   const ticketCounter = useRef(1000);
