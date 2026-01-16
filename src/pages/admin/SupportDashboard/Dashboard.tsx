@@ -305,7 +305,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
        />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200/60 overflow-hidden">
-          {user.role === Role.TeamHead && (
+          {user.prefix==="team head" && (
             <div className="border-b border-slate-200 bg-slate-50/50 px-6">
               <nav className="-mb-px flex space-x-8" id="main-tabs-nav">
                 {['myTickets', 'teamTickets', 'resolvedTickets', 'teamPerformance'].map((tab) => (
