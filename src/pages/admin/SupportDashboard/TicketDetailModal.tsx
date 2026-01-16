@@ -1,10 +1,11 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Ticket, User, Role, Status, Comment, HistoryEvent, HistoryEventType } from '../../../Type/SupportDashboardTypes';
 import Badge from './Badge';
 import { XIcon, PlusCircleIcon, UserCircleIcon, PlayIcon, PencilIcon, ArrowUpCircleIcon, CheckCircleIcon, XCircleIcon, UserIcon, CogIcon } from './icons';
 import { SLA_HOURS } from './constants';
 import { formatDistanceToNow, format } from 'date-fns';
+import { apiRole } from "./../../../lib/roleService";
 
 interface TicketDetailModalProps {
   ticket: Ticket;
@@ -147,35 +148,42 @@ const TicketHistoryView: React.FC<{ ticket: Ticket; users: User[] }> = ({ ticket
 const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, users, teamAgents, onClose, onUpdateTicket }) => {
   const [activeTab, setActiveTab] = useState<'details' | 'history'>('details');
   const [newComment, setNewComment] = useState('');
-
+  const [comments, setComments] = useState({});
   const slaHours = SLA_HOURS[ticket.priority];
   const slaDeadline = ticket.startedAt ? new Date(new Date(ticket.startedAt).getTime() + slaHours * 60 * 60 * 1000) : null;
+  useEffect(()=>{
+    fetchComment();
+  },[]);
 
-  const handleAddComment = () => {
-    if (newComment.trim() === '') return;
-    const now = new Date().toISOString();
-    const comment: Comment = {
-      id: ticket.comments.length + 1,
-      author: user.name,
-      timestamp: now,
-      text: newComment,
-    };
-    const historyEvent: HistoryEvent = {
-        id: ticket.history.length + 1,
-        timestamp: now,
-        type: HistoryEventType.COMMENT_ADDED,
-        actorId: user.id,
-        details: `Comment from ${user.name}: "${newComment}"`,
+  const fetchComment= async () => {
+    try {
+      const response = await apiRole.getTicket(ticket?.id, {});
+      console.log(response);
+      if (response?.success) {
+        setComments(response?.data?.comments);
+      }
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
     }
-
-    onUpdateTicket({ 
-      ...ticket, 
-      comments: [...ticket.comments, comment],
-      history: [...ticket.history, historyEvent],
-      lastUpdatedAt: now,
-      status: ticket.status === Status.AwaitingUser ? Status.InProgress : ticket.status
-    });
-    setNewComment('');
+  };
+  const handleAddComment =async () => {
+    if (newComment.trim() === '') return;
+    try {
+        const response = await apiRole.createComment(ticket?.id, { comment : newComment});
+        if (response?.success) {
+        // Add the new comment to the comments list
+        const newCommentObj = {
+            id: response.data?.id || Date.now(), // Use API response ID or generate one
+            author: user.name,
+            comment: newComment,
+            createdAt: new Date().toISOString(),
+        };
+        setComments(prevComments => [newCommentObj, ...prevComments]);
+        setNewComment('');
+        }
+    } catch (error) {
+        console.error("Error adding comment:", error);
+    }
   };
   
   const handleResolveTicket = () => {
@@ -252,17 +260,17 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
 
                             <InfoSection title="Comments">
                                 <div className="space-y-4 max-h-60 overflow-y-auto pr-2">
-                                {/* {ticket.comments.length > 0 ? (
-                                    [...ticket.comments].reverse().map(comment => (
+                                {comments.length > 0 ? (
+                                    comments.map(comment => (
                                     <div key={comment.id} className="text-sm bg-slate-50 p-3 rounded-md">
                                         <div className="flex justify-between items-center mb-1">
-                                        <p className="font-semibold text-slate-800">{comment.author}</p>
-                                        <p className="text-xs text-slate-500">{formatDistanceToNow(new Date(comment.timestamp), { addSuffix: true })}</p>
+                                        <p className="font-semibold text-slate-800">{user.name}</p>
+                                        <p className="text-xs text-slate-500">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
                                         </div>
-                                        <p className="text-slate-600">{comment.text}</p>
+                                        <p className="text-slate-600">{comment.comment}</p>
                                     </div>
                                     ))
-                                ) : <p className="text-slate-500 text-sm">No comments yet.</p>} */}
+                                ) : <p className="text-slate-500 text-sm">No comments yet.</p>}
                                 </div>
                             </InfoSection>
                         </div>

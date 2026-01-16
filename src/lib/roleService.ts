@@ -41,4 +41,11 @@ export const apiRole = {
             `/api/admin/support_dashboard/get_report/${id}${queryString ? `?${queryString}` : ""}`
         );
     },
+    createComment: (id:string, data={}) =>
+        apiCall(`/api/admin/support_dashboard/add_comment/${id}`, {
+            method: "POST", body: JSON.stringify(data),
+        }),
+    getTicket: (id:string, params = {}) => {
+        return apiCall(`/api/admin/support_dashboard/get_ticket/${id}`);
+    },
 };
