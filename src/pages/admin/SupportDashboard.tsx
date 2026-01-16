@@ -39,7 +39,12 @@ const AdminSupportDashboard = () => {
   });
 
   const handleSetCurrentUser = (user: User | null) => {
-    setCurrentUser(user);
+    if (!user) {
+      setCurrentUser(null);
+      return;
+    }
+    const updatedUser = {...user, role: user.role?.id ?? user.roleId };
+    setCurrentUser(updatedUser);
   };
   
   const updateTicket = (updatedTicket: Ticket) => {
@@ -149,7 +154,7 @@ const AdminSupportDashboard = () => {
   }
 
   return <Dashboard 
-    user={USERS[0]} 
+    user={currentUser} 
     users={users}
     tickets={tickets} 
     onSwitchUser={() => handleSetCurrentUser(null)} 
