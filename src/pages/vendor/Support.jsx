@@ -207,7 +207,7 @@ const Support = () => {
 
             {/* Quick Contact Info */}
             <div className="grid gap-4 md:grid-cols-3">
-                <Card className="shadow-md">
+                {/* <Card className="shadow-md">
                     <CardContent className="p-6">
                         <div className="flex items-center space-x-3">
                             <div className="p-2 bg-blue-100 rounded-lg">
@@ -224,7 +224,7 @@ const Support = () => {
                             </div>
                         </div>
                     </CardContent>
-                </Card>
+                </Card> */}
 
                 <Card className="shadow-md">
                     <CardContent className="p-6">

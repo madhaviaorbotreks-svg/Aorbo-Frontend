@@ -1,7 +1,7 @@
 import React, { useReducer, useState, useMemo, useEffect, useCallback } from 'react';
 import { 
   Users, Store, Globe, Bot, Plus, Search, 
-  LayoutGrid, FileText, History, Archive, 
+  LayoutGrid, FileText, History, Archive, Shield,
   MoreVertical, CheckCircle2, Circle, Trash2, Edit2, 
   ChevronRight, ChevronDown, Folder, ShieldAlert,
   Menu, Filter, BarChart3, AlertTriangle, Layers, GripVertical, CheckSquare, FolderInput, Home,
@@ -114,12 +114,11 @@ interface CategoryTreeItemProps {
   onEdit: (cat: Category) => void;
   onToggle: (id: string) => void;
   onDrop: (draggedId: string, targetId: string) => void;
-  activeCount: number;
-  inactiveCount: number;
+
 }
 
 const CategoryTreeItem: React.FC<CategoryTreeItemProps> = ({ 
-  category, isSelected, onClick, onDelete, onEdit, onToggle, onDrop, activeCount, inactiveCount 
+  category, isSelected, onClick, onDelete, onEdit, onToggle, onDrop 
 }) => {
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', category.id);
@@ -265,7 +264,7 @@ const filteredCategories = useMemo(() => {
   if (!Array.isArray(state.categories)) return [];
   return state.categories
 }, [state.categories]);
-  
+  console.log('==>filteredcat',filteredCategories)
  const allAudienceFaqs = useMemo(() => {
   if (!Array.isArray(state.faqs.data)) return [];
   return state.faqs.data.filter(f => f.role_type === selectedAudience);
@@ -327,7 +326,7 @@ console.log('tabcounts',tabCounts)
     const archivedCount = tabCounts.archived;
     
     return {
-      total: liveCount + draftCount + archivedCount,
+      total: liveCount + draftCount + archivedCount || 0,
       published: liveCount,
       drafts: draftCount,
       archived: archivedCount,
@@ -388,9 +387,9 @@ console.log('tabcounts',tabCounts)
           } else { 
             const upd = { ...faq, status: FAQStatus.ARCHIVED }; 
             await apiOmniFAQ.deletePickupPoint(id); 
-            await fetchData()
             dispatch({ type: 'UPDATE_FAQ', payload: upd }); 
           }
+          await fetchData()
           // await logAction('FAQ', 'DELETE', 'FAQ Removal/Archive');
         } catch (error) {
           console.error('Delete failed:', error);
@@ -627,14 +626,14 @@ console.log('tabcounts',tabCounts)
           <div className="p-6">
             <div className="flex items-center gap-3 mb-8"><div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center"><LayoutGrid className="w-5 h-5 text-white" /></div><h1 className="font-bold text-xl tracking-tight">OmniFAQ</h1></div>
             <div className="grid grid-cols-4 gap-2 mb-2">
-              <AudienceCard audience={Audience.USER} icon={Users} label="User" /><AudienceCard audience={Audience.VENDOR} icon={Store} label="Vendor" /><AudienceCard audience={Audience.WEB} icon={Globe} label="Web" /><AudienceCard audience={Audience.CHATBOT} icon={Bot} label="AI" />
+              <AudienceCard audience={Audience.USER} icon={Users} label="User" /><AudienceCard audience={Audience.VENDOR} icon={Store} label="Vendor" /><AudienceCard audience={Audience.WEB} icon={Globe} label="Web" /><AudienceCard audience={Audience.CHATBOT} icon={Shield} label="Admin" />
             </div>
           </div>
           <div className="flex-1 overflow-y-auto px-4 space-y-4">
-            <div className="flex items-center justify-between px-2 text-xs font-bold text-slate-400 uppercase tracking-widest"><span>Structure</span><button onClick={() => setIsCategoryModalOpen(true)}><Plus className="w-3.5 h-3.5" /></button></div>
+            <div className="flex items-center justify-between px-2 text-xs font-bold text-slate-400 uppercase tracking-widest"><span>Structure</span><button onClick={(e) => {e.stopPropagation(); setEditingCategory(null); setIsCategoryModalOpen(true)}}><Plus className="w-3.5 h-3.5" /></button></div>
             <div className={`p-3 rounded-xl cursor-pointer text-sm font-medium flex items-center gap-3 border ${selectedCategoryId === null ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white hover:bg-slate-50'}`} onClick={() => setSelectedCategoryId(null)}><Home className="w-4 h-4" /><span>All Categories</span></div>
-            {filteredCategories.map(cat => (
-              <CategoryTreeItem key={cat.id} category={cat} isSelected={selectedCategoryId === cat.id} onClick={() => setSelectedCategoryId(cat.id)} onDelete={() => {handleDeleteCategory(cat.id)}} onEdit={(c) => { setEditingCategory(c); setIsCategoryModalOpen(true); }} onToggle={handleToggleCategory} onDrop={handleCategoryDrop} activeCount={state.faqs.data.filter(f => f.category_id === cat.id && f.status === FAQStatus.LIVE).length} inactiveCount={state.faqs.data.filter(f => f.category_id === cat.id && f.status !== FAQStatus.LIVE).length} />
+            {filteredCategories?.length > 0 && filteredCategories.map(cat => (
+              <CategoryTreeItem key={cat.id} category={cat} isSelected={selectedCategoryId === cat.id} onClick={() => setSelectedCategoryId(cat.id)} onDelete={() => {handleDeleteCategory(cat.id)}} onEdit={(c) => { setEditingCategory(c); setIsCategoryModalOpen(true); }} onToggle={handleToggleCategory} onDrop={handleCategoryDrop}  />
             ))}
           </div>
         </aside>
@@ -647,7 +646,7 @@ console.log('tabcounts',tabCounts)
   
           <div className="px-8 pt-8 overflow-y-auto pb-20">
             <div className="grid grid-cols-4 gap-4 mb-8">
-              <StatsCard title="Total" value={stats.total} icon={Layers} colorClass="bg-indigo-600" /><StatsCard title="Live" value={stats.published} icon={CheckCircle2} colorClass="bg-emerald-600" /><StatsCard title="Drafts" value={stats.drafts} icon={FileText} colorClass="bg-amber-500" /><StatsCard title="Archived" value={stats.archived} icon={Archive} colorClass="bg-slate-600" />
+              <StatsCard title="Total" value={stats.total } icon={Layers} colorClass="bg-indigo-600" /><StatsCard title="Live" value={stats.published} icon={CheckCircle2} colorClass="bg-emerald-600" /><StatsCard title="Drafts" value={stats.drafts} icon={FileText} colorClass="bg-amber-500" /><StatsCard title="Archived" value={stats.archived} icon={Archive} colorClass="bg-slate-600" />
             </div>
             <div className="flex items-center justify-between border-b pb-2 mb-4">
               <h2 className="text-xl font-bold">{selectedCategoryId ? filteredCategories.find(c => c.id === selectedCategoryId)?.name : "All Content"}</h2>

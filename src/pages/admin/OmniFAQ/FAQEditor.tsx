@@ -200,7 +200,7 @@ export const FAQEditor: React.FC<FAQEditorProps> = ({
                                 <FileText className="w-4 h-4 text-indigo-500" />
                                 Answer
                             </label>
-                            <div className="flex items-center gap-3">
+                            {/* <div className="flex items-center gap-3">
                                 {refineNotification && (
                                     <div className={`text-xs font-medium flex items-center gap-1.5 animate-in fade-in slide-in-from-right-4 duration-300 ${refineNotification.type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
                                         {refineNotification.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
@@ -218,7 +218,7 @@ export const FAQEditor: React.FC<FAQEditorProps> = ({
                                 >
                                     Refine with AI
                                 </Button>
-                            </div>
+                            </div> */}
                         </div>
                         <div className="relative">
                             <textarea
@@ -310,7 +310,7 @@ export const FAQEditor: React.FC<FAQEditorProps> = ({
                         <div className="flex flex-col gap-2 mb-4">
                             <div className="flex justify-between items-center">
                                 <label className="block text-sm font-medium text-slate-700">Tags</label>
-                                <div className="flex items-center gap-2">
+                                {/* <div className="flex items-center gap-2">
                                     {tagNotification && (
                                         <span className={`text-[10px] font-medium animate-in fade-in duration-300 ${tagNotification.type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
                                             {tagNotification.message}
@@ -324,7 +324,7 @@ export const FAQEditor: React.FC<FAQEditorProps> = ({
                                         {isTagging ? <span className="animate-spin mr-1">⚡</span> : <Sparkles className="w-3 h-3 mr-1" />}
                                         Auto-Suggest
                                     </button>
-                                </div>
+                                </div> */}
                             </div>
                         </div>
 

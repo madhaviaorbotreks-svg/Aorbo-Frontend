@@ -2,8 +2,8 @@
 export enum Audience {
   USER = "user",
   VENDOR = 'vendor',
-  WEB = 'Website',
-  CHATBOT = 'AI Chatbot',
+  WEB = 'customer',
+  CHATBOT = 'Admin',
 }
 
 export enum FAQStatus {
