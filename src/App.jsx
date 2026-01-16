@@ -79,6 +79,7 @@ import AdminCommunicationPush from "./pages/admin/communications/Push";
 import AdminCommunicationScheduled from "./pages/admin/communications/Scheduled";
 import AdminCommunicationAlerts from "./pages/admin/communications/Alerts";
 import AdminSupport from "./pages/admin/Support";
+import AdminSupportRole from "./pages/admin/SupportRole.tsx";
 import AdminSupportComplaints from "./pages/admin/support/Complaints";
 import AdminSupportVendorIssues from "./pages/admin/support/VendorIssues";
 import AdminDisputes from "./pages/admin/support/Disputes";
@@ -592,7 +593,7 @@ function App() {
                                     </Protected>
                                 }
                             >
-                                <Route index element={<AdminSupportDashboard />} />
+                                <Route index element={<AdminSupportRole />} />
                             </Route>
                             <Route
                                 path="/technical"
@@ -602,7 +603,7 @@ function App() {
                                     </Protected>
                                 }
                             >
-                                <Route index element={<AdminSupportDashboard />} />
+                                <Route index element={<AdminSupportRole />} />
                             </Route>
                             
                             <Route path="*" element={<NotFound />} />

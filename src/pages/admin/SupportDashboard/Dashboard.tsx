@@ -16,6 +16,7 @@ import ProofModal from './ProofModal';
 import { useAuth } from "../../../contexts/AuthContext";
 import { apiRole } from "./../../../lib/roleService";
 interface DashboardProps {
+  user: any,
   users: User[];
   tickets: Ticket[];
   onSwitchUser: () => void;
@@ -29,8 +30,7 @@ type ActiveTicketView = 'queue' | 'opened';
 type ActionType = 'escalate' | 'resolve';
 type ViewType = 'queue' | 'opened' | 'resolved';
 
-const Dashboard: React.FC<DashboardProps> = ({ users, tickets, onSwitchUser, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
-  const { user, isLoading } = useAuth();
+const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUser, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
   const [dashboard, setDashboard] = useState<DashboardStats | null>(null);
   const [assignedReports, setAssignedReports] =  useState([]);
   const [activeTab, setActiveTab] = useState<MainTab>('myTickets');
