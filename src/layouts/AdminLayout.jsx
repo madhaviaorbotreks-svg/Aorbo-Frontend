@@ -185,6 +185,13 @@ const AdminLayout = () => {
             path: "/admin/personalizedTreksAdmin"
         },
         {
+            id: "liveChat",
+            title: "Live Chat",
+            icon: Building2,
+            path: "/admin/liveChat"
+        },
+        // liveChat
+        {
             id: "supportDashboard",
             title: "Support Dashboard",
             icon: Building2,

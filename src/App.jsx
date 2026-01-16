@@ -124,6 +124,7 @@ import AdminVendorManagement from "./pages/admin/VendorManagement.tsx";
 import Vendor from "./pages/TrekVendor/Vendor.jsx";
 import VendorCommission from "./pages/admin/VendorCommission.tsx";
 import AdminSupportDashboard from "./pages/admin/SupportDashboard.tsx";
+import AdminLiveChat from "./pages/admin/LiveChat.tsx";
 import RoleLogin from "./pages/auth/RoleLogin";
 import RoleLayout from "./layouts/RoleLayout.jsx";
 
@@ -440,6 +441,7 @@ function App() {
                                     path="finance/manual-payments"
                                     element={<AdminFinanceManualPayments />}
                                 />
+                                <Route path="liveChat" element={<AdminLiveChat />} />
                                 <Route path="roles" element={<AdminRoles />} />
                                 <Route
                                     path="roles/admin"
