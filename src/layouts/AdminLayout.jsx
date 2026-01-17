@@ -249,22 +249,14 @@ const AdminLayout = () => {
             icon: Percent,
             path: "/admin/coupons",
             subItems: [
-                {
-                    title: "All Coupons",
-                    path: "/admin/coupons",
-                },
-                {
-                    title: "Tracking",
-                    path: "/admin/coupons/tracking",
-                },
-                {
-                    title: "Assign Coupons",
-                    path: "/admin/coupons/assign",
-                },
-                {
-                    title: "Campaigns",
-                    path: "/admin/coupons/campaigns",
-                },
+                { title: "Dashboard", path: "/admin/coupons?id=dashboard" },
+                { title: "Platform Coupons", path: "/admin/coupons?id=platform" },
+                { title: "Partner Coupons", path: "/admin/coupons?id=normal" },
+                { title: "Special Deals", path: "/admin/coupons?id=special" },
+                { title: "Premium Elite", path: "/admin/coupons?id=premium" },
+                { title: "Influencers", path: "/admin/coupons?id=influencer" },
+                { title: "Audit Logs", path: "/admin/coupons?id=audit" },
+                { title: "Global Settings", path: "/admin/coupons?id=settings" }
             ],
         },
         {
@@ -513,21 +505,12 @@ const AdminLayout = () => {
             subItems: [],
         },
     ];
-
     const isMenuActive = (item) => {
-        // For exact matches
-        if (location.pathname === item.path) {
-            return true;
+        if (item.path) {
+            if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
+                return true;
+            }
         }
-        
-        // For sub-paths, make sure it's not just a prefix match
-        // e.g., /admin/coupons should not match /admin
-        // Only match if the path starts with item.path followed by a slash
-        if (location.pathname.startsWith(`${item.path}/`)) {
-            return true;
-        }
-        
-        // Special case for dashboard - only match exact /admin path
         if (item.id === "dashboard") {
             return location.pathname === "/admin";
         }
@@ -536,7 +519,7 @@ const AdminLayout = () => {
     };
 
     const isSubItemActive = (path) => {
-        return location.pathname === path;
+        return location.pathname === path || location?.pathname+location?.search === path;
     };
 
     return (
