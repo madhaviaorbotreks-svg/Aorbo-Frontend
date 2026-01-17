@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { KpiCard } from "./vendors/KpiCard";
 import { LeaderboardTable } from "./vendors/LeaderboardTable";
 import { SegmentedInsights } from "./vendors/SegmentedInsights";
@@ -17,11 +17,11 @@ import { ReferenceManualModal } from "./vendors/ReferenceManualModal";
 import { DEMO_VENDORS_DATA } from "./data/performanceData";
 import { calculateDashboardStats, calculatePerformanceComparison } from "./vendors/domain-logic";
 // types
-import { Vendor, FilterOptions, DateRange } from '../../Type/performanceTypes';
+import { Vendor, FilterOptions, DateRange, DashboardApiResponse } from '../../Type/performanceTypes';
 
 // icons
 import { UsersIcon, StarIcon, CurrencyDollarIcon, ShoppingCartIcon, ExclamationTriangleIcon, XCircleIcon, UserGroupIcon, SearchIcon, FilterIcon, ChatBubbleOvalLeftEllipsisIcon, UserPlusIcon, NoSymbolIcon, XMarkIcon } from "./vendors/icons/Icons";
-
+import { apiVendorPerformance } from "../../lib/vendorPerformanceService";
 
 type AppDateRange = DateRange | 'All';
 
@@ -90,9 +90,9 @@ const AdminVendorPerformance = () => {
 
     const [filters, setFilters] = useState<FilterOptions>(INITIAL_FILTERS);
     const [sortBy, setSortBy] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'rank', order: 'asc' });
-
     const toggleModal = (key: keyof typeof modals, val: boolean) => setModals(prev => ({ ...prev, [key]: val }));
-
+    const [dashboard, setDashboard] = useState<DashboardApiResponse | null>(null);
+    
     const handleUpdateVendor = useCallback((updated: Vendor) => {
         // Authorization Gate: Pre-flight check
         if (!CURRENT_USER.permissions.includes('VND_UPDATE')) {
@@ -102,6 +102,31 @@ const AdminVendorPerformance = () => {
         setVendors(prev => prev.map(v => v.id === updated.id ? updated : v));
         if (selectedVendor?.id === updated.id) setSelectedVendor(updated);
     }, [selectedVendor]);
+    
+    useEffect(()=>{
+        fetchDashboard();
+    },[])
+    
+    const fetchDashboard= async()=>{
+        const queryParams = {};
+        // const respons = await apiVendorPerformance.vendorPerformanceList(queryParams);
+        // console.log(respons);      
+        const response = await apiVendorPerformance.vendorPerformanceDashboard(queryParams);
+        setDashboard(response?.data ?? null);
+    };
+    const dashboardData = dashboard ? [
+      { title: 'TOTAL VENDORS', value: dashboard.total_vendors.toString(), description: 'Matching filters', type: 'neutral', Icon: UsersIcon },
+      { title: 'AVG CREDIBILITY SCORE', value: dashboard.avg_cs_score, description: 'Average score', type: 'positive', Icon: StarIcon },
+      { title: 'TOTAL REVENUE', value: `₹${dashboard.total_revenue.toLocaleString('en-IN')}`, description: 'Matching filters', type: 'positive', Icon: CurrencyDollarIcon },
+      { title: 'TOTAL REVIEWS', value: '0', description: 'Matching filters', type: 'positive', Icon: ChatBubbleOvalLeftEllipsisIcon},
+      { title: 'TOTAL BOOKINGS', value: dashboard.total_bookings.toString(), description: 'Matching filters', type: 'positive', Icon: ShoppingCartIcon },
+      { title: 'CUSTOMERS ATTRACTED', value: dashboard.total_customers.toString(), description: 'Matching filters', type: 'positive', Icon: UserGroupIcon },
+      { title: 'USERS VIA COUPONS', value: '0', description: 'Matching filters', type: 'positive', Icon: UserPlusIcon},
+      { title: 'TOTAL DISPUTES', value: dashboard.total_disputes.toString(), description: 'Matching filters', type: 'negative', Icon: ExclamationTriangleIcon },
+      { title: 'CANCELLATIONS', value: dashboard.total_cancelled.toString(), description: 'Matching filters', type: 'negative', Icon: XCircleIcon },
+      { title: 'VENDOR TREK CANCELLATIONS', value: '0', description: 'Matching filters', type: 'negative', Icon: NoSymbolIcon },
+    ]
+  : [];
 
     const handleResetFilters = useCallback(() => {
         setSearchTerm('');
@@ -195,10 +220,10 @@ const AdminVendorPerformance = () => {
                 
                 <section aria-label="Key Performance Indicators" className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                        {kpiData.slice(0, 5).map((kpi, i) => <KpiCard key={kpi.title} {...kpi} Icon={kpiIcons[i]} />)}
+                        {dashboardData.slice(0, 5).map((item) => (<KpiCard key={item.title} title={item.title} value={item.value} description={item.description} type={item.type} Icon={item.Icon} />))}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                        {kpiData.slice(5, 10).map((kpi, i) => <KpiCard key={kpi.title} {...kpi} Icon={kpiIcons[i+5]} />)}
+                        {dashboardData.slice(5, 10).map((item) => ( <KpiCard key={item.title} title={item.title} value={item.value} description={item.description} type={item.type} Icon={item.Icon} />))}
                     </div>
                 </section>
 

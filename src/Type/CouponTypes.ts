@@ -7,6 +7,17 @@ export type CouponStatus = 'ACTIVE' | 'DRAFT' | 'INACTIVE' | 'EXPIRED' | 'DELETE
 
 export type DiscountMode = string; 
 
+export const COUPON_VIEW_ROUTE_MAP: Record<string, string> = {
+  OVERVIEW: "dashboard",
+  MANAGE_PLATFORM: "platform",
+  MANAGE_NORMAL: "normal",
+  MANAGE_SPECIAL: "special",
+  MANAGE_PREMIUM: "premium",
+  MANAGE_INFLUENCER: "influencer",
+  SYSTEM_AUDIT: "audit",
+  SYSTEM_SETTINGS: "settings",
+};
+
 export interface DiscountModeConfig {
   id: string;
   label: string;

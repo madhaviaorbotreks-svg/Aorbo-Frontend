@@ -146,3 +146,16 @@ export interface Notification {
     type: 'alert' | 'info' | 'success';
     isRead: boolean;
 }
+
+export interface DashboardApiResponse {
+  total_vendors: number;
+  total_treks: number;
+  total_bookings: number;
+  total_revenue: number;
+  total_customers: number;
+  avg_cs_score: string;
+  total_cancelled: number;
+  total_disputes: number;
+  credibility: string;
+  status_filter_used: string;
+};

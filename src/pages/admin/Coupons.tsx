@@ -11,8 +11,9 @@ import AuditLogs from './coupons/AuditLogs';
 import Settings from './coupons/Settings';
 import ConfirmationModal from './coupons/ConfirmationModal';
 import { MOCK_COUPONS, MOCK_LOGS, DEFAULT_DISCOUNT_MODES, MOCK_REQUESTS, MOCK_VENDORS } from './coupons/constants';
-import { Coupon, CouponScope, CouponStatus, AuditLog, VendorRequest, DiscountModeConfig, ConfirmationState, Redemption, DashboardStats, TrendDataPoint, CommissionStatus } from '../../Type/CouponTypes';
+import { Coupon, CouponScope, CouponStatus, AuditLog, VendorRequest, DiscountModeConfig, ConfirmationState, Redemption, DashboardStats, TrendDataPoint, CommissionStatus, COUPON_VIEW_ROUTE_MAP } from '../../Type/CouponTypes';
 import { Ticket, FileText } from 'lucide-react';
+import { useSearchParams, useLocation } from "react-router-dom";
 
 const INITIAL_TREND_DATA: TrendDataPoint[] = [
   { name: 'Mon', savings: 4000, redemptions: 12 },
@@ -23,6 +24,15 @@ const INITIAL_TREND_DATA: TrendDataPoint[] = [
   { name: 'Sat', savings: 2390, redemptions: 30 },
   { name: 'Sun', savings: 3490, redemptions: 28 },
 ];
+
+export const ROUTE_ID_TO_VIEW_MAP: Record<string, string> =
+  Object.entries(COUPON_VIEW_ROUTE_MAP).reduce(
+    (acc, [view, routeId]) => {
+      acc[routeId] = view;
+      return acc;
+    },
+    {} as Record<string, string>
+  );
 
 // Helper to generate Trek ID
 const generateTrekId = () => `TBR${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
@@ -129,6 +139,9 @@ const generateInitialRedemptions = (): Redemption[] => {
 };
 
 const AdminCoupons: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const currentId = searchParams.get('id');
+  console.log(currentId);
   const [currentView, setCurrentView] = useState('OVERVIEW');
   const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(MOCK_LOGS);
@@ -153,6 +166,16 @@ const AdminCoupons: React.FC = () => {
   const [requestApprovalData, setRequestApprovalData] = useState<any>(undefined);
   const [isRequestApproval, setIsRequestApproval] = useState(false);
   const [premiumTab, setPremiumTab] = useState<'COUPONS' | 'REQUESTS'>('COUPONS');
+
+  useEffect(() => {
+    setViewingCouponId(null);
+    if (!currentId) {
+        setCurrentView('OVERVIEW');
+        return;
+    }
+    const view = ROUTE_ID_TO_VIEW_MAP[currentId];
+    setCurrentView(view ?? 'OVERVIEW');
+  }, [currentId]);
 
   // Dynamic Stats Calculation
   const stats: DashboardStats = {
@@ -522,8 +545,7 @@ const AdminCoupons: React.FC = () => {
 
   return (
     <div className="flex h-screen bg-gray-50/50 font-sans">
-      <Sidebar currentView={currentView} onNavigate={(v) => { setCurrentView(v); setViewingCouponId(null); }} />
-      <main className="ml-64 flex-1 p-8 overflow-y-auto h-screen">
+      <main className="flex-1 p-8 overflow-y-auto h-screen">
         {renderContent()}
       </main>
       
