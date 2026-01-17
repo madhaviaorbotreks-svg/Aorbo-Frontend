@@ -116,7 +116,6 @@ import AdminContacts from "./pages/admin/Contacts.tsx";
 import AdminComplianceAnalytics from "./pages/admin/ComplianceAnalytics.tsx";
 import AdminApprovals from "./pages/admin/Approvals.tsx";
 import AdminInventory from "./pages/admin/Inventory.tsx";
-import AdminPersonalizedTrek from "./pages/admin/PersonalizedTrek.tsx";
 import AdminOmniFAQ from "./pages/admin/OmniFAQ.tsx";
 import AdminReviewsFeedback from "./pages/admin/ReviewsFeedback.tsx";
 import AdminPersonalizedTreks from "./pages/admin/PersonalizedTreks.tsx";
@@ -267,10 +266,6 @@ function App() {
                                 <Route
                                     path="inventory"
                                     element={<AdminInventory/>}
-                                />
-                                <Route
-                                    path="personalizedTrek"
-                                    element={<AdminPersonalizedTrek/>}
                                 />
                                 <Route
                                     path="OmniFAQ"

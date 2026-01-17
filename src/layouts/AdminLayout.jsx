@@ -143,12 +143,6 @@ const AdminLayout = () => {
             path: "/admin/vendorPerformance",
         },
         {
-            id: "personalizedTrek",
-            title: "Personalized Trek Vendor",
-            icon: Building2,
-            path: "/admin/personalizedTrek"
-        },
-        {
             id: "OmniFAQ",
             title: "OmniFAQ",
             icon: Building2,
@@ -221,34 +215,34 @@ const AdminLayout = () => {
                 },
             ],
         },
-        {
-            id: "bookings",
-            title: "Booking Management",
-            icon: Calendar,
-            path: "/admin/bookings",
-            subItems: [
-                {
-                    title: "All Bookings",
-                    path: "/admin/bookings",
-                },
-                {
-                    title: "Cancellations",
-                    path: "/admin/bookings/cancellations",
-                },
-                {
-                    title: "Payment Logs",
-                    path: "/admin/bookings/payment-logs",
-                },
-                {
-                    title: "Adjustments",
-                    path: "/admin/bookings/adjustments",
-                },
-                {
-                    title: "Reconciliation",
-                    path: "/admin/bookings/reconciliation",
-                },
-            ],
-        },
+        // {
+        //     id: "bookings",
+        //     title: "Booking Management",
+        //     icon: Calendar,
+        //     path: "/admin/bookings",
+        //     subItems: [
+        //         {
+        //             title: "All Bookings",
+        //             path: "/admin/bookings",
+        //         },
+        //         {
+        //             title: "Cancellations",
+        //             path: "/admin/bookings/cancellations",
+        //         },
+        //         {
+        //             title: "Payment Logs",
+        //             path: "/admin/bookings/payment-logs",
+        //         },
+        //         {
+        //             title: "Adjustments",
+        //             path: "/admin/bookings/adjustments",
+        //         },
+        //         {
+        //             title: "Reconciliation",
+        //             path: "/admin/bookings/reconciliation",
+        //         },
+        //     ],
+        // },
         {
             id: "coupons",
             title: "Coupon Management",
@@ -393,34 +387,34 @@ const AdminLayout = () => {
             path: "/admin/cancellation-policies",
             subItems: [],
         },
-        {
-            id: "finance",
-            title: "Finance",
-            icon: CreditCard,
-            path: "/admin/finance",
-            subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/finance",
-                },
-                {
-                    title: "Sales",
-                    path: "/admin/finance/sales",
-                },
-                {
-                    title: "Settlements",
-                    path: "/admin/finance/settlements",
-                },
-                {
-                    title: "Tax",
-                    path: "/admin/finance/tax",
-                },
-                {
-                    title: "Manual Payments",
-                    path: "/admin/finance/manual-payments",
-                },
-            ],
-        },
+        // {
+        //     id: "finance",
+        //     title: "Finance",
+        //     icon: CreditCard,
+        //     path: "/admin/finance",
+        //     subItems: [
+        //         {
+        //             title: "Overview",
+        //             path: "/admin/finance",
+        //         },
+        //         {
+        //             title: "Sales",
+        //             path: "/admin/finance/sales",
+        //         },
+        //         {
+        //             title: "Settlements",
+        //             path: "/admin/finance/settlements",
+        //         },
+        //         {
+        //             title: "Tax",
+        //             path: "/admin/finance/tax",
+        //         },
+        //         {
+        //             title: "Manual Payments",
+        //             path: "/admin/finance/manual-payments",
+        //         },
+        //     ],
+        // },
         {
             id: "roles",
             title: "Roles & Permissions",
@@ -431,63 +425,63 @@ const AdminLayout = () => {
                     title: "Overview",
                     path: "/admin/roles",
                 },
-                {
-                    title: "Admin Roles",
-                    path: "/admin/roles/admin",
-                },
-                {
-                    title: "Permissions",
-                    path: "/admin/roles/permissions",
-                },
-                {
-                    title: "Activity Logs",
-                    path: "/admin/roles/activity",
-                },
-                {
-                    title: "2FA Settings",
-                    path: "/admin/roles/2fa",
-                },
+                // {
+                //     title: "Admin Roles",
+                //     path: "/admin/roles/admin",
+                // },
+                // {
+                //     title: "Permissions",
+                //     path: "/admin/roles/permissions",
+                // },
+                // {
+                //     title: "Activity Logs",
+                //     path: "/admin/roles/activity",
+                // },
+                // {
+                //     title: "2FA Settings",
+                //     path: "/admin/roles/2fa",
+                // },
             ],
         },
-        {
-            id: "system",
-            title: "System",
-            icon: Server,
-            path: "/admin/system",
-            subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/system",
-                },
-                {
-                    title: "API Keys",
-                    path: "/admin/system/api-keys",
-                },
-                {
-                    title: "Version Info",
-                    path: "/admin/system/version",
-                },
-                {
-                    title: "Maintenance",
-                    path: "/admin/system/maintenance",
-                },
-                {
-                    title: "Policies",
-                    path: "/admin/system/policies",
-                },
-                {
-                    title: "Health",
-                    path: "/admin/system/health",
-                },
-            ],
-        },
-        {
-            id: "analytics",
-            title: "Analytics",
-            icon: BarChart,
-            path: "/admin/analytics",
-            subItems: [],
-        },
+        // {
+        //     id: "system",
+        //     title: "System",
+        //     icon: Server,
+        //     path: "/admin/system",
+        //     subItems: [
+        //         {
+        //             title: "Overview",
+        //             path: "/admin/system",
+        //         },
+        //         {
+        //             title: "API Keys",
+        //             path: "/admin/system/api-keys",
+        //         },
+        //         {
+        //             title: "Version Info",
+        //             path: "/admin/system/version",
+        //         },
+        //         {
+        //             title: "Maintenance",
+        //             path: "/admin/system/maintenance",
+        //         },
+        //         {
+        //             title: "Policies",
+        //             path: "/admin/system/policies",
+        //         },
+        //         {
+        //             title: "Health",
+        //             path: "/admin/system/health",
+        //         },
+        //     ],
+        // },
+        // {
+        //     id: "analytics",
+        //     title: "Analytics",
+        //     icon: BarChart,
+        //     path: "/admin/analytics",
+        //     subItems: [],
+        // },
         {
             id: "banners",
             title: "Banner Management",
@@ -504,13 +498,13 @@ const AdminLayout = () => {
                 },
             ],
         },
-        {
-            id: "withdrawals",
-            title: "Withdrawals",
-            icon: Wallet,
-            path: "/admin/withdrawals",
-            subItems: [],
-        },
+        // {
+        //     id: "withdrawals",
+        //     title: "Withdrawals",
+        //     icon: Wallet,
+        //     path: "/admin/withdrawals",
+        //     subItems: [],
+        // },
         {
             id: "settings",
             title: "Settings",
