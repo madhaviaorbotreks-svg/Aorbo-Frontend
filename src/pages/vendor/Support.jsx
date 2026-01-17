@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,7 @@ import {
     MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
+import { apiOmniFAQ } from "../../lib/omniFAQService";
 
 // FAQ Data
 const faqData = {
@@ -148,7 +149,72 @@ const Support = () => {
         subject: "",
         message: "",
     });
+    const [faqData, setFaqData] = useState({});
+    const [categories, setCategories] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState('');
+    const [error, setError] = useState(null);
 
+    useEffect(() => {
+        fetchFAQData();
+    }, []);
+
+    const fetchFAQData = async () => {
+        try {
+            setLoading(true);
+            setError(null);
+
+            // Fetch categories first
+            const catResponse = await apiOmniFAQ.categoryList();
+            if (catResponse?.success) {
+                setCategories(catResponse.data);
+                setActiveTab(catResponse.data[0]?.name || '');
+            }
+
+            // Fetch FAQs
+            const faqResponse = await apiOmniFAQ.faqList();
+            if (faqResponse?.success) {
+                // Group FAQs by category name
+                const groupedData = faqResponse.data.reduce((acc, faq) => {
+                     if (faq.role_type === 'vendor' && faq.status === 'LIVE') {
+                    const categoryName = faq.category?.name || 'General';
+                    if (!acc[categoryName]) {
+                        acc[categoryName] = [];
+                    }
+                    // Filter only LIVE status FAQs
+                        acc[categoryName].push({
+                            question: faq.question,
+                            answer: faq.answer
+                        });
+                    }
+                    return acc;
+                }, {});
+
+                setFaqData(groupedData);
+            }
+        } catch (err) {
+            console.error('Error fetching FAQ data:', err);
+            setError('Failed to load FAQs');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center py-12">
+                <div className="text-lg">Loading FAQs...</div>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="flex items-center justify-center py-12 text-red-500">
+                {error}
+            </div>
+        );
+    }
     const handleContactSubmit = async (e) => {
         e.preventDefault();
 
@@ -317,50 +383,51 @@ const Support = () => {
                             </div>
                         </CardHeader>
                         <CardContent>
-                            <Tabs defaultValue="general" className="w-full">
-                                <TabsList className="grid w-full grid-cols-4">
-                                    <TabsTrigger value="general">
-                                        General
-                                    </TabsTrigger>
-                                    <TabsTrigger value="technical">
-                                        Technical
-                                    </TabsTrigger>
-                                    <TabsTrigger value="payments">
-                                        Payments
-                                    </TabsTrigger>
-                                    <TabsTrigger value="bookings">
-                                        Bookings
-                                    </TabsTrigger>
+                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                                <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+                                    {categories.map((category) => (
+                                        <TabsTrigger
+                                            key={category.id}
+                                            value={category.name}
+                                            className="capitalize"
+                                        >
+                                            {category.name}
+                                        </TabsTrigger>
+                                    ))}
                                 </TabsList>
 
-                                {Object.entries(faqData).map(
-                                    ([category, faqs]) => (
-                                        <TabsContent
-                                            key={category}
-                                            value={category}
+                                {Object.entries(faqData).map(([category, faqs]) => (
+                                    <TabsContent
+                                        key={category}
+                                        value={category}
+                                        className="mt-4"
+                                    >
+                                        <Accordion
+                                            type="single"
+                                            collapsible
+                                            className="w-full"
                                         >
-                                            <Accordion
-                                                type="single"
-                                                collapsible
-                                                className="w-full"
-                                            >
-                                                {faqs.map((faq, index) => (
-                                                    <AccordionItem
-                                                        key={index}
-                                                        value={`item-${index}`}
-                                                    >
-                                                        <AccordionTrigger className="text-left">
-                                                            {faq.question}
-                                                        </AccordionTrigger>
-                                                        <AccordionContent className="text-muted-foreground">
-                                                            {faq.answer}
-                                                        </AccordionContent>
-                                                    </AccordionItem>
-                                                ))}
-                                            </Accordion>
-                                        </TabsContent>
-                                    )
-                                )}
+                                            {faqs.map((faq, index) => (
+                                                <AccordionItem
+                                                    key={`${category}-${index}`}
+                                                    value={`${category}-item-${index}`}
+                                                >
+                                                    <AccordionTrigger className="text-left">
+                                                        {faq.question}
+                                                    </AccordionTrigger>
+                                                    <AccordionContent className="text-muted-foreground">
+                                                        {faq.answer}
+                                                    </AccordionContent>
+                                                </AccordionItem>
+                                            ))}
+                                            {faqs.length === 0 && (
+                                                <div className="text-muted-foreground py-8 text-center">
+                                                    No FAQs available for this category
+                                                </div>
+                                            )}
+                                        </Accordion>
+                                    </TabsContent>
+                                ))}
                             </Tabs>
                         </CardContent>
                     </Card>
