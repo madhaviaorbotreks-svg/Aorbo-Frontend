@@ -70,37 +70,39 @@ const VendorRow: React.FC<{ vendor: Vendor; onVendorClick: (vendor: Vendor) => v
             onClick={() => onVendorClick(vendor)} 
             className={`hover:bg-[#f8fafc] cursor-pointer transition-colors border-b border-slate-100 last:border-none group ${isBottomSegment ? 'bg-slate-50/30' : ''}`}
         >
-            <td className="px-4 py-5 whitespace-nowrap">{rankEmoji(vendor.rank)}</td>
+            <td className="px-4 py-5 whitespace-nowrap">{vendor.id}</td>
+            {/* 
             <td className="px-4 py-5 whitespace-nowrap text-xs font-bold text-slate-400 font-mono group-hover:text-indigo-600 transition-colors">{vendor.id}</td>
+            */}
             <td className="px-4 py-5 whitespace-nowrap">
                 <div className="flex items-center">
-                    <img className="h-10 w-10 rounded-full mr-3 border border-slate-100 shadow-sm" src={vendor.logo} alt={vendor.name} />
+                    {/* <img className="h-10 w-10 rounded-full mr-3 border border-slate-100 shadow-sm" src={vendor.logo} alt={vendor.name} /> */}
                     <div className="flex flex-col">
                         <div className="flex items-center space-x-2">
-                            <span className="text-sm font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">{vendor.name}</span>
+                            <span className="text-sm font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">{vendor?.user?.name}</span>
                             {renderTierBadge()}
                         </div>
-                        <span className="text-[10px] text-slate-400 font-medium">{vendor.email}</span>
+                        <span className="text-[10px] text-slate-400 font-medium">{vendor?.user?.email}</span>
                     </div>
                 </div>
             </td>
-            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-700">₹{vendor.revenue.toLocaleString('en-IN')}</td>
-            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-600">{vendor.bookings}</td>
-            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-600">{vendor.customersAttracted}</td>
+            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-700">₹{Number(vendor.total_revenue || 0).toLocaleString('en-IN')}</td>
+            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-600">{vendor.total_bookings || 0}</td>
+            <td className="px-4 py-5 whitespace-nowrap text-sm font-bold text-slate-600">{vendor.total_customers || 0}</td>
             <td className="px-4 py-5 whitespace-nowrap text-sm">
                 <div className="flex items-center">
                     <SolidStarIcon className="h-3.5 w-3.5 text-amber-400 mr-1" />
-                    <span className="font-bold text-slate-700 text-sm">{vendor.avgRating.toFixed(1)}</span>
-                    <span className="text-slate-400 ml-1 text-[11px] font-medium">({vendor.reviews?.length || 0})</span>
+                    <span className="font-bold text-slate-700 text-sm">{vendor.avgRating != null ? vendor.avgRating.toFixed(1) : '0.0'}</span>
+                    <span className="text-slate-400 ml-1 text-[11px] font-medium">({vendor.total_reviews || 0})</span>
                 </div>
             </td>
-            <td className={`px-4 py-5 whitespace-nowrap text-sm font-bold ${vendor.cancellations > 4 ? 'text-rose-500' : 'text-slate-600'}`}>{vendor.cancellations}</td>
+            <td className={`px-4 py-5 whitespace-nowrap text-sm font-bold ${Number(vendor.total_cancels) > 4 ? 'text-rose-500' : 'text-slate-600'}`}>{Number(vendor.total_cancels)}</td>
+            {/* 
             <td className={`px-4 py-5 whitespace-nowrap text-sm font-bold ${vendor.disputes > 0 ? 'text-slate-800' : 'text-slate-600'}`}>{vendor.disputes}</td>
-            <td className={`px-4 py-5 whitespace-nowrap text-sm font-black ${scoreColor}`}>{vendor.credibilityScore.toFixed(1)}</td>
+            */}
+            <td className={`px-4 py-5 whitespace-nowrap text-sm font-black ${scoreColor}`}>{Number(vendor.credibilityScore || 0).toFixed(1)}</td>
             <td className="px-4 py-5 whitespace-nowrap">
-                <span className={getStatusClasses(vendor.status)}>
-                    {vendor.status}
-                </span>
+                <span>{vendor?.user?.status ?? 'N/A'}</span>
             </td>
         </tr>
     );
@@ -116,7 +118,6 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
     hasActiveFilters
 }) => {
     if (!Array.isArray(vendors)) return null;
-
     // Segmentation Logic
     const showAll = vendors.length <= 10;
     const top5 = vendors.slice(0, 5);
@@ -150,14 +151,14 @@ export const LeaderboardTable: React.FC<LeaderboardTableProps> = ({
                     <thead className="bg-[#fcfdfe]">
                         <tr>
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Rank" sortKey="rank" />
-                            <TableHeader onSort={onSort} sortBy={sortBy} label="ID" sortKey="id" />
+                            {/* <TableHeader onSort={onSort} sortBy={sortBy} label="ID" sortKey="id" /> */}
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Vendor" sortKey="name" className="w-1/4"/>
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Revenue" sortKey="revenue" />
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Bookings" sortKey="bookings" />
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Customers" sortKey="customersAttracted" />
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Rating" sortKey="avgRating" />
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Cancels" sortKey="cancellations" />
-                            <TableHeader onSort={onSort} sortBy={sortBy} label="Disputes" sortKey="disputes" />
+                            {/* <TableHeader onSort={onSort} sortBy={sortBy} label="Disputes" sortKey="disputes" /> */}
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Credibility" sortKey="credibilityScore" />
                             <TableHeader onSort={onSort} sortBy={sortBy} label="Status" sortKey="status" />
                         </tr>
