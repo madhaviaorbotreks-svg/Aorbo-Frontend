@@ -1,20 +1,20 @@
 import { apiCall } from "./api";
 interface CreateUserPayload {
-  name: string;
-  email: string;
-  password: string;
-  role: string;
-  prefix: string;
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    prefix: string;
 }
 
 interface ApiResponse<T = any> {
-  success: boolean;
-  message: string;
-  data: T;
+    success: boolean;
+    message: string;
+    data: T;
 }
 
 export const apiRole = {
-    login: (email="", password="", role_id="") =>
+    login: (email = "", password = "", role_id = "") =>
         apiCall("/api/admin/user_register/login", {
             method: "POST",
             body: JSON.stringify({ email, password, role_id }),
@@ -30,22 +30,38 @@ export const apiRole = {
     userList: (params = {}) => {
         return apiCall(`/api/admin/user_register`);
     },
-    createUser: (data={}) =>
+    createUser: (data = {}) =>
         apiCall("/api/admin/user_register", {
             method: "POST", body: JSON.stringify(data),
         }),
-    deleteUser: (id:number) => apiCall(`/api/admin/user_register/${id}`, { method: "DELETE" }),
-    supportDashboard: (id:number,params = {}) => {
+    deleteUser: (id: number) => apiCall(`/api/admin/user_register/${id}`, { method: "DELETE" }),
+    supportDashboard: (id: number, params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
             `/api/admin/support_dashboard/get_report/${id}${queryString ? `?${queryString}` : ""}`
         );
     },
-    createComment: (id:string, data={}) =>
+    newSupportDashboard: (id: number, params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/support_dashboard/get_teamreport/${id}${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    moveAssignee: (data: any) =>
+        apiCall(`/api/admin/assign_task/`, {
+            method: "PUT",
+            body: JSON.stringify(data),
+        }),
+    getHistory: (id: number) => {
+        return apiCall(
+            `/api/admin/support_dashboard/history/${id}`
+        );
+    },
+    createComment: (id: string, data = {}) =>
         apiCall(`/api/admin/support_dashboard/add_comment/${id}`, {
             method: "POST", body: JSON.stringify(data),
         }),
-    getTicket: (id:string, params = {}) => {
+    getTicket: (id: string, params = {}) => {
         return apiCall(`/api/admin/support_dashboard/get_ticket/${id}`);
     },
 };

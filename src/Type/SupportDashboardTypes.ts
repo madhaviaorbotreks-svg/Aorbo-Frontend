@@ -97,12 +97,16 @@ export type AgentStatus = 'Available' | 'Leaving Office';
 
 export interface User {
   id: number;
+  assignedAgentId:number;
   agentId: string; // e.g. 'AG007'
   name: string;
   role: Role;
   team: Team;
   status?: AgentStatus;
   expertise?: string[];
+  team_lead_id:number;
+  roleId:number;
+  prefix:string;
 }
 
 export interface Comment {
@@ -124,13 +128,26 @@ export interface LiveChatAgent {
   id: string;
   name: string;
 }
-
-export interface Ticket {
+export interface Comment {
   id: number;
+  author: string;
+  timestamp: string;
+  text: string;
+}
+export interface HistoryEvent {
+  id: number;
+  timestamp: string;
+  type: HistoryEventType;
+  actorId: number;
+  details: string;
+}
+export interface Ticket {
+  id: string;
   booking_id: number;
   customer_id: number;
-  ticket_id: string;
+  ticket_id: number;
   vendor_id: number;
+  assignedAgentId:number;
   Escalate_status: string;
   Escalate_reason: string;
   name: string;
@@ -140,7 +157,7 @@ export interface Ticket {
   issue_category: string;
   description: string;
   last_comment:string;
-  status: string;
+  status: Status;
   priority: 'low' | 'medium' | 'high' | 'critical';
   sla: string;
   assigned_to: number;
@@ -158,6 +175,15 @@ export interface Ticket {
     phone: string;
     status: string;
   };
+  history:HistoryEvent[];
+  comments:Comment[]
+  category:string;
+  issueType:string;
+  issueReason:string;
+  lastUpdatedAt:string;
+  startedAt:string;
+  createdAt:string;
+  source:string;
 }
 
 export interface DashboardStats {
@@ -165,4 +191,13 @@ export interface DashboardStats {
   critical: number;
   queue: number;
   sla: number;
+}
+export interface TeamPerformanceData {
+  cards: {
+    active: number;
+    critical: number;
+    queue: number;
+    sla: number;
+  } | null;
+  agents: User[];
 }
