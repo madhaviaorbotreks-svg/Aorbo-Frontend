@@ -37,55 +37,27 @@ export interface SuspensionRecord {
 }
 
 export interface Vendor {
-    id: string;
-    rank: number;
+  id: number;
+  user_id: number;
+  business_logo: string | null;
+  vin_id: string | null;
+  total_bookings: number;
+  total_revenue: string;
+  total_customers: number;
+  total_cancels: string;
+  avg_rating: number | null;
+  total_reviews: number;
+  credibility: number | null;
+  user: {
+    id: number;
     name: string;
     email: string;
-    logo: string;
-    revenue: number;
-    bookings: number;
-    customersAttracted: number;
-    cancellations: number;
-    disputes: number;
-    avgRating: number;
-    credibilityScore: number;
-    riskScore: number;
-    region: 'North' | 'South' | 'East' | 'West';
-    companyLocation: string; // Corporate headquarters or base city
-    trekType: 'Himalayan' | 'Coastal' | 'Forest' | 'Desert';
-    vendorType: 'Platinum' | 'Gold' | 'Normal';
-    status: 'Active' | 'On Hold' | 'Suspended' | 'Banned';
-    avgResponseTime: number; // in hours
-    onTimePercentage: number;
-    avgResolutionTimeInDays: number;
-    performanceHistory: { month: string; revenue: number; bookings: number; disputes: number }[];
-    cancellationReasons?: { reason: string, value: number }[];
-    disputeCategories?: { category: string, value: number }[];
-    reviews?: {
-        id: string;
-        date: string;
-        bookingId: string;
-        trekId: string;
-        rating: number;
-        comment: string;
-        user: string;
-        userId: string;
-        flagged: boolean;
-    }[];
-    improvementSuggestions: string[];
-    cancellationLog?: CancellationLogItem[];
-    pendingDisputes?: PendingDisputeItem[];
-    bookingLog?: BookingLogItem[];
-    destinations?: string[];
-    destinationBreakdown?: { name: string; bookings: number }[];
-    joinDate: string; // Expected format: YYYY-MM-DD HH:mm
-    totalTreks: number;
-    activeTreks: number;
-    promotionUsage: number;
-    activityLog: { date: string, count: number }[];
-    uniqueUsersViaCoupons: number;
-    suspensionHistory?: SuspensionRecord[];
+    status: 'active' | 'inactive' | string;
+    created_at: string;
+  }
 }
+
+
 
 export interface Kpi {
     title: string;
@@ -148,14 +120,17 @@ export interface Notification {
 }
 
 export interface DashboardApiResponse {
-  total_vendors: number;
+  total_vendor: number;
   total_treks: number;
   total_bookings: number;
   total_revenue: number;
   total_customers: number;
-  avg_cs_score: string;
   total_cancelled: number;
   total_disputes: number;
   credibility: string;
   status_filter_used: string;
+  totalReviews: number;
+  usersViaCoupons: number;
+  vendorTrekCancellations: number;
+  rating: string;
 };

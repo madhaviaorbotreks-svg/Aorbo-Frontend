@@ -77,6 +77,61 @@ const INITIAL_FILTERS: FilterOptions = {
 vendorType: 'All', status: 'All', minCredibility: 0, destination: 'All'
 };
 
+// Helper function to format date for API
+const formatDateForAPI = (date: Date | null): string | undefined => {
+  if (!date) return undefined;
+  return date.toISOString().split('T')[0]; // Returns YYYY-MM-DD
+};
+
+// Helper function to build query params
+const buildQueryParams = (
+  searchTerm: string,
+  dateRange: AppDateRange,
+  customDates: { start: Date | null, end: Date | null },
+  filters: FilterOptions,
+  sortBy: { key: string; order: 'asc' | 'desc' }
+) => {
+  const params: Record<string, any> = {};
+  // Search parameter
+  if (searchTerm.trim()) {
+    params.search = searchTerm.trim();
+  }
+  // Date range parameters
+  if (dateRange !== 'All') {
+    if (dateRange === 'Custom') {
+      if (customDates.start) {
+        params.start_date = formatDateForAPI(customDates.start);
+      }
+      if (customDates.end) {
+        params.end_date = formatDateForAPI(customDates.end);
+      }
+    } else {
+      params.date_filter = dateRange.toLowerCase().replace(' ', '_');
+    }
+  }
+  // Filter parameters
+  if (filters.vendorType !== 'All') {
+    params.vendor_type = filters.vendorType;
+  }
+  if (filters.status !== 'All') {
+    params.user_status = filters.status;
+  }
+  if (filters.minCredibility > 0) {
+    params.min_credibility = filters.minCredibility;
+  }
+  if (filters.destination !== 'All') {
+    params.destination = filters.destination;
+  }
+  // Sorting parameters
+  if (sortBy.key) {
+    params.sort_by = sortBy.key;
+    params.sort_order = sortBy.order;
+  }
+  // Pagination parameters (if needed)
+  params.page = 1;
+  params.limit = 100; // Adjust based on your API requirements
+  return params;
+};
 
 const AdminVendorPerformance = () => {
     const [vendors, setVendors] = useState<Vendor[]>(DEMO_VENDORS_DATA);
@@ -90,6 +145,7 @@ const AdminVendorPerformance = () => {
 
     const [filters, setFilters] = useState<FilterOptions>(INITIAL_FILTERS);
     const [sortBy, setSortBy] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'rank', order: 'asc' });
+    const [isLoading, setIsLoading] = useState(false);
     const toggleModal = (key: keyof typeof modals, val: boolean) => setModals(prev => ({ ...prev, [key]: val }));
     const [dashboard, setDashboard] = useState<DashboardApiResponse | null>(null);
     
@@ -104,29 +160,50 @@ const AdminVendorPerformance = () => {
     }, [selectedVendor]);
     
     useEffect(()=>{
-        fetchDashboard();
-    },[])
+        fetchPerformanceList();
+    }, [searchTerm, dateRange, customDates, filters, sortBy]);
     
+    useEffect(() => {
+        fetchDashboard();
+    }, []);
+    
+    const fetchPerformanceList= async()=>{
+        setIsLoading(true);
+        try {
+            const queryParams = buildQueryParams(searchTerm, dateRange, customDates, filters, sortBy);
+            const response = await apiVendorPerformance.vendorPerformanceList(queryParams);
+            if (response?.data) {
+                setVendors(response.data);
+            }
+        } catch (error) {
+            console.error('Error fetching vendor performance list:', error);
+            setVendors(DEMO_VENDORS_DATA);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const fetchDashboard= async()=>{
-        const queryParams = {};
-        // const respons = await apiVendorPerformance.vendorPerformanceList(queryParams);
-        // console.log(respons);      
-        const response = await apiVendorPerformance.vendorPerformanceDashboard(queryParams);
-        setDashboard(response?.data ?? null);
+        try {
+            const queryParams = buildQueryParams(searchTerm, dateRange, customDates, filters, sortBy);
+            const response = await apiVendorPerformance.vendorPerformanceDashboard(queryParams);
+            setDashboard(response?.data ?? null);
+        } catch (error) {
+            console.error('Error fetching dashboard data:', error);
+        }
     };
     const dashboardData = dashboard ? [
-      { title: 'TOTAL VENDORS', value: dashboard.total_vendors.toString(), description: 'Matching filters', type: 'neutral', Icon: UsersIcon },
-      { title: 'AVG CREDIBILITY SCORE', value: dashboard.avg_cs_score, description: 'Average score', type: 'positive', Icon: StarIcon },
-      { title: 'TOTAL REVENUE', value: `₹${dashboard.total_revenue.toLocaleString('en-IN')}`, description: 'Matching filters', type: 'positive', Icon: CurrencyDollarIcon },
-      { title: 'TOTAL REVIEWS', value: '0', description: 'Matching filters', type: 'positive', Icon: ChatBubbleOvalLeftEllipsisIcon},
-      { title: 'TOTAL BOOKINGS', value: dashboard.total_bookings.toString(), description: 'Matching filters', type: 'positive', Icon: ShoppingCartIcon },
-      { title: 'CUSTOMERS ATTRACTED', value: dashboard.total_customers.toString(), description: 'Matching filters', type: 'positive', Icon: UserGroupIcon },
-      { title: 'USERS VIA COUPONS', value: '0', description: 'Matching filters', type: 'positive', Icon: UserPlusIcon},
-      { title: 'TOTAL DISPUTES', value: dashboard.total_disputes.toString(), description: 'Matching filters', type: 'negative', Icon: ExclamationTriangleIcon },
-      { title: 'CANCELLATIONS', value: dashboard.total_cancelled.toString(), description: 'Matching filters', type: 'negative', Icon: XCircleIcon },
-      { title: 'VENDOR TREK CANCELLATIONS', value: '0', description: 'Matching filters', type: 'negative', Icon: NoSymbolIcon },
-    ]
-  : [];
+      { title: 'TOTAL VENDORS', value: dashboard?.total_vendor?.toString(), description: 'Matching filters', type: 'neutral', Icon: UsersIcon },
+      { title: 'AVG CREDIBILITY SCORE', value: dashboard?.credibility, description: 'Average score', type: 'positive', Icon: StarIcon },
+      { title: 'TOTAL REVENUE', value: `₹${dashboard?.total_revenue?.toLocaleString('en-IN')}`, description: 'Matching filters', type: 'positive', Icon: CurrencyDollarIcon },
+      { title: 'TOTAL REVIEWS', value: dashboard?.rating, description: 'Matching filters', type: 'positive', Icon: ChatBubbleOvalLeftEllipsisIcon},
+      { title: 'TOTAL BOOKINGS', value: dashboard?.total_bookings?.toString(), description: 'Matching filters', type: 'positive', Icon: ShoppingCartIcon },
+      { title: 'CUSTOMERS ATTRACTED', value: dashboard?.total_customers?.toString(), description: 'Matching filters', type: 'positive', Icon: UserGroupIcon },
+      { title: 'USERS VIA COUPONS', value: dashboard?.usersViaCoupons, description: 'Matching filters', type: 'positive', Icon: UserPlusIcon},
+      { title: 'TOTAL DISPUTES', value: dashboard?.total_disputes?.toString(), description: 'Matching filters', type: 'negative', Icon: ExclamationTriangleIcon },
+      { title: 'CANCELLATIONS', value: dashboard?.total_cancelled?.toString(), description: 'Matching filters', type: 'negative', Icon: XCircleIcon },
+      { title: 'VENDOR TREK CANCELLATIONS', value: dashboard?.vendorTrekCancellations, description: 'Matching filters', type: 'negative', Icon: NoSymbolIcon },
+    ] : [];
 
     const handleResetFilters = useCallback(() => {
         setSearchTerm('');
@@ -161,13 +238,14 @@ const AdminVendorPerformance = () => {
     const filteredVendors = useMemo(() => {
         if (!Array.isArray(vendors)) return [];
         return vendors.filter(v => {
-            const matchSearch = v.name.toLowerCase().includes(searchTerm.toLowerCase()) || v.id.toLowerCase().includes(searchTerm.toLowerCase());
+            // const matchSearch = v.name.toLowerCase().includes(searchTerm.toLowerCase()) || v.id.toLowerCase().includes(searchTerm.toLowerCase());
             const matchType = filters.vendorType === 'All' || v.vendorType === filters.vendorType;
             const matchStatus = filters.status === 'All' || v.status === filters.status;
             const matchCred = v.credibilityScore >= (filters.minCredibility || 0);
             const matchDate = isDateWithinRange(v.joinDate, dateRange, customDates);
             const matchDestination = filters.destination === 'All' || (v.destinations && v.destinations.includes(filters.destination));
-            return matchSearch && matchType && matchStatus && matchCred && matchDate && matchDestination;
+            // return matchSearch && matchType && matchStatus && matchCred && matchDate && matchDestination;
+            return matchType && matchStatus && matchCred && matchDate && matchDestination;
         }).sort((a, b) => {
             const aVal = a[sortBy.key as keyof Vendor];
             const bVal = b[sortBy.key as keyof Vendor];
@@ -212,10 +290,24 @@ const AdminVendorPerformance = () => {
         URL.revokeObjectURL(url);
     };
 
+    // Handle filter application
+    const handleApplyFilters = useCallback((newFilters: FilterOptions) => {
+        setFilters(newFilters);
+        toggleModal('filter', false);
+    }, []);
+
     const kpiIcons = [UsersIcon, StarIcon, CurrencyDollarIcon, ChatBubbleOvalLeftEllipsisIcon, ShoppingCartIcon, UserGroupIcon, UserPlusIcon, ExclamationTriangleIcon, XCircleIcon, NoSymbolIcon];
 
     return (
         <div className="min-h-screen bg-[#f8fafc] text-slate-800 p-4 sm:p-6 lg:p-8 font-sans selection:bg-indigo-100 selection:text-indigo-900">
+            {isLoading && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white p-6 rounded-xl shadow-xl">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+                        <p className="mt-4 text-slate-600 font-medium">Loading vendor data...</p>
+                    </div>
+                </div>
+            )}
             <div className="max-w-screen-2xl mx-auto space-y-8">
                 
                 <section aria-label="Key Performance Indicators" className="space-y-4">
@@ -275,7 +367,7 @@ const AdminVendorPerformance = () => {
 
                 <main className="space-y-12">
                     <LeaderboardTable 
-                        vendors={filteredVendors} 
+                        vendors={vendors} 
                         sortBy={sortBy} 
                         onSort={key => setSortBy(p => ({ key, order: p.key === key && p.order === 'desc' ? 'asc' : 'desc' }))} 
                         onVendorClick={v => { setSelectedVendor(v); toggleModal('detail', true); }} 
@@ -295,15 +387,19 @@ const AdminVendorPerformance = () => {
                         
                         <div className="space-y-8">
                             {/* Top row: Platform Health and Tier Distribution */}
+                            {/* 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <PlatformHealth vendors={filteredVendors}/>
                                 <TierDistribution vendors={vendors}/>
                             </div>
+                            */}
                             
                             {/* Bottom row: Credibility Breakdown spanning full width */}
+                            {/* 
                             <div className="w-full">
                                 <CredibilityBreakdown />
                             </div>
+                             */}
                         </div>
                     </div>
                 </main>
@@ -334,7 +430,7 @@ const AdminVendorPerformance = () => {
                 <AllVendorsModal 
                     isOpen={modals.allVendors} 
                     onClose={() => toggleModal('allVendors', false)} 
-                    vendors={filteredVendors} 
+                    vendors={vendors} 
                     onVendorClick={v => { setSelectedVendor(v); toggleModal('detail', true); }} 
                     sortBy={sortBy} 
                     onSort={key => setSortBy(p => ({ key, order: p.key === key && p.order === 'desc' ? 'asc' : 'desc' }))} 
@@ -349,7 +445,7 @@ const AdminVendorPerformance = () => {
                 isOpen={modals.filter} 
                 onClose={() => toggleModal('filter', false)} 
                 filters={filters} 
-                onApply={setFilters}
+                onApply={handleApplyFilters}
                 availableDestinations={availableDestinations} 
             />
             <DatePickerModal isOpen={modals.date} onClose={() => toggleModal('date', false)} onApply={({startDate, endDate}) => { setCustomDates({start: startDate, end: endDate}); setDateRange('Custom'); toggleModal('date', false); }} />
