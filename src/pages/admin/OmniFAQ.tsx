@@ -264,7 +264,6 @@ const filteredCategories = useMemo(() => {
   if (!Array.isArray(state.categories)) return [];
   return state.categories
 }, [state.categories]);
-  console.log('==>filteredcat',filteredCategories)
  const allAudienceFaqs = useMemo(() => {
   if (!Array.isArray(state.faqs.data)) return [];
   return state.faqs.data.filter(f => f.role_type === selectedAudience);

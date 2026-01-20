@@ -311,7 +311,6 @@ export default function VendorCommission() {
           const [sectorsData] = await Promise.all([
             apiVendorCommission?.commissionList({}) // Your service method
           ]);
-          console.log('==>sectordata',sectorsData)
           if (sectorsData?.success && Array.isArray(sectorsData.data)) {
             const mappedSectors = sectorsData.data.map((item: any): Sector => ({
               id:item?.id,
@@ -398,7 +397,6 @@ const handleUpdateCommission = async (
     newValidFrom: Date,
     newValidTo: Date
   ) => {
-    console.log('==>ccc', newValidTo);
     try {
       const commissionData = {
         platform_commission: newCommission,
@@ -406,7 +404,6 @@ const handleUpdateCommission = async (
         end_date: newValidTo.toISOString().split('T')[0],
         quick_range_months: 3,
       };
-      console.log('==>commissiond', commissionData);
   
       const response = await apiVendorCommission.updateCommission(sectorId, commissionData);
       

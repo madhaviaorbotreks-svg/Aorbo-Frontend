@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { User, Ticket, Role, Status, Priority, IssueType, Comment, HistoryEvent, HistoryEventType, Notification, NotificationType, NotificationSettings, DashboardStats, TeamPerformanceData } from '../../../Type/SupportDashboardTypes';
+import { User, Ticket, Role, Status, Priority, IssueType, Comment, HistoryEvent, HistoryEventType, Notification, NotificationType, NotificationSettings, DashboardStats, TeamPerformanceData, Metric, ComparisonMetric, PerformanceTrend } from '../../../Type/SupportDashboardTypes';
 import Header from './Header';
 import StatsCard from './StatsCard';
 import TicketTable from './TicketTable';
@@ -23,6 +23,7 @@ interface DashboardProps {
   onUpdateTicket: (ticket: Ticket) => void;
   onUpdateTickets: (tickets: Ticket[]) => void;
   onUpdateUser: (user: User) => void;
+
 }
 
 type MainTab = 'myTickets' | 'teamTickets' | 'resolvedTickets' | 'teamPerformance';
@@ -38,6 +39,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
     cards: null,
     agents: []
   });
+  const [teamPerformance, setTeamPerformance] = useState<PerformanceTrend | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>('myTickets');
   const [activeSubView, setActiveSubView] = useState<ActiveTicketView>('opened');
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -52,7 +54,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
   const [agentFilter, setAgentFilter] = useState<number | null>(null);
   const [viewMode, setViewMode] = useState<'stats' | 'trends'>('stats');
   const [roleFilter, setRoleFilter] = useState<'All' | Role>('All');
-
+  const teamAgents = useMemo(() => users.filter(u => u.team === user.team), [users, user.team]);
+  const [selectedAgentIds, setSelectedAgentIds] = useState<Set<number>>(new Set());
+  const [metric, setMetric] = useState<Metric>('resolved');
+  const [metricStatus, setMetricStatus] = useState<ComparisonMetric>('resolved');
   // Notification Settings State
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>({
     slaWarning: true,
@@ -101,6 +106,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
 
       else if (viewMode === 'trends') {
         params.sub_tab = 'performance_trends'
+        params.performance_agent_id = Array.from(selectedAgentIds).join(',');
+        params.performance_status = metricStatus
+        params.metric = metric
+
       }
       if (roleFilter === Role.Agent) {
         params.role = 'agent'
@@ -125,7 +134,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
         setAssignedReports(response?.data?.teamLeadReports || []);
         setDashboard(response?.counts || null);
         setTeamPerformanceData(response)
-        console.log('==>response', response)
+        setTeamPerformance(response)
       }
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
@@ -134,8 +143,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
   // Fetch data when filters change
   useEffect(() => {
     fetchDashboardSupport();
-  }, [activeTab, viewMode, roleFilter, activeSubView, searchQuery, statusFilter, priorityFilter, issueTypeFilter, agentFilter]);
-  const teamAgents = useMemo(() => users.filter(u => u.team === user.team), [users, user.team]);
+  }, [selectedAgentIds, metric, metricStatus, activeTab, viewMode, roleFilter, activeSubView, searchQuery, statusFilter, priorityFilter, issueTypeFilter, agentFilter]);
   const myTickets = useMemo(() => tickets.filter(t => t.assignedAgentId === user.id), [tickets, user.id]);
   const teamTickets = useMemo(() => tickets.filter(t => teamAgents.some(a => a.id === t.assignedAgentId)), [tickets, teamAgents]);
 
@@ -339,8 +347,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
                     key={tab}
                     onClick={() => { setActiveTab(tab as MainTab) }}
                     className={`py-4 px-1 border-b-2 font-bold text-sm transition-all duration-200 ${activeTab === tab
-                        ? 'border-indigo-600 text-indigo-700'
-                        : 'border-transparent text-slate-500 hover:text-indigo-600 hover:border-indigo-300'
+                      ? 'border-indigo-600 text-indigo-700'
+                      : 'border-transparent text-slate-500 hover:text-indigo-600 hover:border-indigo-300'
                       }`}
                   >
                     {tab === 'myTickets' ? 'My Tickets' :
@@ -359,6 +367,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
               users={users}
               cards={teamPerformanceData?.cards}
               teamAgent={teamPerformanceData?.agents}
+              teamPerformance={teamPerformance}
               team_type={user?.role}
               viewMode={viewMode}
               setViewMode={setViewMode}
@@ -369,6 +378,12 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
               onUpdateTicket={onUpdateTicket}
               onUpdateTickets={onUpdateTickets}
               onUpdateUser={onUpdateUser}
+              selectedAgentIds={selectedAgentIds}
+              setSelectedAgentIds={setSelectedAgentIds}
+              metric={metric}
+              setMetric={setMetric}
+              metricStatus={metricStatus}
+              setMetricStatus={setMetricStatus}
             />
           ) : (
             <div className="p-6">
@@ -379,8 +394,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
                       key={view}
                       onClick={() => setActiveSubView(view as ActiveTicketView)}
                       className={`px-4 py-2 rounded-md text-sm font-bold transition-all ${activeSubView === view
-                          ? 'bg-white text-indigo-700 shadow-sm'
-                          : 'text-slate-500 hover:text-slate-700'
+                        ? 'bg-white text-indigo-700 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-700'
                         }`}
                     >
                       {view === 'queue' ? 'Queue' : 'Opened Tickets'}

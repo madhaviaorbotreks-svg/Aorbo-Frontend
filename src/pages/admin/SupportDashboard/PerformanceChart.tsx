@@ -1,6 +1,7 @@
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { formatDuration } from '../../../lib/util/sla';
+import { PerformanceTrend } from '../../../Type/SupportDashboardTypes';
 interface Dataset {
   agentName: string;
   data: number[];
@@ -12,7 +13,8 @@ interface PerformanceChartProps {
   subtitle: string;
   labels: string[];
   datasets: Dataset[];
-  metric: 'resolved' | 'avgTime' | 'breaches' | 'warnings';
+  metric: 'resolved' | 'avg_time' | 'breaches' | 'warnings';
+  teamPerformance:PerformanceTrend
 }
 
 // Function to create a smooth cubic bezier path for the line chart
@@ -39,9 +41,41 @@ const createSplinePath = (points: {x: number, y: number}[]) => {
     return d;
 };
 
-const PerformanceChart: React.FC<PerformanceChartProps> = ({ title, subtitle, labels, datasets, metric }) => {
+const PerformanceChart: React.FC<PerformanceChartProps> = ({ title, subtitle,  metric,teamPerformance }) => {
   const [tooltip, setTooltip] = useState<{ x: number; y: number; content: string; color: string } | null>(null);
+ const chartData = useMemo(() => {
+    const trendData = teamPerformance || [];
+    
+    // Generate date labels (last 7 days)
+    const today = new Date();
+    const labels: string[] = [];
+    const values: number[] = [];
+    
+    trendData.forEach((item: { date: string; value: number }) => {
+      const date = new Date(item.date);
+      const dateStr = date.toLocaleDateString('en-US', { 
+        weekday: 'short', 
+        month: 'short', 
+        day: 'numeric' 
+      });
+      labels.push(dateStr);
+      values.push(item.value);
+    });
 
+    // Create dataset for single line (team performance)
+    const datasets: Dataset[] = [{
+      agentName: 'Team Performance',
+      data: values,
+      color: { 
+        stroke: 'stroke-indigo-500', 
+        bg: 'border-indigo-500', 
+        gradientFrom: 'from-indigo-500' 
+      }
+    }];
+
+    return { labels, datasets };
+  }, [teamPerformance]);
+   const { labels, datasets } = chartData;
   const padding = { top: 20, right: 20, bottom: 40, left: 60 };
   const width = 550;
   const height = 300;
@@ -60,7 +94,7 @@ const PerformanceChart: React.FC<PerformanceChartProps> = ({ title, subtitle, la
     return Array.from({ length: ticks + 1 }, (_, i) => {
         const value = (yDomainMax / ticks) * i;
         let label = '';
-        if (metric === 'avgTime') {
+        if (metric === 'avg_time') {
             label = value > 0 ? formatDuration(value).replace(' ', '') : '0m';
         } else {
             label = String(Math.round(value));
@@ -75,7 +109,7 @@ const PerformanceChart: React.FC<PerformanceChartProps> = ({ title, subtitle, la
     const y = yScale(point) + padding.top;
     
     let valueLabel = '';
-    if (metric === 'avgTime') {
+    if (metric === 'avg_time') {
         valueLabel = point > 0 ? formatDuration(point) : 'N/A';
     } else if (metric === 'resolved') {
         valueLabel = `${point} ticket${point !== 1 ? 's' : ''}`;
@@ -92,7 +126,28 @@ const PerformanceChart: React.FC<PerformanceChartProps> = ({ title, subtitle, la
       color: dataset.color.bg.replace('bg-', 'border-'),
     });
   };
+const createSplinePath = (points: {x: number, y: number}[]) => {
+    if (points.length === 0) return '';
+    if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
 
+    let d = `M ${points[0].x} ${points[0].y}`;
+    
+    for (let i = 0; i < points.length - 1; i++) {
+      const p0 = i > 0 ? points[i - 1] : points[0];
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      const p3 = i !== points.length - 2 ? points[i + 2] : p2;
+
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+      d += ` C ${cp1x} ${cp1y} ${cp2x} ${cp2y} ${p2.x} ${p2.y}`;
+    }
+    return d;
+  };
   return (
     <div className="relative bg-white p-6 rounded-2xl border border-slate-200 shadow-sm overflow-hidden group hover:shadow-md transition-shadow duration-300">
         <div className="relative z-10 mb-4">

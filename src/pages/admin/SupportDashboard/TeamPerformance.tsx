@@ -1,6 +1,6 @@
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { User, Ticket, HistoryEventType, Status, Comment, HistoryEvent, Role, Priority } from '../../../Type/SupportDashboardTypes';
+import { User, Ticket, HistoryEventType, Status, Comment, HistoryEvent, Role, Priority, Metric, ComparisonMetric, PerformanceTrend } from '../../../Type/SupportDashboardTypes';
 import AgentHistoryModal from './AgentHistoryModal';
 import PerformanceTrends from './PerformanceTrends';
 import { formatDuration } from '../../../lib/util/sla';
@@ -9,10 +9,15 @@ import { SearchIcon, UserIcon, BriefcaseIcon, ChevronDownIcon, BoltIcon, Exclama
 import { AgentStat } from './AgentComparisonChart';
 import ReassignmentConfirmationModal from './ReassignmentConfirmationModal';
 import { apiRole } from '../../../lib/roleService';
-
 interface TeamPerformanceProps {
     user: User;
     agents: User[];
+    selectedAgentIds:Set<number>;
+    setSelectedAgentIds: React.Dispatch<React.SetStateAction<Set<number>>>; 
+     metric: Metric;  
+    setMetric: React.Dispatch<React.SetStateAction<Metric>>;  
+    metricStatus: ComparisonMetric;  
+    setMetricStatus: React.Dispatch<React.SetStateAction<ComparisonMetric>>; 
     tickets: Ticket[];
     cards: any;
     teamAgent: User | User[];
@@ -27,6 +32,7 @@ interface TeamPerformanceProps {
     onUpdateTicket: (ticket: Ticket) => void;
     onUpdateTickets: (tickets: Ticket[]) => void;
     onUpdateUser: (user: User) => void;
+    teamPerformance:PerformanceTrend
 }
 
 // Helper function to recommend an agent based on expertise matching the ticket's context.
@@ -412,7 +418,7 @@ const ReassignPanel: React.FC<{
     );
 };
 
-const TeamPerformance: React.FC<TeamPerformanceProps> = ({ user, agents, tickets, cards, teamAgent, team_type, searchQuery, setSearchQuery, viewMode, setViewMode, roleFilter, setRoleFilter, users, onUpdateTicket, onUpdateTickets, onUpdateUser }) => {
+const TeamPerformance: React.FC<TeamPerformanceProps> = ({ user, agents, tickets, cards, teamAgent, team_type, searchQuery, setSearchQuery, viewMode, setViewMode, roleFilter, setRoleFilter, users, onUpdateTicket, onUpdateTickets, onUpdateUser,selectedAgentIds,setSelectedAgentIds,metric,setMetric,metricStatus,setMetricStatus,teamPerformance }) => {
     const [viewingHistoryFor, setViewingHistoryFor] = useState<User | null>(null);
     const [expandedAgentId, setExpandedAgentId] = useState<number | null>(null);
     const [sortConfig, setSortConfig] = useState<{ key: keyof AgentStat | 'name'; direction: 'asc' | 'desc' }>({ key: 'activeTickets', direction: 'desc' });
@@ -750,7 +756,7 @@ const TeamPerformance: React.FC<TeamPerformanceProps> = ({ user, agents, tickets
                     </div>
                 </>
             ) : (
-                <PerformanceTrends agents={agents} tickets={tickets} agentStats={agentStats} />
+                <PerformanceTrends agents={agents} tickets={tickets} agentStats={agentStats} selectedAgentIds={selectedAgentIds} setSelectedAgentIds={setSelectedAgentIds} metric={metric} setMetric={setMetric} metricStatus={metricStatus} setMetricStatus={setMetricStatus} team_type={team_type} teamPerformanceData={teamPerformance}/>
             )}
 
             {viewingHistoryFor && (

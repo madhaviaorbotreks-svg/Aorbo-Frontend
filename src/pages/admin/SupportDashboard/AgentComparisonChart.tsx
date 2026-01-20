@@ -1,28 +1,32 @@
 
 import React, { useState, useMemo } from 'react';
-import { User } from '../../../Type/SupportDashboardTypes';
+import { ComparisonMetric, PerformanceTrend, User } from '../../../Type/SupportDashboardTypes';
 import { ClockIcon, ChartBarIcon, CheckCircleIcon, ExclamationCircleIcon, ArrowUpCircleIcon } from './icons';
 
-export interface AgentStat extends User {
-    activeTickets: number;
-    resolvedCount: number;
-    escalatedByAgentCount: number;
-    avgResolutionTime: string;
-    avgResolutionTimeMs: number;
-    sourceBreakdown: Record<string, number>;
+export interface AgentStat {
+    assigned_to: number;
+    resolved: string;
+    active: string;
+    escalated: string;
+    avg_time: string;
+    "assignedUser.id": number;
+    "assignedUser.name": string;
 }
+
 
 interface AgentComparisonChartProps {
-  agentStats: AgentStat[];
+    metric: ComparisonMetric;
+    setMetric: React.Dispatch<React.SetStateAction<ComparisonMetric>>;
+    teamPerformance: PerformanceTrend
+
 }
 
-type ComparisonMetric = 'resolvedCount' | 'activeTickets' | 'escalatedByAgentCount' | 'avgResolutionTimeMs';
 
-const METRIC_CONFIG: { [key in ComparisonMetric]: { label: string; icon: React.FC<{className?: string}> } } = {
-    resolvedCount: { label: 'Resolved', icon: CheckCircleIcon },
-    activeTickets: { label: 'Active', icon: ExclamationCircleIcon },
-    escalatedByAgentCount: { label: 'Escalated', icon: ArrowUpCircleIcon },
-    avgResolutionTimeMs: { label: 'Avg. Time', icon: ClockIcon }
+const METRIC_CONFIG: { [key in ComparisonMetric]: { label: string; icon: React.FC<{ className?: string }> } } = {
+    resolved: { label: 'Resolved', icon: CheckCircleIcon },
+    active: { label: 'Active', icon: ExclamationCircleIcon },
+    escalated: { label: 'Escalated', icon: ArrowUpCircleIcon },
+    pending: { label: 'Avg. Time', icon: ClockIcon }
 };
 
 const CHART_GRADIENTS = [
@@ -42,14 +46,24 @@ const CHART_GRADIENTS = [
 ];
 
 
-const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats }) => {
-    const [metric, setMetric] = useState<ComparisonMetric>('resolvedCount');
+const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ metric, setMetric, teamPerformance }) => {
     const [tooltip, setTooltip] = useState<{ x: number, y: number, agentName: string, value: string } | null>(null);
-
+    const agentStats = useMemo(() => {
+        return teamPerformance?.map((stat: AgentStat) => ({
+            id: stat['assignedUser.id'],
+            name: stat['assignedUser.name'],
+            assigned_to: stat.assigned_to,
+            resolved: parseFloat(stat.resolved) || 0,
+            active: parseFloat(stat.active) || 0,
+            escalated: parseFloat(stat.escalated) || 0,
+            avg_time: stat.avg_time,
+            avgResolutionTimeMs: parseFloat(stat.avg_time) || 0
+        })) || [];
+    }, [teamPerformance]);
     const chartData = useMemo(() => {
         return agentStats.map(agent => ({
-            name: agent.name.split(' ')[0], // Use first name for brevity
-            value: agent[metric],
+            name: agent.name.split(' ')[0],
+            value: agent[metric as keyof typeof agent] as number,
         }));
     }, [agentStats, metric]);
 
@@ -58,9 +72,9 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
     const height = 300;
     const chartWidth = width - padding.left - padding.right;
     const chartHeight = height - padding.top - padding.bottom;
-    
+
     const maxValue = Math.max(1, ...chartData.map(d => d.value));
-    
+
     const barWidth = agentStats.length > 0 ? chartWidth / agentStats.length : 0;
     const barPadding = Math.max(15, barWidth * 0.3);
 
@@ -71,15 +85,11 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
         const svgRect = (e.target as SVGRectElement).ownerSVGElement!.getBoundingClientRect();
         const x = rect.left - svgRect.left + rect.width / 2;
         const y = rect.top - svgRect.top;
-        
+
         let valueLabel = '';
-        if (metric === 'avgResolutionTimeMs') {
-            valueLabel = agent.avgResolutionTime;
-        } else {
-            const value = agent[metric as keyof AgentStat] as number;
-            const noun = METRIC_CONFIG[metric].label.split(' ')[0] || 'Items';
-            valueLabel = `${value} ${noun}`;
-        }
+        const metricConfig = METRIC_CONFIG[metric];
+        const value = agent[metric as keyof typeof agent] as number;
+        valueLabel = `${value} ${metricConfig.label.toLowerCase()}${value !== 1 ? 's' : ''}`;
 
         setTooltip({
             x: x,
@@ -88,23 +98,22 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
             value: valueLabel,
         });
     };
-    
+
     return (
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm relative lg:col-span-1 overflow-hidden">
-             <h4 className="text-lg font-bold text-slate-800 mb-2">Agent Comparison</h4>
-             <h5 className="text-sm text-slate-500 mb-6">Performance breakdown by metric.</h5>
-            
+            <h4 className="text-lg font-bold text-slate-800 mb-2">Agent Comparison</h4>
+            <h5 className="text-sm text-slate-500 mb-6">Performance breakdown by metric.</h5>
+
             <div className="mb-6">
-                 <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-xl">
+                <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-xl">
                     {Object.entries(METRIC_CONFIG).map(([key, config]) => (
                         <button
                             key={key}
                             onClick={() => setMetric(key as ComparisonMetric)}
-                            className={`flex-1 px-2 py-1.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all duration-300 ${
-                                metric === key
-                                    ? 'bg-white text-indigo-600 shadow-md scale-105'
-                                    : 'bg-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-200'
-                            }`}
+                            className={`flex-1 px-2 py-1.5 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 transition-all duration-300 ${metric === key
+                                ? 'bg-white text-indigo-600 shadow-md scale-105'
+                                : 'bg-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-200'
+                                }`}
                         >
                             <config.icon className="w-4 h-4" />
                             {config.label}
@@ -123,7 +132,7 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
                             </linearGradient>
                         ))}
                         <filter id="bar-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                             <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#000000" floodOpacity="0.15"/>
+                            <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#000000" floodOpacity="0.15" />
                         </filter>
                     </defs>
                     <g transform={`translate(${padding.left}, ${padding.top})`}>
@@ -135,13 +144,8 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
                             const barH = chartHeight - y;
                             const gradientId = CHART_GRADIENTS[i % CHART_GRADIENTS.length].id;
 
-                            let valueLabel = '';
-                            if (metric === 'avgResolutionTimeMs') {
-                                valueLabel = agent.avgResolutionTime;
-                            } else {
-                                valueLabel = String(agent[metric as keyof AgentStat] as number);
-                            }
-                            
+                            const valueLabel = `${value}`;
+
                             return (
                                 <g key={agent.id} className="group">
                                     {/* Bar with Gradient and rounded top */}
@@ -167,13 +171,13 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
                                         {valueLabel}
                                     </text>
                                     {/* Static Value Label (Always Visible for High Values, Optional style) */}
-                                     <text
+                                    <text
                                         x={x + (barWidth - barPadding) / 2}
                                         y={y - 10}
                                         textAnchor="middle"
                                         className="text-xs font-bold fill-slate-400 pointer-events-none opacity-100 group-hover:opacity-0 transition-opacity duration-200"
                                     >
-                                        {metric !== 'avgResolutionTimeMs' ? valueLabel : ''}
+                                        {valueLabel}
                                     </text>
 
                                     {/* Axis Label */}
@@ -188,22 +192,22 @@ const AgentComparisonChart: React.FC<AgentComparisonChartProps> = ({ agentStats 
                                 </g>
                             );
                         })}
-                         {/* Base Line */}
-                         <line x1={0} x2={chartWidth} y1={chartHeight} y2={chartHeight} stroke="#e2e8f0" strokeWidth="2" />
+                        {/* Base Line */}
+                        <line x1={0} x2={chartWidth} y1={chartHeight} y2={chartHeight} stroke="#e2e8f0" strokeWidth="2" />
                     </g>
                 </svg>
 
                 {tooltip && (
-                    <div 
+                    <div
                         className="absolute p-3 text-center text-white bg-slate-800 rounded-xl shadow-2xl pointer-events-none z-50"
-                        style={{ 
-                            left: tooltip.x, 
-                            top: tooltip.y, 
+                        style={{
+                            left: tooltip.x,
+                            top: tooltip.y,
                             transform: 'translate(-50%, -120%)',
                         }}
                     >
-                       <p className="font-bold text-sm">{tooltip.agentName}</p>
-                       <p className="text-indigo-300 font-mono mt-1">{tooltip.value}</p>
+                        <p className="font-bold text-sm">{tooltip.agentName}</p>
+                        <p className="text-indigo-300 font-mono mt-1">{tooltip.value}</p>
                     </div>
                 )}
             </div>

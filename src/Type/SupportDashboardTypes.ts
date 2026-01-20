@@ -88,25 +88,25 @@ export interface CategoryDetails {
 }
 
 export interface TrekDetails {
-    id: string;
-    name: string;
-    status: 'Completed' | 'Upcoming' | 'Ongoing' | 'Cancelled';
+  id: string;
+  name: string;
+  status: 'Completed' | 'Upcoming' | 'Ongoing' | 'Cancelled';
 }
 
 export type AgentStatus = 'Available' | 'Leaving Office';
 
 export interface User {
   id: number;
-  assignedAgentId:number;
+  assignedAgentId: number;
   agentId: string; // e.g. 'AG007'
   name: string;
   role: Role;
   team: Team;
   status?: AgentStatus;
   expertise?: string[];
-  team_lead_id:number;
-  roleId:number;
-  prefix:string;
+  team_lead_id: number;
+  roleId: number;
+  prefix: string;
 }
 
 export interface Comment {
@@ -142,12 +142,15 @@ export interface HistoryEvent {
   details: string;
 }
 export interface Ticket {
+  [x: string]: any;
+  t: any;
+  ticket: any;
   id: string;
   booking_id: number;
   customer_id: number;
   ticket_id: number;
   vendor_id: number;
-  assignedAgentId:number;
+  assignedAgentId: number;
   Escalate_status: string;
   Escalate_reason: string;
   name: string;
@@ -156,9 +159,9 @@ export interface Ticket {
   issue_type: string;
   issue_category: string;
   description: string;
-  last_comment:string;
+  last_comment: string;
   status: Status;
-  priority: 'low' | 'medium' | 'high' | 'critical';
+  priority: 'Low' | 'Medium' | 'High' | 'Critical';
   sla: string;
   assigned_to: number;
   disputed_amount: string;
@@ -175,15 +178,15 @@ export interface Ticket {
     phone: string;
     status: string;
   };
-  history:HistoryEvent[];
-  comments:Comment[]
-  category:string;
-  issueType:string;
-  issueReason:string;
-  lastUpdatedAt:string;
-  startedAt:string;
-  createdAt:string;
-  source:string;
+  history: HistoryEvent[];
+  comments: Comment[]
+  category: string;
+  issueType: string;
+  issueReason: string;
+  lastUpdatedAt: string;
+  startedAt: string;
+  createdAt: string;
+  source: string;
 }
 
 export interface DashboardStats {
@@ -200,4 +203,31 @@ export interface TeamPerformanceData {
     sla: number;
   } | null;
   agents: User[];
+}
+export type Metric = 'resolved' | 'avg_time';
+export type ComparisonMetric = 'resolved' | 'active' | 'escalated' | 'pending';
+export interface TrendDataPoint {
+  date: string;  // "2026-01-14"
+  value: number; // -38, 0, etc.
+}
+
+export interface AgentStat {
+  assigned_to: number;
+  resolved: string;
+  active: string;
+  escalated: string;
+  avg_time: string;
+  "assignedUser.id": number;
+  "assignedUser.name": string;
+}
+
+
+export interface PerformanceTrend {
+  performanceTrend: TrendDataPoint[];
+  metric: string;
+  slaBreachTrend: TrendDataPoint[];
+  slaWarningTrend: TrendDataPoint[];
+  agentStats: AgentStat[];
+  agents: User[];
+  ticketMetrics: Record<string, any>;
 }

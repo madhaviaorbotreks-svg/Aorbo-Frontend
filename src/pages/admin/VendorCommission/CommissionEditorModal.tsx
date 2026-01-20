@@ -58,7 +58,6 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
 
   const handleSave = () => {
     if (isFormValid && validFrom && validTo) {
-      console.log('==>validto', validTo);
   
       // FIXED: Pass parameters in correct order for handleUpdateCommission
       onSave(
@@ -87,7 +86,6 @@ const CommissionEditorModal: React.FC<CommissionEditorModalProps> = ({ sector, o
     setValidTo(date);
     setEndPickerOpen(false);
   };
-  console.log('==>secor',sector)
 
   return (
     <Modal onClose={onClose} title={`Edit Settings: ${sector.name}`}>

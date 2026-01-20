@@ -41,12 +41,23 @@ export const apiRole = {
             `/api/admin/support_dashboard/get_report/${id}${queryString ? `?${queryString}` : ""}`
         );
     },
-    newSupportDashboard: (id: number, params = {}) => {
-        const queryString = new URLSearchParams(params).toString();
-        return apiCall(
-            `/api/admin/support_dashboard/get_teamreport/${id}${queryString ? `?${queryString}` : ""}`
-        );
-    },
+   newSupportDashboard: (id: number, params = {}) => {
+    // ✅ Handle performance_agent_id specially - NO encoding
+    const agentIds = params.performance_agent_id;
+    const cleanParams = { ...params };
+    delete cleanParams.performance_agent_id; // Remove from URLSearchParams
+    
+    const queryString = new URLSearchParams(cleanParams).toString();
+    const baseUrl = `/api/admin/support_dashboard/get_teamreport/${id}${queryString ? `?${queryString}` : ""}`;
+    
+    // ✅ Append agent IDs manually WITHOUT encoding
+    const finalUrl = agentIds 
+        ? `${baseUrl}${queryString ? '&' : '?' }performance_agent_id=${agentIds}`
+        : baseUrl;
+        
+    return apiCall(finalUrl);
+},
+
     moveAssignee: (data: any) =>
         apiCall(`/api/admin/assign_task/`, {
             method: "PUT",
