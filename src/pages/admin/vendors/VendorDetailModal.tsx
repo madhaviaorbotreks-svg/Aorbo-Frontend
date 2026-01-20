@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import type { Vendor, BookingLogItem, CancellationLogItem, PendingDisputeItem } from '../../../Type/performanceTypes';
 import { 
     XMarkIcon, SolidStarIcon, CalendarDaysIcon, TagIcon, 
@@ -14,6 +14,7 @@ import {
     CartesianGrid, AreaChart, Area
 } from 'recharts';
 import { getCredibilityBreakdown } from './domain-logic';
+import { apiVendorPerformance } from '../../../lib/vendorPerformanceService';
 
 interface VendorDetailModalProps {
     vendor: Vendor;
@@ -21,6 +22,61 @@ interface VendorDetailModalProps {
     onClose: () => void;
     onUpdateVendor: (vendor: Vendor) => void;
     currentUserRole?: string; // RBAC Context
+}
+interface VendorDetailResponse {
+    vendor: {
+        id: number;
+        user_id: number;
+        user: {
+            id: number;
+            name: string;
+            email: string;
+            status: string;
+        };
+    };
+    financial_performance: {
+        total_bookings: number;
+        total_revenue: string;
+        total_customers: number;
+        avg_rating: string;
+    };
+    operational_metrics: {
+        total_treks: number;
+        active_treks: string;
+        cancellations: string;
+        support_tickets: number;
+    };
+    booking_logs: Array<{
+        id: number;
+        trek_id: number;
+        total_amount: string;
+        status: string;
+        created_at: string;
+        travelers: Array<{
+            id: number;
+            booking_id: number;
+            traveler_id: number;
+            is_primary: boolean;
+            special_requirements: string | null;
+            accommodation_preference: string;
+            meal_preference: string;
+            status: string;
+            createdAt: string;
+            updatedAt: string;
+        }>;
+    }>;
+    customer_reviews: Array<{
+        rating_value: string;
+        created_at: string;
+        customer: {
+            id: number;
+            name: string;
+        };
+    }>;
+    administration: {
+        current_status: string;
+        allowed_actions: string[];
+    };
 }
 
 /**
@@ -74,6 +130,31 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
     const [showCalculationDetails, setShowCalculationDetails] = useState(false);
 
     const calculation = useMemo(() => getCredibilityBreakdown(vendor), [vendor]);
+    const [userDetail, setUserDetail] = useState();
+    const [vendorDetail, setVendorDetail] = useState<VendorDetailResponse | null>(null);
+    const [loading, setLoading] = useState(false);
+    useEffect(() => {
+        if (isOpen && vendor?.id) {
+            fetchDetail();
+        }
+    }, [isOpen, vendor?.id]);
+
+    const fetchDetail = async () => {
+        try {
+            setLoading(true);
+            const response = await apiVendorPerformance.getOverview(vendor?.id);
+console.log(response?.vendor);
+
+            if (response?.data) {
+                setVendorDetail(response.data);
+                setUserDetail(response?.vendor);
+            }
+        } catch (error) {
+            console.error('Error fetching vendor details:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     if (!isOpen) return null;
 
@@ -124,16 +205,23 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
             return "< 3.0 ★ → 1.0 pts";
         };
 
+        const num = (v: any, d = 0) => {
+            const n = Number(v);
+            return isNaN(n) ? d : n;
+        };
+
+        const fixed = (v: any, digits = 1) => num(v).toFixed(digits);
+
         return (
             <div className="space-y-6 animate-fadeIn">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <StatCard label="Revenue" value={`₹${(vendor.revenue / 100000).toFixed(2)}L`} icon={CurrencyDollarIcon} color="text-emerald-600 bg-emerald-600" />
-                    <StatCard label="Bookings" value={vendor.bookings} icon={ShoppingCartIcon} color="text-indigo-600 bg-indigo-600" />
-                    <StatCard label="Rating" value={vendor.avgRating.toFixed(1)} icon={SolidStarIcon} color="text-amber-500 bg-amber-500" />
-                    <StatCard label="Customers" value={vendor.customersAttracted} icon={UserGroupIcon} color="text-violet-600 bg-violet-600" />
+                    <StatCard label="Revenue"   value={`₹${(num(vendorDetail?.financial_performance?.total_revenue) / 100000).toFixed(2)}L`} icon={CurrencyDollarIcon} color="text-emerald-600 bg-emerald-600" />
+                    <StatCard label="Bookings"   value={num(vendorDetail?.financial_performance?.total_bookings)} icon={ShoppingCartIcon} color="text-indigo-600 bg-indigo-600" />
+                    <StatCard label="Rating"   value={fixed(vendorDetail?.financial_performance?.avg_rating, 1)} icon={SolidStarIcon} color="text-amber-500 bg-amber-500" />
+                    <StatCard label="Customers" value={num(vendorDetail?.financial_performance?.total_customers)} icon={UserGroupIcon} color="text-violet-600 bg-violet-600" />
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
                         <h3 className="text-sm font-black uppercase tracking-widest text-slate-400 mb-6">Performance Trend</h3>
                         <div className="h-64 min-h-[256px] w-full">
@@ -296,7 +384,7 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
                             )) || <span className="text-slate-400 italic text-sm">No destinations listed</span>}
                         </div>
                     </div>
-                </div>
+                </div> */}
             </div>
         );
     };
@@ -567,7 +655,7 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
     };
 
     const renderAdmin = () => {
-        const status = vendor.status;
+        const status = userDetail?.user?.status;
         const canManage = ['SUPER_ADMIN', 'ADMIN_MODERATOR'].includes(currentUserRole || '');
 
         return (
@@ -758,17 +846,17 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
                 {/* Header */}
                 <header className="p-8 border-b border-slate-100 flex items-center justify-between shrink-0">
                     <div className="flex items-center space-x-6">
-                        <img src={sanitizeUrl(vendor.logo)} alt={vendor.name} className="h-16 w-16 rounded-2xl shadow-md border border-slate-100" />
+                        <img src={sanitizeUrl(userDetail?.user?.logo)} alt={userDetail?.user?.name} className="h-16 w-16 rounded-2xl shadow-md border border-slate-100" />
                         <div>
                             <div className="flex items-center space-x-3 mb-1">
-                                <h2 className="text-3xl font-black text-slate-800 tracking-tight">{vendor.name}</h2>
+                                <h2 className="text-3xl font-black text-slate-800 tracking-tight">{userDetail?.user?.name}</h2>
                                 <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${
-                                    vendor.status === 'Active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                                    userDetail?.user?.status === 'active' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
                                 }`}>
-                                    {vendor.status}
+                                    {userDetail?.user?.status}
                                 </span>
                             </div>
-                            <p className="text-sm text-slate-400 font-bold uppercase tracking-widest">{vendor.id} &bull; {vendor.email}</p>
+                            <p className="text-sm text-slate-400 font-bold uppercase tracking-widest">{userDetail?.id} &bull; {userDetail?.user?.email}</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="p-3 bg-slate-50 text-slate-400 hover:text-rose-500 rounded-2xl transition-all">

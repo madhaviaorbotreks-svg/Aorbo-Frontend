@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
   BarChart, Bar, Cell, ComposedChart, Line, Legend, PieChart, Pie
@@ -30,6 +30,7 @@ import {
   ShieldX
 } from 'lucide-react';
 import ReviewDetail from './ReviewDetail';
+import { apiReviewService } from '../../../lib/reviewService';
 
 interface DashboardStatsProps {
   reviews: Review[];
@@ -40,6 +41,17 @@ type TimeRange = '7D' | '30D' | '1Y' | 'ALL';
 type DestinationSort = 'HIGH_TO_LOW' | 'LOW_TO_HIGH' | 'MOST_REVIEWED';
 
 const DashboardStats: React.FC<DashboardStatsProps> = ({ reviews, setReviews }) => {
+    useEffect(()=>{
+        fetchDashboardData();
+    },[]);
+    
+    const fetchDashboardData=async ()=>{
+        const response = await apiReviewService.reviewDashboard();
+        console.log(response?.data, '_______');
+        console.log(response, '_______');
+        
+        
+    }
   const [timeRange, setTimeRange] = useState<TimeRange>('30D');
   const [destSort, setDestSort] = useState<DestinationSort>('HIGH_TO_LOW');
   const [showAllDestinations, setShowAllDestinations] = useState(false);

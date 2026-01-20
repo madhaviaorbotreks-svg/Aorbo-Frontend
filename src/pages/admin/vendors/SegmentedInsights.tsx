@@ -4,23 +4,15 @@ import { TrendingUpIcon, TrendingDownIcon } from './icons/Icons';
 
 interface PerformanceTileProps {
     vendor: Vendor;
-    metric: keyof Vendor;
+    metric: string;
     metricLabel: string;
     onVendorClick: (vendor: Vendor) => void;
     colorTheme: 'indigo' | 'emerald' | 'amber' | 'rose';
+    value: number | string;
 }
 
-const PerformanceTile: React.FC<PerformanceTileProps> = ({ vendor, metric, metricLabel, onVendorClick, colorTheme }) => {
-    // Mock delta for visual flair - in production this would be historical comparison
-    const mockDelta = useMemo(() => {
-        const hash = vendor.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-        return (hash % 20) - 5;
-    }, [vendor.id]);
-    
-    const isPositive = mockDelta >= 0;
-
+const PerformanceTile: React.FC<PerformanceTileProps> = ({ vendor, metric, metricLabel, onVendorClick, colorTheme, value }) => {
     const displayValue = useMemo(() => {
-        const value = vendor[metric];
         if (typeof value === 'number') {
             if (metric === 'revenue') return `₹${(value / 100000).toFixed(1)}L`;
             if (metric === 'avgRating') return value.toFixed(1);
@@ -41,14 +33,10 @@ const PerformanceTile: React.FC<PerformanceTileProps> = ({ vendor, metric, metri
             className={`p-3 rounded-xl flex items-center space-x-3 cursor-pointer transition-all border shadow-sm hover:shadow-md ${bgClasses[colorTheme]}`}
             onClick={() => onVendorClick(vendor)}
         >
-            <img src={vendor.logo} alt="" className="h-10 w-10 rounded-full shadow-sm ring-2 ring-white border border-slate-100" />
+            <img src={vendor?.business_logo || "https://picsum.photos/seed/low/100/100"} alt="" className="h-10 w-10 rounded-full shadow-sm ring-2 ring-white border border-slate-100" />
             <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate">{vendor.name}</p>
+                <p className="font-bold text-sm truncate">{vendor?.business_name || "NA"}</p>
                 <p className="opacity-70 text-[11px] font-bold uppercase tracking-tight">{metricLabel}: {displayValue}</p>
-            </div>
-            <div className={`flex items-center text-[11px] font-black ${isPositive ? 'text-emerald-600' : 'text-rose-600'}`}>
-                {isPositive ? <TrendingUpIcon className="h-3 w-3" /> : <TrendingDownIcon className="h-3 w-3" />}
-                <span className="ml-1">{Math.abs(mockDelta)}%</span>
             </div>
         </div>
     );
@@ -56,25 +44,10 @@ const PerformanceTile: React.FC<PerformanceTileProps> = ({ vendor, metric, metri
 
 
 export const SegmentedInsights: React.FC<{ 
-    vendors: Vendor[], 
+    topPerformances:any,
+    attentionList:any
     onVendorClick: (vendor: Vendor) => void;
-}> = ({ vendors = [], onVendorClick }) => {
-    
-    const insights = useMemo(() => {
-        if (!Array.isArray(vendors) || vendors.length === 0) return null;
-
-        return {
-            topRevenue: [...vendors].sort((a, b) => b.revenue - a.revenue).slice(0, 3),
-            topBookings: [...vendors].sort((a, b) => b.bookings - a.bookings).slice(0, 3),
-            topRating: [...vendors].sort((a, b) => b.avgRating - a.avgRating).slice(0, 3),
-            mostDisputes: [...vendors].sort((a, b) => b.disputes - a.disputes).filter(v => v.disputes > 0).slice(0, 3),
-            mostCancels: [...vendors].sort((a, b) => b.cancellations - a.cancellations).filter(v => v.cancellations > 0).slice(0, 3),
-            lowRating: [...vendors].sort((a, b) => a.avgRating - b.avgRating).slice(0, 3),
-        };
-    }, [vendors]);
-
-    if (!insights) return null;
-
+}> = ({ topPerformances, attentionList, onVendorClick }) => {
     return (
         <div className="bg-white rounded-xl border border-indigo-100 p-6 shadow-sm">
             <div className="space-y-12">
@@ -86,7 +59,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-emerald-600 rounded-full mr-2"></span>Revenue Leaders
                             </h4>
                             <div className="space-y-2">
-                                {insights.topRevenue.map(v => <PerformanceTile key={v.id} vendor={v} metric="revenue" metricLabel="Revenue" onVendorClick={onVendorClick} colorTheme="emerald" />)}
+                                {topPerformances?.revenueLeaders.map(v => <PerformanceTile key={v.id} vendor={v} metric="revenue" metricLabel="Revenue" onVendorClick={onVendorClick} colorTheme="emerald" value={v.total_revenue} />)}
                             </div>
                         </div>
                         <div>
@@ -94,7 +67,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-indigo-600 rounded-full mr-2"></span>Booking Volume
                             </h4>
                             <div className="space-y-2">
-                                {insights.topBookings.map(v => <PerformanceTile key={v.id} vendor={v} metric="bookings" metricLabel="Bookings" onVendorClick={onVendorClick} colorTheme="indigo" />)}
+                                {topPerformances?.bookingVolume.map(v => <PerformanceTile key={v.id} vendor={v} metric="bookings" metricLabel="Bookings" onVendorClick={onVendorClick} colorTheme="indigo" value={v.total_bookings}/>)}
                             </div>
                         </div>
                         <div>
@@ -102,7 +75,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-amber-600 rounded-full mr-2"></span>Highest Rated
                             </h4>
                             <div className="space-y-2">
-                                {insights.topRating.map(v => <PerformanceTile key={v.id} vendor={v} metric="avgRating" metricLabel="Rating" onVendorClick={onVendorClick} colorTheme="amber" />)}
+                                {topPerformances?.highestRated.map(v => <PerformanceTile key={v.id} vendor={v} metric="avgRating" metricLabel="Rating" onVendorClick={onVendorClick} colorTheme="amber" value={v.average_rating}/>)}
                             </div>
                         </div>
                     </div>
@@ -116,7 +89,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-rose-600 rounded-full mr-2"></span>High Disputes
                             </h4>
                             <div className="space-y-2">
-                                {insights.mostDisputes.length > 0 ? insights.mostDisputes.map(v => <PerformanceTile key={v.id} vendor={v} metric="disputes" metricLabel="Disputes" onVendorClick={onVendorClick} colorTheme="rose" />) : <div className="text-xs text-slate-400 font-medium italic p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No disputes found.</div>}
+                                {/* {attentionList?.highDisputes.length > 0 ? attentionList?.highDisputes.map(v => <PerformanceTile key={v.id} vendor={v} metric="disputes" metricLabel="Disputes" onVendorClick={onVendorClick} colorTheme="rose" value={v.total_revenue} />) : <div className="text-xs text-slate-400 font-medium italic p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No disputes found.</div>} */}
                             </div>
                         </div>
                         <div>
@@ -124,7 +97,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-rose-600 rounded-full mr-2"></span>Frequent Cancels
                             </h4>
                             <div className="space-y-2">
-                                {insights.mostCancels.length > 0 ? insights.mostCancels.map(v => <PerformanceTile key={v.id} vendor={v} metric="cancellations" metricLabel="Cancels" onVendorClick={onVendorClick} colorTheme="rose" />) : <div className="text-xs text-slate-400 font-medium italic p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No cancellations found.</div>}
+                                {/* {attentionList?.frequentCancels.length > 0 ? attentionList?.frequentCancels.map(v => <PerformanceTile key={v.id} vendor={v} metric="cancellations" metricLabel="Cancels" onVendorClick={onVendorClick} colorTheme="rose" value={v.total_revenue} />) : <div className="text-xs text-slate-400 font-medium italic p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">No cancellations found.</div>} */}
                             </div>
                         </div>
                         <div>
@@ -132,7 +105,7 @@ export const SegmentedInsights: React.FC<{
                                 <span className="w-1 h-3 bg-rose-600 rounded-full mr-2"></span>Critical Ratings
                             </h4>
                             <div className="space-y-2">
-                                {insights.lowRating.map(v => <PerformanceTile key={v.id} vendor={v} metric="avgRating" metricLabel="Rating" onVendorClick={onVendorClick} colorTheme="rose" />)}
+                                {attentionList?.criticalRatings.map(v => <PerformanceTile key={v.id} vendor={v} metric="avgRating" metricLabel="Rating" onVendorClick={onVendorClick} colorTheme="rose" value={v.average_rating} />)}
                             </div>
                         </div>
                     </div>
