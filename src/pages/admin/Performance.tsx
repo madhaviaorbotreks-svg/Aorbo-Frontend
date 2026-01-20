@@ -135,6 +135,9 @@ const buildQueryParams = (
 
 const AdminVendorPerformance = () => {
     const [vendors, setVendors] = useState<Vendor[]>(DEMO_VENDORS_DATA);
+    const [topPerformances, setTopPerformances] = useState();
+    const [underPerformance, setUnderPerformance] = useState();
+    const [attentionList, setAttentionList] = useState();
 
     const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
     const [modals, setModals] = useState({ detail: false, allVendors: false, filter: false, date: false, manual: false });
@@ -161,6 +164,9 @@ const AdminVendorPerformance = () => {
     
     useEffect(()=>{
         fetchPerformanceList();
+        fetchAttentionList();
+        fetchTopPerformanceList();
+        fetchUnderPerformanceList();
     }, [searchTerm, dateRange, customDates, filters, sortBy]);
     
     useEffect(() => {
@@ -182,6 +188,56 @@ const AdminVendorPerformance = () => {
             setIsLoading(false);
         }
     };
+
+    const fetchTopPerformanceList= async()=>{
+        setIsLoading(true);
+        try {
+            const queryParams = buildQueryParams(searchTerm, dateRange, customDates, filters, sortBy);
+            const response = await apiVendorPerformance.topPerformersList(queryParams);
+            if (response?.data) {
+                setTopPerformances(response.data);
+            }
+        } catch (error) {
+            console.error('Error fetching vendor performance list:', error);
+            setVendors(DEMO_VENDORS_DATA);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+
+    const fetchUnderPerformanceList= async()=>{
+        setIsLoading(true);
+        try {
+            const queryParams = buildQueryParams(searchTerm, dateRange, customDates, filters, sortBy);
+            const response = await apiVendorPerformance.underPerformersList(queryParams);
+            if (response?.data) {
+                setUnderPerformance(response.data);
+            }
+        } catch (error) {
+            console.error('Error fetching vendor performance list:', error);
+            setVendors(DEMO_VENDORS_DATA);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+ 
+    const fetchAttentionList= async()=>{
+        setIsLoading(true);
+        try {
+            const queryParams = buildQueryParams(searchTerm, dateRange, customDates, filters, sortBy);
+            const response = await apiVendorPerformance.getAttentionList(queryParams);
+            if (response?.data) {
+                setAttentionList(response.data);
+            }
+        } catch (error) {
+            console.error('Error fetching vendor performance list:', error);
+            setVendors(DEMO_VENDORS_DATA);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    // getAttentionList
 
     const fetchDashboard= async()=>{
         try {
@@ -235,36 +291,36 @@ const AdminVendorPerformance = () => {
         return Array.from(dests).sort();
     }, [vendors]);
 
-    const filteredVendors = useMemo(() => {
-        if (!Array.isArray(vendors)) return [];
-        return vendors.filter(v => {
-            // const matchSearch = v.name.toLowerCase().includes(searchTerm.toLowerCase()) || v.id.toLowerCase().includes(searchTerm.toLowerCase());
-            const matchType = filters.vendorType === 'All' || v.vendorType === filters.vendorType;
-            const matchStatus = filters.status === 'All' || v.status === filters.status;
-            const matchCred = v.credibilityScore >= (filters.minCredibility || 0);
-            const matchDate = isDateWithinRange(v.joinDate, dateRange, customDates);
-            const matchDestination = filters.destination === 'All' || (v.destinations && v.destinations.includes(filters.destination));
-            // return matchSearch && matchType && matchStatus && matchCred && matchDate && matchDestination;
-            return matchType && matchStatus && matchCred && matchDate && matchDestination;
-        }).sort((a, b) => {
-            const aVal = a[sortBy.key as keyof Vendor];
-            const bVal = b[sortBy.key as keyof Vendor];
-            if (typeof aVal === 'number' && typeof bVal === 'number') {
-                return sortBy.order === 'asc' ? aVal - bVal : bVal - aVal;
-            }
-            if (typeof aVal === 'string' && typeof bVal === 'string') {
-                return sortBy.order === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
-            }
-            return 0;
-        });
-    }, [vendors, searchTerm, filters, sortBy, dateRange, customDates]);
+    // const filteredVendors = useMemo(() => {
+    //     if (!Array.isArray(vendors)) return [];
+    //     return vendors.filter(v => {
+    //         // const matchSearch = v.name.toLowerCase().includes(searchTerm.toLowerCase()) || v.id.toLowerCase().includes(searchTerm.toLowerCase());
+    //         const matchType = filters.vendorType === 'All' || v.vendorType === filters.vendorType;
+    //         const matchStatus = filters.status === 'All' || v.status === filters.status;
+    //         const matchCred = v.credibilityScore >= (filters.minCredibility || 0);
+    //         const matchDate = isDateWithinRange(v.joinDate, dateRange, customDates);
+    //         const matchDestination = filters.destination === 'All' || (v.destinations && v.destinations.includes(filters.destination));
+    //         // return matchSearch && matchType && matchStatus && matchCred && matchDate && matchDestination;
+    //         return matchType && matchStatus && matchCred && matchDate && matchDestination;
+    //     }).sort((a, b) => {
+    //         const aVal = a[sortBy.key as keyof Vendor];
+    //         const bVal = b[sortBy.key as keyof Vendor];
+    //         if (typeof aVal === 'number' && typeof bVal === 'number') {
+    //             return sortBy.order === 'asc' ? aVal - bVal : bVal - aVal;
+    //         }
+    //         if (typeof aVal === 'string' && typeof bVal === 'string') {
+    //             return sortBy.order === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+    //         }
+    //         return 0;
+    //     });
+    // }, [vendors, searchTerm, filters, sortBy, dateRange, customDates]);
 
-    const kpiData = useMemo(() => {
-        const suffix = dateRange === 'All' ? 'of all time' : 'in selected period';
-        return calculateDashboardStats(filteredVendors, suffix);
-    }, [filteredVendors, dateRange]);
+    // const kpiData = useMemo(() => {
+    //     const suffix = dateRange === 'All' ? 'of all time' : 'in selected period';
+    //     return calculateDashboardStats(filteredVendors, suffix);
+    // }, [filteredVendors, dateRange]);
 
-    const performanceComparisonData = useMemo(() => calculatePerformanceComparison(filteredVendors), [filteredVendors]);
+    // const performanceComparisonData = useMemo(() => calculatePerformanceComparison(filteredVendors), [filteredVendors]);
 
     const handleExport = () => {
         const sanitizeForCSV = (str: any) => {
@@ -276,18 +332,18 @@ const AdminVendorPerformance = () => {
         };
 
         const headers = ['ID', 'Name', 'Type', 'Revenue', 'Bookings', 'Rating', 'Status'];
-        const rows = filteredVendors.map(v => [
-            v.id, v.name, v.vendorType, v.revenue, v.bookings, v.avgRating, v.status
-        ].map(sanitizeForCSV).join(','));
+        // const rows = filteredVendors.map(v => [
+        //     v.id, v.name, v.vendorType, v.revenue, v.bookings, v.avgRating, v.status
+        // ].map(sanitizeForCSV).join(','));
 
-        const csv = [headers.join(','), ...rows].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
+        // const csv = [headers.join(','), ...rows].join('\n');
+        // const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        // const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.href = url;
+        // link.href = url;
         link.setAttribute('download', `vendors_export_${new Date().toISOString()}.csv`);
         link.click();
-        URL.revokeObjectURL(url);
+        // URL.revokeObjectURL(url);
     };
 
     // Handle filter application
@@ -377,13 +433,14 @@ const AdminVendorPerformance = () => {
                     />
                     
                     <SegmentedInsights 
-                        vendors={filteredVendors} 
+                        topPerformances={topPerformances}
+                        attentionList={attentionList}
                         onVendorClick={v => { setSelectedVendor(v); toggleModal('detail', true); }} 
                     />
 
                     {/* Chart Row Section */}
                     <div className="space-y-8">
-                        <PremiumComparison data={performanceComparisonData} />
+                        {/* <PremiumComparison data={performanceComparisonData} /> */}
                         
                         <div className="space-y-8">
                             {/* Top row: Platform Health and Tier Distribution */}
@@ -397,9 +454,9 @@ const AdminVendorPerformance = () => {
                             {/* Bottom row: Credibility Breakdown spanning full width */}
                             {/* 
                             <div className="w-full">
-                                <CredibilityBreakdown />
+                                 <CredibilityBreakdown />
                             </div>
-                             */}
+                            */}
                         </div>
                     </div>
                 </main>
