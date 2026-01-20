@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiOmniFAQ } from "../../lib/omniFAQService";
+import SupportModal from "./SupportModal";
 
 // FAQ Data
 const faqData = {
@@ -154,7 +155,20 @@ const Support = () => {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('');
     const [error, setError] = useState(null);
+    const [showSupportModal, setShowSupportModal] = useState(false);
+    const [supportSource, setSupportSource] = useState  ('email');
+    const handleCardClick = (source) => {
+        setSupportSource(source);
+        setShowSupportModal(true);
+    };
+    const handleSubmitTicket = async (formData) => {
+        const payload = {
+            ...formData,
+            source: supportSource,
+        };
 
+        // await createSupportTicket(payload); 
+    };
     useEffect(() => {
         fetchFAQData();
     }, []);
@@ -176,12 +190,12 @@ const Support = () => {
             if (faqResponse?.success) {
                 // Group FAQs by category name
                 const groupedData = faqResponse.data.reduce((acc, faq) => {
-                     if (faq.role_type === 'vendor' && faq.status === 'LIVE') {
-                    const categoryName = faq.category?.name || 'General';
-                    if (!acc[categoryName]) {
-                        acc[categoryName] = [];
-                    }
-                    // Filter only LIVE status FAQs
+                    if (faq.role_type === 'vendor' && faq.status === 'LIVE') {
+                        const categoryName = faq.category?.name || 'General';
+                        if (!acc[categoryName]) {
+                            acc[categoryName] = [];
+                        }
+                        // Filter only LIVE status FAQs
                         acc[categoryName].push({
                             question: faq.question,
                             answer: faq.answer
@@ -292,7 +306,7 @@ const Support = () => {
                     </CardContent>
                 </Card> */}
 
-                <Card className="shadow-md">
+                <Card className="shadow-md cursor-pointer hover:shadow-lg transition-all" onClick={() => handleCardClick('email')}>
                     <CardContent className="p-6">
                         <div className="flex items-center space-x-3">
                             <div className="p-2 bg-green-100 rounded-lg">
@@ -311,7 +325,7 @@ const Support = () => {
                     </CardContent>
                 </Card>
 
-                <Card className="shadow-md">
+                <Card className="shadow-md cursor-pointer hover:shadow-lg transition-all" onClick={() => handleCardClick('livechat')}>
                     <CardContent className="p-6">
                         <div className="flex items-center space-x-3">
                             <div className="p-2 bg-purple-100 rounded-lg">
@@ -606,6 +620,11 @@ const Support = () => {
                     </div>
                 </CardContent>
             </Card>
+            <SupportModal
+                isOpen={showSupportModal}
+                onClose={() => setShowSupportModal(false)}
+                onSubmit={handleSubmitTicket}
+            />
         </div>
     );
 };
