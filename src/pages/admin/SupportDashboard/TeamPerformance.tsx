@@ -756,8 +756,6 @@ const TeamPerformance: React.FC<TeamPerformanceProps> = ({ user, agents, tickets
             {viewingHistoryFor && (
                 <AgentHistoryModal
                     agent={viewingHistoryFor}
-                    tickets={tickets}
-                    users={users}
                     onClose={() => setViewingHistoryFor(null)}
                 />
             )}
