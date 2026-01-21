@@ -9,6 +9,7 @@ import { groupTicketsByDay, formatDuration, downloadCSV, maskData } from './Cont
 import { TicketStatus, LogAction, Priority, AgentStatus, Tab, VendorTicket, UserTicket, Ticket, Agent } from '../../../types';
 import { UI } from './Contact/UniversalStyles';
 import { Download, Lock, ShieldCheck } from 'lucide-react';
+import { apiUnifiedSupport } from '../../lib/unifiedSupport';
 
 /**
  * Headless Business Logic Hook
@@ -24,7 +25,7 @@ function useSupportSystem(initialAgents: Agent[]) {
       const now = new Date();
       const timestamp = now.getTime();
       const currentHour = now.getHours();
-      
+
       // Update Agent Connectivity based on Shift Schedules
       setAgents(prev => prev.map(agent => {
         const isDayShift = agent.shift === 'morning' && currentHour >= 10 && currentHour < 19;
@@ -53,7 +54,7 @@ function useSupportSystem(initialAgents: Agent[]) {
       setTickets(prev => {
         const activeAgents = agents.filter(a => a.status === AgentStatus.Active);
         let incoming: Ticket[] = [];
-        
+
         // Spawn a new ticket batch every 15 seconds if agents are online
         if (activeAgents.length > 0 && timestamp - lastBatchRef.current > 15000) {
           lastBatchRef.current = timestamp;
@@ -62,7 +63,7 @@ function useSupportSystem(initialAgents: Agent[]) {
 
         return [...incoming, ...prev.map(t => {
           if (t.close_time) return t; // Already processed
-          
+
           const nextSec = (t.duration_sec || 0) + 5;
           const progressRoll = Math.random();
 
@@ -73,7 +74,7 @@ function useSupportSystem(initialAgents: Agent[]) {
           if (t.status === TicketStatus.InProgress && progressRoll > 0.95) {
             return { ...t, status: TicketStatus.Resolved, close_time: now.toLocaleTimeString(), commentary: 'System resolution confirmed', duration_sec: nextSec };
           }
-          
+
           return { ...t, duration_sec: nextSec };
         })].slice(0, 1500); // Buffer limit
       });
@@ -90,7 +91,7 @@ function generateSimulatedTicket(activeAgents: Agent[], now: Date): Ticket {
   const isVendor = agent.type === 'vendor';
   const issueSet = TRAVEL_ISSUES[isVendor ? 'vendor' : 'user'];
   const issue = issueSet[Math.floor(Math.random() * issueSet.length)];
-  
+
   const base = {
     ticket_id: `TCK-${Math.floor(Math.random() * 90000) + 10000}`,
     created_at: now.toISOString(),
@@ -106,84 +107,208 @@ function generateSimulatedTicket(activeAgents: Agent[], now: Date): Ticket {
     duration_sec: 0
   };
 
-  return isVendor ? { 
-    ...base, type: 'vendor', vendor_name: 'Alpine Logistics Group', vendor_id: 'V-L99', vendor_email: 'ops@alpine-logistics.in', vendor_phone: '+91 99000 12345' 
+  return isVendor ? {
+    ...base, type: 'vendor', vendor_name: 'Alpine Logistics Group', vendor_id: 'V-L99', vendor_email: 'ops@alpine-logistics.in', vendor_phone: '+91 99000 12345'
   } as VendorTicket : {
     ...base, type: 'user', user_name: 'Ananya Sharma', user_id: 'C-782', user_email: 'ananya.s@gmail.com', user_phone: '+91 88776 55443', category: 'Emergency', trek_id: 'TRK-901', trek_status: 'Ongoing'
   } as UserTicket;
 }
-
+export const mapApiToTicket = (apiData: any[], type: 'customer' | 'vendor'): Ticket[] => {
+  return apiData.map(item => ({
+    id: item.id,
+    ticket_id: item.ticket_id,
+    status: item.status,
+    priority: item.priority,
+    created_at: item.created_at,
+    updated_at: item.updated_at || item.created_at,
+    assigned_agent_id: item.assigned_to?.toString() || '',
+    assigned_agent_name: item.assignedUser?.name || 'Unassigned',
+    issue_title: item.description || item.reason || 'No description',
+    issue_type: item.issue_type,
+    issue_category: item.issue_category,
+    disputed_amount: item.disputed_amount,
+    sla: item.sla,
+    duration_sec: 0, 
+    ...(type === 'customer' && {
+      user_name: item.name,
+      user_phone: item.phone_number,
+      user_email: item.email,
+      user_id: item.customer_id?.toString() || '',
+      category: item.issue_category
+    }),
+    ...(type === 'vendor' && {
+      vendor_name: item.name,
+      vendor_phone: item.phone_number,
+      vendor_email: item.email,
+      vendor_id: item.vendor_id?.toString() || ''
+    })
+  }));
+};
 const AdminContacts = () => {
+  const [customerData, setCustomerData] = useState({ tickets: [], stats: [] });
+  const [vendorData, setVendorData] = useState({ tickets: [], stats: [] });
+  const [agentData, setAgentData] = useState({ 
+  tickets: [], 
+  vendorAgents: [] as any[], 
+  customerAgents: [] as any[] 
+});
+
   const [activeTab, setActiveTab] = useState<Tab>('vendor');
+  const [loading, setLoading] = useState(true);
   const [viewingAgentId, setViewingAgentId] = useState<string | null>(null);
   const [revealPII, setRevealPII] = useState(false);
+  const [loadedTabs, setLoadedTabs] = useState<Set<Tab>>(new Set());
 
-  const { agents, tickets } = useSupportSystem(MOCK_AGENTS);
+  const fetchTabData = async (tab: Tab) => {
+    setLoading(true);
+    try {
+      const typeMap: Record<Tab, string> = {
+        'user': 'customer',    
+        'vendor': 'vendor',      
+        'agent': 'logs'        
+      };
+
+      const params = { type: typeMap[tab] };
+      const res = await apiUnifiedSupport.unifiedSupportList(params);
+      switch (tab) {
+        case 'user':  
+          setCustomerData({
+            tickets: mapApiToTicket(res.feed?.rows || [], 'customer'),
+            stats: res.customer_care || []
+          });
+          break;
+        case 'vendor':
+          setVendorData({
+            tickets: mapApiToTicket(res.feed?.rows || [], 'vendor'),
+            stats: res.vendor_ops || []
+          });
+          break;
+        case 'agent':
+          setAgentData({
+            tickets: [],
+            vendorAgents: res.vendor_support_registry || [],
+            customerAgents: res.customer_support_registry || []
+          });
+          break;
+      }
+    } catch (error) {
+      console.error('Tab load error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+
+  const handleTabChange = (tab: Tab) => {
+    setActiveTab(tab);
+
+    if (!loadedTabs.has(tab)) {
+      fetchTabData(tab);
+      setLoadedTabs(prev => new Set(prev).add(tab));
+    }
+  };
+
+  useEffect(() => {
+    handleTabChange(activeTab);
+  }, []);
+
+ const getCurrentData = () => {
+  const data = (() => {
+    switch (activeTab) {
+      case 'user': return customerData;
+      case 'vendor': return vendorData;
+      case 'agent': return agentData;
+      default: return vendorData;
+    }
+  })();
+
+  return {
+    tickets: data.tickets || [],
+    stats: data.stats || [],
+    vendorAgents: data.vendorAgents || [],
+    customerAgents: data.customerAgents || []
+  };
+};
+
+const currentData = getCurrentData();
+const currentTickets = currentData.tickets;
+const currentStats = currentData.stats; 
+
+
+const agents = (currentStats || []).map((agent: any) => ({
+  agent_id: agent?.agent_id || agent?.assigned_to?.toString() || '',
+  name: agent?.agent_name || 'Unassigned',
+  email: agent?.email || '',
+  total_tickets: agent?.total_tickets || agent?.total_assigned || 0,
+  resolved: agent?.resolved || 0,
+  resolution_rate: agent?.resolution_rate || 0
+}));
+
 
   const handleAuditAgent = (id: string) => {
-    if (agents.some(a => a.agent_id === id)) {
+    if (agents.some((a: any) => a.agent_id === id)) {
       setViewingAgentId(id);
     }
   };
 
   return (
     <div className={`min-h-screen bg-slate-50/80 flex flex-col ${UI.fontFamily} antialiased`}>
-     
+
       {/* Navigation Sub-bar */}
       <nav className="bg-white border-b border-slate-200 px-10 flex gap-2">
-        <TabButton active={activeTab === 'vendor'} label="Vendor Desk" onClick={() => setActiveTab('vendor')} />
-        <TabButton active={activeTab === 'user'} label="User Support" onClick={() => setActiveTab('user')} />
-        <TabButton active={activeTab === 'agent'} label="Personnel Logs" onClick={() => setActiveTab('agent')} />
+        <TabButton active={activeTab === 'vendor'} label="Vendor Desk" onClick={() => handleTabChange('vendor')} count={vendorData.tickets.length} />
+        <TabButton active={activeTab === 'user'} label="User Support" onClick={() => handleTabChange('user')} count={customerData.tickets.length} />
+        <TabButton active={activeTab === 'agent'} label="Personnel Logs" onClick={() => handleTabChange('agent')}  />
       </nav>
 
       {/* Primary Context Area */}
       <main className="flex-1 p-10 max-w-[1700px] mx-auto w-full space-y-8">
         {activeTab === 'vendor' && (
           <>
-            <TicketTable 
-              data={tickets.filter(t => t.type === 'vendor')} 
-              type="vendor" 
-              revealPII={revealPII} 
-              title="Merchant Support Feed" 
-              subtitle="Critical logistics & payment triage" 
+            <TicketTable
+              data={currentTickets}
+              type="vendor"
+              revealPII={revealPII}
+              title="Merchant Support Feed"
+              subtitle="Critical logistics & payment triage"
             />
-            <PerformanceTable 
-              title="Vendor Ops Efficiency" 
-              data={getPerformanceMatrix(agents, tickets, 'vendor')} 
-              onViewAgent={handleAuditAgent} 
+            <PerformanceTable
+              title="Vendor Ops Efficiency"
+              data={currentStats}
+              onViewAgent={handleAuditAgent}
             />
           </>
         )}
 
         {activeTab === 'user' && (
           <>
-            <TicketTable 
-              data={tickets.filter(t => t.type === 'user')} 
-              type="user" 
-              revealPII={revealPII} 
-              title="Customer Assistance Stream" 
-              subtitle="Direct traveler & trekker support" 
+            <TicketTable
+              data={currentTickets}
+              type="user"
+              revealPII={revealPII}
+              title="Customer Assistance Stream"
+              subtitle="Direct traveler & trekker support"
             />
-            <PerformanceTable 
-              title="Customer Care Metrics" 
-              data={getPerformanceMatrix(agents, tickets, 'user')} 
-              onViewAgent={handleAuditAgent} 
+            <PerformanceTable
+              title="Customer Care Metrics"
+              data={currentStats}
+              onViewAgent={handleAuditAgent}
             />
           </>
         )}
 
         {activeTab === 'agent' && (
-          <AgentLogsPanel agents={agents} onViewAgent={handleAuditAgent} />
+          <AgentLogsPanel vendorAgents={agentData.vendorAgents} customerAgents={agentData.customerAgents} onViewAgent={handleAuditAgent} />
         )}
       </main>
 
       {/* Centralized Audit Experience */}
-      <AgentAuditModal 
-        agentId={viewingAgentId} 
-        agents={agents} 
-        tickets={tickets} 
+      <AgentAuditModal
+        agentId={viewingAgentId}
+        agents={agents}
+        tickets={currentTickets}
         revealPII={revealPII}
-        onClose={() => setViewingAgentId(null)} 
+        onClose={() => setViewingAgentId(null)}
       />
     </div>
   );
@@ -203,8 +328,8 @@ const QuickStat = ({ label, val, color }: any) => (
 );
 
 const TabButton = ({ active, label, onClick }: any) => (
-  <button 
-    onClick={onClick} 
+  <button
+    onClick={onClick}
     className={`px-8 py-5 text-[10px] font-black uppercase tracking-widest relative transition-all duration-300 ${active ? 'text-slate-900 bg-slate-50/50' : 'text-slate-400 hover:text-slate-600'}`}
   >
     {label}
@@ -217,8 +342,8 @@ const TabButton = ({ active, label, onClick }: any) => (
  */
 const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) => {
   const agent = agents.find((a: Agent) => a.agent_id === agentId);
-  const agentTickets = useMemo(() => 
-    tickets.filter((t: Ticket) => t.assigned_agent_id === agentId), 
+  const agentTickets = useMemo(() =>
+    tickets.filter((t: Ticket) => t.assigned_agent_id === agentId),
     [tickets, agentId]
   );
   const groupedData = useMemo(() => groupTicketsByDay(agentTickets), [agentTickets]);
@@ -226,14 +351,14 @@ const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) 
   if (!agent) return null;
 
   return (
-    <Modal 
-      isOpen={!!agentId} 
-      onClose={onClose} 
+    <Modal
+      isOpen={!!agentId}
+      onClose={onClose}
       title={`Activity Audit — ${agent.agent_name}`}
       maxWidth="max-w-[95vw]"
       actions={
         <div className="flex gap-3">
-          <button onClick={() => downloadCSV(agentTickets, `Audit_${agentId}.csv`)} className="px-4 py-2 bg-white border rounded-lg text-[10px] font-black uppercase flex items-center gap-2 hover:bg-slate-50"><Download size={14}/> Full Export</button>
+          <button onClick={() => downloadCSV(agentTickets, `Audit_${agentId}.csv`)} className="px-4 py-2 bg-white border rounded-lg text-[10px] font-black uppercase flex items-center gap-2 hover:bg-slate-50"><Download size={14} /> Full Export</button>
           <button onClick={onClose} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase shadow-lg shadow-slate-900/20">Exit Audit</button>
         </div>
       }
@@ -281,7 +406,7 @@ const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) 
                         <div className="text-slate-300">{t.close_time || '--'}</div>
                       </td>
                       <td className="p-4 text-center font-bold text-slate-500">{formatDuration(t.duration_sec)}</td>
-                      <td className="p-4 text-center"><Badge type="status" value={t.status}/></td>
+                      <td className="p-4 text-center"><Badge type="status" value={t.status} /></td>
                       <td className="p-4 italic text-slate-500 max-w-[200px] leading-relaxed">"{t.commentary}"</td>
                     </tr>
                   ))}
@@ -307,7 +432,7 @@ function getPerformanceMatrix(agents: Agent[], tickets: Ticket[], type: string) 
       assigns: assigned.length,
       resolved: resolved.length,
       escalated: assigned.filter(t => t.status === TicketStatus.Escalated).length,
-      avgDuration: formatDuration(0), 
+      avgDuration: formatDuration(0),
       resolutionRate: assigned.length ? Math.round((resolved.length / assigned.length) * 100) : 0
     };
   });

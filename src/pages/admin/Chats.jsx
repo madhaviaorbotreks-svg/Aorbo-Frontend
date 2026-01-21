@@ -72,14 +72,9 @@ export default function Chats() {
     const fetchChats = async () => {
         try {
             setLoading(true);
-            const queryParams = new URLSearchParams({
-                limit: 50,
-                ...(searchTerm && { search: searchTerm })
-            }).toString();
-            const response = await apiAdmin.get(
-                `/api/admin/chats${queryParams ? `?${queryParams}` : ""}`
-            );
-
+           
+            const response = await apiAdmin.getChats({ limit: 50, ...(searchTerm && { search: searchTerm }) });
+           
             if (response.success) {
                 setChats(response.data.chats);
             }

@@ -159,6 +159,14 @@ export const apiAdmin = {
             }`
         );
     },
+     getChats: ( params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/chats${
+                queryString ? `?${queryString}` : ""
+            }`
+        );
+    },
     getUserSupportTickets: (id) =>
         apiCall(`/api/admin/users/${id}/support-tickets`),
     getUserReviews: (id) =>
