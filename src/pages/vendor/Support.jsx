@@ -33,82 +33,8 @@ import {
 import { toast } from "sonner";
 import { apiOmniFAQ } from "../../lib/omniFAQService";
 import SupportModal from "./SupportModal";
+import  TicketReportsTable  from "./TicketReportsTable";
 
-// FAQ Data
-const faqData = {
-    general: [
-        {
-            question: "How do I create a new trek?",
-            answer: "Navigate to Trek Management → Add New Trek. Fill in all required details including trek information, dates, pricing, and upload images. Review and submit for approval.",
-        },
-        {
-            question: "How do I manage my bookings?",
-            answer: "Go to Bookings & Customers section to view all bookings, update status, manage customer information, and track payments.",
-        },
-        {
-            question: "How do I update my profile information?",
-            answer: "Go to Settings → Profile to update your personal information, contact details, and business information.",
-        },
-        {
-            question: "How do I withdraw my earnings?",
-            answer: "Navigate to Settings → Withdrawals to request withdrawals. Ensure your bank details are updated in your profile.",
-        },
-    ],
-    technical: [
-        {
-            question: "I can't upload trek images. What should I do?",
-            answer: "Ensure images are in JPG, PNG, or WebP format and under 5MB each. Try refreshing the page or clearing your browser cache.",
-        },
-        {
-            question: "The system is slow. What can I do?",
-            answer: "Check your internet connection, clear browser cache, or try using a different browser. Contact support if the issue persists.",
-        },
-        {
-            question: "How do I reset my password?",
-            answer: "Click on 'Forgot Password' on the login page. You'll receive a reset link via email. Follow the instructions to set a new password.",
-        },
-        {
-            question: "Can I use the platform on mobile devices?",
-            answer: "Yes, the platform is fully responsive and works on all devices including smartphones and tablets.",
-        },
-    ],
-    payments: [
-        {
-            question: "When do I receive payments for bookings?",
-            answer: "Payments are processed within 3-5 business days after the trek completion, minus platform fees and any refunds.",
-        },
-        {
-            question: "What are the platform fees?",
-            answer: "Platform fees are 10% of the booking amount. This covers payment processing, customer support, and platform maintenance.",
-        },
-        {
-            question: "How do I update my bank details?",
-            answer: "Go to Settings → Profile → Edit Details to update your bank account information for withdrawals.",
-        },
-        {
-            question: "What payment methods do customers use?",
-            answer: "Customers can pay via credit/debit cards, UPI, net banking, and digital wallets like Paytm and PhonePe.",
-        },
-    ],
-    bookings: [
-        {
-            question: "How do I manage slot availability?",
-            answer: "Use the Slot & Date Management section to set available dates, block unavailable dates, and manage capacity for each trek.",
-        },
-        {
-            question: "Can I cancel a booking?",
-            answer: "Yes, you can cancel bookings through the Bookings section. Note that cancellation policies apply and may affect your ratings.",
-        },
-        {
-            question: "How do I handle customer complaints?",
-            answer: "Address complaints promptly through the Reviews & Feedback section. Contact support if you need assistance resolving issues.",
-        },
-        {
-            question: "What if a customer doesn't show up?",
-            answer: "Mark the booking as 'No Show' in the Bookings section. This helps maintain accurate records and may affect refund policies.",
-        },
-    ],
-};
 
 // Support Categories
 const supportCategories = [
@@ -156,7 +82,19 @@ const Support = () => {
     const [activeTab, setActiveTab] = useState('');
     const [error, setError] = useState(null);
     const [showSupportModal, setShowSupportModal] = useState(false);
-    const [supportSource, setSupportSource] = useState  ('email');
+    const [supportSource, setSupportSource] = useState('email');
+    const vendor = localStorage.getItem('aorboUser')
+    let vendorObj = vendor;
+
+    if (typeof vendor === 'string') {
+        try {
+            vendorObj = JSON.parse(vendor);
+        } catch (e) {
+            console.log('Invalid JSON');
+        }
+    }
+
+    const vendorId = vendorObj?.vendorId;
     const handleCardClick = (source) => {
         setSupportSource(source);
         setShowSupportModal(true);
@@ -165,9 +103,10 @@ const Support = () => {
         const payload = {
             ...formData,
             source: supportSource,
+            vendor_id: vendorId
         };
-
-        // await createSupportTicket(payload); 
+        await apiOmniFAQ.createTicket(payload)
+        await apiOmniFAQ.tickteList(vendorId);
     };
     useEffect(() => {
         fetchFAQData();
@@ -178,24 +117,20 @@ const Support = () => {
             setLoading(true);
             setError(null);
 
-            // Fetch categories first
             const catResponse = await apiOmniFAQ.categoryList();
             if (catResponse?.success) {
                 setCategories(catResponse.data);
                 setActiveTab(catResponse.data[0]?.name || '');
             }
 
-            // Fetch FAQs
             const faqResponse = await apiOmniFAQ.faqList();
             if (faqResponse?.success) {
-                // Group FAQs by category name
                 const groupedData = faqResponse.data.reduce((acc, faq) => {
                     if (faq.role_type === 'vendor' && faq.status === 'LIVE') {
                         const categoryName = faq.category?.name || 'General';
                         if (!acc[categoryName]) {
                             acc[categoryName] = [];
                         }
-                        // Filter only LIVE status FAQs
                         acc[categoryName].push({
                             question: faq.question,
                             answer: faq.answer
@@ -243,7 +178,6 @@ const Support = () => {
         }
 
         try {
-            // Simulate API call
             await new Promise((resolve) => setTimeout(resolve, 1000));
             toast.success(
                 "Your message has been sent successfully. We'll get back to you within 24 hours."
@@ -253,23 +187,6 @@ const Support = () => {
             toast.error("Failed to send message. Please try again.");
         }
     };
-
-    const filteredFAQs = Object.entries(faqData).reduce(
-        (acc, [category, faqs]) => {
-            const filtered = faqs.filter(
-                (faq) =>
-                    faq.question
-                        .toLowerCase()
-                        .includes(searchTerm.toLowerCase()) ||
-                    faq.answer.toLowerCase().includes(searchTerm.toLowerCase())
-            );
-            if (filtered.length > 0) {
-                acc[category] = filtered;
-            }
-            return acc;
-        },
-        {}
-    );
 
     return (
         <div className="space-y-6">
@@ -344,7 +261,9 @@ const Support = () => {
                     </CardContent>
                 </Card>
             </div>
-
+            <div className="">
+                <TicketReportsTable id={vendorId} />
+            </div>
             {/* Support Categories */}
             <Card className="shadow-md">
                 <CardHeader>

@@ -10,16 +10,14 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { apiRole } from '../../lib/roleService';
+import { toast } from 'sonner';
 
 const SupportModal = ({ isOpen, onClose, onSubmit }) => {
     const [formData, setFormData] = useState({
         name: '',
         phone_number: '',
-        ticket_id: '',
         email: '',
         booking_id: '',
-        vendor_id: '',
         issue_type: 'accommodation_issue',
         issue_category: 'drunken_driving',
         description: '',
@@ -31,34 +29,13 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
         reason: '',
     });
     const [loading, setLoading] = useState(false);
-    const [vendors, setVendors] = useState([]);
-    const [loadingVendors, setLoadingVendors] = useState(false);
-
-    React.useEffect(() => {
-        if (isOpen) {
-            fetchVendors();
-        }
-    }, [isOpen]);
-
-    const fetchVendors = async () => {
-        setLoadingVendors(true);
-        console.log('==>fetch')
-        try {
-            const response = await apiRole.userList();
-
-            const vendorData = response.data.filter(user => user.roleId === 2);
-            setVendors(vendorData);
-        } catch (error) {
-            console.error('Failed to fetch vendors:', error);
-        } finally {
-            setLoadingVendors(false);
-        }
-    };
+    
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
             await onSubmit(formData);
+            toast.success('Ticket created successfully!')
             onClose();
         } catch (error) {
             console.error('Submit error:', error);
@@ -80,7 +57,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="p-6 space-y-6">
-                    {/* Row 1: Name & Phone */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <Label htmlFor="name">Name *</Label>
@@ -101,7 +77,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                         </div>
                     </div>
 
-                    {/* Row 2: Email & Ticket ID */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <Label htmlFor="email">Email *</Label>
@@ -113,18 +88,7 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                                 required
                             />
                         </div>
-                        <div>
-                            <Label htmlFor="ticket_id">Ticket ID</Label>
-                            <Input
-                                id="ticket_id"
-                                value={formData.ticket_id}
-                                onChange={(e) => setFormData({ ...formData, ticket_id: e.target.value })}
-                            />
-                        </div>
-                    </div>
-
-                    {/* Row 3: Booking ID & Vendor ID */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        
                         <div>
                             <Label htmlFor="booking_id">Booking ID / TIN *</Label>
                             <Input
@@ -134,51 +98,9 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                                 required
                             />
                         </div>
-                        <div>
-                            <Label htmlFor="vendor_id">Vendor *</Label>
-                            <Select
-                                value={formData.vendor_id}
-                                onValueChange={(value) => setFormData({ ...formData, vendor_id: value })}
-                                disabled={loadingVendors}
-                            >
-                                <SelectTrigger>
-                                    <SelectValue placeholder={loadingVendors ? "Loading vendors..." : "Select Vendor"} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {/* ✅ NO EMPTY VALUE - Handle empty state properly */}
-                                    {loadingVendors ? (
-                                        <SelectItem value="loading" disabled className="opacity-50">
-                                            Loading vendors...
-                                        </SelectItem>
-                                    ) : vendors.length === 0 ? (
-                                        <SelectItem value="no-vendors" disabled className="opacity-50">
-                                            No vendors found
-                                        </SelectItem>
-                                    ) : (
-                                        vendors.map((vendor) => (
-                                            <SelectItem
-                                                key={vendor.id}
-                                                value={vendor.id.toString()} // ✅ Always string, never empty
-                                            >
-                                                <div className="flex items-center gap-2 p-2">
-                                                    <span className="font-mono text-sm bg-slate-100 px-2 py-1 rounded text-xs">
-                                                        {vendor.id}
-                                                    </span>
-                                                    <span className="font-medium">{vendor.name}</span>
-                                                    <span className="text-xs text-muted-foreground">
-                                                        ({vendor.role?.name || 'vendor'})
-                                                    </span>
-                                                </div>
-                                            </SelectItem>
-                                        ))
-                                    )}
-                                </SelectContent>
-                            </Select>
-                        </div>
-
+                 
                     </div>
 
-                    {/* Row 4: SLA, Resolved At, Reason ✅ NEW ROW */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <Label htmlFor="sla">SLA</Label>
@@ -209,7 +131,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                         </div>
                     </div>
 
-                    {/* Dropdown Row: 4 Selects */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div>
                             <Label htmlFor="issue_type">Issue Type *</Label>
@@ -274,7 +195,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                         </div>
                     </div>
 
-                    {/* Description */}
                     <div>
                         <Label htmlFor="description">Description *</Label>
                         <Textarea
@@ -287,7 +207,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                         />
                     </div>
 
-                    {/* Action Buttons */}
                     <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
                         <Button
                             type="button"

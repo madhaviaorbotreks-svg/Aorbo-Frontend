@@ -50,4 +50,13 @@ export const apiOmniFAQ = {
     deleteCategory: (id: string) =>
         apiCall(`/api/vendor/vindetails/faq_category/${id}`, { method: "DELETE" }),
 
+    createTicket: (ticketData: any) =>
+        apiCall("/api/admin/assign_task/add_issues", {
+            method: "POST",
+            body: JSON.stringify(ticketData),
+        }),
+    tickteList: (id: string) => {
+        return apiCall(`/api/admin/assign_task/${id}`);
+    },
+
 };
