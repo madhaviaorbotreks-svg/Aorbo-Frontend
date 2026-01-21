@@ -1,20 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { apiOmniFAQ } from '../../lib/omniFAQService';
 
-const TicketReportsTable = ({ id }) => {
+const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
     const [tickets, setTickets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [meta, setMeta] = useState({});
+    const [currentPage, setCurrentPage] = useState(page);
+    const [ticketsPerPage, setTicketsPerPage] = useState(limit);
 
-    const ticketList = async (ticketId = id || '') => {
+    const ticketList = async (ticketId = id || '', pageNum = currentPage, pageLimit = ticketsPerPage) => {
         try {
             setLoading(true);
             setError(null);
-            const response = await apiOmniFAQ.tickteList(ticketId);
+            const response = await apiOmniFAQ.tickteList(ticketId, pageNum, pageLimit);
+
             if (response.success) {
                 setTickets(response.data);
                 setMeta(response.meta);
+                setCurrentPage(pageNum);
             } else {
                 throw new Error(response?.message || 'Failed to fetch tickets');
             }
@@ -29,7 +33,7 @@ const TicketReportsTable = ({ id }) => {
 
     useEffect(() => {
         if (id !== undefined) {
-            ticketList(id);  
+            ticketList(id);
         }
     }, [id]);
     const formatDate = (dateString) => {
@@ -160,16 +164,107 @@ const TicketReportsTable = ({ id }) => {
             </div>
 
             {tickets.length > 0 && (
-                <div className="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-gray-500 bg-gray-50 p-4 rounded-lg">
-                    <div className="flex items-center gap-4">
-                        <span>Showing {tickets.length} of {meta.total || tickets.length} tickets</span>
-                        <span>Page {meta.page || 1} of {meta.totalPages || 1}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs">Last updated: {new Date().toLocaleTimeString()}</span>
+                <div className="mt-8 p-6 bg-gradient-to-r from-gray-50 to-indigo-50 rounded-2xl border border-gray-200">
+                    <div className="flex flex-col lg:flex-row gap-6 items-center justify-between">
+
+                        <div className="flex flex-wrap items-center gap-4 text-sm">
+                            <span>Showing {tickets.length} of {meta.total || 0} tickets</span>
+                            <span>Page {currentPage} of {meta.totalPages || 1}</span>
+
+                            <div className="flex items-center gap-2">
+                                <label className="text-xs text-gray-600">Show:</label>
+                                <select
+                                    value={ticketsPerPage}
+                                    onChange={(e) => {
+                                        setTicketsPerPage(Number(e.target.value));
+                                        ticketList(id, 1, Number(e.target.value)); 
+                                    }}
+                                    className="px-2 py-1 text-sm border rounded-md focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value={10}>10</option>
+                                    <option value={20}>20</option>
+                                    <option value={50}>50</option>
+                                    <option value={100}>100</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <button
+                                onClick={() => {
+                                    if (currentPage > 1) {
+                                        ticketList(id, currentPage - 1, ticketsPerPage);
+                                    }
+                                }}
+                                disabled={currentPage === 1 || loading}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
+                                Previous
+                            </button>
+
+                            <div className="flex items-center gap-1">
+                                {meta.totalPages > 1 ? (
+                                    Array.from({ length: 5 }, (_, i) => {
+                                        const startPage = Math.max(1, Math.min(currentPage - 2, meta.totalPages - 4));
+                                        const pageNum = startPage + i;
+                                        if (pageNum <= meta.totalPages) {
+                                            return (
+                                                <button
+                                                    key={pageNum}
+                                                    onClick={() => ticketList(id, pageNum, ticketsPerPage)}
+                                                    className={`px-3 py-2 text-sm font-medium rounded-lg transition-all ${currentPage === pageNum
+                                                            ? 'bg-blue-600 text-white shadow-md'
+                                                            : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                                                        }`}
+                                                >
+                                                    {pageNum}
+                                                </button>
+                                            );
+                                        }
+                                        return null;
+                                    })
+                                ) : (
+                                    <button
+                                        disabled
+                                        className="px-3 py-2 text-sm font-medium text-gray-400 bg-gray-100 rounded-lg cursor-not-allowed"
+                                    >
+                                        {currentPage}
+                                    </button>
+                                )}
+                            </div>
+
+                            <button
+                                onClick={() => {
+                                    if (currentPage < (meta.totalPages || 1)) {
+                                        ticketList(id, currentPage + 1, ticketsPerPage);
+                                    }
+                                }}
+                                disabled={currentPage >= (meta.totalPages || 1) || loading}
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                            >
+                                Next
+                            </button>
+
+                            <div className="flex items-center gap-2 ml-4">
+                                <span className="text-xs text-gray-600">Go to:</span>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={meta.totalPages || 1}
+                                    value={currentPage}
+                                    onChange={(e) => {
+                                        const page = Math.max(1, Math.min(Number(e.target.value), meta.totalPages || 1));
+                                        setCurrentPage(page);
+                                        ticketList(id, page, ticketsPerPage);
+                                    }}
+                                    className="w-16 px-2 py-1 text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                />
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
+
         </div>
     );
 };
