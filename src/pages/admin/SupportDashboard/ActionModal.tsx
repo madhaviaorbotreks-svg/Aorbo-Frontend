@@ -43,8 +43,8 @@ const ActionModal: React.FC<ActionModalProps> = ({ ticket, action, onClose, onSu
             <div>
                 <p className="text-sm text-slate-600">You are about to <span className="font-bold text-slate-800 uppercase">{action}</span> this ticket.</p>
                 <div className="mt-3 text-sm bg-slate-50 p-4 rounded-lg border border-slate-200">
-                    <p><span className="font-bold text-slate-700">Requester:</span> {ticket.requester.name}</p>
-                    <p className="mt-1"><span className="font-bold text-slate-700">Issue:</span> {ticket.issueReason}</p>
+                    <p><span className="font-bold text-slate-700">Requester:</span> {ticket?.requester?.name}</p>
+                    <p className="mt-1"><span className="font-bold text-slate-700">Issue:</span> {ticket?.issueReason}</p>
                 </div>
             </div>
             <div>

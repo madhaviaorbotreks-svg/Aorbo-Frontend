@@ -15,6 +15,7 @@ import NotificationSettingsModal from './NotificationSettingsModal';
 import ProofModal from './ProofModal';
 import { useAuth } from "../../../contexts/AuthContext";
 import { apiRole } from "./../../../lib/roleService";
+import { toast } from 'sonner';
 interface DashboardProps {
   user: any,
   users: User[];
@@ -243,80 +244,37 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
     setActiveSubView('opened');
   };
 
-  const handleActionSubmit = (reason: string) => {
+  const handleActionSubmit = async (reason: string) => {
     if (!actionModalState) return;
+
     const { ticket, action } = actionModalState;
     const now = new Date().toISOString();
 
-    if (action === 'escalate') {
-      const teamHead = users.find(u => u.team === user.team && u.role === Role.TeamHead);
-      if (!teamHead) {
-        console.error("No team head found to escalate to in team:", user.team);
-        setActionModalState(null);
-        return;
+    try {
+
+      const params = {
+        status: action === 'escalate' ? 'escalated' : 'resolved',
+        reason: reason
+
+      }
+      const response = await apiRole.updateStatus(ticket?.id, params);
+
+      if (!response.success) {
+        throw new Error(response.message || 'Escalation failed');
       }
 
-      const comment: Comment = {
-        id: ticket.comments.length + 1,
-        author: user.name,
-        timestamp: now,
-        text: `Escalated to ${teamHead.name}. Reason: ${reason}`,
-      };
+      toast.success(`${action === 'escalate' ? 'Escalated' : 'Resolved'} successfully!`);
 
-      const escalationEvent: HistoryEvent = {
-        id: ticket.history.length + 1,
-        timestamp: now,
-        type: HistoryEventType.ESCALATED,
-        actorId: user.id,
-        details: `Ticket escalated by ${user.name}. Reason: ${reason}`,
-      };
-      const assignmentEvent: HistoryEvent = {
-        id: ticket.history.length + 2,
-        timestamp: new Date(Date.now() + 1).toISOString(), // ensure different timestamp
-        type: HistoryEventType.ASSIGNED,
-        actorId: user.id,
-        details: `Ticket reassigned from ${user.name} to ${teamHead.name} by ${user.name} (Manual).`,
-      };
+    } catch (error: any) {
+      console.error('Action failed:', error);
+      toast.error(error.message || 'Action failed. Please try again.');
 
-      const updatedTicket: Ticket = {
-        ...ticket,
-        assignedAgentId: teamHead.id,
-        comments: [...ticket.comments, comment],
-        history: [...ticket.history, escalationEvent, assignmentEvent],
-        lastUpdatedAt: now,
-        // When a ticket is escalated, it should go to the team head's queue.
-        // This means setting its startedAt to null and status to Assigned.
-        status: Status.Assigned,
-        startedAt: '',
-      };
-      onUpdateTicket(updatedTicket);
-
-    } else if (action === 'resolve') {
-      const comment: Comment = {
-        id: ticket.comments.length + 1,
-        author: user.name,
-        timestamp: now,
-        text: `Resolved. Reason: ${reason}`,
-      };
-
-      const resolveEvent: HistoryEvent = {
-        id: ticket.history.length + 1,
-        timestamp: now,
-        type: HistoryEventType.RESOLVED,
-        actorId: user.id,
-        details: `Ticket marked as Resolved by ${user.name}. Reason: ${reason}`,
-      };
-
-      onUpdateTicket({
-        ...ticket,
-        status: Status.Resolved,
-        comments: [...ticket.comments, comment],
-        history: [...ticket.history, resolveEvent],
-        lastUpdatedAt: now
-      });
+      if (error.revert) {
+        onUpdateTicket(error.revert);
+      }
+    } finally {
+      setActionModalState(null);
     }
-
-    setActionModalState(null);
   };
 
   const handleViewTicket = (ticket: Ticket) => setSelectedTicket(ticket);

@@ -41,23 +41,28 @@ export const apiRole = {
             `/api/admin/support_dashboard/get_report/${id}${queryString ? `?${queryString}` : ""}`
         );
     },
-   newSupportDashboard: (id: number, params = {}) => {
-    const agentIds = params.performance_agent_id;
-    const cleanParams = { ...params };
-    delete cleanParams.performance_agent_id; 
-    
-    const queryString = new URLSearchParams(cleanParams).toString();
-    const baseUrl = `/api/admin/support_dashboard/get_teamreport/${id}${queryString ? `?${queryString}` : ""}`;
-    
-    const finalUrl = agentIds 
-        ? `${baseUrl}${queryString ? '&' : '?' }performance_agent_id=${agentIds}`
-        : baseUrl;
-        
-    return apiCall(finalUrl);
-},
+    newSupportDashboard: (id: number, params = {}) => {
+        const agentIds = params.performance_agent_id;
+        const cleanParams = { ...params };
+        delete cleanParams.performance_agent_id;
+
+        const queryString = new URLSearchParams(cleanParams).toString();
+        const baseUrl = `/api/admin/support_dashboard/get_teamreport/${id}${queryString ? `?${queryString}` : ""}`;
+
+        const finalUrl = agentIds
+            ? `${baseUrl}${queryString ? '&' : '?'}performance_agent_id=${agentIds}`
+            : baseUrl;
+
+        return apiCall(finalUrl);
+    },
 
     moveAssignee: (data: any) =>
         apiCall(`/api/admin/assign_task/`, {
+            method: "PUT",
+            body: JSON.stringify(data),
+        }),
+    updateStatus: (id: string, data: any) =>
+        apiCall(`/api/admin/support_dashboard/update_status/${id}`, {
             method: "PUT",
             body: JSON.stringify(data),
         }),

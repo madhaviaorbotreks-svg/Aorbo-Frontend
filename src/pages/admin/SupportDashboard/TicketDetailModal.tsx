@@ -68,10 +68,10 @@ const TicketHistoryView: React.FC<{ ticket: Ticket; users: User[] }> = ({ ticket
     };
 
     const filteredHistory = useMemo(() => {
-        return [...ticket.history]
-            .filter(event => activeFilters.has(event.type))
-            .sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-    }, [ticket.history, activeFilters]);
+        return [...ticket?.history]
+            .filter(event => activeFilters.has(event?.type))
+            .sort((a,b) => new Date(b?.timestamp).getTime() - new Date(a?.timestamp).getTime());
+    }, [ticket?.history, activeFilters]);
 
     return (
         <div className="flex flex-col h-full">
@@ -96,7 +96,7 @@ const TicketHistoryView: React.FC<{ ticket: Ticket; users: User[] }> = ({ ticket
 
             <div className="flex-grow overflow-y-auto p-6">
                 <div className="flow-root">
-                    {filteredHistory.length > 0 ? (
+                    {Array.isArray(filteredHistory) && filteredHistory?.length > 0 ? (
                         <ul role="list" className="-mb-8">
                             {filteredHistory.map((event, eventIdx) => {
                                 const { icon, bgColor } = getEventTypeStyles(event.type);
@@ -234,40 +234,40 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
                         {/* Left Column - Requester Info */}
                         <div className="md:col-span-1 space-y-4">
                             <InfoSection title="Requester Information">
-                                <InfoItem label="Name" value={ticket.customer.name} />
-                                <InfoItem label="Phone" value={ticket.customer.phone} />
-                                <InfoItem label="Email" value={ticket.customer.email} />
-                                <InfoItem label="Status" value={ticket.customer.status} />
+                                <InfoItem label="Name" value={ticket?.customer?.name} />
+                                <InfoItem label="Phone" value={ticket?.customer?.phone} />
+                                <InfoItem label="Email" value={ticket?.customer?.email} />
+                                <InfoItem label="Status" value={ticket?.customer?.status} />
                             </InfoSection>
                             <InfoSection title="Ticket Details">
-                                <InfoItem label="Issue Type" value={ticket.issue_type.replace(/_/g, ' ')} />
-                                <InfoItem label="Category" value={ticket.issue_category.replace(/_/g, ' ')} />
-                                <InfoItem label="Priority" value={<Badge priority={ticket.priority} />} />
-                                <InfoItem label="Agent" value={teamAgents.find(a => a.id === ticket.assignedAgentId)?.name || 'N/A'} />
-                                <InfoItem label="Status" value={<Badge status={ticket.status} />} />
+                                <InfoItem label="Issue Type" value={ticket?.issue_type.replace(/_/g, ' ')} />
+                                <InfoItem label="Category" value={ticket?.issue_category.replace(/_/g, ' ')} />
+                                <InfoItem label="Priority" value={<Badge priority={ticket?.priority} />} />
+                                <InfoItem label="Agent" value={teamAgents.find(a => a.id === ticket?.assignedAgentId)?.name || 'N/A'} />
+                                <InfoItem label="Status" value={<Badge status={ticket?.status} />} />
                                 <InfoItem label="SLA Deadline" value={slaDeadline ? slaDeadline.toLocaleString() : 'Not started'} />
-                                <InfoItem label="Ticket Age" value={formatDistanceToNow(new Date(ticket.created_at), { addSuffix: true })} />
-                                <InfoItem label="Created" value={new Date(ticket.created_at).toLocaleString()} />
-                                <InfoItem label="Last Updated" value={new Date(ticket.resolved_at).toLocaleString()} />
+                                <InfoItem label="Ticket Age" value={formatDistanceToNow(new Date(ticket?.created_at), { addSuffix: true })} />
+                                <InfoItem label="Created" value={new Date(ticket?.created_at).toLocaleString()} />
+                                <InfoItem label="Last Updated" value={new Date(ticket?.resolved_at).toLocaleString()} />
                             </InfoSection>
                         </div>
 
                         {/* Right Column - Issue and Comments */}
                         <div className="md:col-span-2 space-y-6">
                             <InfoSection title="Issue Reason">
-                                <p className="text-slate-700 text-sm">{ticket.reason || "NA"}</p>
+                                <p className="text-slate-700 text-sm">{ticket?.reason || "NA"}</p>
                             </InfoSection>
 
                             <InfoSection title="Comments">
                                 <div className="space-y-4 max-h-60 overflow-y-auto pr-2">
-                                {comments.length > 0 ? (
-                                    comments.map(comment => (
+                                {Array.isArray(comments) && comments?.length > 0 ? (
+                                    comments?.map(comment => (
                                     <div key={comment.id} className="text-sm bg-slate-50 p-3 rounded-md">
                                         <div className="flex justify-between items-center mb-1">
-                                        <p className="font-semibold text-slate-800">{user.name}</p>
-                                        <p className="text-xs text-slate-500">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
+                                        <p className="font-semibold text-slate-800">{user?.name}</p>
+                                        <p className="text-xs text-slate-500">{formatDistanceToNow(new Date(comment?.createdAt), { addSuffix: true })}</p>
                                         </div>
-                                        <p className="text-slate-600">{comment.comment}</p>
+                                        <p className="text-slate-600">{comment?.comment}</p>
                                     </div>
                                     ))
                                 ) : <p className="text-slate-500 text-sm">No comments yet.</p>}
