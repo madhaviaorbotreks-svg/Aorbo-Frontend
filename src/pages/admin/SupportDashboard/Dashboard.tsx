@@ -16,6 +16,8 @@ import ProofModal from './ProofModal';
 import { useAuth } from "../../../contexts/AuthContext";
 import { apiRole } from "./../../../lib/roleService";
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+
 interface DashboardProps {
   user: any,
   users: User[];
@@ -281,10 +283,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
   const handleCloseModal = () => setSelectedTicket(null);
 
   const showFilters = activeTab !== 'teamPerformance';
+  const navigate = useNavigate()
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20" id="dashboard-container">
-      <Header
+      {/* <Header
         user={user}
         onSwitchUser={onSwitchUser}
         notifications={notifications}
@@ -294,8 +297,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user, users, tickets, onSwitchUse
         onMarkAsRead={markAsRead}
         tickets={tickets}
         onOpenSettings={() => setIsSettingsModalOpen(true)}
-      />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      /> */}
+      <h1 className='mb-3 font-bold'>
+        {/* <i onClick={()=> navigate(-1)} className="fas fa-arrow-left mr-2 "></i> */}
+        Support Dashboard</h1>
+      <main className="max-w-8xl ">
         <div className="bg-white rounded-2xl shadow-xl border border-slate-200/60 overflow-hidden">
           {user.prefix === "team head" && (
             <div className="border-b border-slate-200 bg-slate-50/50 px-6">

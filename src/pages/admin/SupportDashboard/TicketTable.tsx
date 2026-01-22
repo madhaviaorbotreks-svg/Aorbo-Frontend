@@ -147,9 +147,7 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Requester</th>
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Contact</th>
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Issue / Reason</th>
-            <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Category</th>
-            <SortableHeader sortKey="priority">Priority</SortableHeader>
-            <SortableHeader sortKey="sla">SLA Progress</SortableHeader>
+           
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Last Comments</th>
             <th scope="col" className="px-4 py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Proofs</th>
             <th scope="col" className="relative px-4 py-3"><span>Actions</span></th>
@@ -207,15 +205,8 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
                 <td className="px-4 py-4 text-sm text-slate-500 align-top whitespace-nowrap">
                   <div className="font-semibold text-slate-800">{ticket.issue_type.replace(/_/g, ' ')}</div>
                 </td>
-                <td className="px-4 py-4 text-sm text-slate-500 align-top whitespace-nowrap">
-                  <div className="font-semibold text-slate-800">{ticket.issue_category.replace(/_/g, ' ')}</div>
-                </td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-slate-500 align-top">
-                  <Badge priority={mapPriority(ticket.priority)} />
-                </td>
-                <td className="px-4 py-4 whitespace-nowrap text-sm text-slate-500 align-top">
-                  <div className="font-semibold text-slate-800">{ticket.sla}</div>
-                </td>
+                
+               
                 <td className="px-4 py-4 text-sm text-slate-500 align-top max-w-xs">
                   <ExpandableText text={ticket.last_comment} maxLength={100} />
                 </td>
@@ -244,12 +235,14 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
                         >
                           <EyeIcon className="w-3.5 h-3.5" /> View
                         </button>
+                        {user?.prefix !== 'team head' && (
                         <button 
                           onClick={() => onEscalateTicket(ticket)} 
                           className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-orange-400 to-red-500 rounded-md hover:from-orange-500 hover:to-red-600 shadow-sm transition-all"
                         >
                           <ArrowUpCircleIcon className="w-3.5 h-3.5" /> Escalate
                         </button>
+                        )}
                       </div>
                       <button 
                         onClick={() => onResolveTicket(ticket)} 

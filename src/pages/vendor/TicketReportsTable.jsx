@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { apiOmniFAQ } from '../../lib/omniFAQService';
 
-const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
+const TicketReportsTable = ({ id,name,email, page = 1, limit = 20 }) => {
     const [tickets, setTickets] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -41,8 +41,7 @@ const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
             year: 'numeric',
             month: 'short',
             day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
+           
         });
     };
 
@@ -108,22 +107,27 @@ const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
                     <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
                         <tr>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Ticket ID</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Booking ID</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Priority</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Issue Type</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Amount</th>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">SLA</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Created</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Customer</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Booking</th>
+                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Vendor</th>
+
                         </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                         {tickets.map((ticket) => (
                             <tr key={ticket.id} className="hover:bg-gray-50 transition-colors">
+                                
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                                     {ticket.ticket_id || `#${ticket.id}`}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                    <span className="text-sm font-medium text-blue-600 hover:text-blue-500 cursor-pointer">
+                                        #{ticket.booking_id}<br/>
+                                    </span>{formatDate(ticket.created_at)}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
                                     <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusColor(ticket.status)}`}>
@@ -138,25 +142,17 @@ const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
                                 <td className="px-6 py-4 text-sm text-gray-700 max-w-32 truncate" title={ticket.issue_type}>
                                     {ticket.issue_type}
                                 </td>
-                                <td className="px-6 py-4 text-sm text-gray-700 max-w-32 truncate" title={ticket.issue_category}>
-                                    {ticket.issue_category}
-                                </td>
+                               
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                                     ₹{parseFloat(ticket.disputed_amount).toLocaleString('en-IN')}
                                 </td>
                                 <td className="px-6 py-4 text-sm text-gray-500">{ticket.sla}</td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                    {formatDate(ticket.created_at)}
-                                </td>
+                               
                                 <td className="px-6 py-4 text-sm">
-                                    <div className="font-medium text-gray-900">{ticket.customer.name}</div>
-                                    <div className="text-xs text-gray-500 truncate">{ticket.customer.phone}</div>
+                                    <div className="font-medium text-gray-900">{name}</div>
+                                    <div className="text-xs text-gray-500 truncate">{email}</div>
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
-                                    <span className="text-sm font-medium text-blue-600 hover:text-blue-500 cursor-pointer">
-                                        #{ticket.booking_id}
-                                    </span>
-                                </td>
+
                             </tr>
                         ))}
                     </tbody>
@@ -177,7 +173,7 @@ const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
                                     value={ticketsPerPage}
                                     onChange={(e) => {
                                         setTicketsPerPage(Number(e.target.value));
-                                        ticketList(id, 1, Number(e.target.value)); 
+                                        ticketList(id, 1, Number(e.target.value));
                                     }}
                                     className="px-2 py-1 text-sm border rounded-md focus:ring-2 focus:ring-blue-500"
                                 >
@@ -213,8 +209,8 @@ const TicketReportsTable = ({ id, page = 1, limit = 20 }) => {
                                                     key={pageNum}
                                                     onClick={() => ticketList(id, pageNum, ticketsPerPage)}
                                                     className={`px-3 py-2 text-sm font-medium rounded-lg transition-all ${currentPage === pageNum
-                                                            ? 'bg-blue-600 text-white shadow-md'
-                                                            : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
+                                                        ? 'bg-blue-600 text-white shadow-md'
+                                                        : 'text-gray-700 bg-white border border-gray-300 hover:bg-gray-50'
                                                         }`}
                                                 >
                                                     {pageNum}

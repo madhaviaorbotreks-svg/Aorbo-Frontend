@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -11,41 +11,69 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
+import apiVendor from '../../lib/api';
 
-const SupportModal = ({ isOpen, onClose, onSubmit }) => {
+const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSource }) => {
     const [formData, setFormData] = useState({
-        name: '',
-        phone_number: '',
-        email: '',
+        name: name,
+        email: email,
+        phone_number: phone,
         booking_id: '',
         issue_type: 'accommodation_issue',
-        issue_category: 'drunken_driving',
         description: '',
-        priority: 'medium',
-        status: 'pending',
         source: 'email',
-        sla: '',
-        resolved_at: '',
-        reason: '',
     });
+    const [bookings, setBookings] = useState([]);
+    const [loadingBookings, setLoadingBookings] = useState(false);
     const [loading, setLoading] = useState(false);
-    
+    const resetForm = () => {
+        setFormData({
+            name: name || '',
+            email: email || '',
+            booking_id: '',
+            issue_type: 'accommodation_issue',
+            description: '',
+            source: 'email',
+        });
+    };
+    useEffect(() => {
+        if (isOpen) {
+            fetchBookings();
+        }
+    }, [isOpen]);
+    const fetchBookings = async () => {
+        setLoadingBookings(true);
+        try {
+            // Replace with your API call
+            const response = await apiVendor.getBookings()
+            setBookings(response?.bookings || []);
+        } catch (error) {
+            console.error('Error fetching bookings:', error);
+        } finally {
+            setLoadingBookings(false);
+        }
+    };
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
             await onSubmit(formData);
             toast.success('Ticket created successfully!')
+            resetForm()
             onClose();
+
         } catch (error) {
             console.error('Submit error:', error);
         } finally {
             setLoading(false);
         }
     };
-
+    const handleClose = () => {
+        resetForm();
+        onClose();
+    };
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
+        <Dialog open={isOpen} onOpenChange={handleClose}>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 rounded-2xl shadow-2xl">
                 <DialogHeader className="p-6 border-b border-slate-200">
                     <div className="flex justify-between items-center">
@@ -62,76 +90,58 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                             <Label htmlFor="name">Name *</Label>
                             <Input
                                 id="name"
-                                value={formData.name}
+                                value={name}
                                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                 required
+                                disabled
                             />
                         </div>
+
                         <div>
-                            <Label htmlFor="phone_number">Phone Number</Label>
+                            <Label htmlFor="email">Email *</Label>
                             <Input
-                                id="phone_number"
-                                value={formData.phone_number}
-                                onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                                id="email"
+                                type="email"
+                                value={email}
+                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                required
+                                disabled
                             />
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <Label htmlFor="email">Email *</Label>
+                            <Label htmlFor="phone_number">Phone Number</Label>
                             <Input
-                                id="email"
-                                type="email"
-                                value={formData.email}
-                                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                required
+                                id="phone_number"
+                                value={phone}
+                                onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                                disabled
                             />
                         </div>
-                        
+
                         <div>
-                            <Label htmlFor="booking_id">Booking ID / TIN *</Label>
-                            <Input
-                                id="booking_id"
+                            <Label htmlFor="booking_id">Booking ID / TBR ID *</Label>
+                            <Select
                                 value={formData.booking_id}
-                                onChange={(e) => setFormData({ ...formData, booking_id: e.target.value })}
+                                onValueChange={(value) => setFormData({ ...formData, booking_id: value })}
                                 required
-                            />
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder={loadingBookings ? "Loading bookings..." : "Select Booking ID"} />
+                                </SelectTrigger>
+                                <SelectContent className="max-h-60 overflow-y-auto">
+                                    {bookings.map((booking) => (
+                                        <SelectItem key={booking.id} value={booking.id.toString()}>
+                                            <div className="flex flex-col space-y-1 ">
+                                                <span className="font-medium text-sm">#{booking.id} - {booking.trek.title}</span>
+                                            </div>
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
-                 
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <Label htmlFor="sla">SLA</Label>
-                            <Input
-                                id="sla"
-                                placeholder="e.g., 24 hours"
-                                value={formData.sla}
-                                onChange={(e) => setFormData({ ...formData, sla: e.target.value })}
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="resolved_at">Resolved At</Label>
-                            <Input
-                                id="resolved_at"
-                                type="datetime-local"
-                                value={formData.resolved_at}
-                                onChange={(e) => setFormData({ ...formData, resolved_at: e.target.value })}
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="reason">Reason</Label>
-                            <Input
-                                id="reason"
-                                placeholder="Resolution reason"
-                                value={formData.reason}
-                                onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div>
                             <Label htmlFor="issue_type">Issue Type *</Label>
                             <Select value={formData.issue_type} onValueChange={(value) => setFormData({ ...formData, issue_type: value })}>
@@ -139,61 +149,16 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                                     <SelectValue placeholder="Select issue type" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="accommodation_issue">Accommodation Issue</SelectItem>
-                                    <SelectItem value="trek_services_issue">Trek Services Issue</SelectItem>
-                                    <SelectItem value="transportation_issue">Transportation Issue</SelectItem>
                                     <SelectItem value="technical_issue">Technical Issue</SelectItem>
                                     <SelectItem value="accounts_issue">Accounts Issue</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div>
-                            <Label htmlFor="issue_category">Issue Category *</Label>
-                            <Select value={formData.issue_category} onValueChange={(value) => setFormData({ ...formData, issue_category: value })}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select category" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="drunken_driving">Drunken Driving</SelectItem>
-                                    <SelectItem value="rash_unsafe_driving">Rash Unsafe Driving</SelectItem>
-                                    <SelectItem value="sexual_harassment">Sexual Harassment</SelectItem>
-                                    <SelectItem value="verbal_abuse_assault">Verbal Abuse/Assault</SelectItem>
-                                    <SelectItem value="others">Others</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="priority">Priority *</Label>
-                            <Select value={formData.priority} onValueChange={(value) => setFormData({ ...formData, priority: value })}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select priority" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="low">Low</SelectItem>
-                                    <SelectItem value="medium">Medium</SelectItem>
-                                    <SelectItem value="high">High</SelectItem>
-                                    <SelectItem value="urgent">Urgent</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div>
-                            <Label htmlFor="status">Status *</Label>
-                            <Select value={formData.status} onValueChange={(value) => setFormData({ ...formData, status: value })}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="pending">Pending</SelectItem>
-                                    <SelectItem value="open">Open</SelectItem>
-                                    <SelectItem value="in_progress">In Progress</SelectItem>
-                                    <SelectItem value="resolved">Resolved</SelectItem>
-                                    <SelectItem value="closed">Closed</SelectItem>
-                                    <SelectItem value="active">Active</SelectItem>
-                                    <SelectItem value="escalated">Escalated</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
                     </div>
+
+
+
+
 
                     <div>
                         <Label htmlFor="description">Description *</Label>
@@ -211,7 +176,7 @@ const SupportModal = ({ isOpen, onClose, onSubmit }) => {
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={onClose}
+                            onClick={handleClose}
                             disabled={loading}
                         >
                             Cancel

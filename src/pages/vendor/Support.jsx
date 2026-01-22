@@ -33,7 +33,8 @@ import {
 import { toast } from "sonner";
 import { apiOmniFAQ } from "../../lib/omniFAQService";
 import SupportModal from "./SupportModal";
-import  TicketReportsTable  from "./TicketReportsTable";
+import LiveChatModal from "./LiveChatModal"
+import TicketReportsTable from "./TicketReportsTable";
 
 
 // Support Categories
@@ -83,6 +84,8 @@ const Support = () => {
     const [error, setError] = useState(null);
     const [showSupportModal, setShowSupportModal] = useState(false);
     const [supportSource, setSupportSource] = useState('email');
+    const [lastTicketId, setLastTicketId] = useState(null);
+    const [showLiveChatModal, setShowLiveChatModal] = useState(false);
     const vendor = localStorage.getItem('aorboUser')
     let vendorObj = vendor;
 
@@ -95,6 +98,9 @@ const Support = () => {
     }
 
     const vendorId = vendorObj?.vendorId;
+    const vendorName = vendorObj?.name;
+    const vendorEmail = vendorObj?.email;
+    const vendorPhone = vendorObj?.company_info?.phone
     const handleCardClick = (source) => {
         setSupportSource(source);
         setShowSupportModal(true);
@@ -105,8 +111,16 @@ const Support = () => {
             source: supportSource,
             vendor_id: vendorId
         };
-        await apiOmniFAQ.createTicket(payload)
+        const ticketResponse = await apiOmniFAQ.createTicket(payload)
         await apiOmniFAQ.tickteList(vendorId);
+        if (supportSource === 'livechat') {
+            setLastTicketId(ticketResponse?.data?.id || ticketResponse?.id); // Store ticket ID
+            setShowSupportModal(false);
+            setShowLiveChatModal(true); // Open live chat modal
+            toast.success(`Ticket #${ticketResponse.data?.id} created. Connecting to agent...`);
+        }
+
+        return ticketResponse;
     };
     useEffect(() => {
         fetchFAQData();
@@ -262,7 +276,7 @@ const Support = () => {
                 </Card>
             </div>
             <div className="">
-                <TicketReportsTable id={vendorId} />
+                <TicketReportsTable id={vendorId} name={vendorName} email={vendorEmail} />
             </div>
             {/* Support Categories */}
             <Card className="shadow-md">
@@ -543,6 +557,22 @@ const Support = () => {
                 isOpen={showSupportModal}
                 onClose={() => setShowSupportModal(false)}
                 onSubmit={handleSubmitTicket}
+                name={vendorName}
+                email={vendorEmail}
+                phone={vendorPhone}
+                supportSource={supportSource}
+            />
+            <LiveChatModal
+                isOpen={showLiveChatModal}
+                onClose={() => {
+                    setShowLiveChatModal(false);
+                    setLastTicketId(null);
+                }}
+                ticketId={lastTicketId}
+                vendorId={vendorId}
+                supportSource={supportSource}
+                vendorName={vendorName}
+                vendorEmail={vendorEmail}
             />
         </div>
     );
