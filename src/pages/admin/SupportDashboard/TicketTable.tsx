@@ -72,7 +72,14 @@ const extractSlaHours = (slaString: string): number => {
 const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewType, onViewTicket, onStartTicket, onResolveTicket, onEscalateTicket, slaStatusByTicketId, onViewProof, isTeamOverview }) => {
     const [sortKey, setSortKey] = useState<SortKey>('created_at');
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-
+ const getStatusColor = (status:any) => {
+        const colors = {
+            'open': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+            'active': 'bg-blue-100 text-blue-800 border-blue-200',
+            'resolved': 'bg-green-100 text-green-800 border-green-200'
+        };
+        return colors[status] || 'bg-gray-100 text-gray-800 border-gray-200';
+    };
     const priorityOrder: Record<Priority, number> = { [Priority.Critical]: 4, [Priority.High]: 3, [Priority.Medium]: 2, [Priority.Low]: 1 };
 
     const sortedTickets = useMemo(() => {
@@ -147,6 +154,7 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Requester</th>
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Contact</th>
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Issue / Reason</th>
+            <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
            
             <th scope="col" className="px-4 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Last Comments</th>
             <th scope="col" className="px-4 py-3 text-center text-xs font-bold text-slate-500 uppercase tracking-wider">Proofs</th>
@@ -206,7 +214,11 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
                   <div className="font-semibold text-slate-800">{ticket.issue_type.replace(/_/g, ' ')}</div>
                 </td>
                 
-               
+               <td className="px-6 py-4 whitespace-nowrap">
+                                    <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusColor(ticket.status)}`}>
+                                        {ticket?.status?.toUpperCase()}
+                                    </span>
+                                </td>
                 <td className="px-4 py-4 text-sm text-slate-500 align-top max-w-xs">
                   <ExpandableText text={ticket.last_comment} maxLength={100} />
                 </td>
@@ -235,7 +247,7 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
                         >
                           <EyeIcon className="w-3.5 h-3.5" /> View
                         </button>
-                        {user?.prefix !== 'team head' && (
+                        {ticket?.status !== 'escalated' && user?.prefix !== 'team head' && (
                         <button 
                           onClick={() => onEscalateTicket(ticket)} 
                           className="flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-orange-400 to-red-500 rounded-md hover:from-orange-500 hover:to-red-600 shadow-sm transition-all"
@@ -244,12 +256,14 @@ const TicketTable: React.FC<TicketTableProps> = ({ tickets, users, user, viewTyp
                         </button>
                         )}
                       </div>
+                      {ticket?.status !== 'resolved' && (
                       <button 
                         onClick={() => onResolveTicket(ticket)} 
                         className="flex items-center justify-center gap-1 w-full px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-emerald-500 to-green-600 rounded-md hover:from-emerald-600 hover:to-green-700 shadow-sm transition-all"
                       >
                         <CheckCircleIcon className="w-3.5 h-3.5" /> Resolve
                       </button>
+                      )}
                     </div>
                   )}
                 </td>
