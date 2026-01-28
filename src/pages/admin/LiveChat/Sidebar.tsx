@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Ticket, TicketStatus } from '../../../Type/LiveChatTypes';
 import { MAX_QUEUE_VISIBLE, MAX_CLOSED_VISIBLE } from './constants';
 import { MessageSquare, CheckCircle, Clock, User, ArrowRight, XCircle, ShieldAlert } from 'lucide-react';
@@ -12,19 +12,17 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket, isMinimized }) => {
-  const queuedTickets = tickets.filter(t => t.status === TicketStatus.QUEUED || t.status === TicketStatus.ACTIVE);
-  const closedTickets = tickets.filter(t => [TicketStatus.RESOLVED, TicketStatus.ESCALATED, TicketStatus.CANCELLED].includes(t.status));
+  
+  const { queuedTickets, closedTickets } = useMemo(() => {
+    const queued = tickets.filter(t => t.status === TicketStatus.QUEUED || t.status === TicketStatus.ACTIVE).sort((a, b) => {
+      if (a.status === TicketStatus.ACTIVE && b.status !== TicketStatus.ACTIVE) return -1;
+      if (b.status === TicketStatus.ACTIVE && a.status !== TicketStatus.ACTIVE) return 1;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    });
 
-  // Sort queue: Active first, then by time
-  // queuedTickets.sort((a, b) => {
-  //   if (a.status === TicketStatus.ACTIVE && b.status !== TicketStatus.ACTIVE) return -1;
-  //   if (b.status === TicketStatus.ACTIVE && a.status !== TicketStatus.ACTIVE) return 1;
-  //   // Newest first for queued
-  //   return b.createdAt.getTime() - a.createdAt.getTime();
-  // });
-
-  // Sort closed: Newest first
-  closedTickets.sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+    const closed = tickets.filter(t => [TicketStatus.RESOLVED, TicketStatus.ESCALATED, TicketStatus.CANCELLED].includes(t.status)).sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());
+    return { queuedTickets: queued, closedTickets: closed };
+  }, [tickets]);
 
   if (isMinimized) {
     return (
@@ -70,7 +68,7 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
 
             <div className="flex justify-between items-start mb-2 pl-2">
               <div className="flex flex-col">
-                 <span className="font-bold text-slate-800 text-sm leading-tight">{ticket.vendorName}</span>
+                 <span className="font-bold text-slate-800 text-sm leading-tight truncate max-w-[180px]">{ticket.vendorName}</span>
                  <span className="text-[10px] text-slate-400 font-mono mt-0.5">{ticket.vendorId}</span>
               </div>
               {ticket.status === TicketStatus.ACTIVE ? (
@@ -86,7 +84,7 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
                   {formatDistanceToNow(ticket.lastActivityAt, { addSuffix: true })}
                </div>
                
-               {ticket.unreadCount > 0 ? (
+               {(ticket.unreadCount || 0) > 0 ? (
                  <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm shadow-red-200 animate-bounce">
                    {ticket.unreadCount} new
                  </span>
@@ -113,9 +111,9 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
         </div>
         <div className="overflow-y-auto flex-1 p-2 space-y-2">
           {closedTickets.slice(0, MAX_CLOSED_VISIBLE).map(ticket => (
-            <div key={ticket.id} className="bg-white p-3 rounded-lg border border-slate-200 text-xs hover:bg-slate-50 transition-colors">
+            <div key={ticket.id} className="bg-white p-3 rounded-lg border border-slate-200 text-xs hover:bg-slate-50 transition-colors cursor-pointer" onClick={() => onSelectTicket(ticket.id)}>
               <div className="flex justify-between mb-1">
-                <span className="font-bold text-slate-700">{ticket.vendorName}</span>
+                <span className="font-bold text-slate-700 truncate max-w-[150px]">{ticket.vendorName}</span>
                 <span className={`flex items-center gap-1 px-1.5 py-0.5 rounded font-bold uppercase text-[9px] ${
                   ticket.status === TicketStatus.RESOLVED ? 'text-green-700 bg-green-50 border border-green-100' :
                   ticket.status === TicketStatus.ESCALATED ? 'text-orange-700 bg-orange-50 border border-orange-100' :
@@ -123,12 +121,13 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
                 }`}>
                   {ticket.status === TicketStatus.RESOLVED && <CheckCircle size={8} />}
                   {ticket.status === TicketStatus.ESCALATED && <ShieldAlert size={8} />}
-                  {ticket.status}
+                  {ticket.status === TicketStatus.CANCELLED && <XCircle size={8} />}
+                  {ticket.status === TicketStatus.RESOLVED ? 'Resolved' : ticket.status === TicketStatus.ESCALATED ? 'Escalated' : 'Cancelled'}
                 </span>
               </div>
               <div className="text-slate-400 flex justify-between">
-                 <span>{ticket.vendorId}</span>
-                 <span>{ticket.issueType ? ticket.issueType.split(' ')[0] : 'General'}</span>
+                 <span className="truncate max-w-[100px]">{ticket.vendorId}</span>
+                 <span className="truncate max-w-[80px]">{ticket.issueType ? ticket.issueType.split(' ')[0] : 'General'}</span>
               </div>
             </div>
           ))}

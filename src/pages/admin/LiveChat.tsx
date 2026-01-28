@@ -54,13 +54,15 @@ const fetchTicketList = async () => {
       vendorName: t.name || 'Unknown',
       vendorId: t.vendor_id ? String(t.vendor_id) : '-',
       status:
-        t.status === 'resolved'
-          ? TicketStatus.RESOLVED
-          : TicketStatus.QUEUED,
-      issueType: t.issue_type,
+        t.status === 'resolved' ? TicketStatus.RESOLVED :
+        t.status === 'escalated' ? TicketStatus.ESCALATED :
+        t.status === 'cancelled' ? TicketStatus.CANCELLED :
+        t.status === 'active' ? TicketStatus.ACTIVE : TicketStatus.QUEUED,
+      issueType: t.issue_type || 'General',
       createdAt: new Date(t.created_at),
       lastActivityAt: new Date(t.updated_at || t.created_at),
       unreadCount: 0,
+      messages: []
     }));
     setTickets(normalizedTickets);
   } catch (err) {
@@ -148,7 +150,7 @@ const fetchTicketList = async () => {
     if (!isAuthenticated) return;
 
     const interval = setInterval(() => {
-      const backgroundTickets = tickets.filter(t => t.status === TicketStatus.ACTIVE && t.id !== activeChatId);
+      const backgroundTickets = tickets.filter(t => t.status === TicketStatus.ACTIVE && t.id !== activeChatId && t.messages );
       if (backgroundTickets.length > 0) {
         const randomTicket = backgroundTickets[Math.floor(Math.random() * backgroundTickets.length)];
         const backgroundMsg: Message = {
@@ -160,7 +162,7 @@ const fetchTicketList = async () => {
         // Update local state to show message arrived
         setTickets(prev => prev.map(t => 
            t.id === randomTicket.id 
-             ? { ...t, messages: [...t.messages, backgroundMsg], unreadCount: t.unreadCount + 1, lastActivityAt: new Date() }
+             ? { ...t, messages: [...(t.messages || []), backgroundMsg], unreadCount: (t.unreadCount || 0) + 1, lastActivityAt: new Date() }
              : t
         ));
       }
@@ -170,7 +172,7 @@ const fetchTicketList = async () => {
 
   const activeTicket = tickets.find(t => t.id === activeChatId);
 
-  const handleTicketSelect = (id: string) => {
+  const handleTicketSelect = useCallback((id: string) => {
     const selectedTicket = tickets.find(t => t.id === id);
     if (!selectedTicket) return;
 
@@ -192,7 +194,7 @@ const fetchTicketList = async () => {
     setActiveChatId(id);
     setIsChatDocked(false);
     setCurrentView('dashboard');
-  };
+  }, [tickets]);
 
   const handleSendMessage = async (text: string) => {
     if (!activeChatId) return;
@@ -202,7 +204,7 @@ const fetchTicketList = async () => {
 
       setTickets(prev => prev.map(t => 
         t.id === activeChatId 
-          ? { ...t, messages: [...t.messages, newMsg], lastActivityAt: new Date() } 
+          ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
           : t
       ));
 
@@ -212,7 +214,7 @@ const fetchTicketList = async () => {
           const ticket = currentTickets.find(t => t.id === activeChatId);
           if (!ticket) return currentTickets;
 
-          const msgCount = ticket.messages.length + 1; 
+          const msgCount = (ticket.messages?.length || 0) + 1; 
           const hasImage = msgCount % 2 === 0; 
           const mockImages = hasImage ? [`https://picsum.photos/seed/${Date.now()}/400/300`] : undefined;
           const msgText = hasImage ? "Please check this screenshot for reference." : "Okay, I understand. Proceeding.";
@@ -227,7 +229,7 @@ const fetchTicketList = async () => {
           
           return currentTickets.map(t => 
             t.id === activeChatId
-              ? { ...t, messages: [...t.messages, vendorMsg], lastActivityAt: new Date(), unreadCount: activeChatId !== t.id ? t.unreadCount + 1 : 0 }
+              ? { ...t, messages: [...(t.messages || []), vendorMsg], lastActivityAt: new Date(), unreadCount: activeChatId !== t.id ? (t.unreadCount || 0) + 1 : 0 }
               : t
           );
         });
@@ -286,7 +288,7 @@ const fetchTicketList = async () => {
   // Derived Counts
   const openCount = tickets.filter(t => t.status === TicketStatus.ACTIVE).length;
   const closedCount = tickets.filter(t => [TicketStatus.RESOLVED, TicketStatus.ESCALATED, TicketStatus.CANCELLED].includes(t.status)).length;
-  const totalUnread = tickets.reduce((acc, t) => acc + t.unreadCount, 0);
+  const totalUnread = tickets.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
 
   // --- RENDER LOGIC ---
 
@@ -385,7 +387,7 @@ const fetchTicketList = async () => {
                    <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
                    <span className="font-bold text-sm truncate w-48">{activeTicket.vendorName}</span>
                 </div>
-                <button className="text-slate-300 hover:text-white" title="Expand">
+                <button className="text-slate-300 hover:text-white" title="Expand" onClick={(e) => { e.stopPropagation(); setIsChatDocked(false); }} >
                    <Maximize2 size={16} />
                 </button>
              </div>
