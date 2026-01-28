@@ -591,6 +591,7 @@ function App() {
                                 }
                             >
                                 <Route index element={<AdminSupportRole />} />
+                                <Route path="liveChat" element={<AdminLiveChat />} />
                             </Route>
                             <Route
                                 path="/technical"
@@ -601,6 +602,7 @@ function App() {
                                 }
                             >
                                 <Route index element={<AdminSupportRole />} />
+                                <Route path="liveChat" element={<AdminLiveChat />} />
                             </Route>
                             
                             <Route path="*" element={<NotFound />} />
