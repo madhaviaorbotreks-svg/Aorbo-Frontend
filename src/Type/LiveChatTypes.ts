@@ -1,9 +1,9 @@
 export enum TicketStatus {
-  QUEUED = 'QUEUED',
-  ACTIVE = 'ACTIVE', // Currently being handled (Max 3)
-  RESOLVED = 'RESOLVED',
-  ESCALATED = 'ESCALATED',
-  CANCELLED = 'CANCELLED'
+  QUEUED = 'queued',
+  ACTIVE = 'active', // Currently being handled (Max 3)
+  RESOLVED = 'resolved',
+  ESCALATED = 'escalated',
+  CANCELLED = 'cancelled'
 }
 
 export enum SenderType {

@@ -16,12 +16,12 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
   const closedTickets = tickets.filter(t => [TicketStatus.RESOLVED, TicketStatus.ESCALATED, TicketStatus.CANCELLED].includes(t.status));
 
   // Sort queue: Active first, then by time
-  queuedTickets.sort((a, b) => {
-    if (a.status === TicketStatus.ACTIVE && b.status !== TicketStatus.ACTIVE) return -1;
-    if (b.status === TicketStatus.ACTIVE && a.status !== TicketStatus.ACTIVE) return 1;
-    // Newest first for queued
-    return b.createdAt.getTime() - a.createdAt.getTime();
-  });
+  // queuedTickets.sort((a, b) => {
+  //   if (a.status === TicketStatus.ACTIVE && b.status !== TicketStatus.ACTIVE) return -1;
+  //   if (b.status === TicketStatus.ACTIVE && a.status !== TicketStatus.ACTIVE) return 1;
+  //   // Newest first for queued
+  //   return b.createdAt.getTime() - a.createdAt.getTime();
+  // });
 
   // Sort closed: Newest first
   closedTickets.sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime());

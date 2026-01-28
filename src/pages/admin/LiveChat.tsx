@@ -8,6 +8,7 @@ import HistoryView from './LiveChat/HistoryView';
 import { Ticket, TicketStatus, Message, SenderType, AgentProfile } from './../../Type/LiveChatTypes';
 import { MOCK_AGENT, MAX_ACTIVE_CHATS, TIMEOUT_INACTIVITY_LOGOUT } from './LiveChat/constants';
 import { liveChatApi } from '../../lib/liveChatApi';
+import { liveService } from '../../lib/liveService';
 import { MessageCircle, Maximize2, Activity, LayoutGrid } from 'lucide-react';
 
 type ViewState = 'dashboard' | 'profile' | 'history';
@@ -37,6 +38,39 @@ const AdminLiveChat: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    fetchTicketList();
+  }, []);
+  
+const fetchTicketList = async () => {
+  try {
+    const response = await liveService.ticketList({}, '33');
+    if (!response?.success) {
+      setTickets([]);
+      return;
+    }
+    const normalizedTickets = response.tickets.map((t: any) => ({
+      id: String(t.id),
+      vendorName: t.name || 'Unknown',
+      vendorId: t.vendor_id ? String(t.vendor_id) : '-',
+      status:
+        t.status === 'resolved'
+          ? TicketStatus.RESOLVED
+          : TicketStatus.QUEUED,
+      issueType: t.issue_type,
+      createdAt: new Date(t.created_at),
+      lastActivityAt: new Date(t.updated_at || t.created_at),
+      unreadCount: 0,
+    }));
+    setTickets(normalizedTickets);
+  } catch (err) {
+    console.error('Ticket fetch failed', err);
+    setTickets([]);
+  }
+};
+
+
+
   const fetchInitialData = async () => {
     try {
       const [fetchedProfile, fetchedTickets] = await Promise.all([
@@ -44,7 +78,7 @@ const AdminLiveChat: React.FC = () => {
         liveChatApi.getTickets()
       ]);
       setAgent(fetchedProfile);
-      setTickets(fetchedTickets);
+      // setTickets(fetchedTickets);
     } catch (error) {
       console.error("Failed to load initial data", error);
       setToastMessage("Error connecting to server. Please relogin.");
