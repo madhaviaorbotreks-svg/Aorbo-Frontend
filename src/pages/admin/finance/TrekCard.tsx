@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { TrekRecord } from '../../../Type/inventoryTypes';
+import { TrekRecord } from '../../../Type/FinanceTypes';
 import { ExternalLink, Shield } from 'lucide-react';
 
 interface TrekCardProps {

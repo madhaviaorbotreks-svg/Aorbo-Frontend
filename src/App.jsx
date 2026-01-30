@@ -92,7 +92,7 @@ import AdminLocationStates from "./pages/admin/locations/States";
 import AdminLocationMapping from "./pages/admin/locations/Mapping";
 import AdminLocationPickup from "./pages/admin/locations/Pickup";
 import AdminLocationWeather from "./pages/admin/locations/Weather";
-import AdminFinance from "./pages/admin/Finance";
+import AdminFinance from "./pages/admin/Finance.tsx";
 import AdminFinanceSales from "./pages/admin/finance/Sales";
 import AdminFinanceSettlements from "./pages/admin/finance/Settlements";
 import AdminFinanceTax from "./pages/admin/finance/Tax";

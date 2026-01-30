@@ -1,7 +1,7 @@
 import React from 'react';
-import Header from './Inventory/Header';
-import StatCard from './Inventory/StatCard';
-import TrekCard from './Inventory/TrekCard';
+import Header from './finance/Header';
+import StatCard from './finance/StatCard';
+import TrekCard from './finance/TrekCard';
 import { LayoutDashboard, CheckCircle, Wallet, Briefcase, CalendarDays, RotateCcw, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { QuickRange, useBookings } from '../../hooks/useBookings';
 

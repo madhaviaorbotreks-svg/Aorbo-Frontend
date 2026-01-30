@@ -379,34 +379,12 @@ const AdminLayout = () => {
             path: "/admin/cancellation-policies",
             subItems: [],
         },
-        // {
-        //     id: "finance",
-        //     title: "Finance",
-        //     icon: CreditCard,
-        //     path: "/admin/finance",
-        //     subItems: [
-        //         {
-        //             title: "Overview",
-        //             path: "/admin/finance",
-        //         },
-        //         {
-        //             title: "Sales",
-        //             path: "/admin/finance/sales",
-        //         },
-        //         {
-        //             title: "Settlements",
-        //             path: "/admin/finance/settlements",
-        //         },
-        //         {
-        //             title: "Tax",
-        //             path: "/admin/finance/tax",
-        //         },
-        //         {
-        //             title: "Manual Payments",
-        //             path: "/admin/finance/manual-payments",
-        //         },
-        //     ],
-        // },
+        {
+            id: "finance",
+            title: "Finance",
+            icon: CreditCard,
+            path: "/admin/finance",
+        },
         {
             id: "roles",
             title: "Roles & Permissions",
