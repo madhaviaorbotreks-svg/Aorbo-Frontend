@@ -1,304 +1,217 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { VendorRequest, AuditEntry, Trek, Filters, PaginationState } from '../../Type/inventoryTypes';
-import { MOCK_TREKS, MOCK_REQUESTS, MOCK_AUDIT_LOGS } from './Inventory/inventoryData';
-import InventoryFeed from './Inventory/InventoryFeed';
-import Requests from './Inventory/Requests';
-import AuditLog from './Inventory/AuditLog';
-import BookingsFinancials from './Inventory/BookingsFinancials';
-import TrekDetails from './Inventory/TrekDetails';
-import { fetchTrekList } from '../../lib/inventoryService';
-
-type Tab = 'inventory' | 'requests' | 'audit' | 'financials' | 'trek-details';
+import React from 'react';
+import Header from './Inventory/Header';
+import StatCard from './Inventory/StatCard';
+import TrekCard from './Inventory/TrekCard';
+import { LayoutDashboard, CheckCircle, Wallet, Briefcase, CalendarDays, RotateCcw, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { QuickRange, useBookings } from '../../hooks/useBookings';
 
 const AdminInventory = () => {
-  const [activeTab, setActiveTab] = useState<Tab>('inventory');
-  const [selectedTbrId, setSelectedTbrId] = useState<string | null>(null);
-  const [selectedTrek, setSelectedTrek] = useState<any>(null);
-  const [pendingRequests, setPendingRequests] = useState<VendorRequest[]>(MOCK_REQUESTS);
-  const [decisionHistory, setDecisionHistory] = useState<VendorRequest[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(MOCK_AUDIT_LOGS);
-  
-  // State for inventory data
-  const [treks, setTreks] = useState<Trek[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  
-  // State for pagination and filters
-  const [pagination, setPagination] = useState<PaginationState>({
-    page: 1,
-    limit: 10,
-    total: 0,
-    totalPages: 0,
-  });
-  
-  const [filters, setFilters] = useState<Filters>({
-    destination_id: '',
-    vendor_name: '',
-    status: '',
-    date_from: '',
-    date_to: '',
-    search: '',
-  });
+    const {
+        searchQuery, setSearchQuery,
+        statusFilter, setStatusFilter,
+        policyFilter, setPolicyFilter,
+        destinationFilter, setDestinationFilter,
+        operatorFilter, setOperatorFilter,
+        monthFilter, setMonthFilter, handleMonthChange,
+        fromDate, setFromDate,
+        toDate, setToDate,
+        quickRange, setQuickRange, applyQuickRange,
+        sortBy, toggleSort, sortOrder,
+        currentPage, setCurrentPage,
+        paginatedTreks,
+        filteredTreks,
+        totalPages,
+        kpis,
+        destinations,
+        operators,
+        months,
+        resetAllFilters
+    } = useBookings();
 
-  // Load treks with pagination and filters
-  const loadTreks = useCallback(async () => {
-    if (activeTab !== 'inventory') return;
-    
-    try {
-      setIsLoading(true);
-      setError(null);
-      
-      // Build query params
-      const params: Record<string, any> = {
-        page: pagination.page,
-        limit: pagination.limit,
-        ...filters,
-      };
-      
-      // Remove empty filters
-      Object.keys(params).forEach(key => {
-        if (params[key] === '' || params[key] === undefined) {
-          delete params[key];
-        }
-      });
-      
-      const response = await fetchTrekList(params);    
-      // Assuming the API returns data in this format
-      setTreks(response.data || response);
-      
-      // Update pagination from API response if available
-      if (response.pagination) {
-        setPagination({
-          page: response.pagination.page || pagination.page,
-          limit: response.pagination.limit || pagination.limit,
-          total: response.pagination.total || response.total || 0,
-          totalPages: response.pagination.totalPages || 
-                     Math.ceil((response.pagination.total || response.total || 0) / pagination.limit),
-        });
-      }
-    } catch (err) {
-      console.error('Failed to load treks:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load inventory data');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeTab, pagination.page, pagination.limit, filters]);
+    return (
+        <div className="min-h-screen bg-[#F0F4F8] text-slate-900 pb-20 relative overflow-x-hidden selection:bg-blue-500/30 font-medium">
+            {/* Abstract Background Elements */}
+            <div className="fixed top-0 left-0 w-full h-[600px] bg-gradient-to-b from-blue-100/60 to-transparent pointer-events-none" />
+            <div className="fixed top-[-10%] right-[-5%] w-[800px] h-[800px] bg-purple-200/20 rounded-full blur-[120px] pointer-events-none" />
+            <div className="fixed top-[20%] left-[-10%] w-[600px] h-[600px] bg-blue-200/20 rounded-full blur-[120px] pointer-events-none" />
 
-  // Load treks when activeTab, pagination, or filters change
-  useEffect(() => {
-    loadTreks();
-  }, [loadTreks]);
+            <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
 
-  // Handle pagination change
-  const handlePageChange = (newPage: number) => {
-    setPagination(prev => ({ ...prev, page: newPage }));
-  };
+            <main className="max-w-[1920px] mx-auto p-6 lg:p-10 space-y-10 relative z-10 mt-6">
 
-  // Handle limit change
-  const handleLimitChange = (newLimit: number) => {
-    setPagination(prev => ({ 
-      ...prev, 
-      limit: newLimit, 
-      page: 1 // Reset to first page when limit changes
-    }));
-  };
+                {/* KPI SECTION */}
+                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                    <StatCard label="Total Platform Share" value={`₹${kpis.totalPlatformShare.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<LayoutDashboard size={24} />} />
+                    <StatCard label="Total Platform Fee" value={`₹${kpis.totalFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<CheckCircle size={24} />} />
+                    <StatCard label="Total Commission" value={`₹${kpis.totalComm.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<Wallet size={24} />} />
+                    <StatCard label="Treks Completed" value={kpis.completedCount} icon={<Briefcase size={24} />} />
+                </section>
 
-  // Handle filter change
-  const handleFilterChange = (newFilters: Partial<Filters>) => {
-    setFilters(prev => ({ ...prev, ...newFilters }));
-    setPagination(prev => ({ ...prev, page: 1 })); // Reset to first page when filters change
-  };
+                {/* CONTROLS SECTION */}
+                <div className="flex flex-col 2xl:flex-row gap-8 items-start">
 
-  // Clear all filters
-  const clearFilters = () => {
-    setFilters({
-      destination_id: '',
-      vendor_name: '',
-      status: '',
-      date_from: '',
-      date_to: '',
-      search: '',
-    });
-    setPagination(prev => ({ ...prev, page: 1 }));
-  };
+                    {/* Main Filters Panel */}
+                    <section className="flex-1 bg-white/90 backdrop-blur-xl p-8 rounded-[2rem] border border-white/50 shadow-sm w-full">
+                        <div className="flex flex-wrap items-center justify-between gap-8 mb-8">
+                            <div className="flex items-center gap-5">
+                                <div className="w-16 h-16 bg-slate-900 text-white rounded-3xl flex items-center justify-center shadow-2xl shadow-slate-900/20">
+                                    <Wallet size={28} />
+                                </div>
+                                <div>
+                                    <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Financial Audit</h2>
+                                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Manage & Track Bookings</p>
+                                </div>
+                            </div>
 
-  const handleOpenFinancials = (trek: any) => {
-    setSelectedTrek(trek);
-    setSelectedTbrId(trek);
-    setActiveTab('financials');
-  };
+                            <div className="flex items-center p-2 bg-slate-100 rounded-2xl overflow-x-auto no-scrollbar gap-1">
+                                {(['Today', 'This Week', 'This Month', 'This Year', 'All Time'] as QuickRange[]).map((range) => (
+                                    <button
+                                        key={range}
+                                        onClick={() => applyQuickRange(range)}
+                                        className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${quickRange === range ? 'bg-white text-blue-700 shadow-md shadow-slate-200 scale-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/50'}`}
+                                    >
+                                        {range}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
-  const handleOpenTrekDetails = (trek: any) => {
-    setSelectedTrek(trek);
-    setSelectedTbrId(trek);
-    setActiveTab('trek-details');
-  };
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-5">
+                            {/* Larger Input Styles */}
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">From Date</label>
+                                <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setQuickRange('Custom'); setMonthFilter('All'); }} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/10 transition-all hover:border-slate-300" />
+                            </div>
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">To Date</label>
+                                <input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setQuickRange('Custom'); setMonthFilter('All'); }} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/10 transition-all hover:border-slate-300" />
+                            </div>
 
-  const handleApproveRequest = (requestId: string) => {
-    const req = pendingRequests.find(r => r.id === requestId);
-    if (!req) return;
-    
-    const decision: VendorRequest = {
-      ...req,
-      actionStatus: 'Approved',
-      performedBy: {
-        name: 'Admin User',
-        id: 'ADMIN-001',
-        at: new Date().toISOString()
-      }
-    };
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Month</label>
+                                <div className="relative">
+                                    <select value={monthFilter} onChange={(e) => handleMonthChange(e.target.value)} className="w-full pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none appearance-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
+                                        {months.map(m => <option key={m} value={m}>{m}</option>)}
+                                    </select>
+                                    <CalendarDays size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                </div>
+                            </div>
 
-    setDecisionHistory(prev => [decision, ...prev]);
-    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
-    
-    // Log to Audit
-    const audit: AuditEntry = {
-      id: `AUD-${Date.now()}`,
-      actionTime: new Date().toISOString(),
-      performer: { name: 'Admin User', id: 'ADMIN-001' },
-      tbr: { id: req.tbrId, name: req.serviceName },
-      action: `Approved Request: ${req.type}`,
-      reason: 'Standard approval procedure followed.'
-    };
-    setAuditLogs(prev => [audit, ...prev]);
-  };
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Status</label>
+                                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
+                                    <option value="All">All Statuses</option>
+                                    <option value="Upcoming">Upcoming</option>
+                                    <option value="Ongoing">Ongoing</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Cancelled">Cancelled</option>
+                                </select>
+                            </div>
 
-  const handleRejectRequest = (requestId: string) => {
-    const req = pendingRequests.find(r => r.id === requestId);
-    if (!req) return;
-    
-    const decision: VendorRequest = {
-      ...req,
-      actionStatus: 'Rejected',
-      performedBy: {
-        name: 'Admin User',
-        id: 'ADMIN-001',
-        at: new Date().toISOString()
-      }
-    };
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Operator</label>
+                                <select value={operatorFilter} onChange={(e) => setOperatorFilter(e.target.value)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
+                                    {operators.map(op => <option key={op} value={op}>{op}</option>)}
+                                </select>
+                            </div>
 
-    setDecisionHistory(prev => [decision, ...prev]);
-    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Policy</label>
+                                <select value={policyFilter} onChange={(e) => setPolicyFilter(e.target.value as any)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
+                                    <option value="All">All Policies</option>
+                                    <option value="Flexible">Flexible</option>
+                                    <option value="Standard">Standard</option>
+                                </select>
+                            </div>
 
-    // Log to Audit
-    const audit: AuditEntry = {
-      id: `AUD-${Date.now()}`,
-      actionTime: new Date().toISOString(),
-      performer: { name: 'Admin User', id: 'ADMIN-001' },
-      tbr: { id: req.tbrId, name: req.serviceName },
-      action: `Rejected Request: ${req.type}`,
-      reason: 'Rejected due to incomplete documentation or timing constraints.'
-    };
-    setAuditLogs(prev => [audit, ...prev]);
-  };
+                            <div className="space-y-2 col-span-1">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Destination</label>
+                                <select value={destinationFilter} onChange={(e) => setDestinationFilter(e.target.value)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
+                                    {destinations.map(dest => <option key={dest} value={dest}>{dest}</option>)}
+                                </select>
+                            </div>
 
-  // Navigation handler
-  const handleTabChange = (tab: Tab) => {
-    // Clear selected TBR when switching tabs (except for inventory which is default)
-    if (tab !== 'financials' && tab !== 'trek-details') {
-      setSelectedTbrId(null);
-    }
-    setActiveTab(tab);
-  };
+                            <div className="md:col-span-2 xl:col-span-6 pt-4 flex justify-end">
+                                <button onClick={resetAllFilters} className="px-8 py-3 text-xs font-black text-slate-600 uppercase flex items-center gap-3 rounded-2xl bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-all active:scale-95">
+                                    <RotateCcw size={16} /> Reset Filters
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
 
-  return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b sticky top-0 z-40 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-8">
-              <h1 className="text-xl font-bold text-indigo-600 flex items-center cursor-pointer" onClick={() => handleTabChange('inventory')}>
-                <i className="fas fa-compass mr-2"></i>
-                Trek Inventory
-              </h1>
-              <nav className="flex space-x-4">
-                <button
-                  onClick={() => handleTabChange('inventory')}
-                  className={`px-3 py-2 text-sm font-medium rounded-md transition ${activeTab === 'inventory' || activeTab === 'financials' || activeTab === 'trek-details' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
-                >
-                  Inventory Feed
-                </button>
-                <button
-                  onClick={() => handleTabChange('requests')}
-                  className={`px-3 py-2 text-sm font-medium rounded-md transition flex items-center ${activeTab === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
-                >
-                  Requests
-                  {pendingRequests.length > 0 && (
-                    <span className="ml-2 px-2 py-0.5 text-xs bg-red-500 text-white rounded-full">
-                      {pendingRequests.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  onClick={() => handleTabChange('audit')}
-                  className={`px-3 py-2 text-sm font-medium rounded-md transition ${activeTab === 'audit' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'}`}
-                >
-                  Audit Log
-                </button>
-              </nav>
-            </div>
-          </div>
+                {/* LIST SECTION */}
+                <section className="space-y-8">
+                    <div className="flex items-end justify-between px-2">
+                        <div>
+                            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Booking Records</h3>
+                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-2">
+                                Displaying {paginatedTreks.length} of {filteredTreks.length} available records
+                            </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+                            <button onClick={() => toggleSort('arrival')} className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${sortBy === 'arrival' ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20' : 'text-slate-500 hover:bg-slate-50'}`}>
+                                <ArrowUpDown size={14} /> Arrival {sortBy === 'arrival' && (sortOrder === 'asc' ? '↑' : '↓')}
+                            </button>
+                            <button onClick={() => toggleSort('departure')} className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${sortBy === 'departure' ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20' : 'text-slate-500 hover:bg-slate-50'}`}>
+                                <ArrowUpDown size={14} /> Departure {sortBy === 'departure' && (sortOrder === 'asc' ? '↑' : '↓')}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-5">
+                        {paginatedTreks.map((trek) => (
+                            <TrekCard key={trek.id} trek={trek} />
+                        ))}
+
+                        {paginatedTreks.length === 0 && (
+                            <div className="bg-white/60 border-2 border-dashed border-slate-300 rounded-[2rem] py-40 text-center backdrop-blur-sm">
+                                <div className="w-20 h-20 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-6">
+                                    <LayoutDashboard size={40} />
+                                </div>
+                                <h4 className="text-xl font-black text-slate-900 uppercase tracking-tight">No records found</h4>
+                                <p className="text-slate-400 text-sm font-bold uppercase tracking-widest mt-2">Try adjusting your date or status filters</p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* PAGINATION */}
+                    {totalPages > 1 && (
+                        <div className="flex justify-center mt-16">
+                            <div className="bg-white px-3 py-3 rounded-[1.25rem] border border-slate-200 shadow-xl shadow-slate-200/50 flex items-center gap-3">
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                    disabled={currentPage === 1}
+                                    className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-slate-50 transition-all font-bold group"
+                                >
+                                    <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
+                                </button>
+
+                                <div className="flex items-center px-6">
+                                    <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                                        Page <span className="text-slate-900 text-base mx-1">{currentPage}</span> / <span className="mx-1">{totalPages}</span>
+                                    </span>
+                                </div>
+
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                    disabled={currentPage === totalPages}
+                                    className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-slate-50 transition-all font-bold group"
+                                >
+                                    <ChevronRight size={20} className="group-hover:translate-x-0.5 transition-transform" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </section>
+            </main>
+
+            <footer className="text-center py-16 mt-16 opacity-40">
+                <p className="text-xs text-slate-500 font-black tracking-[0.4em] uppercase">SummitFinance v4.1 • Enterprise Terminal</p>
+            </footer>
         </div>
-      </header>
-
-      {error && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-            <p className="text-sm">{error}</p>
-          </div>
-        </div>
-      )}
-
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
-        {isLoading && activeTab === 'inventory' ? (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-          </div>
-        ) : (
-          <>
-            {activeTab === 'inventory' && (
-              <InventoryFeed 
-                treks={treks}
-                pagination={pagination}
-                filters={filters}
-                onOpenFinancials={handleOpenFinancials} 
-                onOpenDetails={handleOpenTrekDetails}
-                onPageChange={handlePageChange}
-                onLimitChange={handleLimitChange}
-                onFilterChange={handleFilterChange}
-                onClearFilters={clearFilters}
-                isLoading={isLoading}
-              />
-            )}
-            {activeTab === 'trek-details' && selectedTbrId && (
-              <TrekDetails 
-                trek={selectedTrek}
-                onBack={() => handleTabChange('inventory')} 
-                onOpenTrek={handleOpenTrekDetails}
-              />
-            )}
-            {activeTab === 'financials' && selectedTbrId && (
-              <BookingsFinancials 
-                tbrId={selectedTbrId} 
-                onBack={() => handleTabChange('inventory')} 
-              />
-            )}
-            {activeTab === 'requests' && (
-              <Requests 
-                pendingRequests={pendingRequests}
-                decisionHistory={decisionHistory}
-                onApprove={handleApproveRequest}
-                onReject={handleRejectRequest}
-              />
-            )}
-            {activeTab === 'audit' && (
-              <AuditLog logs={auditLogs} />
-            )}
-          </>
-        )}
-      </main>
-    </div>
-  );
+    );
 };
 
 export default AdminInventory;

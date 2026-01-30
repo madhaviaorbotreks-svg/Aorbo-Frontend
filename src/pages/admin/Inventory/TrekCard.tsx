@@ -1,129 +1,168 @@
+
 import React from 'react';
-import { Trek, TrekStatus } from '../../../Type/inventoryTypes';
+import { TrekRecord } from '../../../Type/inventoryTypes';
+import { ExternalLink, Shield } from 'lucide-react';
 
 interface TrekCardProps {
-  trek: Trek;
-  onOpenFinancials: (tbrId: string) => void;
-  onOpenDetails: (tbrId: string) => void;
+    trek: TrekRecord;
 }
 
-const TrekCard: React.FC<TrekCardProps> = ({ trek, onOpenFinancials, onOpenDetails }) => {
-  const batch = trek;
-  const trekDetails = trek.trek;
-  const status = trekDetails.status;
-  const isOngoing = status === TrekStatus.ACTIVE;
-  const isUpcoming = status === TrekStatus.UPCOMING;
-  const isBookable = status !== TrekStatus.COMPLETED && status !== TrekStatus.CANCELLED;
-  const basePrice = parseFloat(trekDetails?.base_price || '0');
-  const discountValue = parseFloat(trekDetails?.discount_value || '0');
-  const finalPrice = trekDetails?.has_discount ? (basePrice - discountValue) : basePrice;
-  const formatDate = (dateString: string) => dateString
-    ? new Date(dateString).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
-    : 'N/A';
+const TrekCard: React.FC<TrekCardProps> = ({ trek }) => {
+    const statusConfig = {
+        Upcoming: { color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-100', dot: 'bg-blue-500' },
+        Ongoing: { color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-100', dot: 'bg-amber-500' },
+        Completed: { color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-100', dot: 'bg-emerald-500' },
+        Cancelled: { color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-100', dot: 'bg-rose-500' },
+    };
 
-  return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col hover:shadow-md transition-shadow">
-      <div className="p-6 flex flex-col md:flex-row items-center">
-        {/* Left Side: Status & ID */}
-        <div className=" md:w-32 flex flex-col items-center md:items-start space-y-3 mb-4 md:mb-0 border-r border-gray-100 pr-6">
-          <div className="flex items-center space-x-2">
-            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-              isOngoing ? 'bg-emerald-100 text-emerald-700' : 
-              isUpcoming ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'
-            }`}>
-              {isOngoing ? 'ONGOING' : status?.toUpperCase() || 'N/A'}
-            </span>
-            <div className="w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center">
-              <i className="fas fa-check text-[8px] text-white"></i>
+    const isNewVendor = () => {
+        const joined = new Date(trek.vendor.joinedDate);
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+        return joined > sixMonthsAgo;
+    };
+
+    const config = statusConfig[trek.status] || statusConfig.Upcoming;
+
+    return (
+        <div className="group relative bg-white rounded-3xl border border-slate-200/60 shadow-sm hover:shadow-xl hover:shadow-blue-900/5 hover:border-blue-500/20 transition-all duration-300 overflow-hidden">
+            <div className="flex flex-col xl:flex-row divide-y xl:divide-y-0 xl:divide-x divide-slate-100">
+
+                {/* Section 1: Identity & Status - Enlarged */}
+                <div className="xl:w-[320px] p-6 flex flex-col justify-between bg-gradient-to-b from-slate-50/50 to-white">
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <span className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide border ${config.bg} ${config.color} ${config.border}`}>
+                                <span className={`w-2 h-2 rounded-full ${config.dot} animate-pulse`} />
+                                {trek.status}
+                            </span>
+                            <span className="text-xs font-mono text-slate-400 font-medium">{trek.id}</span>
+                        </div>
+
+                        <div>
+                            <h4 className="text-lg font-black text-slate-900 leading-tight group-hover:text-blue-600 transition-colors">
+                                {trek.serviceName}
+                            </h4>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                <span className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide border ${trek.policy === 'Flexible' ? 'bg-emerald-50/50 text-emerald-700 border-emerald-100' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                                    {trek.policy} Policy
+                                </span>
+                                {trek.promoBadge && (
+                                    <span className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-600 text-[10px] font-bold border border-indigo-100 uppercase">
+                                        {trek.promoBadge}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Section 2: Route & Timing */}
+                <div className="xl:w-[320px] p-6 space-y-5">
+                    <div className="space-y-2">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Route Details</span>
+                        <div className="flex items-center gap-4">
+                            <div className="w-1.5 h-10 rounded-full bg-slate-200 relative">
+                                <div className="absolute top-0 w-1.5 h-1.5 bg-slate-900 rounded-full" />
+                                <div className="absolute bottom-0 w-1.5 h-1.5 bg-slate-400 rounded-full" />
+                            </div>
+                            <div className="space-y-3 flex-1">
+                                <div className="flex justify-between items-baseline">
+                                    <span className="text-sm font-bold text-slate-900">{trek.destination}</span>
+                                    <span className="text-xs font-medium text-slate-500">{trek.departure}</span>
+                                </div>
+                                <div className="flex justify-between items-baseline">
+                                    <span className="text-xs text-slate-500 truncate max-w-[140px]" title={trek.sourceCities.join(', ')}>{trek.sourceCities.join(', ')}</span>
+                                    <span className="text-xs font-medium text-slate-400">{trek.arrival}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="pt-4 border-t border-slate-50 flex items-center justify-between text-xs">
+                        <span className="text-slate-400 font-semibold uppercase">Duration</span>
+                        <span className="font-bold text-slate-900 bg-slate-100 px-3 py-1 rounded-lg">{trek.duration}</span>
+                    </div>
+                </div>
+
+                {/* Section 3: Vendor */}
+                <div className="xl:w-[350px] p-6">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 block">Vendor Info</span>
+                    <div className="flex items-start gap-4">
+                        <div className="relative shrink-0">
+                            <img src={trek.vendor.logo} className="w-12 h-12 rounded-2xl border border-slate-200 bg-slate-50 p-0.5" alt="Vendor" />
+                            {isNewVendor() && (
+                                <span className="absolute -top-1.5 -right-2 bg-emerald-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full border-2 border-white shadow-sm">NEW</span>
+                            )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                                <h5 className="text-sm font-black text-slate-900 truncate">{trek.vendor.name}</h5>
+                                {trek.vendor.premium !== 'None' && (
+                                    <Shield size={12} className={trek.vendor.premium === 'Platinum' ? 'text-slate-800' : 'text-amber-500'} fill="currentColor" />
+                                )}
+                            </div>
+                            <div className="flex items-center gap-3 text-xs text-slate-500">
+                                <span className="truncate max-w-[140px]">{trek.vendor.email}</span>
+                                <span className="w-1 h-1 rounded-full bg-slate-300" />
+                                <span>{trek.vendor.contact}</span>
+                                <span className="w-1 h-1 rounded-full bg-slate-300" />
+                                <span>{trek.vendor.credibilityScore}/5.0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mt-5 pt-5 border-t border-slate-50">
+                        <div className="flex justify-between items-end mb-2">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase">Occupancy</span>
+                            <span className="text-xs font-bold text-slate-900">{trek.slotsBooked}/{trek.totalSlots} Slots</span>
+                        </div>
+                        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div
+                                className={`h-full rounded-full transition-all duration-500 ${trek.slotsBooked >= trek.totalSlots ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                                style={{ width: `${(trek.slotsBooked / trek.totalSlots) * 100}%` }}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                {/* Section 4: Financials */}
+                <div className="flex-1 p-6 bg-gradient-to-br from-slate-50/30 to-blue-50/10">
+                    <div className="h-full flex flex-col justify-between">
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center pb-3 border-b border-dashed border-slate-200">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Platform Fees</span>
+                                <span className="text-xs font-bold text-slate-600">₹{trek.financials.totalPlatformFee.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                            </div>
+                            <div className="flex justify-between items-center pb-3 border-b border-dashed border-slate-200">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Commission</span>
+                                <span className="text-xs font-bold text-slate-600">₹{trek.financials.totalCommission.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                            </div>
+                        </div>
+
+                        <div className="pt-4">
+                            <div className="flex justify-between items-end mb-3">
+                                <div className="flex flex-col">
+                                    <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-1">Total Share</span>
+                                    <span className="text-2xl font-black text-slate-900 tracking-tight">₹{trek.financials.totalPlatformShare.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                                </div>
+                                <button
+                                    onClick={() => window.open(`http://localhost:3000/?tbrId=${trek.id}`, '_blank')}
+                                    className="group/btn flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase hover:bg-blue-600 transition-all shadow-lg shadow-slate-200"
+                                >
+                                    Details <ExternalLink size={12} className="group-hover/btn:translate-x-0.5 transition-transform" />
+                                </button>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Approved by {trek.approval.agentName}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
-          </div>
-          <div className="text-xs font-bold text-gray-400"># {batch.tbr_id}</div>
-          <div className="flex items-center space-x-2">
-             <div className={`w-1.5 h-1.5 rounded-full ${isBookable ? 'bg-emerald-500' : 'bg-gray-400'}`}></div>
-             <span className={`text-[10px] font-black uppercase tracking-widest ${isBookable ? 'text-emerald-600' : 'text-gray-400'}`}>
-               {isOngoing ? 'LOCKED' : (isBookable ? 'BOOKABLE' : 'CLOSED')}
-             </span>
-          </div>
         </div>
-
-        {/* Center: Trek Info */}
-        <div className="flex-1 px-8 space-y-4 border-r border-gray-100">
-           <div className="flex flex-col">
-              <h3 className="text-xl font-black text-gray-900 leading-tight">{trekDetails?.title || 'Untitled Trek'}</h3>
-              <div className="flex items-center text-indigo-600 text-xs font-bold mt-1">
-                <i className="fas fa-location-dot mr-1.5"></i>
-                {trekDetails?.destinationData?.name || 'Unknown Destination'}
-              </div>
-           </div>
-
-           <div className="grid grid-cols-3 gap-8">
-              <div>
-                 <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">DEPARTURE</div>
-                 <div className="text-sm font-black text-gray-800">{formatDate(batch.start_date)}</div>
-              </div>
-              <div>
-                 <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">ARRIVAL</div>
-                 <div className="text-sm font-black text-gray-800">{formatDate(batch.end_date)}</div>
-              </div>
-              <div>
-                 <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">OPERATOR</div>
-                 <div className="text-sm font-black text-gray-800">{trekDetails?.vendor?.user?.name || 'Unknown Vendor'}</div>
-              </div>
-           </div>
-        </div>
-
-        {/* Right: Pricing & Slots */}
-        <div className=" md:w-48 px-8 flex flex-col items-center justify-center space-y-4">
-           <div className="text-center">
-              <div className="text-[9px] font-black text-gray-400 uppercase tracking-widest">PRICE / SLOT</div>
-              <div className="text-3xl font-black text-indigo-600">₹{finalPrice.toLocaleString()}</div>
-            {trekDetails?.has_discount && (
-              <div className="text-xs text-gray-500 line-through">₹{basePrice.toLocaleString()}</div>
-            )}
-           </div>
-           <div className="text-[10px] font-black text-indigo-900 uppercase">
-              <span className="text-indigo-600">{batch.booked_slots}</span> / {batch.capacity} SLOTS
-           </div>
-        </div>
-
-        {/* Actions Stack */}
-        <div className=" md:w-48 pl-8 flex flex-col space-y-2">
-           <button 
-             onClick={() => onOpenDetails(batch)}
-             className=" py-2.5 bg-indigo-600 text-white rounded-lg text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition shadow-sm"
-           >
-             TREK DETAILS
-           </button>
-           <button 
-             onClick={() => onOpenFinancials(batch.tbr_id)}
-             className=" py-2.5 bg-white text-indigo-600 border border-indigo-200 rounded-lg text-xs font-black uppercase tracking-widest hover:bg-indigo-50 transition shadow-sm"
-           >
-             BOOKINGS
-           </button>
-           {isUpcoming && (
-             <button className=" py-2.5 bg-white text-red-600 border border-red-100 rounded-lg text-xs font-black uppercase tracking-widest hover:bg-red-50 transition shadow-sm">
-               CANCEL TBR
-             </button>
-           )}
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="bg-gray-50/80 px-6 py-2 border-t border-gray-100 flex justify-between items-center">
-         <div className="flex space-x-6">
-            <div className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
-              POLICY: <span className="text-indigo-600">{trekDetails?.duration || 'N/A'}</span>
-            </div>
-            <div className="text-[9px] font-black text-gray-500 uppercase tracking-widest">
-              APPROVED BY: <span className="text-indigo-600">{'Admin'}</span>
-            </div>
-         </div>
-         <div className="text-[8px] text-gray-300 font-bold uppercase tracking-widest">
-            REF_{batch.tbr_id}
-         </div>
-      </div>
-    </div>
-  );
+    );
 };
 
 export default TrekCard;
