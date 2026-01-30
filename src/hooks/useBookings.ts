@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { TrekStatus, PolicyType } from '../Type/inventoryTypes';
+import { TrekStatus, PolicyType } from '../Type/FinanceTypes';
 
 export type QuickRange = 'Today' | 'This Week' | 'This Month' | 'This Year' | 'All Time' | 'Custom';
 export type SortField = 'departure' | 'arrival' | 'approval';

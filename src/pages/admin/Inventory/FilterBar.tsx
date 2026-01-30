@@ -1,102 +1,176 @@
+import React from 'react';
+import {
+  InventoryFilters,
+  CancellationRequestStatus,
+  AppView
+} from '../../../Type/inventoryTypes';
 
-import React, { useState } from 'react';
-
-interface FilterProps {
-  filters: any;
-  setFilters: (f: any) => void;
-  onClear: () => void;
+interface FilterBarProps {
+  filters: InventoryFilters;
+  onFilterChange: (newFilters: InventoryFilters) => void;
+  activeView: AppView;
+  onViewChange: (view: AppView) => void;
+  requestCount: number;
+  operators: { id: string, name: string }[];
+  statusFilter: string;
+  onStatusFilterChange: (status: string) => void;
 }
 
-const FilterBar: React.FC<FilterProps> = ({ filters, setFilters, onClear }) => {
-  const [showOtherInput, setShowOtherInput] = useState(false);
+const FilterBar: React.FC<FilterBarProps> = ({
+  filters,
+  onFilterChange,
+  activeView,
+  onViewChange,
+  requestCount,
+  operators,
+  statusFilter,
+  onStatusFilterChange
+}) => {
+  const handleChange = (field: keyof InventoryFilters, value: any) => {
+    onFilterChange({ ...filters, [field]: value });
+  };
 
-  const operators = ['All Operators', 'Alpine Adventures', 'Himalayan Hikers', 'Eco Trek India', 'Other'];
+  const clearFilters = () => {
+    onFilterChange({});
+  };
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-sm border space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        {/* Search ID */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Search ID</label>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="TBR-1000"
-              className="w-full border rounded-lg px-3 py-2 pl-10 focus:ring-2 focus:ring-indigo-500 outline-none"
-              value={filters.searchId}
-              onChange={(e) => setFilters({...filters, searchId: e.target.value})}
-            />
-            <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
-          </div>
-        </div>
+    <div className="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm p-4">
+      <div className="max-w-7xl mx-auto flex flex-col gap-4">
 
-        {/* Operator */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Operator</label>
-          <select
-            className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
-            value={filters.operator}
-            onChange={(e) => {
-              setFilters({...filters, operator: e.target.value});
-              setShowOtherInput(e.target.value === 'Other');
-            }}
-          >
-            {operators.map(op => <option key={op} value={op}>{op}</option>)}
-          </select>
-          {showOtherInput && (
-            <input
-              type="text"
-              placeholder="Type operator name"
-              className="mt-2 w-full border rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
-            />
-          )}
-        </div>
-
-        {/* Request Status */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Request Status</label>
-          <select
-            className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
-            value={filters.status}
-            onChange={(e) => setFilters({...filters, status: e.target.value})}
-          >
-            <option value="Any">Any</option>
-            <option value="Upcoming">Upcoming</option>
-            <option value="Active">Active</option>
-            <option value="Completed">Completed</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
-        </div>
-
-        {/* Date Filter: From */}
-        <div>
-          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">From Date</label>
-          <input
-            type="date"
-            className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
-            value={filters.fromDate}
-            onChange={(e) => setFilters({...filters, fromDate: e.target.value})}
-          />
-        </div>
-
-        {/* Date Filter: To */}
-        <div className="flex items-end space-x-2">
-          <div className="flex-1">
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">To Date</label>
-            <input
-              type="date"
-              className="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none"
-              value={filters.toDate}
-              onChange={(e) => setFilters({...filters, toDate: e.target.value})}
-            />
-          </div>
+        {/* ================= Navigation ================= */}
+        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
           <button
-            onClick={onClear}
-            className="px-4 py-2 text-indigo-600 font-medium hover:bg-indigo-50 rounded-lg transition h-[42px]"
+            onClick={() => onViewChange('inventory')}
+            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all
+              ${activeView === 'inventory'
+                ? 'bg-indigo-600 text-white shadow-md'
+                : 'text-slate-500 hover:bg-slate-100'
+              }`}
           >
-            Clear
+            <i className="fa-solid fa-list-ul mr-2"></i>
+            Inventory
+          </button>
+
+          <button
+            onClick={() => onViewChange('requests')}
+            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2
+              ${activeView === 'requests'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'text-slate-500 hover:bg-slate-100'
+              }`}
+          >
+            <i className="fa-solid fa-code-pull-request"></i>
+            <span>Requests {requestCount > 0 && <span className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] ${activeView === 'requests' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-600'}`}>{requestCount}</span>}</span>
+          </button>
+
+          <button
+            onClick={() => onViewChange('audit')}
+            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all
+              ${activeView === 'audit'
+                ? 'bg-slate-800 text-white shadow-md'
+                : 'text-slate-500 hover:bg-slate-100'
+              }`}
+          >
+            <i className="fa-solid fa-clock-rotate-left mr-2"></i>
+            Audit Log
           </button>
         </div>
+
+        {/* ================= Inventory Filters ================= */}
+        {activeView === 'inventory' && (
+          <div className="flex flex-wrap gap-4 items-end animate-in fade-in slide-in-from-top-1 duration-300">
+
+            <div className="flex-1 min-w-[150px]">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                Search ID
+              </label>
+              <input
+                type="text"
+                className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                placeholder="TBR-1000"
+                value={filters.tbrIdSearch || ''}
+                onChange={(e) =>
+                  handleChange('tbrIdSearch', e.target.value)
+                }
+              />
+            </div>
+
+            <div className="flex-1 min-w-[180px]">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                Operator
+              </label>
+              <select
+                className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors cursor-pointer"
+                value={filters.operatorId || ''}
+                onChange={(e) =>
+                  handleChange('operatorId', e.target.value)
+                }
+              >
+                <option value="">All Operators</option>
+                {operators.map(op => (
+                  <option key={op.id} value={op.id}>
+                    {op.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="w-[160px]">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                Status
+              </label>
+              <select
+                className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors cursor-pointer"
+                value={statusFilter}
+                onChange={(e) => onStatusFilterChange(e.target.value)}
+              >
+                <option value="ALL">All</option>
+                <option value="ONGOING">Ongoing</option>
+                <option value="UPCOMING">Upcoming</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </div>
+
+            <div className="flex gap-2 items-center min-w-[280px]">
+              <div className="flex-1">
+                <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                  From
+                </label>
+                <input
+                  type="date"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                  value={filters.startDate || ''}
+                  onChange={(e) =>
+                    handleChange('startDate', e.target.value)
+                  }
+                />
+              </div>
+
+              <div className="flex-1">
+                <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                  To
+                </label>
+                <input
+                  type="date"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                  value={filters.endDate || ''}
+                  onChange={(e) =>
+                    handleChange('endDate', e.target.value)
+                  }
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={clearFilters}
+              className="px-4 py-2 text-indigo-700 hover:bg-indigo-50 text-xs font-black uppercase rounded-lg border border-transparent hover:border-indigo-100 transition-all"
+            >
+              Clear
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

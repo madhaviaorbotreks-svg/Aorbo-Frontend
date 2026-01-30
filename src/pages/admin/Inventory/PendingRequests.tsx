@@ -5,7 +5,7 @@ import { VendorRequest, RequestType, TrekStatus } from '../../../Type/inventoryT
 interface PendingRequestsProps {
   requests: VendorRequest[];
   onApprove: (id: string) => void;
-  onReject: (id: string) => void;
+  onReject: (id: string, reason: string) => void;
 }
 
 const PendingRequests: React.FC<PendingRequestsProps> = ({ requests, onApprove, onReject }) => {
@@ -84,7 +84,7 @@ const PendingRequests: React.FC<PendingRequestsProps> = ({ requests, onApprove, 
                 {/* Accommodation Change Section */}
                 {req.details.accommodationChanges && req.details.accommodationChanges.length > 0 && (
                   <div className="space-y-4">
-                    {req.details.accommodationChanges.map((change, i) => (
+                    {req.details.accommodationChanges.map((change:any, i:any) => (
                       <div key={i} className="p-4 bg-white rounded-2xl border border-indigo-100/50 shadow-sm space-y-4">
                         <div className="flex items-center justify-between">
                           <div className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Accommodation Change</div>
@@ -137,7 +137,7 @@ const PendingRequests: React.FC<PendingRequestsProps> = ({ requests, onApprove, 
               Approve
             </button>
             <button 
-              onClick={() => onReject(req.id)}
+              onClick={() => onReject(req.id, "")}
               className="w-full py-2.5 bg-white text-red-600 border border-red-200 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-50 transition"
             >
               Reject

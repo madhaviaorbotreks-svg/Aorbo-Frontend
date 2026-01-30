@@ -1,217 +1,437 @@
-import React from 'react';
-import Header from './finance/Header';
-import StatCard from './finance/StatCard';
-import TrekCard from './finance/TrekCard';
-import { LayoutDashboard, CheckCircle, Wallet, Briefcase, CalendarDays, RotateCcw, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { QuickRange, useBookings } from '../../hooks/useBookings';
+import React, { useState, useMemo, useEffect } from 'react';
+
+import AuditLog from './Inventory/AuditLog';
+import Requests from './Inventory/Requests';
+import FilterBar from './Inventory/FilterBar';
+import TBRCard from './Inventory/TBRCard';
+import BookingsPage from './Inventory/BookingsPage';
+import TrekDetailWindow from './Inventory/TrekDetailsPage';
+import TimelineNav from './Inventory/TimelineNav';
+
+import { tbrService } from '../../lib/inventaryServices/tbrService';
+import { vendorRequestService } from '../../lib/inventaryServices/vendorRequestService';
+import { auditService } from '../../lib/inventaryServices/auditService';
+import { operatorService } from '../../lib/inventaryServices/operatorService';
+import { bookingService } from '../../lib/inventaryServices/bookingService';
+
+import {
+  VendorRequest,
+  AuditEntry,
+  RequestType,
+  AppView,
+  InventoryFilters,
+  CancellationRequestStatus
+} from '../../Type/inventoryTypes';
 
 const AdminInventory = () => {
-    const {
-        searchQuery, setSearchQuery,
-        statusFilter, setStatusFilter,
-        policyFilter, setPolicyFilter,
-        destinationFilter, setDestinationFilter,
-        operatorFilter, setOperatorFilter,
-        monthFilter, setMonthFilter, handleMonthChange,
-        fromDate, setFromDate,
-        toDate, setToDate,
-        quickRange, setQuickRange, applyQuickRange,
-        sortBy, toggleSort, sortOrder,
-        currentPage, setCurrentPage,
-        paginatedTreks,
-        filteredTreks,
-        totalPages,
-        kpis,
-        destinations,
-        operators,
-        months,
-        resetAllFilters
-    } = useBookings();
+  const [view, setView] = useState<AppView>('inventory');
+  const [selectedTbrId, setSelectedTbrId] = useState<string | null>(null);
+  const [detailTbrId, setDetailTbrId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<InventoryFilters>({});
 
-    return (
-        <div className="min-h-screen bg-[#F0F4F8] text-slate-900 pb-20 relative overflow-x-hidden selection:bg-blue-500/30 font-medium">
-            {/* Abstract Background Elements */}
-            <div className="fixed top-0 left-0 w-full h-[600px] bg-gradient-to-b from-blue-100/60 to-transparent pointer-events-none" />
-            <div className="fixed top-[-10%] right-[-5%] w-[800px] h-[800px] bg-purple-200/20 rounded-full blur-[120px] pointer-events-none" />
-            <div className="fixed top-[20%] left-[-10%] w-[600px] h-[600px] bg-blue-200/20 rounded-full blur-[120px] pointer-events-none" />
+  const [tbrs, setTbrs] = useState<any[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<VendorRequest[]>([]);
+  const [decisionHistory, setDecisionHistory] = useState<VendorRequest[]>([]);
+  const [operators, setOperators] = useState<any[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [loading, setLoading] = useState(true);
 
-            <Header searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
+  // Helper to derive status (duplicated from TBRCard for filtering)
+  const deriveStatus = (tbr: any) => {
+    if (tbr.isCancelled) return 'CANCELLED';
+    if (!tbr.departureTime || !tbr.arrivalTime) return 'UPCOMING';
+    const now = new Date();
+    const start = new Date(tbr.departureTime);
+    const end = new Date(tbr.arrivalTime);
+    if (now < start) return 'UPCOMING';
+    if (now >= start && now <= end) return 'ONGOING';
+    return 'COMPLETED';
+  };
 
-            <main className="max-w-[1920px] mx-auto p-6 lg:p-10 space-y-10 relative z-10 mt-6">
+  /* --------------------------------------------------
+   * INITIAL DATA LOAD
+   * -------------------------------------------------- */
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
 
-                {/* KPI SECTION */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-                    <StatCard label="Total Platform Share" value={`₹${kpis.totalPlatformShare.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<LayoutDashboard size={24} />} />
-                    <StatCard label="Total Platform Fee" value={`₹${kpis.totalFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<CheckCircle size={24} />} />
-                    <StatCard label="Total Commission" value={`₹${kpis.totalComm.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} icon={<Wallet size={24} />} />
-                    <StatCard label="Treks Completed" value={kpis.completedCount} icon={<Briefcase size={24} />} />
-                </section>
+        const [
+          fetchedTbrs,
+          fetchedRequests,
+          fetchedLogs,
+          fetchedOperators
+        ] = await Promise.all([
+          tbrService.getTbrs(),
+          vendorRequestService.getVendorRequests(),
+          auditService.getAuditLogs(),
+          operatorService.getOperators()
+        ]);
 
-                {/* CONTROLS SECTION */}
-                <div className="flex flex-col 2xl:flex-row gap-8 items-start">
+        setTbrs(Array.isArray(fetchedTbrs) ? fetchedTbrs : []);
+        setPendingRequests(fetchedRequests || []);
+        setAuditLogs(fetchedLogs || []);
+        setOperators(fetchedOperators || []);
+      } catch (err) {
+        console.error('Failed to fetch data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-                    {/* Main Filters Panel */}
-                    <section className="flex-1 bg-white/90 backdrop-blur-xl p-8 rounded-[2rem] border border-white/50 shadow-sm w-full">
-                        <div className="flex flex-wrap items-center justify-between gap-8 mb-8">
-                            <div className="flex items-center gap-5">
-                                <div className="w-16 h-16 bg-slate-900 text-white rounded-3xl flex items-center justify-center shadow-2xl shadow-slate-900/20">
-                                    <Wallet size={28} />
-                                </div>
-                                <div>
-                                    <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Financial Audit</h2>
-                                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">Manage & Track Bookings</p>
-                                </div>
-                            </div>
+    fetchData();
+  }, []);
 
-                            <div className="flex items-center p-2 bg-slate-100 rounded-2xl overflow-x-auto no-scrollbar gap-1">
-                                {(['Today', 'This Week', 'This Month', 'This Year', 'All Time'] as QuickRange[]).map((range) => (
-                                    <button
-                                        key={range}
-                                        onClick={() => applyQuickRange(range)}
-                                        className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all whitespace-nowrap ${quickRange === range ? 'bg-white text-blue-700 shadow-md shadow-slate-200 scale-100' : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/50'}`}
-                                    >
-                                        {range}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+  // Deep Linking: Check URL for tbrId
+  useEffect(() => {
+    console.log('App.tsx: Deep Link Effect Triggered. TBRs count:', tbrs.length);
+    if (tbrs.length > 0) {
+      const params = new URLSearchParams(window.location.search);
+      const urlId = params.get('tbrId');
+      console.log('App.tsx: URL Parameter tbrId:', urlId);
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-5">
-                            {/* Larger Input Styles */}
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">From Date</label>
-                                <input type="date" value={fromDate} onChange={(e) => { setFromDate(e.target.value); setQuickRange('Custom'); setMonthFilter('All'); }} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/10 transition-all hover:border-slate-300" />
-                            </div>
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">To Date</label>
-                                <input type="date" value={toDate} onChange={(e) => { setToDate(e.target.value); setQuickRange('Custom'); setMonthFilter('All'); }} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:ring-4 focus:ring-blue-500/10 transition-all hover:border-slate-300" />
-                            </div>
+      if (urlId) {
+        // Find the valid TBR object from our list
+        // Match against tbrId or internal id, or check if tbrId contains the urlParam (e.g. url=18, tbr=TBR-18)
+        const foundTbr = tbrs.find(t => {
+          const match = t.tbrId === urlId ||
+            String(t.id) === String(urlId) ||
+            t.tbrId.endsWith(`-${urlId}`);
+          if (match) console.log('App.tsx: Match Found!', t.tbrId);
+          return match;
+        });
 
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Month</label>
-                                <div className="relative">
-                                    <select value={monthFilter} onChange={(e) => handleMonthChange(e.target.value)} className="w-full pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none appearance-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
-                                        {months.map(m => <option key={m} value={m}>{m}</option>)}
-                                    </select>
-                                    <CalendarDays size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                </div>
-                            </div>
+        console.log('App.tsx: Found TBR Object:', foundTbr);
 
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Status</label>
-                                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
-                                    <option value="All">All Statuses</option>
-                                    <option value="Upcoming">Upcoming</option>
-                                    <option value="Ongoing">Ongoing</option>
-                                    <option value="Completed">Completed</option>
-                                    <option value="Cancelled">Cancelled</option>
-                                </select>
-                            </div>
+        if (foundTbr) {
+          console.log('App.tsx: Found Summary, Fetching Details for:', foundTbr.tbrId);
+          // Fetch full details (bookings) before opening to ensure page isn't empty
+          tbrService.getTbrById(foundTbr.tbrId).then((detailedTbr:any) => {
+            if (detailedTbr) {
+              console.log('App.tsx: Details Fetched. Updating State.');
+              setTbrs(prev => prev.map(t => t.tbrId === detailedTbr.tbrId ? detailedTbr : t));
+              setSelectedTbrId(detailedTbr.tbrId);
+            } else {
+              console.error('App.tsx: Failed to fetch details for deep link.');
+            }
+          }).catch((err:any) => console.error('App.tsx: Error fetching deep link details:', err));
+        } else {
+          console.warn('App.tsx: No matching TBR found for ID:', urlId);
+        }
 
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Operator</label>
-                                <select value={operatorFilter} onChange={(e) => setOperatorFilter(e.target.value)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
-                                    {operators.map(op => <option key={op} value={op}>{op}</option>)}
-                                </select>
-                            </div>
+        // Clean URL
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, [tbrs]);
 
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Policy</label>
-                                <select value={policyFilter} onChange={(e) => setPolicyFilter(e.target.value as any)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
-                                    <option value="All">All Policies</option>
-                                    <option value="Flexible">Flexible</option>
-                                    <option value="Standard">Standard</option>
-                                </select>
-                            </div>
+  /* --------------------------------------------------
+   * APPROVE REQUEST
+   * -------------------------------------------------- */
+  const handleApproveRequest = async (requestId: string) => {
+    const req = pendingRequests.find(r => r.id === requestId);
+    if (!req) return;
 
-                            <div className="space-y-2 col-span-1">
-                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Destination</label>
-                                <select value={destinationFilter} onChange={(e) => setDestinationFilter(e.target.value)} className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold outline-none cursor-pointer focus:ring-4 focus:ring-blue-500/10 hover:border-slate-300">
-                                    {destinations.map(dest => <option key={dest} value={dest}>{dest}</option>)}
-                                </select>
-                            </div>
-
-                            <div className="md:col-span-2 xl:col-span-6 pt-4 flex justify-end">
-                                <button onClick={resetAllFilters} className="px-8 py-3 text-xs font-black text-slate-600 uppercase flex items-center gap-3 rounded-2xl bg-slate-100 hover:bg-slate-200 hover:text-slate-900 transition-all active:scale-95">
-                                    <RotateCcw size={16} /> Reset Filters
-                                </button>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-
-                {/* LIST SECTION */}
-                <section className="space-y-8">
-                    <div className="flex items-end justify-between px-2">
-                        <div>
-                            <h3 className="text-2xl font-black text-slate-900 tracking-tight">Booking Records</h3>
-                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-2">
-                                Displaying {paginatedTreks.length} of {filteredTreks.length} available records
-                            </p>
-                        </div>
-
-                        <div className="flex items-center gap-3 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-                            <button onClick={() => toggleSort('arrival')} className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${sortBy === 'arrival' ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20' : 'text-slate-500 hover:bg-slate-50'}`}>
-                                <ArrowUpDown size={14} /> Arrival {sortBy === 'arrival' && (sortOrder === 'asc' ? '↑' : '↓')}
-                            </button>
-                            <button onClick={() => toggleSort('departure')} className={`px-5 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center gap-2 ${sortBy === 'departure' ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20' : 'text-slate-500 hover:bg-slate-50'}`}>
-                                <ArrowUpDown size={14} /> Departure {sortBy === 'departure' && (sortOrder === 'asc' ? '↑' : '↓')}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5">
-                        {paginatedTreks.map((trek) => (
-                            <TrekCard key={trek.id} trek={trek} />
-                        ))}
-
-                        {paginatedTreks.length === 0 && (
-                            <div className="bg-white/60 border-2 border-dashed border-slate-300 rounded-[2rem] py-40 text-center backdrop-blur-sm">
-                                <div className="w-20 h-20 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-6">
-                                    <LayoutDashboard size={40} />
-                                </div>
-                                <h4 className="text-xl font-black text-slate-900 uppercase tracking-tight">No records found</h4>
-                                <p className="text-slate-400 text-sm font-bold uppercase tracking-widest mt-2">Try adjusting your date or status filters</p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* PAGINATION */}
-                    {totalPages > 1 && (
-                        <div className="flex justify-center mt-16">
-                            <div className="bg-white px-3 py-3 rounded-[1.25rem] border border-slate-200 shadow-xl shadow-slate-200/50 flex items-center gap-3">
-                                <button
-                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                                    disabled={currentPage === 1}
-                                    className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-slate-50 transition-all font-bold group"
-                                >
-                                    <ChevronLeft size={20} className="group-hover:-translate-x-0.5 transition-transform" />
-                                </button>
-
-                                <div className="flex items-center px-6">
-                                    <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                                        Page <span className="text-slate-900 text-base mx-1">{currentPage}</span> / <span className="mx-1">{totalPages}</span>
-                                    </span>
-                                </div>
-
-                                <button
-                                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                                    disabled={currentPage === totalPages}
-                                    className="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-slate-50 transition-all font-bold group"
-                                >
-                                    <ChevronRight size={20} className="group-hover:translate-x-0.5 transition-transform" />
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </section>
-            </main>
-
-            <footer className="text-center py-16 mt-16 opacity-40">
-                <p className="text-xs text-slate-500 font-black tracking-[0.4em] uppercase">SummitFinance v4.1 • Enterprise Terminal</p>
-            </footer>
-        </div>
+    setTbrs(prev =>
+      prev.map(t =>
+        t.tbrId === req.tbrId
+          ? {
+            ...t,
+            isCancelled: req.type === RequestType.BATCH_CANCELLATION,
+            cancellationRequestStatus: CancellationRequestStatus.APPROVED,
+            vendorRequestBadge: null
+          }
+          : t
+      )
     );
+
+    const newAudit = await auditService.createAuditEntry({
+      tbr: { id: req.tbrId, name: req.serviceName },
+      action:
+        req.type === RequestType.BATCH_CANCELLATION
+          ? 'BATCH CANCELLATION APPROVED'
+          : 'EDIT REQUEST APPROVED',
+      reason: 'Approved by administrator',
+      performer: { id: 'ADM-0012', name: 'Admin User' }
+    });
+
+    setAuditLogs(prev => [newAudit, ...prev]);
+    setDecisionHistory(prev => [
+      {
+        ...req,
+        actionStatus: 'Approved',
+        performedBy: {
+          id: 'ADM-0012',
+          name: 'Admin User',
+          at: new Date().toLocaleString()
+        }
+      },
+      ...prev
+    ]);
+
+    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
+    await vendorRequestService.approveRequest(requestId);
+  };
+
+  /* --------------------------------------------------
+   * REJECT REQUEST
+   * -------------------------------------------------- */
+  const handleRejectRequest = async (requestId: string, reason: string) => {
+    const req = pendingRequests.find(r => r.id === requestId);
+    if (!req) return;
+
+    setTbrs(prev =>
+      prev.map(t =>
+        t.tbrId === req.tbrId
+          ? {
+            ...t,
+            vendorRequestBadge: null,
+            cancellationRequestStatus:
+              req.type === RequestType.BATCH_CANCELLATION
+                ? CancellationRequestStatus.REJECTED
+                : t.cancellationRequestStatus
+          }
+          : t
+      )
+    );
+
+    const newAudit = await auditService.createAuditEntry({
+      tbr: { id: req.tbrId, name: req.serviceName },
+      action:
+        req.type === RequestType.BATCH_CANCELLATION
+          ? 'BATCH CANCELLATION REJECTED'
+          : 'EDIT REQUEST REJECTED',
+      reason,
+      performer: { id: 'ADM-0012', name: 'Admin User' }
+    });
+
+    setAuditLogs(prev => [newAudit, ...prev]);
+    setDecisionHistory(prev => [
+      {
+        ...req,
+        actionStatus: 'Rejected',
+        performedBy: {
+          id: 'ADM-0012',
+          name: 'Admin User',
+          at: new Date().toLocaleString()
+        }
+      },
+      ...prev
+    ]);
+
+    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
+    await vendorRequestService.rejectRequest(requestId, reason);
+  };
+
+  /* --------------------------------------------------
+   * TIMELINE STATE
+   * -------------------------------------------------- */
+  const [timelineAnchor, setTimelineAnchor] = useState<Date>(new Date());
+
+  const handleTimelineNavigate = (direction: 'prev' | 'next') => {
+    const newDate = new Date(timelineAnchor);
+    newDate.setDate(newDate.getDate() + (direction === 'next' ? 7 : -7));
+    setTimelineAnchor(newDate);
+  };
+
+  /* --------------------------------------------------
+   * FILTERED TBRs
+   * -------------------------------------------------- */
+  const filteredTbrs = useMemo(() => {
+    return tbrs.filter(t => {
+      // 0. Timeline Filter (Week Cycle: Arrival Time within [Anchor, Anchor + 7 days))
+      if (t.arrivalTime) {
+        const arrival = new Date(t.arrivalTime).getTime();
+        const start = timelineAnchor.getTime();
+        const end = start + 7 * 24 * 60 * 60 * 1000;
+        if (arrival < start || arrival >= end) {
+          return false;
+        }
+      } else {
+        // If no arrival time, maybe exclude? Or include? 
+        // Best to exclude if we are in a weekly view.
+        return false;
+      }
+
+      // 1. Status Filter
+      if (statusFilter !== 'ALL') {
+        const status = deriveStatus(t);
+        if (status !== statusFilter) return false;
+      }
+
+      // Existing Filters (keep minimally if needed, but user said 'remove previous one', assuming strictly bar removal, keeping logic if other parts invoke it, but here we prioritize status)
+      // We will keep ID search as it's useful.
+      if (
+        filters.tbrIdSearch &&
+        !t.tbrId?.toLowerCase().includes(filters.tbrIdSearch.toLowerCase()) &&
+        !t.trekName?.toLowerCase().includes(filters.tbrIdSearch.toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [tbrs, filters, statusFilter, timelineAnchor]);
+
+  /* --------------------------------------------------
+   * RENDER
+   * -------------------------------------------------- */
+  return (
+    <div className="min-h-screen pb-20">
+      {!selectedTbrId && (
+        <FilterBar
+          filters={filters}
+          onFilterChange={setFilters}
+          activeView={view}
+          onViewChange={setView}
+          requestCount={pendingRequests.length}
+          operators={operators}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+        />
+      )}
+
+      <main className="max-w-[98%] mx-auto px-4 md:px-6">
+        {loading && (
+          <div className="text-center text-slate-500 font-bold">
+            Loading inventory…
+          </div>
+        )}
+
+        {!loading && view === 'inventory' && !selectedTbrId && (
+          <>
+            <h1 className="text-3xl font-black text-slate-800 mb-4">
+              Inventory Feed
+            </h1>
+
+            {filteredTbrs.length === 0 && (
+              <div className="text-slate-500 font-semibold">
+                No TBRs found for this week
+              </div>
+            )}
+
+            {filteredTbrs.map((tbr, index) => {
+              console.log('App Rendering TBRCard for:', tbr.tbrId);
+              return (
+                <div key={tbr.tbrId} className="animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-backwards" style={{ animationDelay: `${index * 50}ms` }}>
+                  <TBRCard
+                    tbr={tbr}
+                    onViewBookings={async () => {
+                      try {
+                        // Fetch detailed TBR with bookings
+                        const res = await tbrService.getTbrById(tbr.tbrId);
+                        console.log('Fetched Detailed TBR:', res);
+                        console.log('Bookings in response:', res?.bookings);
+                        console.log('Bookings length:', res?.bookings?.length);
+                        if (res) {
+                          setTbrs(prev => prev.map(t => t.tbrId === tbr.tbrId ? res : t));
+                          // Only set selected ID after data is updated
+                          setSelectedTbrId(tbr.tbrId);
+                        }
+                      } catch (err) {
+                        console.error("Failed to fetch detailed TBR:", err);
+                      }
+                    }}
+                    onViewDetails={async () => {
+                      try {
+                        const res = await tbrService.getTbrById(tbr.tbrId);
+                        if (res) {
+                          setTbrs(prev => prev.map(t => t.tbrId === tbr.tbrId ? res : t));
+                          setDetailTbrId(tbr.tbrId);
+                        }
+                      } catch (err) {
+                        console.error("Failed to fetch detailed TBR:", err);
+                        // Fallback to existing data if fetch fails
+                        setDetailTbrId(tbr.tbrId);
+                      }
+                    }}
+                    onApproveCancellation={() => {
+                      const req = pendingRequests.find(
+                        r => r.tbrId === tbr.tbrId
+                      );
+                      if (req) handleApproveRequest(req.id);
+                    }}
+                    onRejectCancellation={(reason) => {
+                      const req = pendingRequests.find(
+                        r => r.tbrId === tbr.tbrId
+                      );
+                      if (req) handleRejectRequest(req.id, reason);
+                    }}
+                    onViewRequest={() => setView('requests')}
+                    onCancelBatch={async (reason) => {
+                      console.log('Executing Batch Cancellation for:', tbr.tbrId);
+                      await tbrService.cancelBatch(tbr.tbrId, reason);
+                      // Refresh data
+                      const updated = await tbrService.getTbrById(tbr.tbrId);
+                      setTbrs(prev => prev.map(t => t.tbrId === tbr.tbrId ? updated : t));
+                    }}
+                  />
+                </div>
+              );
+            })}
+
+            <TimelineNav
+              currentAnchor={timelineAnchor.toISOString()}
+              onNavigate={handleTimelineNavigate}
+            />
+          </>
+        )}
+
+        {selectedTbrId && (
+          <BookingsPage
+            tbr={tbrs.find(t => t.tbrId === selectedTbrId)}
+            onBack={() => setSelectedTbrId(null)}
+            onCancelBooking={async (tbrId, payload) => {
+              await bookingService.cancelBooking(tbrId, payload.bookingId, {
+                refundAmount: payload.refundAmount,
+                deductionAmount: payload.deductionAmount,
+                vendorShare: payload.vendorShare,
+                reason: payload.reason,
+                mode: payload.mode,
+                performerId: 'ADM-0012',
+                performerName: 'Admin User'
+              });
+
+              const updated = await tbrService.getTbrById(tbrId);
+              setTbrs(prev =>
+                prev.map(t => (t.tbrId === tbrId ? updated : t))
+              );
+            }}
+            onCancelBatch={async (tbrId, reason) => {
+              await tbrService.cancelBatch(tbrId, reason);
+              // Refresh full data to show cancelled status everywhere
+              const updated = await tbrService.getTbrById(tbrId);
+              setTbrs(prev =>
+                prev.map(t => (t.tbrId === tbrId ? updated : t))
+              );
+              // Optionally add audit log? cancelBatch backend already creates audit entries for each booking
+            }}
+          />
+        )}
+
+        {view === 'requests' && (
+          <Requests
+            pendingRequests={pendingRequests}
+            decisionHistory={decisionHistory}
+            onApprove={handleApproveRequest}
+            onReject={handleRejectRequest}
+          />
+        )}
+
+        {view === 'audit' && <AuditLog logs={auditLogs} />}
+      </main>
+
+      {detailTbrId && (
+        <TrekDetailWindow
+          tbr={tbrs.find(t => t.tbrId === detailTbrId)}
+          onClose={() => setDetailTbrId(null)}
+          onApprove={() => { }}
+          onReject={() => { }}
+          onEdit={() => { }}
+        />
+      )}
+    </div>
+  );
 };
 
 export default AdminInventory;

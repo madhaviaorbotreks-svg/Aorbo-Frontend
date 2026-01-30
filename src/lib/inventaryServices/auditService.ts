@@ -1,0 +1,33 @@
+import { api } from './api';
+import { AuditEntry } from '../../Type/inventoryTypes';
+
+export const auditService = {
+    /**
+     * Get audit logs
+     * Backend returns: { logs: [...], pagination: {...} }
+     */
+    getAuditLogs: async () => {
+        const response = await api.get<{ logs: AuditEntry[]; pagination: any }>('/audit-logs');
+        return response.logs || [];
+    },
+
+    /**
+     * Create audit entry
+     * NOTE: Backend doesn't have POST /audit-logs endpoint
+     * Audit logs are created automatically by other actions (cancellations, payments, etc.)
+     * This method is kept for API compatibility but will fail gracefully
+     */
+    createAuditEntry: async (entry: Partial<AuditEntry>): Promise<AuditEntry> => {
+        // Backend doesn't have this endpoint - audit logs are auto-created
+        // Return a mock entry for frontend compatibility
+        console.warn('createAuditEntry: Backend endpoint not available. Audit logs are auto-created by other actions.');
+        return {
+            id: `AUD-${Date.now()}`,
+            actionTime: new Date().toISOString(),
+            performer: entry.performer || { id: 'SYSTEM', name: 'System' },
+            tbr: entry.tbr || { id: '', name: '' },
+            action: entry.action || 'AUDIT ENTRY',
+            reason: entry.reason || ''
+        };
+    }
+};

@@ -8,7 +8,7 @@ interface RequestsProps {
   pendingRequests: VendorRequest[];
   decisionHistory: VendorRequest[];
   onApprove: (id: string) => void;
-  onReject: (id: string) => void;
+  onReject: (id: string, reason: string) => void;
 }
 
 const Requests: React.FC<RequestsProps> = ({ 
@@ -20,39 +20,43 @@ const Requests: React.FC<RequestsProps> = ({
   const [subTab, setSubTab] = useState<'pending' | 'history'>('pending');
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-xl shadow-sm border p-1 flex w-fit">
+    <div className="space-y-10">
+      <div className="bg-white rounded-2xl shadow-sm border p-1.5 flex w-fit mx-auto lg:mx-0">
         <button
           onClick={() => setSubTab('pending')}
-          className={`px-6 py-2 text-sm font-bold uppercase tracking-wider rounded-lg transition ${
+          className={`px-8 py-3 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all duration-300 flex items-center ${
             subTab === 'pending' 
-              ? 'bg-indigo-600 text-white shadow-md' 
-              : 'text-gray-400 hover:text-gray-600'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' 
+              : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
           }`}
         >
-          Pending ({pendingRequests.length})
+          <i className={`fas fa-hourglass-half mr-2 ${subTab === 'pending' ? 'animate-pulse' : ''}`}></i>
+          Pending Review ({pendingRequests.length})
         </button>
         <button
           onClick={() => setSubTab('history')}
-          className={`px-6 py-2 text-sm font-bold uppercase tracking-wider rounded-lg transition ${
+          className={`px-8 py-3 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all duration-300 flex items-center ${
             subTab === 'history' 
-              ? 'bg-indigo-600 text-white shadow-md' 
-              : 'text-gray-400 hover:text-gray-600'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' 
+              : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
           }`}
         >
-          History ({decisionHistory.length})
+          <i className="fas fa-clipboard-check mr-2"></i>
+          Processed ({decisionHistory.length})
         </button>
       </div>
 
-      {subTab === 'pending' ? (
-        <PendingRequests 
-          requests={pendingRequests} 
-          onApprove={onApprove} 
-          onReject={onReject} 
-        />
-      ) : (
-        <DecisionHistory records={decisionHistory} />
-      )}
+      <div className="transition-opacity duration-300">
+        {subTab === 'pending' ? (
+          <PendingRequests 
+            requests={pendingRequests} 
+            onApprove={onApprove} 
+            onReject={onReject} 
+          />
+        ) : (
+          <DecisionHistory records={decisionHistory} />
+        )}
+      </div>
     </div>
   );
 };

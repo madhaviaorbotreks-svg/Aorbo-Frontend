@@ -1,16 +1,58 @@
-
-export type TrekStatus = 'Upcoming' | 'Ongoing' | 'Completed' | 'Cancelled';
-
-
-
 export enum TrekPolicy {
   STANDARD = 'Standard',
   FLEXIBLE = 'Flexible'
 }
 
 export enum RequestType {
-  EDIT_DETAILS = 'Edit Trek Details',
+  EDIT_DETAILS = 'Edit Details',
   BATCH_CANCELLATION = 'Batch Cancellation'
+}
+
+export enum TrekStatus {
+  UPCOMING = 'Upcoming',
+  ONGOING = 'Ongoing',
+  COMPLETED = 'Completed'
+}
+
+export enum CancellationRequestStatus {
+  NONE = 'NONE',
+  REQUESTED = 'REQUESTED',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED'
+}
+
+export type AppView = 'inventory' | 'requests' | 'audit';
+
+export interface InventoryFilters {
+  tbrIdSearch?: string;
+  operatorId?: string;
+  requestStatus?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface Vendor {
+  id: string;
+  name: string;
+  score: number;
+}
+
+export interface Performer {
+  id: string;
+  name: string;
+  at?: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  actionTime: string;
+  performer: Performer;
+  tbr: {
+    id: string;
+    name: string;
+  };
+  action: string;
+  reason: string;
 }
 
 export interface ItineraryDay {
@@ -84,71 +126,152 @@ export interface Trek {
 
 export interface VendorRequest {
   id: string;
+  type: RequestType;
   tbrId: string;
   trekStatus: TrekStatus;
-  vendor: {
-    name: string;
-    phone: string;
-    email: string;
-    score: number;
-  };
+  vendor: Vendor;
+  requestedAt: string;
   serviceName: string;
   sourceCities: string[];
   destinations: string[];
   schedule: {
     departure: string;
-    arrival: string;
   };
-  requestedAt: string;
-  type: RequestType;
-  details: {
-    captainChange?: {
-      old: { name: string; phone: string; email: string };
-      new: { name: string; phone: string; email: string };
-    };
-    accommodationChanges?: {
-      night: string; // 'Night 1', 'Night 2', 'All', etc.
-      old: string;
-      new: string;
-    }[];
-    cancellationReason?: string;
-    vendorRemarks?: string;
-  };
-  performedBy?: {
-    name: string;
-    id: string;
-    at: string;
-  };
+  details: any;
   actionStatus?: 'Approved' | 'Rejected';
+  performedBy?: Performer;
 }
 
-export interface AuditEntry {
+export enum CancellationPolicy {
+  STANDARD = 'STANDARD',
+  FLEXIBLE = 'FLEXIBLE',
+  MODERATE = 'MODERATE',
+  STRICT = 'STRICT'
+}
+
+export interface Booking {
   id: string;
-  actionTime: string;
-  performer: {
-    name: string;
-    id: string;
-  };
-  tbr: {
-    id: string;
-    name: string;
-  };
-  action: string;
-  reason: string;
+  date: string;
+  status: 'Active' | 'Cancelled';
+  travellerName: string;
+  travellerDetails: string;
+  subTravellerDetails?: string;
+  slots: number;
+  totalAmount?: number;
+  totalPaid: number;
+  vendorShare: number;
+  finalBaseFare?: number;
+  gst5?: number;
+  pf?: number;
+  ti?: number;
+  tiPolicyId?: string;
+  fc?: number;
+  fcPolicyId?: string;
+  comm10?: number;
+  getComm18: number;
+  getPF5: number;
+  tcs1: number;
+  tds1: number;
+  taxes: number;
+  pendingAmount?: number;
+  appPaidTotal?: number;
+  realizedTotalPaid?: number;
+  availableAmount?: number;
+  platformFixedCharges?: number;
+  remarks?: string;
+  reason?: string;
+  cxlId?: string;
+  cxlTimeSlab?: string;
+  cxlReason?: string;
+  refundAmount?: number;
+  deductionAmount?: number;
+  /* Fix: Added missing couponDetails property */
+  couponDetails?: string;
+  transactionIds?: string;
+  travellerId?: string;
+  supportTicketId?: string;
+  supportTicketDate?: string;
 }
 
-export interface PaginationState {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+export interface TBR {
+  id: string;
+  tbrId?: string; // Add tbrId if it's used as the display ID
+  trekName: string;
+  destination: string;
+  departureTime: string;
+  arrivalTime: string;
+  originalPrice: number;
+  discountedPrice: number;
+  discountValue: number;
+  cancellationPolicy: CancellationPolicy;
+  isCancelled: boolean;
+  isApproved: boolean;
+  cancellationRequestStatus: CancellationRequestStatus | null;
+  operator: {
+    id: string;
+    name: string;
+    logo: string;
+    credibilityScore: number;
+    captainName?: string;
+    captainPhone?: string;
+  };
+  bookings: Booking[];
+  trekStages: TrekStage[];
+  itinerary: {
+    day: number;
+    dayLabel: string;
+    activities: string[];
+  }[];
+  inclusions: string[];
+  exclusions: string[];
+  accommodations: string[];
+  activities?: any; // Grouped by category
+  otherPolicies: string[];
+  emergencyProtocols?: string;
+  sourceCities?: string[];
+  financeSummary?: {
+    activePaid: number;
+    activeSlots: number;
+    cancelledPaid: number;
+    cancelledSlots: number;
+    refundsIssued: number;
+    vendorShare: number;
+    pendingPayments: number;
+    totalBookings: number;
+    activeAvailable: number;
+    cancelledAvailable: number;
+    totalComm?: number;
+    totalPF?: number;
+    gstComm?: number;
+    gstPF?: number;
+    gstBase?: number;
+    tcs?: number;
+    tds?: number;
+    cancelledVendorShare?: number;
+  };
 }
 
-export interface Filters {
-  destination_id?: string;
-  vendor_name?: string;
-  status?: string;
-  date_from?: string;
-  date_to?: string;
-  search?: string;
+export interface TrekStage {
+  stageName: string;
+  destination: string;
+  transport: 'train' | 'bus' | 'mini bus' | 'car' | 'trekking' | 'none';
+  dateTime: string;
+  isBoardingPoint: boolean;
+  cityId?: number;
+  cityName?: string;
+}
+
+export interface Batch {
+  id: string;
+  stages: TrekStage[];
+}
+
+export interface LogEntry {
+  agentName: string;
+  agentId: string;
+  timestamp: string;
+  changes: string;
+  trekId: string;
+  trekName: string;
+  type: string;
 }
