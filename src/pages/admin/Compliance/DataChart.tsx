@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { formatCurrency } from './utils';
+import React, { useState, useRef, useEffect } from 'react';
+import { formatCurrency } from "./utils";
 
 // Generic interface - The chart doesn't care if it's a Booking, a User, or a Product.
 export interface ChartDataPoint {
@@ -11,27 +11,11 @@ export interface ChartDataPoint {
 
 interface DataChartProps {
   title: string;
-  chartData: ChartDataPoint[];
+  data: ChartDataPoint[];
   colorTheme?: string; // Allow theming via props
 }
 
-const DataChart: React.FC<DataChartProps> = ({ title, chartData, colorTheme = 'cyan' }) => {
-  const data = useMemo((): ChartDataPoint[] => {
-    return chartData
-      .map((booking:any) => ({
-        date: new Date(booking.date),
-        label: new Date(booking.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        value: booking?.liability,
-        details: [
-          { label: 'GST', value: booking?.gst },
-          { label: 'Platform Fee Gst', value: booking?.platformFeeGst },
-          { label: 'TCS', value: booking?.tcs},
-          { label: 'TDS', value: booking?.tds },
-          { label: 'Commission Gst', value: booking?.commissionGst },
-        ]
-      }))
-      .sort((a, b) => a.date.getTime() - b.date.getTime());
-  }, [chartData]);
+const DataChart: React.FC<DataChartProps> = ({ title, data, colorTheme = 'cyan' }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -74,7 +58,7 @@ const DataChart: React.FC<DataChartProps> = ({ title, chartData, colorTheme = 'c
   const step = chartWidth / Math.max(1, data.length);
 
   return (
-    <div ref={containerRef} className="bg-gray-800 rounded-[2.5rem] p-6 shadow-xl mb-8 no-print border border-gray-700 transition-all duration-300">
+    <div ref={containerRef} className="bg-gray-800 rounded-lg p-6 shadow-xl mb-8 no-print border border-gray-700 transition-all duration-300">
         <div className="flex justify-between items-center mb-6">
              <h3 className="text-lg font-semibold text-gray-200">
                 {title}

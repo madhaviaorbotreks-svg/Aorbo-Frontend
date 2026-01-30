@@ -1,94 +1,147 @@
+/* =========================================================
+   🔧 SHARED UTILITY FUNCTIONS
+   Used by Dashboard, Reports, Exports
+   ========================================================= */
 
-import { CancelledBooking, ActiveBooking } from '../../../../types';
+/* ---------------------------------------------------------
+   🔴 BACKEND NOTE
+   ---------------------------------------------------------
+   This file is PURE logic.
+   ❌ No API / DB code should live here.
+   ✔ Safe for frontend + backend reuse later.
+---------------------------------------------------------- */
+
+import { CancelledBooking, ActiveBooking } from '../../../Type/ComplianceTypes';
 
 /**
- * Standardized currency formatter for the IN region.
+ * Standardized currency formatter for India (INR)
  */
 export const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);
 };
 
 export interface TaxBreakdown {
-  gst: number;
-  platformFee: number;
-  platformFeeGst: number;
+  gst?: number;
+  sgst?: number;
+  platformFee?: number;
+  platformFeeGst?: number;
   commissionGst: number;
+  cancelGst: number;
   tcs: number;
   tds: number;
   totalLiability: number;
 }
 
-/**
- * Source of truth for active booking tax calculations.
- * Used by both UI components and Export utilities.
- */
-export const calculateActiveBookingValues = (booking: ActiveBooking): TaxBreakdown => {
+/* =========================================================
+   🟢 ACTIVE BOOKING CALCULATIONS
+   =========================================================
+   MOCK + BACKEND SAFE
+---------------------------------------------------------- */
+export const calculateActiveBookingValues = (
+  booking: ActiveBooking
+): TaxBreakdown => {
   const BASE = booking.basefare;
-  const PLATFORM_FEE = 10;
-  
-  const gst = BASE * 0.05; 
-  const platformFeeGst = PLATFORM_FEE * 0.05;
+  const USER_COUNT = booking.userCount || 1;
+  const PLATFORM_FEE_PER_USER = 10;
+  const TOTAL_PLATFORM_FEE = PLATFORM_FEE_PER_USER * USER_COUNT;
+
+  const gst = BASE * 0.05;
+  const platformFeeGst = TOTAL_PLATFORM_FEE * 0.05;
   const commissionGst = BASE * 0.18;
   const tcs = BASE * 0.01;
   const tds = BASE * 0.01;
 
-  const totalLiability = gst + platformFeeGst + commissionGst + tcs + tds;
+  const totalLiability =
+    gst + platformFeeGst + commissionGst + tcs + tds;
 
-  return { 
-    gst, 
-    platformFee: PLATFORM_FEE, 
-    platformFeeGst, 
-    commissionGst, 
-    tcs, 
-    tds, 
-    totalLiability 
-  };
-};
-
-export const calculateCancelledBookingValues = (booking: CancelledBooking) => {
-  const BASE = booking.basefare;
   return {
-    cgst: BASE * 0.025,
-    sgst: BASE * 0.025,
-    commissionGst: BASE * 0.18,
-    tcs: BASE * 0.01,
-    tds: BASE * 0.01,
+    gst,
+    platformFee: TOTAL_PLATFORM_FEE,
+    platformFeeGst,
+    commissionGst,
+    cancelGst: 0,
+    tcs,
+    tds,
+    totalLiability,
   };
 };
 
-/**
- * Secure CSV Exporter with Formula Injection protection.
- */
-export const exportToCsv = (filename: string, data: Record<string, any>[]) => {
+/* =========================================================
+   🟢 CANCELLED BOOKING CALCULATIONS
+   =========================================================
+   MOCK + BACKEND SAFE
+---------------------------------------------------------- */
+export const calculateCancelledBookingValues = (
+  booking: CancelledBooking
+): TaxBreakdown => {
+  const BASE = booking.basefare;
+  const USER_COUNT = booking.userCount || 1;
+  const PLATFORM_FEE_PER_USER = 10;
+  const TOTAL_PLATFORM_FEE = PLATFORM_FEE_PER_USER * USER_COUNT;
+
+  const cancelGst = 0; // Explicit business rule
+  const pfGstTotal = TOTAL_PLATFORM_FEE * 0.05;
+  const commissionGst = BASE * 0.18;
+
+  return {
+    gst: 0,
+    sgst: 0,
+    platformFeeGst: pfGstTotal,
+    commissionGst,
+    cancelGst,
+    tcs: 0,
+    tds: 0,
+    totalLiability: cancelGst + pfGstTotal + commissionGst,
+  };
+};
+
+/* =========================================================
+   🟢 CSV EXPORTER
+   =========================================================
+   ✔ Frontend only
+   ❌ Backend should generate CSV server-side later
+---------------------------------------------------------- */
+export const exportToCsv = (
+  filename: string,
+  data: Record<string, any>[]
+) => {
   if (!data.length) return;
-  
+
   const headers = Object.keys(data[0]);
-  
-  const rows = data.map(row => 
-    headers.map(header => {
-      let cell = String(row[header] ?? '');
-      // Escape CSV injection characters
-      if (['=', '+', '-', '@'].some(char => cell.startsWith(char))) {
-        cell = `'${cell}`;
-      }
-      return `"${cell.replace(/"/g, '""')}"`;
-    }).join(',')
+
+  const rows = data.map((row) =>
+    headers
+      .map((header) => {
+        let cell = String(row[header] ?? "");
+
+        // Prevent CSV formula injection
+        if (["=", "+", "-", "@"].some((c) => cell.startsWith(c))) {
+          cell = `'${cell}`;
+        }
+
+        return `"${cell.replace(/"/g, '""')}"`;
+      })
+      .join(",")
   );
 
-  const csvContent = [headers.join(','), ...rows].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const csvContent = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob([csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
+
   const url = URL.createObjectURL(blob);
-  
-  const link = document.createElement('a');
+  const link = document.createElement("a");
+
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
+
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 };

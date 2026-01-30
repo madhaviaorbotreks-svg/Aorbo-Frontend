@@ -1,126 +1,129 @@
+import { useState, useEffect, useMemo, useCallback } from "react";
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+// ✅ Shared utilities (ONLY export & formatting now)
 import { exportToCsv, calculateActiveBookingValues } from '../Compliance/utils';
+// ✅ Types
 import { ChartDataPoint } from '../Compliance/DataChart';
-import { activeBookings as mockData, vendorCompanyMap } from '../data/compliance';
-import { getAuthToken } from '../../../lib/auth';
-const API_BASE_URL = 'http://72.61.239.111:3001/api';
+const API_BASE_URL = "http://localhost:5000/api";
+const AUTH_HEADER = { Authorization: "Bearer staff-secret-key" };
 
 interface DateRange {
   start: Date;
   end: Date;
 }
 
-interface DashboardData {
-  heatmap : any[],
-  ledger : any[],
-  summary : {
-    totalbase_price: number;
-    totalPlatformFeeGst: number;
-    totalCommissionGst: number;
-    totalTcs: number;
-    totalTds: number;
-  },
-  isLoading: boolean;
-  error: string | null;
-  handleExportCsv: () => void;
-  dateRangeLabel: string;
+export interface SummaryStats {
+  totalGst: number;
+  totalPlatformFeeGst: number;
+  totalCommissionGst: number;
+  totalTcs: number;
+  totalTds: number;
+  totalLiability: number;
 }
 
-export const useComplianceData = (dateRange: DateRange): DashboardData => {
-  const [heatmap, setHeatmap] = useState<any[]>([]);
-  const [ledger, setLedger] = useState<any[]>([]);
-  const [summary, setSummary] = useState({
-    "totalbase_price": 0,
-    "totalPlatformFeeGst": 0,
-    "totalCommissionGst": 0,
-    "totalTcs": 0,
-    "totalTds": 0
-  });
+export const useComplianceData = (dateRange: DateRange) => {
+  const [activeBookings, setActiveBookings] = useState<any[]>([]);
+  const [summary, setSummary] = useState<SummaryStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedVendorId, setSelectedVendorId] = useState("all");
+
+  /* -------------------- DATA FETCH (BACKEND) -------------------- */
+  const fetchDashboardData = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const query = new URLSearchParams({
+        startDate: dateRange.start.toISOString(),
+        endDate: dateRange.end.toISOString(),
+        vendorId: selectedVendorId
+      });
+
+      const [activeRes, summaryRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/bookings/active?${query}`, {
+          headers: AUTH_HEADER
+        }),
+        fetch(`${API_BASE_URL}/bookings/summary?${query}`, {
+          headers: AUTH_HEADER
+        })
+      ]);
+
+      if (!activeRes.ok || !summaryRes.ok) {
+        throw new Error("Backend unavailable");
+      }
+
+      const activeJson = await activeRes.json();
+      const summaryJson = await summaryRes.json();
+
+      setActiveBookings(activeJson.data); // 🔑 tax comes from backend
+      setSummary(summaryJson.data.active.totals);
+    } catch (err) {
+      console.error(err);
+      setError("Backend unavailable");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [dateRange.start, dateRange.end, selectedVendorId]);
 
   useEffect(() => {
-    let isMounted = true;
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
-    const loadDashboard = async () => {
-      setIsLoading(true);
-      setError(null);
-      
-      try {
-        const query = new URLSearchParams({
-          startDate: dateRange.start.toISOString(),
-          endDate: dateRange.end.toISOString(),
-        });
+  /* -------------------- CHART DATA -------------------- */
+  const chartData = useMemo<ChartDataPoint[]>(() => {
+    return activeBookings
+      .map(b => ({
+        date: new Date(b.completedDate),
+        label: new Date(b.completedDate).toLocaleDateString("en-IN", {
+          month: "short",
+          day: "numeric"
+        }),
+        value: b.tax.totalLiability,
+        details: [
+          { label: "GST (5%)", value: b.tax.gst },
+          { label: "Comm. GST (18%)", value: b.tax.commissionGst },
+          {
+            label: "TCS + TDS",
+            value: (b.tax.tcs || 0) + (b.tax.tds || 0)
+          }
+        ]
+      }))
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+  }, [activeBookings]);
 
-        const headers = { 
-          'Authorization': `Bearer ${getAuthToken()}`,
-          'Content-Type': 'application/json'
-        };
-
-        // Attempt to fetch from backend
-        const response = await fetch(
-          `${API_BASE_URL}/vendor/taxes?${query}`,
-          { headers }
-        );
-        
-        if (response.ok) {
-          const result = await response.json();
-            setSummary(result.summary);
-            setHeatmap(result.heatmap);
-            setLedger(result.ledger);
-        } else {
-          throw new Error('Failed to fetch data from server');
-        }
-      } catch (err) {
-        // Fallback to local mock data
-        if (isMounted) {
-          console.warn('Using fallback data:', err);
-          setError('Using cached data. Unable to connect to server.');
-        }
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    };
-
-    loadDashboard();
-    return () => { isMounted = false; };
-  }, [dateRange.start, dateRange.end]);
-
+  /* -------------------- EXPORT -------------------- */
   const handleExportCsv = useCallback(() => {
-    const exportData = ledger.map(b => ({    
-      'Vendor':b.vendorName,
-      'TBR ID': b.tbr_id,
-      'GST (5%)': b.totalbase_price.toFixed(2),
-      'Platform GST (5%)': b.totalPlatformFeeGst.toFixed(2),
-      'Comm. GST (18%)': b.totalCommissionGst.toFixed(2),
-      'TCS (1%)': b.totalTcs.toFixed(2),
-      'TDS (1%)': b.totalTds.toFixed(2),
-      'Total Liability': b.totalLiability.toFixed(2),
-    }));
-    
-    const filename = `Audit_Report_${dateRange.start.toISOString().split('T')[0]}_to_${dateRange.end.toISOString().split('T')[0]}.csv`;
-    exportToCsv(filename, exportData);
-  }, [dateRange]);
-
-  const dateRangeLabel = useMemo(() => {
-    const formatDate = (date: Date) => 
-      date.toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric', 
-        year: 'numeric' 
-      });
-    
-    return `${formatDate(dateRange.start)} — ${formatDate(dateRange.end)}`;
-  }, [dateRange]);
+    exportToCsv(
+      `Compliance_Report_${new Date().toISOString().split("T")[0]}.csv`,
+      activeBookings.map(b => ({
+        "Transaction ID": b.tbrId,
+        "Vendor Name": b.trekCompanyName,
+        Status: b.status || "active",
+        Date: b.completedDate,
+        "Base Fare (INR)": b.basefare,
+        "Total Liability": b.tax.totalLiability.toFixed(2)
+      }))
+    );
+  }, [activeBookings]);
 
   return {
-    heatmap,
-    ledger,
+    activeBookings,
     summary,
+    chartData,
     isLoading,
     error,
+    operators: [], // 🔴 backend will provide this later
+    selectedVendorId,
+    setSelectedVendorId,
     handleExportCsv,
-    dateRangeLabel
+    dateRangeLabel: `${dateRange.start.toLocaleDateString("en-IN", {
+      month: "short",
+      day: "numeric"
+    })} — ${dateRange.end.toLocaleDateString("en-IN", {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    })}`
   };
 };
