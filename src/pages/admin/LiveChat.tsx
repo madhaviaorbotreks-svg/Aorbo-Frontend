@@ -14,7 +14,7 @@ import { MessageCircle, Maximize2, Activity, LayoutGrid } from 'lucide-react';
 type ViewState = 'dashboard' | 'profile' | 'history';
 
 const AdminLiveChat: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [agent, setAgent] = useState<AgentProfile>(MOCK_AGENT);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);

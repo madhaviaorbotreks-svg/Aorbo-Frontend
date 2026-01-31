@@ -107,13 +107,13 @@ const TicketReportsTable = ({ id,name,email, page = 1, limit = 20 }) => {
                     <thead className="bg-gradient-to-r from-blue-50 to-indigo-50">
                         <tr>
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Ticket ID</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Booking ID</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Priority</th>
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Booking ID</th> */}
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Status</th> */}
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Priority</th> */}
                             <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Category</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Amount</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">SLA</th>
-                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Vendor</th>
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Amount</th> */}
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">SLA</th> */}
+                            {/* <th className="px-6 py-4 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Vendor</th> */}
 
                         </tr>
                     </thead>
@@ -121,37 +121,44 @@ const TicketReportsTable = ({ id,name,email, page = 1, limit = 20 }) => {
                         {tickets.map((ticket) => (
                             <tr key={ticket.id} className="hover:bg-gray-50 transition-colors">
                                 
-                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                    {ticket.ticket_id || `#${ticket.id}`}
-                                </td>
+                                {/* <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                    <span className="text-sm font-medium text-blue-600 hover:text-blue-500 cursor-pointer">{ticket.ticket_id || `#${ticket.id}`}</span>
+                                    {formatDate(ticket.created_at)}
+                                </td>  */}
+                                
+                                {/* <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                    {ticket.created_at}
+                                </td> */}
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                     <span className="text-sm font-medium text-blue-600 hover:text-blue-500 cursor-pointer">
-                                        #{ticket.booking_id}<br/>
-                                    </span>{formatDate(ticket.created_at)}
+                                        {ticket.ticket_id || `#${ticket.id}`}<br/>
+                                    </span>
+                                    <b>Start date : </b>{formatDate(ticket.created_at)}<br/>
+                                    <b>End date : </b>{formatDate(ticket.created_at)}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                {/* <td className="px-6 py-4 whitespace-nowrap">
                                     <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusColor(ticket.status)}`}>
                                         {ticket.status.toUpperCase()}
                                     </span>
-                                </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                </td> */}
+                                {/* <td className="px-6 py-4 whitespace-nowrap">
                                     <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-full border ${getPriorityColor(ticket.priority)}`}>
                                         {ticket.priority.toUpperCase()}
                                     </span>
-                                </td>
+                                </td> */}
                                 <td className="px-6 py-4 text-sm text-gray-700 max-w-32 truncate" title={ticket.issue_type}>
-                                    {ticket.issue_type}
+                                    {ticket.issue_type=="technical_issue" ? "Technical Issue" : "Account Issue"}
                                 </td>
                                
-                                <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
+                                {/* <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
                                     ₹{parseFloat(ticket.disputed_amount).toLocaleString('en-IN')}
-                                </td>
-                                <td className="px-6 py-4 text-sm text-gray-500">{ticket.sla}</td>
+                                </td> */}
+                                {/* <td className="px-6 py-4 text-sm text-gray-500">{ticket.sla}</td> */}
                                
-                                <td className="px-6 py-4 text-sm">
+                                {/* <td className="px-6 py-4 text-sm">
                                     <div className="font-medium text-gray-900">{name}</div>
                                     <div className="text-xs text-gray-500 truncate">{email}</div>
-                                </td>
+                                </td> */}
 
                             </tr>
                         ))}

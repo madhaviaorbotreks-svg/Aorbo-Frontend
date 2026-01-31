@@ -39,3 +39,4 @@ bak_*
 *.fixed
 *.tmp
 *.temp
+package-lock.json
