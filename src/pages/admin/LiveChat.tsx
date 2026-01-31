@@ -6,20 +6,20 @@ import EndChatModal from './LiveChat/EndChatModal';
 import ProfileView from './LiveChat/ProfileView';
 import HistoryView from './LiveChat/HistoryView';
 import { Ticket, TicketStatus, Message, SenderType, AgentProfile } from './../../Type/LiveChatTypes';
-import { MOCK_AGENT, MAX_ACTIVE_CHATS, TIMEOUT_INACTIVITY_LOGOUT } from './LiveChat/constants';
+import { MOCK_AGENT, MAX_ACTIVE_CHATS } from './LiveChat/constants';
 import { liveChatApi } from '../../lib/liveChatApi';
 import { liveService } from '../../lib/liveService';
 import { MessageCircle, Maximize2, Activity, LayoutGrid } from 'lucide-react';
+import { useAuth } from "../../contexts/AuthContext";
 
 type ViewState = 'dashboard' | 'profile' | 'history';
 
 const AdminLiveChat: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const { user, logout } = useAuth();
   const [agent, setAgent] = useState<AgentProfile>(MOCK_AGENT);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
-  const [lastUserActivity, setLastUserActivity] = useState(Date.now());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<ViewState>('dashboard');
   
@@ -27,51 +27,10 @@ const AdminLiveChat: React.FC = () => {
   const [isAppMinimized, setIsAppMinimized] = useState(false);
   const [isChatDocked, setIsChatDocked] = useState(false);
 
-  // Check for existing session on mount
+  // Fetch initial data on mount
   useEffect(() => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-      // In a real app, validate token validity with backend here
-      setIsAuthenticated(true);
-      // Fetch initial data
-      fetchInitialData();
-    }
+    fetchInitialData();
   }, []);
-
-  useEffect(() => {
-    fetchTicketList();
-  }, []);
-  
-const fetchTicketList = async () => {
-  try {
-    const response = await liveService.ticketList({}, '33');
-    if (!response?.success) {
-      setTickets([]);
-      return;
-    }
-    const normalizedTickets = response.tickets.map((t: any) => ({
-      id: String(t.id),
-      vendorName: t.name || 'Unknown',
-      vendorId: t.vendor_id ? String(t.vendor_id) : '-',
-      status:
-        t.status === 'resolved' ? TicketStatus.RESOLVED :
-        t.status === 'escalated' ? TicketStatus.ESCALATED :
-        t.status === 'cancelled' ? TicketStatus.CANCELLED :
-        t.status === 'active' ? TicketStatus.ACTIVE : TicketStatus.QUEUED,
-      issueType: t.issue_type || 'General',
-      createdAt: new Date(t.created_at),
-      lastActivityAt: new Date(t.updated_at || t.created_at),
-      unreadCount: 0,
-      messages: []
-    }));
-    setTickets(normalizedTickets);
-  } catch (err) {
-    console.error('Ticket fetch failed', err);
-    setTickets([]);
-  }
-};
-
-
 
   const fetchInitialData = async () => {
     try {
@@ -83,52 +42,46 @@ const fetchTicketList = async () => {
       // setTickets(fetchedTickets);
     } catch (error) {
       console.error("Failed to load initial data", error);
-      setToastMessage("Error connecting to server. Please relogin.");
-      handleLogout();
+      setToastMessage("Error connecting to server. Please refresh.");
+      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 
-  const handleLoginSuccess = (loggedInAgent: AgentProfile) => {
-    setAgent(loggedInAgent);
-    setIsAuthenticated(true);
-    fetchInitialData();
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('auth_token');
-    setIsAuthenticated(false);
-    setTickets([]);
-    setActiveChatId(null);
-    setCurrentView('dashboard');
-  };
-
-  // Auto Logout Logic
   useEffect(() => {
-    if (!isAuthenticated) return;
+    fetchTicketList();
+  }, []);
 
-    const checkInactivity = () => {
-      if (Date.now() - lastUserActivity > TIMEOUT_INACTIVITY_LOGOUT) {
-        if (tickets.filter(t => t.status === TicketStatus.QUEUED).length > 0) {
-           console.log("Auto-logging out due to inactivity");
-           handleLogout();
-        }
+  const fetchTicketList = async () => {
+    try {
+      const response = await liveService.ticketList({}, '33');
+      if (!response?.success) {
+        setTickets([]);
+        return;
       }
-    };
-    const interval = setInterval(checkInactivity, 60000); 
-    const resetTimer = () => setLastUserActivity(Date.now());
-    window.addEventListener('mousemove', resetTimer);
-    window.addEventListener('keydown', resetTimer);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('mousemove', resetTimer);
-      window.removeEventListener('keydown', resetTimer);
-    };
-  }, [lastUserActivity, tickets, isAuthenticated]);
+      const normalizedTickets = response.tickets.map((t: any) => ({
+        id: String(t.id),
+        vendorName: t.name || 'Unknown',
+        vendorId: t.vendor_id ? String(t.vendor_id) : '-',
+        status:
+          t.status === 'resolved' ? TicketStatus.RESOLVED :
+          t.status === 'escalated' ? TicketStatus.ESCALATED :
+          t.status === 'cancelled' ? TicketStatus.CANCELLED :
+          t.status === 'active' ? TicketStatus.ACTIVE : TicketStatus.QUEUED,
+        issueType: t.issue_type || 'General',
+        createdAt: new Date(t.created_at),
+        lastActivityAt: new Date(t.updated_at || t.created_at),
+        unreadCount: 0,
+        messages: []
+      }));
+      setTickets(normalizedTickets);
+    } catch (err) {
+      console.error('Ticket fetch failed', err);
+      setTickets([]);
+    }
+  };
 
-  // Simulate Incoming Tickets (Polling / Debug)
+  // Simulate Incoming Tickets (Polling)
   useEffect(() => {
-    if (!isAuthenticated) return;
-
     const interval = setInterval(async () => {
       // 30% chance to simulate a new ticket every 30 seconds
       if (Math.random() > 0.7) {
@@ -143,12 +96,10 @@ const fetchTicketList = async () => {
       }
     }, 30000);
     return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  }, []);
 
   // Background Messages
   useEffect(() => {
-    if (!isAuthenticated) return;
-
     const interval = setInterval(() => {
       const backgroundTickets = tickets.filter(t => t.status === TicketStatus.ACTIVE && t.id !== activeChatId && t.messages );
       if (backgroundTickets.length > 0) {
@@ -168,7 +119,7 @@ const fetchTicketList = async () => {
       }
     }, 10000); 
     return () => clearInterval(interval);
-  }, [tickets, activeChatId, isAuthenticated]);
+  }, [tickets, activeChatId]);
 
   const activeTicket = tickets.find(t => t.id === activeChatId);
 
@@ -411,10 +362,12 @@ const fetchTicketList = async () => {
   return (
     <div className="h-screen flex flex-col bg-slate-50 font-sans">
       <Header 
-        agent={agent} 
+        agent={user} 
         openCount={openCount} 
         closedCount={closedCount} 
-        onLogout={handleLogout}
+        onLogout={() => {
+          logout
+        }}
         onNavigate={(view) => {
           setCurrentView(view);
           setIsChatDocked(false);
@@ -445,4 +398,4 @@ const fetchTicketList = async () => {
   );
 };
 
-export default AdminLiveChat
+export default AdminLiveChat;

@@ -1,184 +1,250 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Menu, Home, LogOut, ChevronDown, ChevronRight, Building2 } from "lucide-react";
+import { Menu, Home, LogOut, ChevronDown, ChevronRight, MessageCircle } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
-const RoleLayout = ({roleType}) => {
-    
-    const { user, logout } = useAuth();
-    const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [expandedMenus, setExpandedMenus] = useState([]);
-    const location = useLocation();
+// Define menu items configuration
+const getMenuItems = (roleType) => {
+  const baseMenuItems = [
+    {
+      id: "dashboard",
+      title: "Dashboard",
+      icon: Home,
+      path: "", // Will be combined with basePath
+      exact: true,
+      subItems: [],
+    },
+    {
+      id: "liveChat",
+      title: "Live Chat",
+      icon: MessageCircle,
+      path: "liveChat",
+      exact: false,
+    },
+  ];
 
-    const toggleMenu = (menuId) => {
-        setExpandedMenus((prev) =>
-            prev.includes(menuId)
-                ? prev.filter((id) => id !== menuId)
-                : [...prev, menuId]
-        );
-    };
+  // Determine base path based on role
+  const basePath = roleType === 4 ? "/technical" : "/account";
 
-    const menuItems = [
-        {
-            id: "dashboard",
-            title: "Dashboard",
-            icon: Home,
-            path: "/technical",
-            subItems: [],
-        },
-        {
-            id: "liveChat",
-            title: "Live Chat",
-            icon: Building2,
-            path: "/technical/liveChat"
-        },
-    ];
+  // Map menu items with full paths
+  return baseMenuItems.map(item => ({
+    ...item,
+    fullPath: item.path ? `${basePath}/${item.path}` : basePath,
+    subItems: item.subItems?.map(sub => ({
+      ...sub,
+      fullPath: `${basePath}/${sub.path}`
+    }))
+  }));
+};
 
-    const isMenuActive = (item) => {
-        if (location.pathname === item.path) {
-            return true;
-        }
-        if (location.pathname.startsWith(`${item.path}/`)) {
-            return true;
-        }
-        if (item.id === "dashboard") {
-            return location.pathname === "/admin";
-        }
-        return false;
-    };
+const RoleLayout = ({ roleType }) => {
+  const { user, logout } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedMenus, setExpandedMenus] = useState([]);
+  const location = useLocation();
+  
+  const menuItems = getMenuItems(roleType);
 
-    const isSubItemActive = (path) => {
-        return location.pathname === path;
-    };
+  // Auto-expand parent menu when child is active
+  useEffect(() => {
+    const activeMenuItem = menuItems.find(item => {
+      if (item.exact) {
+        return location.pathname === item.fullPath;
+      }
+      return location.pathname.startsWith(item.fullPath);
+    });
 
-    return (
-        <div className="flex min-h-screen">
-            <div
-                className="fixed inset-0 z-20 bg-black/50 lg:hidden"
-                onClick={() => setSidebarOpen(false)}
-                style={{
-                    display: sidebarOpen ? "block" : "none",
-                }}
-            />
-            <aside
-                className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
-                    sidebarOpen ? "translate-x-0" : "-translate-x-full"
-                }`}
-                style={{ minWidth: '256px', maxWidth: '256px' }}
-            >
-                <div className="flex h-16 items-center justify-center px-4 bg-gray-800">
-                    <Link to="/technical" className="flex items-center gap-2">
-                        <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
-                            <span className="text-black font-bold text-lg">
-                                {user?.name?.[0] || "A"}
-                            </span>
-                        </div>
-                        <span className="text-xl font-bold">{user?.name || "Aorbo Admin"}</span>
-                    </Link>
-                </div>
-                <nav className="mt-5 px-2 h-[calc(100vh-5rem)] overflow-y-auto">
-                    {menuItems.map((item) => (
-                        <div key={item.id} className="mb-1">
-                            {item.subItems && item.subItems.length > 0 ? (
-                                <Collapsible
-                                    open={expandedMenus.includes(item.id)}
-                                    onOpenChange={() => toggleMenu(item.id)}
-                                >
-                                    <CollapsibleTrigger
-                                        className={`w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                            isMenuActive(item)
-                                                ? "bg-white bg-opacity-10"
-                                                : ""
-                                        }`}
-                                    >
-                                        <div className="flex items-center">
-                                            <item.icon className="mr-3 h-5 w-5" />
-                                            <span>{item.title}</span>
-                                        </div>
-                                        {expandedMenus.includes(item.id) ? (
-                                            <ChevronDown className="h-4 w-4" />
-                                        ) : (
-                                            <ChevronRight className="h-4 w-4" />
-                                        )}
-                                    </CollapsibleTrigger>
-                                    <CollapsibleContent className="ml-4 mt-1">
-                                        {item.subItems.map((subItem) => (
-                                            <Link
-                                                key={subItem.path}
-                                                to={subItem.path}
-                                                className={`block px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                                    isSubItemActive(
-                                                        subItem.path
-                                                    )
-                                                        ? "bg-white bg-opacity-10 text-white"
-                                                        : ""
-                                                }`}
-                                            >
-                                                {subItem.title}
-                                            </Link>
-                                        ))}
-                                    </CollapsibleContent>
-                                </Collapsible>
-                            ) : (
-                                <Link
-                                    to={item.path}
-                                    className={`group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                        isMenuActive(item)
-                                            ? "bg-white bg-opacity-10"
-                                            : ""
-                                    }`}
-                                >
-                                    <item.icon className="mr-3 h-5 w-5" />
-                                    <span>{item.title}</span>
-                                </Link>
-                            )}
-                        </div>
-                    ))}
-                    <button
-                        onClick={logout}
-                        className="w-full mt-4 group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all"
-                    >
-                        <LogOut className="mr-3 h-5 w-5" />
-                        <span>Logout</span>
-                    </button>
-                </nav>
-            </aside>
-            <div className="flex-1 min-w-0">
-                <header className="bg-white border-b h-16 flex items-center justify-between px-4 lg:px-8">
-                    <button
-                        onClick={() => setSidebarOpen(true)}
-                        className="block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100"
-                    >
-                        <Menu className="h-6 w-6" />
-                    </button>
-                    <div className="lg:hidden text-center flex-1">
-                        <span className="font-semibold text-lg">
-                            Aorbo Admin
-                        </span>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                        <div className="hidden md:block">
-                            <span className="text-sm font-medium">
-                                {user?.name}
-                            </span>
-                        </div>
-                        <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center">
-                            <span className="font-medium">
-                                {user?.name?.[0] || "A"}
-                            </span>
-                        </div>
-                    </div>
-                    <button onClick={logout} className="p-2 rounded-full text-gray-600 hover:text-red-600 hover:bg-red-50 transition-colors" title="Logout">
-                        <LogOut className="h-5 w-5" />
-                    </button>
-                </header>
-                <main className={`flex-1 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} bg-gray-50 min-h-[calc(100vh-4rem)]`}>
-                    <Outlet />
-                </main>
-            </div>
-        </div>
+    if (activeMenuItem && !expandedMenus.includes(activeMenuItem.id)) {
+      setExpandedMenus(prev => [...prev, activeMenuItem.id]);
+    }
+  }, [location.pathname, menuItems]);
+
+  const toggleMenu = (menuId) => {
+    setExpandedMenus((prev) =>
+      prev.includes(menuId)
+        ? prev.filter((id) => id !== menuId)
+        : [...prev, menuId]
     );
+  };
+
+  const isMenuActive = (item) => {
+    if (item.exact) {
+      return location.pathname === item.fullPath;
+    }
+    return location.pathname.startsWith(item.fullPath);
+  };
+
+  const isSubItemActive = (path) => {
+    return location.pathname === path;
+  };
+
+  // Get role name for display
+  const getRoleName = () => {
+    switch(roleType) {
+      case 4: return "Technical Support";
+      case 5: return "Account Support";
+      default: return "Support";
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Mobile overlay */}
+      <div
+        className={`fixed inset-0 z-20 bg-black/50 transition-opacity lg:hidden ${
+          sidebarOpen ? "opacity-100 visible" : "opacity-0 invisible"
+        }`}
+        onClick={() => setSidebarOpen(false)}
+      />
+      
+      {/* Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-gray-900 text-white transition-all duration-300 ease-in-out lg:relative lg:z-auto lg:translate-x-0 lg:transform-none ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        style={{ minWidth: '256px', maxWidth: '256px' }}
+      >
+        {/* Sidebar header */}
+        <div className="flex h-16 items-center justify-center px-4 bg-gray-800 border-b border-gray-700">
+          <Link to={menuItems[0].fullPath} className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+              <span className="text-white font-bold text-lg">
+                {(user?.name?.[0] || "S").toUpperCase()}
+              </span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-sm font-medium text-gray-300">{getRoleName()}</span>
+              <span className="text-base font-bold truncate max-w-[150px]">
+                {user?.name || "Support Admin"}
+              </span>
+            </div>
+          </Link>
+        </div>
+
+        {/* Navigation */}
+        <nav className="mt-5 px-2 h-[calc(100vh-5rem)] overflow-y-auto pb-4">
+          <div className="space-y-1">
+            {menuItems.map((item) => (
+              <div key={item.id} className="mb-1">
+                {item.subItems && item.subItems.length > 0 ? (
+                  <Collapsible
+                    open={expandedMenus.includes(item.id)}
+                    onOpenChange={() => toggleMenu(item.id)}
+                  >
+                    <CollapsibleTrigger
+                      className={`w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all duration-200 ${
+                        isMenuActive(item)
+                          ? "bg-gradient-to-r from-blue-600 to-purple-600 shadow-lg"
+                          : ""
+                      }`}
+                    >
+                      <div className="flex items-center">
+                        <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
+                        <span className="font-medium">{item.title}</span>
+                      </div>
+                      {expandedMenus.includes(item.id) ? (
+                        <ChevronDown className="h-4 w-4 flex-shrink-0" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 flex-shrink-0" />
+                      )}
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="ml-4 mt-1 space-y-1">
+                      {item.subItems.map((subItem) => (
+                        <Link
+                          key={subItem.path}
+                          to={subItem.fullPath}
+                          className={`block px-4 py-2.5 text-sm hover:bg-white hover:bg-opacity-10 rounded-md transition-all duration-200 ${
+                            isSubItemActive(subItem.fullPath)
+                              ? "bg-white bg-opacity-15 text-white font-medium"
+                              : "text-gray-300"
+                          }`}
+                        >
+                          {subItem.title}
+                        </Link>
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+                ) : (
+                  <Link
+                    to={item.fullPath}
+                    className={`group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all duration-200 ${
+                      isMenuActive(item)
+                        ? "bg-gradient-to-r from-blue-600 to-purple-600 shadow-lg"
+                        : ""
+                    }`}
+                    onClick={() => setSidebarOpen(false)}
+                  >
+                    <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
+                    <span className="font-medium">{item.title}</span>
+                    {!item.exact && location.pathname.startsWith(item.fullPath) && (
+                      <div className="ml-auto w-2 h-2 bg-blue-400 rounded-full animate-pulse" />
+                    )}
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Logout button */}
+          <div className="mt-8 px-2">
+            <button
+              onClick={logout}
+              className="w-full flex items-center px-4 py-3 text-red-400 hover:text-red-300 hover:bg-white hover:bg-opacity-5 rounded-md transition-all duration-200 group"
+            >
+              <LogOut className="mr-3 h-5 w-5 flex-shrink-0" />
+              <span className="font-medium">Logout</span>
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+      {/* Main content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top header */}
+        <header className="bg-white border-b h-16 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-10">
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100 transition-colors"
+          >
+            <Menu className="h-6 w-6" />
+          </button>
+          
+          <div className="lg:hidden text-center flex-1">
+            <span className="font-semibold text-lg text-gray-800">
+              {getRoleName()}
+            </span>
+          </div>
+
+          <div className="hidden lg:flex items-center gap-4">
+            <div className="text-right">
+              <div className="text-sm font-medium text-gray-700">{user?.name}</div>
+              <div className="text-xs text-gray-500">{user?.email}</div>
+            </div>
+            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center shadow">
+              <span className="font-bold text-lg">
+                {(user?.name?.[0] || "A").toUpperCase()}
+              </span>
+            </div>
+          </div>
+
+          <button 
+            onClick={logout} 
+            className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-lg text-gray-700 hover:text-red-600 hover:bg-red-50 transition-colors"
+            title="Logout"
+          >
+            <LogOut className="h-4 w-4" />
+            <span className="text-sm font-medium">Logout</span>
+          </button>
+        </header>
+
+        {/* Page content */}
+        <main className="flex-1 p-4 lg:p-6 bg-gray-50">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
 };
 
 export default RoleLayout;

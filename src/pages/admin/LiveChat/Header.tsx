@@ -76,7 +76,12 @@ const Header: React.FC<HeaderProps> = ({
                  <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span> {agent.id}
               </div>
            </div>
-           <img src={agent.avatar} alt="Avatar" className="w-10 h-10 rounded-full border-2 border-slate-600 ring-2 ring-slate-800 object-cover" />
+           <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center">
+              <span className="font-medium">
+                  {agent?.name?.[0] || "A"}
+              </span>
+           </div>
+           {/* <img src={agent.avatar} alt="Avatar" className="w-10 h-10 rounded-full border-2 border-slate-600 ring-2 ring-slate-800 object-cover" /> */}
         </div>
 
         <div className="flex items-center gap-1 bg-slate-800 rounded-lg p-1 ml-2 border border-slate-700">
