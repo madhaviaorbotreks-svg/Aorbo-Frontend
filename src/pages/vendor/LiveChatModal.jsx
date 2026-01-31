@@ -257,7 +257,7 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                     </div>
 
                     <div className="flex items-end space-x-3">
-                        <Button
+                        {/* <Button
                             type="button"
                             variant="ghost"
                             size="sm"
@@ -265,16 +265,16 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                             onClick={() => fileInputRef.current.click()}
                         >
                             <Paperclip className="h-5 w-5" />
-                        </Button>
+                        </Button> */}
 
                         <div className="flex-1 relative">
-                            <Input
+                            {/* <Input
                                 ref={fileInputRef}
                                 type="file"
                                 className="hidden"
                                 accept="image/*,.pdf,.doc,.docx"
                                 onChange={handleAttachment}
-                            />
+                            /> */}
                             <Input
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
@@ -293,10 +293,10 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                             </Button>
                         </div>
                     </div>
-                    <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                    {/* <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
                         <Paperclip className="h-3 w-3" />
                         Press Enter to send • Supports images, PDF, Word docs
-                    </p>
+                    </p> */}
                 </div>
             </DialogContent>
         </Dialog>

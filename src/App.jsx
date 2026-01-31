@@ -436,7 +436,7 @@ function App() {
                                     path="finance/manual-payments"
                                     element={<AdminFinanceManualPayments />}
                                 />
-                                <Route path="liveChat" element={<AdminLiveChat />} />
+                                <Route path="liveChat" element={<AdminLiveChat role='admin'/>} />
                                 <Route path="roles" element={<AdminRoles />} />
                                 <Route
                                     path="roles/admin"
@@ -591,7 +591,7 @@ function App() {
                                 }
                             >
                                 <Route index element={<AdminSupportRole />} />
-                                <Route path="liveChat" element={<AdminLiveChat />} />
+                                <Route path="liveChat" element={<AdminLiveChat role='account'/>} />
                             </Route>
                             <Route
                                 path="/technical"
@@ -602,7 +602,7 @@ function App() {
                                 }
                             >
                                 <Route index element={<AdminSupportRole />} />
-                                <Route path="liveChat" element={<AdminLiveChat />} />
+                                <Route path="liveChat" element={<AdminLiveChat role='technical' />} />
                             </Route>
                             
                             <Route path="*" element={<NotFound />} />

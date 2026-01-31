@@ -9,13 +9,15 @@ import { Ticket, TicketStatus, Message, SenderType, AgentProfile } from './../..
 import { MOCK_AGENT, MAX_ACTIVE_CHATS } from './LiveChat/constants';
 import { liveChatApi } from '../../lib/liveChatApi';
 import { liveService } from '../../lib/liveService';
-import { MessageCircle, Maximize2, Activity, LayoutGrid } from 'lucide-react';
+import { MessageCircle, Maximize2, LayoutGrid } from 'lucide-react';
 import { useAuth } from "../../contexts/AuthContext";
+import { socketService } from '../../lib/socketService'; // Import socket service
 
 type ViewState = 'dashboard' | 'profile' | 'history';
 
-const AdminLiveChat: React.FC = () => {
-  const { user, logout } = useAuth();
+const AdminLiveChat: React.FC = ({role}:any) => {
+  const auth: any = useAuth();
+  const { user, logout } = auth;
   const [agent, setAgent] = useState<AgentProfile>(MOCK_AGENT);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -27,10 +29,61 @@ const AdminLiveChat: React.FC = () => {
   const [isAppMinimized, setIsAppMinimized] = useState(false);
   const [isChatDocked, setIsChatDocked] = useState(false);
 
+  // Get active ticket
+  const activeTicket = tickets.find(t => t.id === activeChatId);
+
   // Fetch initial data on mount
   useEffect(() => {
     fetchInitialData();
+    
+    // Initialize socket connection
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      socketService.connect(token);
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      socketService.disconnect();
+    };
   }, []);
+
+  // Socket message handler
+  useEffect(() => {
+    const handleNewMessage = (data: any) => {
+      if (data.chat_id) {
+        const chatId = data.chat_id.toString();
+        
+        setTickets(prevTickets => {
+          return prevTickets.map(ticket => {
+            if (ticket.id === chatId) {
+              const newMessage: Message = {
+                id: `msg-${Date.now()}`,
+                sender: data.sender_type === 'admin' ? SenderType.AGENT : SenderType.VENDOR,
+                text: data.chat_message || data.message?.message || '',
+                timestamp: new Date(),
+                images: data.attachments || []
+              };
+              
+              return {
+                ...ticket,
+                messages: [...(ticket.messages || []), newMessage],
+                lastActivityAt: new Date(),
+                unreadCount: activeChatId !== ticket.id ? (ticket.unreadCount || 0) + 1 : 0
+              };
+            }
+            return ticket;
+          });
+        });
+      }
+    };
+    
+    socketService.on('new_message', handleNewMessage);
+    
+    return () => {
+      socketService.off('new_message', handleNewMessage);
+    };
+  }, [activeChatId]);
 
   const fetchInitialData = async () => {
     try {
@@ -39,7 +92,6 @@ const AdminLiveChat: React.FC = () => {
         liveChatApi.getTickets()
       ]);
       setAgent(fetchedProfile);
-      // setTickets(fetchedTickets);
     } catch (error) {
       console.error("Failed to load initial data", error);
       setToastMessage("Error connecting to server. Please refresh.");
@@ -58,7 +110,7 @@ const AdminLiveChat: React.FC = () => {
         setTickets([]);
         return;
       }
-      const normalizedTickets = response.tickets.map((t: any) => ({
+      const normalizedTickets: Ticket[] = response.tickets.map((t: any) => ({
         id: String(t.id),
         vendorName: t.name || 'Unknown',
         vendorId: t.vendor_id ? String(t.vendor_id) : '-',
@@ -80,49 +132,55 @@ const AdminLiveChat: React.FC = () => {
     }
   };
 
-  // Simulate Incoming Tickets (Polling)
-  useEffect(() => {
-    const interval = setInterval(async () => {
-      // 30% chance to simulate a new ticket every 30 seconds
-      if (Math.random() > 0.7) {
-        try {
-          const newTicket = await liveChatApi.simulateIncomingTicket();
-          setTickets(prev => [newTicket, ...prev]);
-          setToastMessage(`New ticket assigned: ${newTicket.id}`);
-          setTimeout(() => setToastMessage(null), 3000);
-        } catch (e) {
-          console.error("Failed to poll new tickets");
-        }
-      }
-    }, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Background Messages
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const backgroundTickets = tickets.filter(t => t.status === TicketStatus.ACTIVE && t.id !== activeChatId && t.messages );
-      if (backgroundTickets.length > 0) {
-        const randomTicket = backgroundTickets[Math.floor(Math.random() * backgroundTickets.length)];
-        const backgroundMsg: Message = {
-           id: `bg-msg-${Date.now()}`,
-           sender: SenderType.VENDOR,
-           text: "Hello? Still waiting for a reply.",
-           timestamp: new Date()
+  const handleSendMessage = async (text: string) => {
+    if (!activeChatId || !user) return;
+    
+    try {
+      // Send via socket
+      const success = socketService.sendMessage({
+        sender_id: user.id,
+        receiver_id: activeTicket?.vendorId || '',
+        sender_type: role || 'admin',
+        chat_message: text,
+        message_type: 'text',
+        // chat_id: activeChatId
+      });
+      
+      console.log(success,'success');
+      if (success) {
+        // Also save to database via API
+        await liveChatApi.sendMessage(activeChatId, text);
+        
+        // Update local state immediately for better UX
+        const newMsg: Message = {
+          id: `msg-${Date.now()}`,
+          sender: SenderType.AGENT,
+          text: text,
+          timestamp: new Date()
         };
-        // Update local state to show message arrived
+        
         setTickets(prev => prev.map(t => 
-           t.id === randomTicket.id 
-             ? { ...t, messages: [...(t.messages || []), backgroundMsg], unreadCount: (t.unreadCount || 0) + 1, lastActivityAt: new Date() }
-             : t
+          t.id === activeChatId 
+            ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
+            : t
+        ));
+      } else {
+        // Fallback to API only
+        const newMsg = await liveChatApi.sendMessage(activeChatId, text);
+        setTickets(prev => prev.map(t => 
+          t.id === activeChatId 
+            ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
+            : t
         ));
       }
-    }, 10000); 
-    return () => clearInterval(interval);
-  }, [tickets, activeChatId]);
+    } catch (e) {
+      console.error('Error sending message:', e);
+      setToastMessage("Failed to send message. Please retry.");
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
 
-  const activeTicket = tickets.find(t => t.id === activeChatId);
-
+  // When a ticket is selected, join its socket room
   const handleTicketSelect = useCallback((id: string) => {
     const selectedTicket = tickets.find(t => t.id === id);
     if (!selectedTicket) return;
@@ -143,53 +201,13 @@ const AdminLiveChat: React.FC = () => {
     }
 
     setActiveChatId(id);
+    
+    // Join socket room for this chat
+    socketService.joinRoom(id);
+    
     setIsChatDocked(false);
     setCurrentView('dashboard');
   }, [tickets]);
-
-  const handleSendMessage = async (text: string) => {
-    if (!activeChatId) return;
-    
-    try {
-      const newMsg = await liveChatApi.sendMessage(activeChatId, text);
-
-      setTickets(prev => prev.map(t => 
-        t.id === activeChatId 
-          ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
-          : t
-      ));
-
-      // Simulate vendor reply (This would normally come via WebSocket)
-      setTimeout(() => {
-        setTickets(currentTickets => {
-          const ticket = currentTickets.find(t => t.id === activeChatId);
-          if (!ticket) return currentTickets;
-
-          const msgCount = (ticket.messages?.length || 0) + 1; 
-          const hasImage = msgCount % 2 === 0; 
-          const mockImages = hasImage ? [`https://picsum.photos/seed/${Date.now()}/400/300`] : undefined;
-          const msgText = hasImage ? "Please check this screenshot for reference." : "Okay, I understand. Proceeding.";
-
-          const vendorMsg: Message = {
-            id: `msg-v-${Date.now()}`,
-            sender: SenderType.VENDOR,
-            text: msgText,
-            timestamp: new Date(),
-            images: mockImages
-          };
-          
-          return currentTickets.map(t => 
-            t.id === activeChatId
-              ? { ...t, messages: [...(t.messages || []), vendorMsg], lastActivityAt: new Date(), unreadCount: activeChatId !== t.id ? (t.unreadCount || 0) + 1 : 0 }
-              : t
-          );
-        });
-      }, 5000); 
-    } catch (e) {
-      setToastMessage("Failed to send message. Please retry.");
-      setTimeout(() => setToastMessage(null), 3000);
-    }
-  };
 
   const handleEndChat = async (data: { type: 'RESOLVED' | 'ESCALATED'; issue: string; reason: string; escalatedTo?: string }) => {
     if (!activeChatId) return;
@@ -205,7 +223,10 @@ const AdminLiveChat: React.FC = () => {
         escalatedTo: data.escalatedTo
       });
       
-      // 2. Update Local State and Calculate Next Ticket
+      // 2. Leave socket room
+      socketService.leaveRoom(activeChatId);
+      
+      // 3. Update Local State and Calculate Next Ticket
       setTickets(prevTickets => {
         const updatedTickets = prevTickets.map(t => 
           t.id === activeChatId 
@@ -219,6 +240,8 @@ const AdminLiveChat: React.FC = () => {
         // Update active ID immediately based on current state calculation
         if (remainingActive) {
           setActiveChatId(remainingActive.id);
+          // Join socket room for the new active chat
+          socketService.joinRoom(remainingActive.id);
         } else {
           setActiveChatId(null);
         }
@@ -365,10 +388,8 @@ const AdminLiveChat: React.FC = () => {
         agent={user} 
         openCount={openCount} 
         closedCount={closedCount} 
-        onLogout={() => {
-          logout
-        }}
-        onNavigate={(view) => {
+        onLogout={logout}
+        onNavigate={(view: ViewState) => {
           setCurrentView(view);
           setIsChatDocked(false);
         }}
