@@ -84,7 +84,7 @@ const Support = () => {
     const [error, setError] = useState(null);
     const [showSupportModal, setShowSupportModal] = useState(false);
     const [supportSource, setSupportSource] = useState('email');
-    const [lastTicketId, setLastTicketId] = useState(null);
+    const [lastTicket, setLastTicket] = useState(null);
     const [showLiveChatModal, setShowLiveChatModal] = useState(false);
     const vendor = localStorage.getItem('aorboUser')
     let vendorObj = vendor;
@@ -114,7 +114,7 @@ const Support = () => {
         const ticketResponse = await apiOmniFAQ.createTicket(payload)
         await apiOmniFAQ.tickteList(vendorId);
         if (supportSource === 'livechat') {
-            setLastTicketId(ticketResponse?.data?.id || ticketResponse?.id); // Store ticket ID
+            setLastTicket(ticketResponse?.data || {}); // Store ticket ID
             setShowSupportModal(false);
             setShowLiveChatModal(true); // Open live chat modal
             toast.success(`Ticket #${ticketResponse.data?.id} created. Connecting to agent...`);
@@ -568,7 +568,7 @@ const Support = () => {
                     setShowLiveChatModal(false);
                     setLastTicketId(null);
                 }}
-                ticketId={lastTicketId}
+                ticket={lastTicket}
                 vendorId={vendorId}
                 supportSource={supportSource}
                 vendorName={vendorName}

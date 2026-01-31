@@ -6,9 +6,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MessageCircle, Send, X, Phone, Minimize2, Paperclip, Image, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 
-const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendorEmail }) => {
+const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEmail }) => {
     const [messages, setMessages] = useState([
-        { id: 1, text: `Hi! I've created Ticket #${ticketId} for "My GST credit is not in the dashboard"`, sender: 'vendor', time: '3:58 PM' },
+        { id: 1, text: `Hi! I've created Ticket #${ticket?.ticket_id} for "My GST credit is not in the dashboard"`, sender: 'vendor', time: '3:58 PM' },
         { id: 2, text: `Thanks for reaching out ${vendorName}. Can you please share your invoice number or phone number so I can check your order?`, sender: 'agent', time: '3:59 PM' }
     ]);
     const [newMessage, setNewMessage] = useState('');
@@ -35,6 +35,16 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'text'
             };
+            console.log({
+                sender_id: vendorId,
+                receiver_id: ticket?.assigned_to?.id || '',
+                chat_message: newMessage,
+            });
+            // const success = socketService.sendMessage({
+            //     sender_id: vendorId,
+            //     receiver_id: ticket?.assigned_to?.id || '',
+            //     chat_message: newMessage,
+            // });
             setMessages(prev => [...prev, message]);
             setNewMessage('');
 
@@ -139,7 +149,7 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                                 <h3 className="font-bold text-lg text-white">Live Chat</h3>
                                 <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
                             </div>
-                            <p className="text-xs text-blue-100">Ticket #{ticketId} • Active Support</p>
+                            <p className="text-xs text-blue-100">Ticket #{ticket?.ticket_id} • Active Support</p>
                         </div>
                     </div>
 
@@ -152,11 +162,11 @@ const LiveChatModal = ({ isOpen, onClose, ticketId, vendorId, vendorName, vendor
                         <div className="flex items-center space-x-3">
                             <Avatar className="h-10 w-10 border-2 border-blue-200">
                                 <AvatarImage src="/agent-avatar.jpg" />
-                                <AvatarFallback className="bg-blue-100 text-blue-800">RK</AvatarFallback>
+                                <AvatarFallback className="bg-blue-100 text-blue-800">{(ticket?.assigned_to?.name || "User").trim().charAt(0).toUpperCase()}</AvatarFallback>
                             </Avatar>
                             <div>
-                                <p className="font-semibold text-gray-900">Ravi Kumar</p>
-                                <p className="text-xs text-gray-500">Official Support</p>
+                                <p className="font-semibold text-gray-900">{ticket?.assigned_to?.name || "User"}</p>
+                                <p className="text-xs text-gray-500">{ticket?.issue_type=== "technical_issue" ? "Technical": "Account"} Support</p>
                             </div>
                         </div>
                         <div className="text-xs text-gray-500">
