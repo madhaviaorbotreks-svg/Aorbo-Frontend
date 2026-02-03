@@ -1,22 +1,111 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { MessageCircle, Send, X, Phone, Minimize2, Paperclip, Image, FileText } from 'lucide-react';
+import { MessageCircle, Send } from 'lucide-react';
 import { toast } from 'sonner';
+import { socketService } from '@/lib/socketService';
 
-const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEmail }) => {
+const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const [messages, setMessages] = useState([
         { id: 1, text: `Hi! I've created Ticket #${ticket?.ticket_id} for "My GST credit is not in the dashboard"`, sender: 'vendor', time: '3:58 PM' },
         { id: 2, text: `Thanks for reaching out ${vendorName}. Can you please share your invoice number or phone number so I can check your order?`, sender: 'agent', time: '3:59 PM' }
     ]);
     const [newMessage, setNewMessage] = useState('');
     const [agentTyping, setAgentTyping] = useState(false);
-    const [showAttachmentPreview, setShowAttachmentPreview] = useState(false);
-    const [attachmentPreview, setAttachmentPreview] = useState(null);
+    const [isConnected, setIsConnected] = useState(false);
     const messagesEndRef = useRef(null);
-    const fileInputRef = useRef(null);
+
+    // Initialize socket connection
+    useEffect(() => {
+        if (isOpen && vendorId && ticket) {
+            const token = localStorage.getItem('access_token') || '';
+            
+            if (token) {
+                socketService.connect(token);
+                
+                // Set up socket listeners
+                socketService.on('new_message', handleNewMessage);
+                socketService.on('typing', handleTyping);
+                socketService.on('user_joined', handleUserJoined);
+                socketService.on('user_left', handleUserLeft);
+                
+                // Join chat room
+                const chatId = ticket.ticket_id || generateChatId();
+                socketService.joinRoom(chatId);
+                
+                setIsConnected(socketService.isConnected());
+                
+                return () => {
+                    // Clean up listeners
+                    socketService.off('new_message', handleNewMessage);
+                    socketService.off('typing', handleTyping);
+                    socketService.off('user_joined', handleUserJoined);
+                    socketService.off('user_left', handleUserLeft);
+                    
+                    // Leave room
+                    if (chatId) {
+                        socketService.leaveRoom(chatId);
+                    }
+                };
+            } else {
+                toast.error('Authentication token not found');
+            }
+        }
+    }, [isOpen, vendorId, ticket]);
+
+    const handleNewMessage = (data) => {
+        console.log('New message received via socket:', data);
+        
+        // Check if message is for this chat
+        const isMessageForThisChat = 
+            (data.sender_id === vendorId && data.receiver_id === ticket?.assigned_to?.id) ||
+            (data.receiver_id === vendorId && data.sender_id === ticket?.assigned_to?.id);
+        
+        if (isMessageForThisChat || !data.receiver_id) {
+            const newMessageObj = {
+                id: Date.now(),
+                text: data.message,
+                sender: data.sender_type,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                type: data.message_type || 'text',
+                sender_id: data.sender_id,
+                receiver_id: data.receiver_id,
+                sender_type: data.sender_type,
+                message_type: data.message_type,
+                chat_id: data.chat_id
+            };
+            
+            setMessages(prev => [...prev, newMessageObj]);
+            
+            // Reset typing indicator if agent sent a message
+            if (data.sender_type === 'agent' || data.sender_type === 'admin') {
+                setAgentTyping(false);
+            }
+        }
+    };
+
+    const handleTyping = (data) => {
+        // Check if typing is for this chat
+        if (data.chat_id === ticket?.ticket_id && data.sender_id === ticket?.assigned_to?.id) {
+            setAgentTyping(data.is_typing);
+        }
+    };
+
+    const handleUserJoined = (data) => {
+        console.log('User joined:', data);
+        if (data.user_id === ticket?.assigned_to?.id) {
+            toast.info(`${ticket?.assigned_to?.name} joined the chat`);
+        }
+    };
+
+    const handleUserLeft = (data) => {
+        console.log('User left:', data);
+        if (data.user_id === ticket?.assigned_to?.id) {
+            toast.warning(`${ticket?.assigned_to?.name} left the chat`);
+        }
+    };
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -28,105 +117,62 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
 
     const handleSendMessage = () => {
         if (newMessage.trim()) {
-            const message = {
+            const localMessage = {
                 id: Date.now(),
                 text: newMessage,
                 sender: 'vendor',
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'text'
             };
-            console.log({
+            
+            setMessages(prev => [...prev, localMessage]);
+
+            const success = socketService.sendMessage({
                 sender_id: vendorId,
                 receiver_id: ticket?.assigned_to?.id || '',
-                chat_message: newMessage,
+                sender_type: 'vendor',
+                message: newMessage,
+                message_type: 'text'
             });
-            // const success = socketService.sendMessage({
-            //     sender_id: vendorId,
-            //     receiver_id: ticket?.assigned_to?.id || '',
-            //     chat_message: newMessage,
-            // });
-            setMessages(prev => [...prev, message]);
+            console.log(success,'________');
+
+            if (!success) {
+                toast.error('Failed to send message. Please check connection.');
+                setMessages(prev => prev.filter(msg => msg.id !== localMessage.id));
+            }
+            
             setNewMessage('');
-
-            setTimeout(() => {
-                setMessages(prev => [...prev, {
-                    id: Date.now() + 1,
-                    text: `Thanks ${vendorName}! Let me check that for you...`,
-                    sender: 'agent',
-                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    type: 'text'
-                }]);
-            }, 1500);
+            sendTypingIndicator(false);
         }
     };
 
-    const handleAttachment = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setAttachmentPreview({
-                name: file.name,
-                size: (file.size / 1024).toFixed(1) + ' KB',
-                type: file.type.startsWith('image/') ? 'image' : 'file',
-                url: URL.createObjectURL(file)
-            });
-            setShowAttachmentPreview(true);
-        }
+    const sendTypingIndicator = (isTyping) => {
+        const chatId = ticket?.ticket_id;
+        socketService.sendTyping(chatId, vendorId, isTyping);
     };
 
-    const sendAttachment = () => {
-        if (attachmentPreview) {
-            const message = {
-                id: Date.now(),
-                text: attachmentPreview.name,
-                sender: 'vendor',
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                type: attachmentPreview.type,
-                url: attachmentPreview.url,
-                size: attachmentPreview.size
-            };
-            setMessages(prev => [...prev, message]);
-            setShowAttachmentPreview(false);
-            setAttachmentPreview(null);
-            fileInputRef.current.value = '';
+    // Handle typing events
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (newMessage.trim()) {
+                sendTypingIndicator(true);
+            }
+        }, 500);
 
-            // Simulate agent response
-            setTimeout(() => {
-                setMessages(prev => [...prev, {
-                    id: Date.now() + 1,
-                    text: 'Thanks for the file! Let me review it.',
-                    sender: 'agent',
-                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                    type: 'text'
-                }]);
-            }, 1500);
-        }
-    };
+        return () => {
+            clearTimeout(timer);
+            sendTypingIndicator(false);
+        };
+    }, [newMessage]);
 
     const handleCloseChat = () => {
         toast.success('Chat session ended. Ticket marked as resolved.');
+        const chatId = ticket.ticket_id || generateChatId();
+        socketService.leaveRoom(chatId);
         onClose();
     };
 
     const renderMessageContent = (message) => {
-        if (message.type === 'image') {
-            return (
-                <div className="w-48">
-                    <img src={message.url} alt="attachment" className="w-full h-32 object-cover rounded-lg" />
-                    <p className="text-xs text-gray-500 mt-1 truncate">{message.text}</p>
-                </div>
-            );
-        }
-        if (message.type === 'file') {
-            return (
-                <div className="flex items-center space-x-2 p-2 bg-blue-50 rounded-lg">
-                    <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">{message.text}</p>
-                        <p className="text-xs text-gray-500">{message.size}</p>
-                    </div>
-                </div>
-            );
-        }
         return (
             <>
                 <p>{message.text}</p>
@@ -139,7 +185,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
         <Dialog open={isOpen} onOpenChange={onClose}>
             <DialogContent className="max-w-2xl h-[80vh] flex flex-col bg-white border-0 shadow-2xl">
                 {/* Header */}
-                <DialogHeader className="bg-gradient-to-r from-blue-500 to-indigo-500 p-4 border-b border-blue-200 flex items-center justify-between mt-2">
+                <div className="bg-gradient-to-r from-blue-500 to-indigo-500 p-4 border-b border-blue-200 flex items-center justify-between">
                     <div className="flex items-center space-x-3">
                         <div className="bg-white p-2 rounded-full shadow-md">
                             <MessageCircle className="h-5 w-5 text-blue-600" />
@@ -147,13 +193,17 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
                         <div>
                             <div className="flex items-center space-x-2">
                                 <h3 className="font-bold text-lg text-white">Live Chat</h3>
-                                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                                <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-400 animate-pulse' : 'bg-red-400'}`}></div>
                             </div>
                             <p className="text-xs text-blue-100">Ticket #{ticket?.ticket_id} • Active Support</p>
                         </div>
                     </div>
-
-                </DialogHeader>
+                    <div className="flex items-center space-x-2">
+                        <span className="text-xs text-blue-100 bg-blue-600/30 px-2 py-1 rounded-full">
+                            {isConnected ? 'Connected' : 'Connecting...'}
+                        </span>
+                    </div>
+                </div>
 
                 {/* Agent Info & Messages */}
                 <div className="flex-1 flex flex-col min-h-0">
@@ -161,27 +211,39 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
                     <div className="bg-gradient-to-r from-slate-50 to-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
                         <div className="flex items-center space-x-3">
                             <Avatar className="h-10 w-10 border-2 border-blue-200">
-                                <AvatarImage src="/agent-avatar.jpg" />
-                                <AvatarFallback className="bg-blue-100 text-blue-800">{(ticket?.assigned_to?.name || "User").trim().charAt(0).toUpperCase()}</AvatarFallback>
+                                {/* <AvatarImage src="/agent-avatar.jpg" /> */}
+                                <AvatarFallback className="bg-blue-100 text-blue-800">
+                                    {(ticket?.assigned_to?.name || "User").trim().charAt(0).toUpperCase()}
+                                </AvatarFallback>
                             </Avatar>
                             <div>
                                 <p className="font-semibold text-gray-900">{ticket?.assigned_to?.name || "User"}</p>
-                                <p className="text-xs text-gray-500">{ticket?.issue_type=== "technical_issue" ? "Technical": "Account"} Support</p>
+                                <p className="text-xs text-gray-500">
+                                    {ticket?.issue_type === "technical_issue" ? "Technical" : "Account"} Support
+                                </p>
                             </div>
                         </div>
                         <div className="text-xs text-gray-500">
-                            <span>42s ago</span>
+                            <span>Socket {isConnected ? 'Connected' : 'Disconnected'}</span>
                         </div>
                     </div>
 
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-white to-gray-50">
                         {messages.map((message) => (
-                            <div key={message.id} className={`flex ${message.sender === 'vendor' ? 'justify-end' : 'justify-start'}`}>
-                                <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${message.sender === 'vendor'
-                                    ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white'
-                                    : 'bg-white shadow-lg border-gray-200'}`}>
+                            <div 
+                                key={message.id} 
+                                className={`flex ${message.sender === 'vendor' ? 'justify-end' : 'justify-start'}`}
+                            >
+                                <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${
+                                    message.sender === 'vendor'
+                                        ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white'
+                                        : 'bg-white shadow-lg border-gray-200'
+                                }`}>
                                     {renderMessageContent(message)}
+                                    <div className="text-xs opacity-75 mt-1">
+                                        {message.sender_type || message.sender}
+                                    </div>
                                 </div>
                             </div>
                         ))}
@@ -202,46 +264,6 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
 
                 {/* Input Area */}
                 <div className="p-4 bg-white border-t border-gray-200">
-                    {showAttachmentPreview && (
-                        <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between">
-                            <div className="flex items-center space-x-3">
-                                {attachmentPreview.type === 'image' ? (
-                                    <Image className="h-8 w-8 text-blue-500" />
-                                ) : (
-                                    <FileText className="h-8 w-8 text-blue-500" />
-                                )}
-                                <div>
-                                    <p className="font-medium text-sm">{attachmentPreview.name}</p>
-                                    <p className="text-xs text-gray-500">{attachmentPreview.size}</p>
-                                </div>
-                            </div>
-                            <div className="flex space-x-2">
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8"
-                                    onClick={sendAttachment}
-                                >
-                                    Send
-                                </Button>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-8 p-0 w-8"
-                                    onClick={() => {
-                                        setShowAttachmentPreview(false);
-                                        setAttachmentPreview(null);
-                                        fileInputRef.current.value = '';
-                                    }}
-                                >
-                                    <X className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </div>
-                    )}
-
                     <div className="flex flex-wrap gap-2 mb-2">
                         <button
                             type="button"
@@ -267,24 +289,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
                     </div>
 
                     <div className="flex items-end space-x-3">
-                        {/* <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="h-12 w-12 p-0 text-gray-500 hover:text-blue-500 hover:bg-blue-50"
-                            onClick={() => fileInputRef.current.click()}
-                        >
-                            <Paperclip className="h-5 w-5" />
-                        </Button> */}
-
                         <div className="flex-1 relative">
-                            {/* <Input
-                                ref={fileInputRef}
-                                type="file"
-                                className="hidden"
-                                accept="image/*,.pdf,.doc,.docx"
-                                onChange={handleAttachment}
-                            /> */}
                             <Input
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
@@ -303,10 +308,6 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName, vendorEm
                             </Button>
                         </div>
                     </div>
-                    {/* <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
-                        <Paperclip className="h-3 w-3" />
-                        Press Enter to send • Supports images, PDF, Word docs
-                    </p> */}
                 </div>
             </DialogContent>
         </Dialog>

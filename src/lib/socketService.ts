@@ -4,7 +4,7 @@ interface MessageData {
   sender_id: string | number;
   receiver_id: string | number;
   sender_type: 'admin' | 'customer' | 'vendor';
-  chat_message: string;
+  message: string;
   message_type: 'text' | 'image' | 'file';
 }
 
@@ -14,8 +14,9 @@ interface IncomingMessageData {
     sender_type: string;
     sender_id?: string | number;
     receiver_id?: string | number;
+    message_type?: string;
   };
-  chat_id?: string | number; // Optional if backend includes it
+  chat_id?: string | number;
 }
 
 interface TypingData {
@@ -35,7 +36,7 @@ class SocketService {
   connect(token: string) {
     if (this.socket?.connected) return;
 
-    this.socket = io(API_BASE_URL, { // Replace with your backend URL
+    this.socket = io(API_BASE_URL, {
       auth: { token },
       transports: ['websocket', 'polling'],
       reconnection: true,
@@ -66,8 +67,8 @@ class SocketService {
         sender_id: data.message.sender_id,
         receiver_id: data.message.receiver_id,
         sender_type: data.message.sender_type,
-        chat_message: data.message.message,
-        message_type: 'text',
+        message: data.message.message,
+        message_type: data.message.message_type || 'text',
         chat_id: data.chat_id
       };
       this.emitToListeners('new_message', messageData);
@@ -118,10 +119,10 @@ class SocketService {
     if (this.socket?.connected) {
       console.log('Emitting chat_message to backend:', messageData);
       this.socket.emit('chat_message', {
-        sender_id: messageData.sender_id,
-        receiver_id: messageData.receiver_id,
+        sender_id: Number(messageData.sender_id),
+        receiver_id: Number(messageData.receiver_id),
         sender_type: messageData.sender_type,
-        chat_message: messageData.chat_message,
+        message: messageData.message,
         message_type: messageData.message_type
       });
       return true;
