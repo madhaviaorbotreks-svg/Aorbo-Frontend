@@ -35,7 +35,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
   // Fetch initial data on mount
   useEffect(() => {
     fetchInitialData();
-    
+    testSocketConnection();
     // Initialize socket connection
     const token = localStorage.getItem('auth_token');
     if (token) {
@@ -47,6 +47,36 @@ const AdminLiveChat: React.FC = ({role}:any) => {
       socketService.disconnect();
     };
   }, []);
+
+      // Add this function to LiveChatModal
+      const testSocketConnection = async () => {
+          const token = localStorage.getItem("aorboToken");
+          // Test if server is reachable
+          try {
+              const response = await fetch(`"http://72.61.239.111:3001/".replace('ws://', 'http://').replace('wss://', 'https://')}/health`);
+              console.log('4. Server health check:', response.ok ? 'OK' : 'Failed');
+          } catch (error:any) {
+              console.error('4. Server health check failed:', error.message);
+          }
+          // Check current socket state
+          console.log('5. Current socket state:', {
+              socketExists: !!socketService['socket'],
+              connected: socketService.isConnected(),
+              socketId: socketService['socket']?.id
+          });
+          // Try to connect manually
+          if (token) {
+              console.log('6. Attempting manual connection...');
+              socketService.connect(token);
+              // Check after 2 seconds
+              setTimeout(() => {
+              console.log('7. Connection result after 2s:', {
+                  connected: socketService.isConnected(),
+                  socketId: socketService['socket']?.id
+              });
+              }, 2000);
+          }
+      };
 
   // Socket message handler
   useEffect(() => {
@@ -141,7 +171,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
         sender_id: user.id,
         receiver_id: activeTicket?.vendorId || '',
         sender_type: role || 'admin',
-        chat_message: text,
+        message: text,
         message_type: 'text',
         // chat_id: activeChatId
       });

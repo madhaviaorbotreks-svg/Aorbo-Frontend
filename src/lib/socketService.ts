@@ -26,7 +26,7 @@ interface TypingData {
 }
 
 type EventCallback<T> = (data: T) => void;
-const API_BASE_URL = process.env.VITE_API_BASE_URL || "http://localhost:3001";
+const API_BASE_URL ="http://72.61.239.111:3001/";
 type Socket = ReturnType<typeof io>;
 class SocketService {
   private socket: Socket | null = null;
@@ -43,9 +43,21 @@ class SocketService {
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
     });
+    // Add timeout to detect connection failure
+    const connectionTimeout = setTimeout(() => {
+      if (!this.socket?.connected) {
+        console.error('Socket connection timeout after 5 seconds');
+        console.log('Current socket state:', {
+          connected: this.socket?.connected,
+          id: this.socket?.id,
+          io: this.socket?.io
+        });
+      }
+    }, 5000);
 
     // Connection events
     this.socket.on('connect', () => {
+      clearTimeout(connectionTimeout);
       console.log('Socket connected:', this.socket?.id);
       if (this.roomId) {
         this.joinRoom(this.roomId);
@@ -57,7 +69,17 @@ class SocketService {
     });
 
     this.socket.on('connect_error', (error: Error) => {
+      clearTimeout(connectionTimeout);
       console.error('Socket connection error:', error);
+    });
+
+    // Add more event listeners for debugging
+    this.socket.on('connect_timeout', (timeout:any) => {
+      console.error('Socket connection timeout:', timeout);
+    });
+
+    this.socket.on('error', (error:any) => {
+      console.error('Socket error:', error);
     });
 
     // Message handler

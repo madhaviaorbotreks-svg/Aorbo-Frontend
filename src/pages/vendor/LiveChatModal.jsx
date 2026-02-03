@@ -15,45 +15,137 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const [newMessage, setNewMessage] = useState('');
     const [agentTyping, setAgentTyping] = useState(false);
     const [isConnected, setIsConnected] = useState(false);
+    const [connectionStatus, setConnectionStatus] = useState('disconnected');
     const messagesEndRef = useRef(null);
 
+    // Add missing function
+    const generateChatId = () => {
+        return `chat_${vendorId}_${ticket?.assigned_to?.id || 'agent'}_${ticket?.ticket_id}`;
+    };
+
+    // Debug connection status
+    useEffect(() => {
+        testSocketConnection()
+        if (isOpen) {
+            console.log('LiveChatModal - Current State:', {
+                isOpen,
+                vendorId,
+                ticketId: ticket?.ticket_id,
+                receiverId: ticket?.assigned_to?.id,
+                tokenExists: !!localStorage.getItem('access_token'),
+                socketConnected: socketService.isConnected()
+            });
+        }
+    }, [isOpen, vendorId, ticket]);
+    
+    // Add this function to LiveChatModal
+    const testSocketConnection = async () => {
+        const token = localStorage.getItem("aorboToken");
+        // Test if server is reachable
+        try {
+            const response = await fetch(`${API_BASE_URL.replace('ws://', 'http://').replace('wss://', 'https://')}/health`);
+            console.log('4. Server health check:', response.ok ? 'OK' : 'Failed');
+        } catch (error) {
+            console.error('4. Server health check failed:', error.message);
+        }
+        // Check current socket state
+        console.log('5. Current socket state:', {
+            socketExists: !!socketService['socket'],
+            connected: socketService.isConnected(),
+            socketId: socketService['socket']?.id
+        });
+        // Try to connect manually
+        if (token) {
+            console.log('6. Attempting manual connection...');
+            socketService.connect(token);
+            // Check after 2 seconds
+            setTimeout(() => {
+            console.log('7. Connection result after 2s:', {
+                connected: socketService.isConnected(),
+                socketId: socketService['socket']?.id
+            });
+            }, 2000);
+        }
+    };
     // Initialize socket connection
     useEffect(() => {
         if (isOpen && vendorId && ticket) {
             const token = localStorage.getItem('access_token') || '';
+            console.log('Attempting socket connection with token:', token ? 'Token exists' : 'No token');
             
             if (token) {
-                socketService.connect(token);
-                
-                // Set up socket listeners
-                socketService.on('new_message', handleNewMessage);
-                socketService.on('typing', handleTyping);
-                socketService.on('user_joined', handleUserJoined);
-                socketService.on('user_left', handleUserLeft);
-                
-                // Join chat room
-                const chatId = ticket.ticket_id || generateChatId();
-                socketService.joinRoom(chatId);
-                
-                setIsConnected(socketService.isConnected());
-                
-                return () => {
-                    // Clean up listeners
-                    socketService.off('new_message', handleNewMessage);
-                    socketService.off('typing', handleTyping);
-                    socketService.off('user_joined', handleUserJoined);
-                    socketService.off('user_left', handleUserLeft);
+                try {
+                    socketService.connect(token);
+                    setTimeout(() => {
+                        const connected = socketService.isConnected();
+                        console.log('Socket connection status after connect:', connected);
+                        setIsConnected(connected);
+                        setConnectionStatus(connected ? 'connected' : 'disconnected');
+                    }, 100);
                     
-                    // Leave room
-                    if (chatId) {
-                        socketService.leaveRoom(chatId);
-                    }
-                };
+                    // Set up socket listeners
+                    socketService.on('new_message', handleNewMessage);
+                    socketService.on('typing', handleTyping);
+                    socketService.on('user_joined', handleUserJoined);
+                    socketService.on('user_left', handleUserLeft);
+                    
+                    // Join chat room
+                    const chatId = ticket.ticket_id || generateChatId();
+                    console.log('Joining chat room:', chatId);
+                    socketService.joinRoom(chatId);
+                    
+                    // Monitor connection status continuously
+                    const connectionCheckInterval = setInterval(() => {
+                        const currentStatus = socketService.isConnected();
+                        setConnectionStatus(currentStatus ? 'connected' : 'disconnected');
+                        setIsConnected(currentStatus);
+                        if (!currentStatus) {
+                            console.warn('Socket disconnected. Attempting to reconnect...');
+                        }
+                    }, 2000);
+                    
+                    return () => {
+                        clearInterval(connectionCheckInterval);
+                        // Clean up listeners
+                        socketService.off('new_message', handleNewMessage);
+                        socketService.off('typing', handleTyping);
+                        socketService.off('user_joined', handleUserJoined);
+                        socketService.off('user_left', handleUserLeft);
+                        
+                        // Leave room
+                        if (chatId) {
+                            socketService.leaveRoom(chatId);
+                        }
+                    };
+                } catch (error) {
+                    console.error('Error in socket connection:', error);
+                    toast.error('Failed to connect to chat server');
+                }
             } else {
                 toast.error('Authentication token not found');
+                console.error('No authentication token found in localStorage');
             }
         }
     }, [isOpen, vendorId, ticket]);
+
+    // Add connection status monitoring
+    useEffect(() => {
+        const checkConnection = () => {
+            const connected = socketService.isConnected();
+            console.log('Connection check:', {
+                timestamp: new Date().toISOString(),
+                connected,
+                socketExists: !!socketService['socket'],
+                socketId: socketService['socket']?.id
+            });
+            setIsConnected(connected);
+        };
+        // Check initially
+        checkConnection();
+        // Check periodically
+        const interval = setInterval(checkConnection, 3000);
+        return () => clearInterval(interval);
+    }, []);
 
     const handleNewMessage = (data) => {
         console.log('New message received via socket:', data);
@@ -117,6 +209,10 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
 
     const handleSendMessage = () => {
         if (newMessage.trim()) {
+            if (!socketService.isConnected()) {
+                toast.error('Not connected to chat server. Please try again.');
+                return;
+            }
             const localMessage = {
                 id: Date.now(),
                 text: newMessage,
@@ -134,11 +230,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 message: newMessage,
                 message_type: 'text'
             });
-            console.log(success,'________');
-
             if (!success) {
                 toast.error('Failed to send message. Please check connection.');
                 setMessages(prev => prev.filter(msg => msg.id !== localMessage.id));
+            } else {
+                console.log('Message sent successfully');
             }
             
             setNewMessage('');
@@ -147,7 +243,8 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     };
 
     const sendTypingIndicator = (isTyping) => {
-        const chatId = ticket?.ticket_id;
+        const chatId = ticket?.ticket_id || generateChatId();
+        console.log('Sending typing indicator:', { chatId, vendorId, isTyping });
         socketService.sendTyping(chatId, vendorId, isTyping);
     };
 
@@ -199,8 +296,15 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                         </div>
                     </div>
                     <div className="flex items-center space-x-2">
+                        <span className={`text-xs px-2 py-1 rounded-full ${
+                            isConnected 
+                                ? 'bg-green-600/30 text-green-100' 
+                                : 'bg-red-600/30 text-red-100'
+                        }`}>
+                            {isConnected ? 'Connected' : 'Disconnected'}
+                        </span>
                         <span className="text-xs text-blue-100 bg-blue-600/30 px-2 py-1 rounded-full">
-                            {isConnected ? 'Connected' : 'Connecting...'}
+                            Status: {connectionStatus}
                         </span>
                     </div>
                 </div>
@@ -211,7 +315,6 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                     <div className="bg-gradient-to-r from-slate-50 to-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
                         <div className="flex items-center space-x-3">
                             <Avatar className="h-10 w-10 border-2 border-blue-200">
-                                {/* <AvatarImage src="/agent-avatar.jpg" /> */}
                                 <AvatarFallback className="bg-blue-100 text-blue-800">
                                     {(ticket?.assigned_to?.name || "User").trim().charAt(0).toUpperCase()}
                                 </AvatarFallback>
@@ -224,7 +327,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                             </div>
                         </div>
                         <div className="text-xs text-gray-500">
-                            <span>Socket {isConnected ? 'Connected' : 'Disconnected'}</span>
+                            <span>Socket ID: {socketService['socket']?.id || 'N/A'}</span>
                         </div>
                     </div>
 
@@ -294,20 +397,28 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                 value={newMessage}
                                 onChange={(e) => setNewMessage(e.target.value)}
                                 onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
-                                placeholder="Type your message..."
-                                className="h-12 pr-12 focus-visible:ring-blue-500 bg-gray-50 border-gray-200"
+                                placeholder={`Type your message... ${!isConnected ? '(Not connected)' : ''}`}
+                                className={`h-12 pr-12 focus-visible:ring-blue-500 bg-gray-50 border-gray-200 ${!isConnected ? 'opacity-70' : ''}`}
+                                disabled={!isConnected}
                             />
                             <Button
                                 type="button"
                                 size="sm"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 p-0 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 p-0 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 disabled:opacity-50"
                                 onClick={handleSendMessage}
-                                disabled={!newMessage.trim()}
+                                disabled={!newMessage.trim() || !isConnected}
                             >
                                 <Send className="h-4 w-4" />
                             </Button>
                         </div>
                     </div>
+                    {!isConnected && (
+                        <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded-md">
+                            <p className="text-xs text-yellow-700">
+                                ⚠️ Not connected to chat server. Messages may not be delivered.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </DialogContent>
         </Dialog>
