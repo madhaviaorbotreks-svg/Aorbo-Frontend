@@ -11,7 +11,7 @@ import { liveChatApi } from '../../lib/liveChatApi';
 import { liveService } from '../../lib/liveService';
 import { MessageCircle, Maximize2, LayoutGrid } from 'lucide-react';
 import { useAuth } from "../../contexts/AuthContext";
-import { socketService } from '../../lib/socketService'; // Import socket service
+import { socketService } from '../../lib/socketService';
 
 type ViewState = 'dashboard' | 'profile' | 'history';
 
@@ -24,6 +24,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<ViewState>('dashboard');
+  const [isSocketConnected, setIsSocketConnected] = useState(false);
   
   // UI States
   const [isAppMinimized, setIsAppMinimized] = useState(false);
@@ -35,12 +36,31 @@ const AdminLiveChat: React.FC = ({role}:any) => {
   // Fetch initial data on mount
   useEffect(() => {
     fetchInitialData();
-    testSocketConnection();
     // Initialize socket connection
-    const token = localStorage.getItem('auth_token');
+    const token = localStorage.getItem("aorboToken");
     if (token) {
+      console.log('Connecting socket with token');
       socketService.connect(token);
     }
+
+    socketService.on('connect', () => {
+      console.log('Socket connected');
+      setIsSocketConnected(true);
+      // Re-join room if we have an active chat
+      if (activeChatId) {
+        socketService.joinRoom(activeChatId);
+      }
+    });
+    
+    socketService.on('disconnect', () => {
+      console.log('Socket disconnected');
+      setIsSocketConnected(false);
+    });
+    
+    socketService.on('connect_error', (error) => {
+      console.error('Socket connection error:', error);
+      setIsSocketConnected(false);
+    });
     
     // Cleanup on unmount
     return () => {
@@ -48,53 +68,25 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     };
   }, []);
 
-      // Add this function to LiveChatModal
-      const testSocketConnection = async () => {
-          const token = localStorage.getItem("aorboToken");
-          // Test if server is reachable
-          try {
-              const response = await fetch(`"http://72.61.239.111:3001/".replace('ws://', 'http://').replace('wss://', 'https://')}/health`);
-              console.log('4. Server health check:', response.ok ? 'OK' : 'Failed');
-          } catch (error:any) {
-              console.error('4. Server health check failed:', error.message);
-          }
-          // Check current socket state
-          console.log('5. Current socket state:', {
-              socketExists: !!socketService['socket'],
-              connected: socketService.isConnected(),
-              socketId: socketService['socket']?.id
-          });
-          // Try to connect manually
-          if (token) {
-              console.log('6. Attempting manual connection...');
-              socketService.connect(token);
-              // Check after 2 seconds
-              setTimeout(() => {
-              console.log('7. Connection result after 2s:', {
-                  connected: socketService.isConnected(),
-                  socketId: socketService['socket']?.id
-              });
-              }, 2000);
-          }
-      };
-
-  // Socket message handler
+  // Socket message handler - FIXED
   useEffect(() => {
     const handleNewMessage = (data: any) => {
+      console.log('Received new_message event:', data);
       if (data.chat_id) {
         const chatId = data.chat_id.toString();
         
         setTickets(prevTickets => {
           return prevTickets.map(ticket => {
             if (ticket.id === chatId) {
+              const messageText = data.message?.message || data.message || '';
               const newMessage: Message = {
                 id: `msg-${Date.now()}`,
                 sender: data.sender_type === 'admin' ? SenderType.AGENT : SenderType.VENDOR,
-                text: data.chat_message || data.message?.message || '',
+                text: messageText,
                 timestamp: new Date(),
                 images: data.attachments || []
               };
-              
+              console.log('Adding new message to chat:', chatId, newMessage);
               return {
                 ...ticket,
                 messages: [...(ticket.messages || []), newMessage],
@@ -114,6 +106,21 @@ const AdminLiveChat: React.FC = ({role}:any) => {
       socketService.off('new_message', handleNewMessage);
     };
   }, [activeChatId]);
+
+  // Add this effect to track socket messages for debugging
+  useEffect(() => {
+    const debugHandler = (data: any) => {
+      console.log('Socket event received:', data);
+    };
+    socketService.on('user_joined', debugHandler);
+    socketService.on('user_left', debugHandler);
+    socketService.on('typing', debugHandler);
+    return () => {
+      socketService.off('user_joined', debugHandler);
+      socketService.off('user_left', debugHandler);
+      socketService.off('typing', debugHandler);
+    };
+  }, []);
 
   const fetchInitialData = async () => {
     try {
@@ -163,20 +170,20 @@ const AdminLiveChat: React.FC = ({role}:any) => {
   };
 
   const handleSendMessage = async (text: string) => {
-    if (!activeChatId || !user) return;
+    if (!activeChatId || !user || !activeTicket) return;
     
     try {
       // Send via socket
       const success = socketService.sendMessage({
         sender_id: user.id,
-        receiver_id: activeTicket?.vendorId || '',
+        receiver_id: activeTicket?.vendorId,
         sender_type: role || 'admin',
         message: text,
-        message_type: 'text',
+        message_type: 'text'
         // chat_id: activeChatId
       });
       
-      console.log(success,'success');
+      console.log('Socket send result:', success);
       if (success) {
         // Also save to database via API
         await liveChatApi.sendMessage(activeChatId, text);
@@ -195,6 +202,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
             : t
         ));
       } else {
+        console.log('Socket not connected, using API fallback');
         // Fallback to API only
         const newMsg = await liveChatApi.sendMessage(activeChatId, text);
         setTickets(prev => prev.map(t => 

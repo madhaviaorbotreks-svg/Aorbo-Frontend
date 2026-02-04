@@ -1,9 +1,9 @@
 import io from 'socket.io-client';
-
+import { safeStorage } from './storage';
 interface MessageData {
   sender_id: string | number;
   receiver_id: string | number;
-  sender_type: 'admin' | 'customer' | 'vendor';
+  sender_type: 'admin' | 'customer' | 'vendor' | 'agent';
   message: string;
   message_type: 'text' | 'image' | 'file';
 }
@@ -26,111 +26,125 @@ interface TypingData {
 }
 
 type EventCallback<T> = (data: T) => void;
-const API_BASE_URL ="http://72.61.239.111:3001/";
+const API_BASE_URL = "http://72.61.239.111:3001/";
 type Socket = ReturnType<typeof io>;
 class SocketService {
   private socket: Socket | null = null;
   private listeners = new Map<string, Set<EventCallback<any>>>();
   private roomId: string | number | null = null;
+  private isConnecting = false;
 
   connect(token: string) {
-    if (this.socket?.connected) return;
+    // Prevent multiple connection attempts
+    if (this.socket?.connected || this.isConnecting) {
+      // console.log('Socket already connected or connecting');
+      return;
+    }
 
-    this.socket = io(API_BASE_URL, {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000,
-    });
-    // Add timeout to detect connection failure
-    const connectionTimeout = setTimeout(() => {
-      if (!this.socket?.connected) {
-        console.error('Socket connection timeout after 5 seconds');
-        console.log('Current socket state:', {
-          connected: this.socket?.connected,
-          id: this.socket?.id,
-          io: this.socket?.io
-        });
-      }
-    }, 5000);
+    // console.log('🔌 Connecting socket to:', API_BASE_URL);
+    this.isConnecting = true;
+    try {
+      this.socket = io(API_BASE_URL, {
+        auth: { token },
+        transports: ['websocket', 'polling'],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1000,
+        timeout: 10000,
+        forceNew: false, // Use existing connection if available
+      });
 
-    // Connection events
-    this.socket.on('connect', () => {
-      clearTimeout(connectionTimeout);
-      console.log('Socket connected:', this.socket?.id);
-      if (this.roomId) {
-        this.joinRoom(this.roomId);
-      }
-    });
+      // Connection events
+      this.socket.on('connect', () => {
+        // console.log('✅ Socket connected successfully. ID:', this.socket?.id);
+        this.isConnecting = false;
+      });
 
-    this.socket.on('disconnect', (reason: string) => {
-      console.log('Socket disconnected:', reason);
-    });
+      this.socket.on('disconnect', (reason: string) => {
+        // console.log('❌ Socket disconnected. Reason:', reason);
+        this.isConnecting = false;
+      });
 
-    this.socket.on('connect_error', (error: Error) => {
-      clearTimeout(connectionTimeout);
-      console.error('Socket connection error:', error);
-    });
+      this.socket.on('connect_error', (error: Error) => {
+        // console.error('🔴 Socket connection error:', error.message);
+        this.isConnecting = false;
+        // Try fallback transport after delay
+        setTimeout(() => {
+          if (!this.socket?.connected) {
+            // console.log('🔄 Trying fallback connection...');
+            this.connect(token);
+          }
+        }, 2000);
+      });
 
-    // Add more event listeners for debugging
-    this.socket.on('connect_timeout', (timeout:any) => {
-      console.error('Socket connection timeout:', timeout);
-    });
+      // Message handler - Backend sends 'chat_message' event
+      this.socket.on('chat_message', (data: any) => {
+        const processedData = {
+          message: {
+            message: data.message || data.text || '',
+            sender_type: data.sender_type,
+            sender_id: data.sender_id,
+            receiver_id: data.receiver_id,
+            message_type: data.message_type || 'text'
+          },
+          chat_id: data.chat_id || data.roomId || data.chatId,
+          attachments: data.attachments || []
+        };
+        // console.log(processedData, "processedData");
+        
+        this.emitToListeners('chat_message', processedData);
+      });
 
-    this.socket.on('error', (error:any) => {
-      console.error('Socket error:', error);
-    });
+      // Typing handler
+      this.socket.on('typing', (data: TypingData) => {
+        // console.log('⌨️ Typing event:', data);
+        this.emitToListeners('typing', data);
+      });
 
-    // Message handler
-    this.socket.on('new_message', (data: IncomingMessageData) => {
-      console.log('New message received from backend:', data);
-      const messageData = {
-        sender_id: data.message.sender_id,
-        receiver_id: data.message.receiver_id,
-        sender_type: data.message.sender_type,
-        message: data.message.message,
-        message_type: data.message.message_type || 'text',
-        chat_id: data.chat_id
-      };
-      this.emitToListeners('new_message', messageData);
-    });
+      // Room events
+      this.socket.on('joined_room', (data: any) => {
+        // console.log('🚪 Joined room:', data);
+        this.emitToListeners('joined_room', data);
+      });
 
-    // Typing handler
-    this.socket.on('typing', (data: TypingData) => {
-      this.emitToListeners('typing', data);
-    });
+      this.socket.on('left_room', (data: any) => {
+        // console.log('🚪 Left room:', data);
+        this.emitToListeners('left_room', data);
+      });
 
-    // Add other event handlers
-    this.socket.on('user_joined', (data: any) => {
-      this.emitToListeners('user_joined', data);
-    });
-
-    this.socket.on('user_left', (data: any) => {
-      this.emitToListeners('user_left', data);
-    });
+    } catch (error) {
+      // console.error('🔥 Socket initialization error:', error);
+      this.isConnecting = false;
+    }
   }
 
   disconnect() {
     if (this.socket) {
+      // console.log('🛑 Disconnecting socket');
       this.socket.disconnect();
       this.socket = null;
+      this.isConnecting = false;
       this.listeners.clear();
       this.roomId = null;
     }
   }
 
   joinRoom(roomId: string | number) {
-    if (roomId && this.socket) {
+    if (this.socket?.connected && roomId) {
+      const roomName = `chat_${roomId}`;
+      // console.log(`🚪 Joining room: ${roomName}`);
+      this.socket.emit('join_room', roomName);
       this.roomId = roomId;
-      this.socket.emit('join_room', `chat_${roomId}`);
-      console.log(`Joined room: chat_${roomId}`);
+    } else {
+      // console.warn('⚠️ Cannot join room - socket not connected or missing roomId');
     }
   }
 
   leaveRoom(roomId: string | number) {
-    if (roomId && this.socket) {
-      this.socket.emit('leave_room', `chat_${roomId}`);
+    if (this.socket?.connected && roomId) {
+      const roomName = `chat_${roomId}`;
+      // console.log(`🚪 Leaving room: ${roomName}`);
+      this.socket.emit('leave_room', roomName);
       if (this.roomId === roomId) {
         this.roomId = null;
       }
@@ -139,16 +153,18 @@ class SocketService {
 
   sendMessage(messageData: MessageData): boolean {
     if (this.socket?.connected) {
-      console.log('Emitting chat_message to backend:', messageData);
-      this.socket.emit('chat_message', {
-        sender_id: Number(messageData.sender_id),
-        receiver_id: Number(messageData.receiver_id),
-        sender_type: messageData.sender_type,
-        message: messageData.message,
-        message_type: messageData.message_type
-      });
+      // console.log('📤 Sending message via socket:', messageData);
+      
+      // Add chat_id from current room if available
+      const enhancedData = {
+        ...messageData,
+        chat_id: this.roomId
+      };
+      
+      this.socket.emit('chat_message', enhancedData);
       return true;
     }
+    // console.warn('⚠️ Socket not connected, message not sent');
     return false;
   }
 
@@ -167,24 +183,51 @@ class SocketService {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
-    this.listeners.get(event)?.add(callback);
+    
+    const eventListeners = this.listeners.get(event);
+    if (eventListeners && !eventListeners.has(callback)) {
+      eventListeners.add(callback);
+      // console.log(`➕ Added listener for event: ${event} (total: ${eventListeners.size})`);
+    }
   }
 
   off<T>(event: string, callback: EventCallback<T>) {
     if (this.listeners.has(event)) {
-      this.listeners.get(event)?.delete(callback);
+      const eventListeners = this.listeners.get(event);
+      if (eventListeners) {
+        eventListeners.delete(callback);
+        // console.log(`➖ Removed listener for event: ${event} (remaining: ${eventListeners.size})`);
+        if (eventListeners.size === 0) {
+          this.listeners.delete(event);
+        }
+      }
     }
   }
 
   private emitToListeners<T>(event: string, data: T) {
     if (this.listeners.has(event)) {
-      this.listeners.get(event)?.forEach(callback => callback(data));
+      const callbacks = this.listeners.get(event);
+      if (callbacks && callbacks.size > 0) {
+        // console.log(`📢 Emitting ${event} to ${callbacks.size} listener(s)`);
+        callbacks.forEach(callback => {
+          try {
+            setTimeout(() => callback(data), 0);
+          } catch (error) {
+            // console.error(`❌ Error in ${event} listener:`, error);
+          }
+        });
+      }
     }
   }
 
   // Get socket connection status
   isConnected(): boolean {
     return this.socket?.connected || false;
+  }
+
+  // Get socket ID
+  getSocketId(): string | undefined {
+    return this.socket?.id;
   }
 }
 

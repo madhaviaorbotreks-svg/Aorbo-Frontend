@@ -80,12 +80,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                         setConnectionStatus(connected ? 'connected' : 'disconnected');
                     }, 100);
                     
-                    // Set up socket listeners
-                    socketService.on('new_message', handleNewMessage);
+                    socketService.on('chat_message', handleNewMessage); // Changed from 'new_message'
                     socketService.on('typing', handleTyping);
-                    socketService.on('user_joined', handleUserJoined);
-                    socketService.on('user_left', handleUserLeft);
-                    
+                    socketService.on('joined_room', handleUserJoined);
+                    socketService.on('left_room', handleUserLeft);
+                     
                     // Join chat room
                     const chatId = ticket.ticket_id || generateChatId();
                     console.log('Joining chat room:', chatId);
@@ -103,11 +102,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                     
                     return () => {
                         clearInterval(connectionCheckInterval);
-                        // Clean up listeners
-                        socketService.off('new_message', handleNewMessage);
+                        // Clean up listeners with correct event names
+                        socketService.off('chat_message', handleNewMessage);
                         socketService.off('typing', handleTyping);
-                        socketService.off('user_joined', handleUserJoined);
-                        socketService.off('user_left', handleUserLeft);
+                        socketService.off('joined_room', handleUserJoined);
+                        socketService.off('left_room', handleUserLeft);
                         
                         // Leave room
                         if (chatId) {
@@ -129,12 +128,12 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     useEffect(() => {
         const checkConnection = () => {
             const connected = socketService.isConnected();
-            console.log('Connection check:', {
-                timestamp: new Date().toISOString(),
-                connected,
-                socketExists: !!socketService['socket'],
-                socketId: socketService['socket']?.id
-            });
+            // console.log('Connection check:', {
+            //     timestamp: new Date().toISOString(),
+            //     connected,
+            //     socketExists: !!socketService['socket'],
+            //     socketId: socketService['socket']?.id
+            // });
             setIsConnected(connected);
         };
         // Check initially
@@ -144,38 +143,51 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         return () => clearInterval(interval);
     }, []);
 
+    // FIXED: Updated handleNewMessage to match SocketService data structure
     const handleNewMessage = (data) => {
-        console.log('New message received via socket:', data);
+        console.log('New message received via socket (RAW DATA):', data);
+        const messageData = data.message || data;
+        const chatId = data.chat_id || data.chatId;
+        console.log('Processed message data:', { messageData, chatId });
         
         // Check if message is for this chat
         const isMessageForThisChat = 
-            (data.sender_id === vendorId && data.receiver_id === ticket?.assigned_to?.id) ||
-            (data.receiver_id === vendorId && data.sender_id === ticket?.assigned_to?.id);
+            (messageData.sender_id === vendorId && messageData.receiver_id === ticket?.assigned_to?.id) ||
+            (messageData.receiver_id === vendorId && messageData.sender_id === ticket?.assigned_to?.id) || chatId === ticket?.ticket_id;
         
-        if (isMessageForThisChat || !data.receiver_id) {
+        if (isMessageForThisChat) {
             const newMessageObj = {
                 id: Date.now(),
-                text: data.message,
-                sender: data.sender_type,
+                text: messageData.message || messageData.text || '',
+                sender: messageData.sender_type === 'agent' || messageData.sender_type === 'admin' ? 'agent' : 'vendor',
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                type: data.message_type || 'text',
-                sender_id: data.sender_id,
-                receiver_id: data.receiver_id,
-                sender_type: data.sender_type,
-                message_type: data.message_type,
-                chat_id: data.chat_id
+                type: messageData.message_type || 'text',
+                sender_id: messageData.sender_id,
+                receiver_id: messageData.receiver_id,
+                sender_type: messageData.sender_type,
+                message_type: messageData.message_type,
+                chat_id: chatId
             };
             
+            console.log('Adding message to state:', newMessageObj);
             setMessages(prev => [...prev, newMessageObj]);
             
             // Reset typing indicator if agent sent a message
-            if (data.sender_type === 'agent' || data.sender_type === 'admin') {
+            if (messageData.sender_type === 'agent' || messageData.sender_type === 'admin') {
                 setAgentTyping(false);
             }
+        } else {
+            console.log('Message not for this chat:', {
+                messageSender: messageData.sender_id,
+                vendorId,
+                messageReceiver: messageData.receiver_id,
+                agentId: ticket?.assigned_to?.id
+            });
         }
     };
 
     const handleTyping = (data) => {
+        console.log('Typing event received:', data);
         // Check if typing is for this chat
         if (data.chat_id === ticket?.ticket_id && data.sender_id === ticket?.assigned_to?.id) {
             setAgentTyping(data.is_typing);
@@ -183,15 +195,15 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     };
 
     const handleUserJoined = (data) => {
-        console.log('User joined:', data);
-        if (data.user_id === ticket?.assigned_to?.id) {
+        console.log('User joined room:', data);
+        if (data.user_id === ticket?.assigned_to?.id || data.userId === ticket?.assigned_to?.id) {
             toast.info(`${ticket?.assigned_to?.name} joined the chat`);
         }
     };
 
     const handleUserLeft = (data) => {
-        console.log('User left:', data);
-        if (data.user_id === ticket?.assigned_to?.id) {
+        console.log('User left room:', data);
+        if (data.user_id === ticket?.assigned_to?.id || data.userId === ticket?.assigned_to?.id) {
             toast.warning(`${ticket?.assigned_to?.name} left the chat`);
         }
     };
