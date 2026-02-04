@@ -135,7 +135,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
 
   const fetchTicketList = async () => {
     try {
-      const response = await liveService.ticketList({}, '33');
+      const response = await liveService.ticketList({}, user?.id);
       if (!response?.success) {
         setTickets([]);
         return;

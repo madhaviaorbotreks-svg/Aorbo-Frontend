@@ -8,10 +8,7 @@ import { toast } from 'sonner';
 import { socketService } from '@/lib/socketService';
 
 const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
-    const [messages, setMessages] = useState([
-        { id: 1, text: `Hi! I've created Ticket #${ticket?.ticket_id} for "My GST credit is not in the dashboard"`, sender: 'vendor', time: '3:58 PM' },
-        { id: 2, text: `Thanks for reaching out ${vendorName}. Can you please share your invoice number or phone number so I can check your order?`, sender: 'agent', time: '3:59 PM' }
-    ]);
+    const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState('');
     const [agentTyping, setAgentTyping] = useState(false);
     const [isConnected, setIsConnected] = useState(false);
