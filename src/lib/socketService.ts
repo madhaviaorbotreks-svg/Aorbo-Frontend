@@ -78,6 +78,7 @@ class SocketService {
 
       // Message handler - Backend sends 'chat_message' event
       this.socket.on('chat_message', (data: any) => {
+        console.log(data, "chatttttttttttttt");
         const processedData = {
           message: {
             message: data.message || data.text || '',
@@ -89,7 +90,6 @@ class SocketService {
           chat_id: data.chat_id || data.roomId || data.chatId,
           attachments: data.attachments || []
         };
-        // console.log(processedData, "processedData");
         
         this.emitToListeners('chat_message', processedData);
       });

@@ -203,7 +203,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   };
 
   const handleTyping = (data: any) => {
-    console.log('Typing event received:', data);
+    // console.log('Typing event received:', data);
     // Check if typing is for this chat and from vendor
     if (data.chat_id === ticket.id && data.sender_id === ticket.vendorId) {
       setVendorTyping(data.is_typing);
@@ -258,7 +258,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
   const sendTypingIndicator = (isTyping: boolean) => {
     if (socketService.isConnected() && user?.id && ticket.id) {
-      console.log('Sending typing indicator:', { chatId: ticket.id, userId: user.id, isTyping });
+      // console.log('Sending typing indicator:', { chatId: ticket.id, userId: user.id, isTyping });
       socketService.sendTyping(ticket.id, user.id, isTyping);
     }
   };

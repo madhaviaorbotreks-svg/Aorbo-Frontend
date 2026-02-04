@@ -187,7 +187,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     };
 
     const handleTyping = (data) => {
-        console.log('Typing event received:', data);
+        // console.log('Typing event received:', data);
         // Check if typing is for this chat
         if (data.chat_id === ticket?.ticket_id && data.sender_id === ticket?.assigned_to?.id) {
             setAgentTyping(data.is_typing);
@@ -253,7 +253,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
 
     const sendTypingIndicator = (isTyping) => {
         const chatId = ticket?.ticket_id || generateChatId();
-        console.log('Sending typing indicator:', { chatId, vendorId, isTyping });
+        // console.log('Sending typing indicator:', { chatId, vendorId, isTyping });
         socketService.sendTyping(chatId, vendorId, isTyping);
     };
 
