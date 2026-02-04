@@ -1,5 +1,4 @@
 import io from 'socket.io-client';
-import { safeStorage } from './storage';
 interface MessageData {
   sender_id: string | number;
   receiver_id: string | number;

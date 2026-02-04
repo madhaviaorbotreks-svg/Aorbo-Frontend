@@ -18,6 +18,10 @@ export interface Message {
   text: string;
   timestamp: Date;
   images?: string[];
+  sender_id: string | number;
+  receiver_id: string | number;
+  sender_type: string | number;
+  message_type: string | number;
 }
 
 export interface Ticket {
