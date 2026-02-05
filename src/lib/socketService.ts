@@ -33,15 +33,25 @@ class SocketService {
   private roomId: string | number | null = null;
   private isConnecting = false;
   private connectionStatusCallbacks: Set<EventCallback<boolean>> = new Set();
+  private handlersSetup = false;
 
   connect(token: string) {
-    if (this.socket?.connected || this.isConnecting) {
-      // console.log('Socket already connected or connecting');
+    if (this.socket && this.socket.connected) {
+      console.log('Socket already connected, reusing connection');
       return;
     }
-
-    // console.log('🔌 Connecting socket with token:', token ? 'Token exists' : 'No token');
+    
+    if (this.isConnecting) {
+      console.log('⏳ Socket is already connecting...');
+      return;
+    }
+    console.log('🔌 Connecting socket...');
     this.isConnecting = true;
+    if (this.socket) {
+      console.log('🔄 Disconnecting existing socket before new connection');
+      this.socket.disconnect();
+      this.socket = null;
+    }
     try {
       this.socket = io(API_BASE_URL, {
         auth: { token },
@@ -54,12 +64,13 @@ class SocketService {
           userId: this.getUserIdFromToken(token)
         }
       });
-
+      this.removeAllSocketListeners();
       // Add more debugging events
       this.socket.on('connect', () => {
         // console.log('✅ Socket connected successfully. ID:', this.socket?.id);
         this.isConnecting = false;
         this.notifyConnectionStatus(true);
+        this.handlersSetup = false; // Reset flag on new connection
       });
 
       this.socket.on('disconnect', (reason: string) => {
@@ -70,17 +81,15 @@ class SocketService {
 
       this.socket.on('connect_error', (error: Error) => {
         console.error('🔴 Connection error:', error);
-        console.error('🔴 Error details:', error.message);
         this.isConnecting = false;
         this.notifyConnectionStatus(false);
       });
 
-      // Add ALL event listeners for debugging
-      this.socket.onAny((eventName:any, ...args) => {
-        console.log(`📡 Socket event: ${eventName}`, args);
-      });
-
-      // Main message handler - try multiple possible event names
+      if (!this.socket.hasListeners('onAny')) {
+        this.socket.onAny((eventName: any, ...args) => {
+          console.log(`📡 Socket event: ${eventName}`, args);
+        });
+      }
       this.setupMessageHandlers();
 
     } catch (error) {
@@ -90,41 +99,45 @@ class SocketService {
     }
   }
 
+  // Add helper to remove all socket listeners
+  private removeAllSocketListeners() {
+    if (this.socket) {
+      // Remove all event listeners from the socket
+      this.socket.removeAllListeners();
+    }
+  }
+
   private setupMessageHandlers() {
-    if (!this.socket) return;
+    if (!this.socket || this.handlersSetup) {
+      console.log(this.handlersSetup ? '⚠️ Handlers already setup' : '⚠️ No socket available');
+      return;
+    }
 
-    // Listen for multiple possible event names
-    const messageEvents = [
-      'chat_message',
-      'new_message', 
-      'message',
-      'send_message',
-      'receive_message'
-    ];
+    console.log('🔧 Setting up message handlers...');
+    this.handlersSetup = true;
 
-    messageEvents.forEach(event => {
-      this.socket?.on(event, (data: any) => {
-        console.log(`📨 Received event "${event}":`, data);
-        this.processIncomingMessage(data, event);
-      });
+    // FIX: Only listen to 'chat_message' event, not multiple events
+    this.socket.on('chat_message', (data: any) => {
+      console.log(`📨 Received event "chat_message":`, data);
+      this.processIncomingMessage(data);
     });
 
-      // Typing handler
-      this.socket.on('typing', (data: TypingData) => {
-        // console.log('⌨️ Typing event:', data);
-        this.emitToListeners('typing', data);
-      });
+    // Typing handler
+    this.socket.on('typing', (data: TypingData) => {
+      // console.log('⌨️ Typing event:', data);
+      this.emitToListeners('typing', data);
+    });
 
-      // Room events
-      this.socket.on('joined_room', (data: any) => {
-        // console.log('🚪 Joined room:', data);
-        this.emitToListeners('joined_room', data);
-      });
+    // Room events
+    this.socket.on('joined_room', (data: any) => {
+      // console.log('🚪 Joined room:', data);
+      this.emitToListeners('joined_room', data);
+    });
 
-      this.socket.on('left_room', (data: any) => {
-        // console.log('🚪 Left room:', data);
-        this.emitToListeners('left_room', data);
-      });
+    this.socket.on('left_room', (data: any) => {
+      // console.log('🚪 Left room:', data);
+      this.emitToListeners('left_room', data);
+    });
 
     // Add connection status events for components
     this.socket.on('connect', () => {
@@ -136,9 +149,9 @@ class SocketService {
     });
   }
 
-  private processIncomingMessage(data: any, eventName: string) {
+  private processIncomingMessage(data: any) {
     try {
-      console.log(`🔄 Processing ${eventName} data:`, data);
+      console.log(`🔄 Processing chat_message data:`, data);
       
       // Handle different data structures from server
       let processedData = {
@@ -148,18 +161,16 @@ class SocketService {
           sender_id: data.sender_id || data.senderId || data.from,
           receiver_id: data.receiver_id || data.receiverId || data.to,
           message_type: data.message_type || data.type || 'text',
-          timestamp: data.timestamp || new Date().toISOString()
+          timestamp: data.timestamp || new Date().toISOString(),
+          original_id: data.id || data.message_id
         },
         chat_id: data.chat_id || data.roomId || data.chatId || data.room,
         attachments: data.attachments || [],
-        rawData: data // Keep original for debugging
+        rawData: data
       };
 
       console.log('✅ Processed message:', processedData);
       this.emitToListeners('chat_message', processedData);
-      
-      // Also emit with original event name for backward compatibility
-      this.emitToListeners(eventName, processedData);
     } catch (error) {
       console.error('❌ Error processing message:', error, data);
     }
@@ -241,8 +252,6 @@ class SocketService {
 
   sendMessage(messageData: MessageData): boolean {
     if (this.socket?.connected) {
-      // console.log('📤 Sending message via socket:', messageData);
-      
       // Add chat_id from current room if available
       const enhancedData = {
         ...messageData,

@@ -437,11 +437,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
                   <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
                   
                   {/* Debug info - only show in development */}
-                  {process.env.NODE_ENV === 'development' && (
+                  {/* {process.env.NODE_ENV === 'development' && (
                     <div className="text-xs opacity-50 mt-1">
                       {msg.sender === SenderType.AGENT ? 'You' : 'Vendor'}
                     </div>
-                  )}
+                  )} */}
                 </div>
                 <span
                   className={`text-[10px] mt-1 px-1 ${

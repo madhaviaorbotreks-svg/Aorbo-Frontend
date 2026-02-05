@@ -245,7 +245,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'text',
                 sender_id: vendorId, // Important: Set the sender_id
-                receiver_id: ticket?.assigned_to?.id || '',
+                receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
                 sender_type: 'vendor',
                 message_type: 'text',
                 is_from_current_user: true // Add this flag
@@ -255,7 +255,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
 
             const success = socketService.sendMessage({
                 sender_id: vendorId,
-                receiver_id: ticket?.assigned_to?.id || '',
+                receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
                 sender_type: 'vendor',
                 message: newMessage,
                 message_type: 'text'
@@ -400,12 +400,12 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                         <div className="flex flex-col">
                                             <p className="text-sm">{message.text}</p>
                                             <div className="flex justify-between items-center mt-2">
-                                                <p className="text-xs text-gray-500">
+                                                <p className={`text-xs ${isFromCurrentUser ? 'text-white' : 'text-gray-500'}`}>
                                                     {message.time}
                                                 </p>
-                                                <p className="text-xs opacity-75 ml-2">
+                                                {/* <p className="text-xs opacity-75 ml-2">
                                                     {isFromCurrentUser ? 'You' : (message.sender_type || 'Agent')}
-                                                </p>
+                                                    </p> */}
                                             </div>
                                         </div>
                                     </div>
