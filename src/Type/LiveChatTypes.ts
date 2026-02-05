@@ -42,9 +42,10 @@ export interface Ticket {
 export interface AgentProfile {
   id: string;
   name: string;
-  avatar: string;
-  shift: 'Morning' | 'Afternoon' | 'Night';
-  totalAssigns: number;
+  email?: string;
+  avatar?: string;
+  shift?: 'Morning' | 'Afternoon' | 'Night';
+  totalAssigns?: number;
 }
 
 export interface Notification {

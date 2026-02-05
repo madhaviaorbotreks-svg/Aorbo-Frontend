@@ -8,6 +8,8 @@ interface ProfileViewProps {
 }
 
 const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
+   console.log(agent);
+   
   return (
     <div className="flex-1 h-full overflow-y-auto bg-slate-50 p-8">
       <div className="max-w-4xl mx-auto">
@@ -23,9 +25,9 @@ const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
           <div className="px-8 pb-8">
             <div className="relative flex flex-col md:flex-row justify-between items-end -mt-12 mb-8 gap-4">
                <div className="flex items-end gap-5">
-                  <img src={agent.avatar} alt={agent.name} className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg bg-white object-cover" />
+                  <img src={agent?.avatar} alt={agent?.name} className="w-28 h-28 rounded-2xl border-4 border-white shadow-lg bg-white object-cover" />
                   <div className="mb-2">
-                     <h2 className="text-2xl font-bold text-slate-900">{agent.name}</h2>
+                     <h2 className="text-2xl font-bold text-slate-900">{agent?.name}</h2>
                      <p className="text-slate-500 text-sm flex items-center gap-1 font-medium">
                         <BadgeCheck size={16} className="text-blue-500" /> Senior Support Specialist
                      </p>
@@ -50,7 +52,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
                           </div>
                           <div>
                              <p className="text-[10px] font-bold text-slate-400 uppercase">Employee ID</p>
-                             <p className="font-bold text-slate-800">{agent.id}</p>
+                             <p className="font-bold text-slate-800">{agent?.id}</p>
                           </div>
                        </div>
                        <div className="flex items-center gap-4 text-slate-700">
@@ -59,7 +61,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
                           </div>
                           <div>
                              <p className="text-[10px] font-bold text-slate-400 uppercase">Email Address</p>
-                             <p className="font-bold text-slate-800">aditi.rao@nexus.co.in</p>
+                             <p className="font-bold text-slate-800">{agent?.email}</p>
                           </div>
                        </div>
                        <div className="flex items-center gap-4 text-slate-700">
@@ -85,7 +87,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
                           </div>
                           <div>
                              <p className="text-[10px] font-bold text-slate-400 uppercase">Current Shift</p>
-                             <p className="font-bold text-slate-800">{agent.shift} (09:00 AM - 06:00 PM IST)</p>
+                             <p className="font-bold text-slate-800">{agent?.shift} (09:00 AM - 06:00 PM IST)</p>
                           </div>
                        </div>
                        <div className="flex items-center gap-4 text-slate-700">
@@ -101,7 +103,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ agent, onBack }) => {
                        <div className="mt-6 p-5 bg-gradient-to-br from-slate-50 to-white rounded-xl border border-slate-200 shadow-sm">
                           <div className="flex justify-between items-center mb-2">
                              <span className="text-sm font-bold text-slate-600">Weekly Target</span>
-                             <span className="text-lg font-bold text-slate-900">{agent.totalAssigns} / 60</span>
+                             <span className="text-lg font-bold text-slate-900">{agent?.totalAssigns || 0} / 60</span>
                           </div>
                           <div className="w-full bg-slate-200 rounded-full h-2.5">
                              <div className="bg-gradient-to-r from-blue-500 to-indigo-600 h-2.5 rounded-full shadow-sm" style={{ width: '70%' }}></div>

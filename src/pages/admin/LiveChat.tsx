@@ -18,7 +18,6 @@ type ViewState = 'dashboard' | 'profile' | 'history';
 const AdminLiveChat: React.FC = ({role}:any) => {
   const auth: any = useAuth();
   const { user, logout } = auth;
-  const [agent, setAgent] = useState<AgentProfile>(MOCK_AGENT);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
@@ -35,7 +34,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
 
   // Fetch initial data on mount
   useEffect(() => {
-    fetchInitialData();
     // Initialize socket connection
     const token = localStorage.getItem("aorboToken");
     if (token) {
@@ -68,45 +66,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     };
   }, []);
 
-  // Socket message handler - FIXED
-  useEffect(() => {
-    const handleNewMessage = (data: any) => {
-      console.log('Received new_message event:', data);
-      if (data.chat_id) {
-        const chatId = data.chat_id.toString();
-        
-        setTickets(prevTickets => {
-          return prevTickets.map(ticket => {
-            if (ticket.id === chatId) {
-              const messageText = data.message?.message || data.message || '';
-              const newMessage: Message = {
-                id: `msg-${Date.now()}`,
-                sender: data.sender_type === 'admin' ? SenderType.AGENT : SenderType.VENDOR,
-                text: messageText,
-                timestamp: new Date(),
-                images: data.attachments || []
-              };
-              console.log('Adding new message to chat:', chatId, newMessage);
-              return {
-                ...ticket,
-                messages: [...(ticket.messages || []), newMessage],
-                lastActivityAt: new Date(),
-                unreadCount: activeChatId !== ticket.id ? (ticket.unreadCount || 0) + 1 : 0
-              };
-            }
-            return ticket;
-          });
-        });
-      }
-    };
-    
-    socketService.on('new_message', handleNewMessage);
-    
-    return () => {
-      socketService.off('new_message', handleNewMessage);
-    };
-  }, [activeChatId]);
-
   // Add this effect to track socket messages for debugging
   useEffect(() => {
     const debugHandler = (data: any) => {
@@ -121,20 +80,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
       socketService.off('typing', debugHandler);
     };
   }, []);
-
-  const fetchInitialData = async () => {
-    try {
-      const [fetchedProfile, fetchedTickets] = await Promise.all([
-        liveChatApi.getAgentProfile(),
-        liveChatApi.getTickets()
-      ]);
-      setAgent(fetchedProfile);
-    } catch (error) {
-      console.error("Failed to load initial data", error);
-      setToastMessage("Error connecting to server. Please refresh.");
-      setTimeout(() => setToastMessage(null), 3000);
-    }
-  };
 
   useEffect(() => {
     fetchTicketList();
@@ -166,55 +111,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     } catch (err) {
       console.error('Ticket fetch failed', err);
       setTickets([]);
-    }
-  };
-
-  const handleSendMessage = async (text: string) => {
-    if (!activeChatId || !user || !activeTicket) return;
-    
-    try {
-      // Send via socket
-      const success = socketService.sendMessage({
-        sender_id: user.id,
-        receiver_id: activeTicket?.vendorId,
-        sender_type: role || 'admin',
-        message: text,
-        message_type: 'text'
-        // chat_id: activeChatId
-      });
-      
-      console.log('Socket send result:', success);
-      if (success) {
-        // Also save to database via API
-        await liveChatApi.sendMessage(activeChatId, text);
-        
-        // Update local state immediately for better UX
-        const newMsg: Message = {
-          id: `msg-${Date.now()}`,
-          sender: SenderType.AGENT,
-          text: text,
-          timestamp: new Date()
-        };
-        
-        setTickets(prev => prev.map(t => 
-          t.id === activeChatId 
-            ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
-            : t
-        ));
-      } else {
-        console.log('Socket not connected, using API fallback');
-        // Fallback to API only
-        const newMsg = await liveChatApi.sendMessage(activeChatId, text);
-        setTickets(prev => prev.map(t => 
-          t.id === activeChatId 
-            ? { ...t, messages: [...(t.messages || []), newMsg], lastActivityAt: new Date() } 
-            : t
-        ));
-      }
-    } catch (e) {
-      console.error('Error sending message:', e);
-      setToastMessage("Failed to send message. Please retry.");
-      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 
@@ -324,7 +220,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
 
   const renderMainContent = () => {
     if (currentView === 'profile') {
-      return <ProfileView agent={agent} onBack={() => setCurrentView('dashboard')} />;
+      return <ProfileView agent={user} onBack={() => setCurrentView('dashboard')} />;
     }
     
     if (currentView === 'history') {
@@ -378,7 +274,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
              ) : (
                 <ChatPanel 
                   ticket={activeTicket}
-                  onSendMessage={handleSendMessage}
+                  role={role}
                   onEndChat={() => setIsEndModalOpen(true)}
                   onDockChat={() => setIsChatDocked(true)}
                   onMinimize={() => {}} 
@@ -408,7 +304,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
              <div className="flex-1 relative flex flex-col">
                 <ChatPanel 
                    ticket={activeTicket} 
-                   onSendMessage={handleSendMessage} 
+                   role={role}
                    onEndChat={() => setIsEndModalOpen(true)}
                    onDockChat={() => {}} // Already docked
                    onMinimize={() => {}}
