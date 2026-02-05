@@ -345,6 +345,26 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     return ticket?.id || `chat_${ticket.vendorId}_${user?.id}_${ticket?.id}`;
   };
 
+  // In ChatPanel.tsx, add:
+  const resetChat = useCallback(() => {
+    console.log('Resetting chat state');
+    setMessages(ticket.messages || []);
+    setInputText('');
+    setVendorTyping(false);
+    setIsTyping(false);
+    setIsSending(false);
+    sentMessageIds.current.clear();
+    // Leave any existing room
+    if (ticket.id) {
+      socketService.leaveRoom(ticket.id);
+    }
+  }, [ticket.id]);
+
+  // Call reset when ticket changes
+  useEffect(() => {
+    resetChat();
+  }, [ticket.id, resetChat]);
+
   return (
     <div className="flex-1 flex flex-col bg-slate-50 h-full relative">
       {/* Chat Header */}
