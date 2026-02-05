@@ -32,15 +32,15 @@ class SocketService {
   private listeners = new Map<string, Set<EventCallback<any>>>();
   private roomId: string | number | null = null;
   private isConnecting = false;
+  private connectionStatusCallbacks: Set<EventCallback<boolean>> = new Set();
 
   connect(token: string) {
-    // Prevent multiple connection attempts
     if (this.socket?.connected || this.isConnecting) {
       // console.log('Socket already connected or connecting');
       return;
     }
 
-    // console.log('🔌 Connecting socket to:', API_BASE_URL);
+    // console.log('🔌 Connecting socket with token:', token ? 'Token exists' : 'No token');
     this.isConnecting = true;
     try {
       this.socket = io(API_BASE_URL, {
@@ -50,49 +50,64 @@ class SocketService {
         reconnectionAttempts: 10,
         reconnectionDelay: 1000,
         timeout: 10000,
-        forceNew: false, // Use existing connection if available
+        query: {
+          userId: this.getUserIdFromToken(token)
+        }
       });
 
-      // Connection events
+      // Add more debugging events
       this.socket.on('connect', () => {
         // console.log('✅ Socket connected successfully. ID:', this.socket?.id);
         this.isConnecting = false;
+        this.notifyConnectionStatus(true);
       });
 
       this.socket.on('disconnect', (reason: string) => {
         // console.log('❌ Socket disconnected. Reason:', reason);
         this.isConnecting = false;
+        this.notifyConnectionStatus(false);
       });
 
       this.socket.on('connect_error', (error: Error) => {
-        // console.error('🔴 Socket connection error:', error.message);
+        console.error('🔴 Connection error:', error);
+        console.error('🔴 Error details:', error.message);
         this.isConnecting = false;
-        // Try fallback transport after delay
-        setTimeout(() => {
-          if (!this.socket?.connected) {
-            // console.log('🔄 Trying fallback connection...');
-            this.connect(token);
-          }
-        }, 2000);
+        this.notifyConnectionStatus(false);
       });
 
-      // Message handler - Backend sends 'chat_message' event
-      this.socket.on('chat_message', (data: any) => {
-        console.log(data, "chatttttttttttttt");
-        const processedData = {
-          message: {
-            message: data.message || data.text || '',
-            sender_type: data.sender_type,
-            sender_id: data.sender_id,
-            receiver_id: data.receiver_id,
-            message_type: data.message_type || 'text'
-          },
-          chat_id: data.chat_id || data.roomId || data.chatId,
-          attachments: data.attachments || []
-        };
-        
-        this.emitToListeners('chat_message', processedData);
+      // Add ALL event listeners for debugging
+      this.socket.onAny((eventName:any, ...args) => {
+        console.log(`📡 Socket event: ${eventName}`, args);
       });
+
+      // Main message handler - try multiple possible event names
+      this.setupMessageHandlers();
+
+    } catch (error) {
+      console.error('🔥 Socket initialization error:', error);
+      this.isConnecting = false;
+      this.notifyConnectionStatus(false);
+    }
+  }
+
+  private setupMessageHandlers() {
+    if (!this.socket) return;
+
+    // Listen for multiple possible event names
+    const messageEvents = [
+      'chat_message',
+      'new_message', 
+      'message',
+      'send_message',
+      'receive_message'
+    ];
+
+    messageEvents.forEach(event => {
+      this.socket?.on(event, (data: any) => {
+        console.log(`📨 Received event "${event}":`, data);
+        this.processIncomingMessage(data, event);
+      });
+    });
 
       // Typing handler
       this.socket.on('typing', (data: TypingData) => {
@@ -111,10 +126,83 @@ class SocketService {
         this.emitToListeners('left_room', data);
       });
 
+    // Add connection status events for components
+    this.socket.on('connect', () => {
+      this.emitToListeners('connection_status', { connected: true });
+    });
+
+    this.socket.on('disconnect', () => {
+      this.emitToListeners('connection_status', { connected: false });
+    });
+  }
+
+  private processIncomingMessage(data: any, eventName: string) {
+    try {
+      console.log(`🔄 Processing ${eventName} data:`, data);
+      
+      // Handle different data structures from server
+      let processedData = {
+        message: {
+          message: data.message || data.text || data.content || '',
+          sender_type: data.sender_type || data.senderType || 'unknown',
+          sender_id: data.sender_id || data.senderId || data.from,
+          receiver_id: data.receiver_id || data.receiverId || data.to,
+          message_type: data.message_type || data.type || 'text',
+          timestamp: data.timestamp || new Date().toISOString()
+        },
+        chat_id: data.chat_id || data.roomId || data.chatId || data.room,
+        attachments: data.attachments || [],
+        rawData: data // Keep original for debugging
+      };
+
+      console.log('✅ Processed message:', processedData);
+      this.emitToListeners('chat_message', processedData);
+      
+      // Also emit with original event name for backward compatibility
+      this.emitToListeners(eventName, processedData);
     } catch (error) {
-      // console.error('🔥 Socket initialization error:', error);
-      this.isConnecting = false;
+      console.error('❌ Error processing message:', error, data);
     }
+  }
+
+  // Add this helper method
+  private getUserIdFromToken(token: string): string {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      return payload.userId || payload.id || payload.sub;
+    } catch {
+      return 'unknown';
+    }
+  }
+
+  // Method to notify connection status to all listeners
+  private notifyConnectionStatus(connected: boolean) {
+    this.connectionStatusCallbacks.forEach(callback => {
+      try {
+        callback(connected);
+      } catch (error) {
+        console.error('Error in connection status callback:', error);
+      }
+    });
+  }
+
+  // Add this method to subscribe to connection status changes
+  onConnectionStatusChange(callback: (connected: boolean) => void) {
+    this.connectionStatusCallbacks.add(callback);
+    
+    // Return cleanup function
+    return () => {
+      this.connectionStatusCallbacks.delete(callback);
+    };
+  }
+
+  // Add this method to check connection status
+  getConnectionStatus() {
+    return {
+      connected: this.socket?.connected || false,
+      id: this.socket?.id,
+      auth: this.socket?.auth
+    };
   }
 
   disconnect() {
@@ -124,6 +212,7 @@ class SocketService {
       this.socket = null;
       this.isConnecting = false;
       this.listeners.clear();
+      this.connectionStatusCallbacks.clear();
       this.roomId = null;
     }
   }
@@ -227,6 +316,11 @@ class SocketService {
   // Get socket ID
   getSocketId(): string | undefined {
     return this.socket?.id;
+  }
+
+  // Get current room ID
+  getCurrentRoom(): string | number | null {
+    return this.roomId;
   }
 }
 

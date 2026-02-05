@@ -43,7 +43,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
   // Initialize socket connection
   useEffect(() => {
-    if (user?.id && ticket?.id) {
+    if (user?.id && ticket?.vendorId) {
       const token = localStorage.getItem('aorboToken') || '';
       console.log('ChatPanel - Initializing socket connection:', {
         userId: user.id,
@@ -55,38 +55,54 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       if (token) {
         try {
           socketService.connect(token);
-          setTimeout(() => {
-            const connected = socketService.isConnected();
-            console.log('ChatPanel - Socket connection status:', connected);
+          const connectionCleanup = socketService.onConnectionStatusChange((connected) => {
+            console.log('ChatPanel - Connection status changed:', connected);
             setIsConnected(connected);
             setConnectionStatus(connected ? 'connected' : 'disconnected');
-          }, 100);
+          });
+          const status = socketService.getConnectionStatus();
+          setIsConnected(status.connected);
+          setConnectionStatus(status.connected ? 'connected' : 'disconnected');
 
           // Set up socket listeners
-          socketService.on('chat_message', handleNewMessage);
-          socketService.on('typing', handleTyping);
-          socketService.on('joined_room', handleUserJoined);
-          socketService.on('left_room', handleUserLeft);
+          const setupListeners = () => {
+            console.log('ChatPanel - Setting up listeners');
+            socketService.on('chat_message', handleNewMessage);
+            socketService.on('new_message', handleNewMessage);
+            socketService.on('message', handleNewMessage);
+            socketService.on('send_message', handleNewMessage);
+            socketService.on('receive_message', handleNewMessage);
+            socketService.on('typing', handleTyping);
+            socketService.on('joined_room', handleUserJoined);
+            socketService.on('left_room', handleUserLeft);
+            socketService.on('connection_status', (data:any) => {
+              console.log('Connection status event:', data);
+              setIsConnected(data.connected);
+            });
+          };
+          setupListeners();
 
           // Join chat room
-          const chatId = ticket.id;
-          console.log('ChatPanel - Joining chat room:', chatId);
-          socketService.joinRoom(chatId);
-
-          // Monitor connection status
-          const connectionCheckInterval = setInterval(() => {
-            const currentStatus = socketService.isConnected();
-            setConnectionStatus(currentStatus ? 'connected' : 'disconnected');
-            setIsConnected(currentStatus);
-            if (!currentStatus) {
-              console.warn('Socket disconnected. Attempting to reconnect...');
+          const chatId = ticket.id || generateChatId();
+          console.log('ChatPanel - Joining chat room with ID:', chatId);
+          // Join with a slight delay to ensure socket is ready
+          setTimeout(() => {
+            if (socketService.isConnected()) {
+              socketService.joinRoom(chatId);
+            } else {
+              console.warn('Socket not connected, cannot join room');
             }
-          }, 2000);
+          }, 1000);
 
           return () => {
-            clearInterval(connectionCheckInterval);
+            console.log('ChatPanel - Cleaning up');
+            connectionCleanup();
             // Clean up listeners
             socketService.off('chat_message', handleNewMessage);
+            socketService.off('new_message', handleNewMessage);
+            socketService.off('message', handleNewMessage);
+            socketService.off('send_message', handleNewMessage);
+            socketService.off('receive_message', handleNewMessage);
             socketService.off('typing', handleTyping);
             socketService.off('joined_room', handleUserJoined);
             socketService.off('left_room', handleUserLeft);
@@ -103,7 +119,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         console.error('No authentication token found');
       }
     }
-  }, [user?.id, ticket?.id, ticket?.vendorId]);
+  }, [user?.id, ticket?.vendorId, ticket?.id]);
 
   // Chat Duration Timer
   useEffect(() => {
@@ -140,67 +156,92 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   }, []);
 
   // Handle incoming messages
-  const handleNewMessage = (data: any) => {
-    console.log('ChatPanel - New message received:', data);
-    const messageData = data.message || data;
-    const chatId = data.chat_id || data.chatId;
-    console.log('Processed message data:', { messageData, chatId });
-
-    // Check if message is for this chat
-    const isMessageForThisChat = 
-      (messageData.sender_id === user?.id && messageData.receiver_id === ticket.vendorId) ||
-      (messageData.receiver_id === user?.id && messageData.sender_id === ticket.vendorId) ||
-      chatId === ticket.id;
-
-    if (isMessageForThisChat) {
-      // Check if this is a message we just sent (avoid duplicates)
-      const isMessageFromMe = messageData.sender_id === user?.id;
+  const handleNewMessage = useCallback((data: any) => {
+    console.log('📨 ChatPanel - Received socket event:', {
+      event: 'new_message', data: data, rawData: JSON.stringify(data)
+    });
+    
+    try {
+      let messageData, chatId;
+      if (data.message) {
+        messageData = data.message;
+        chatId = data.chat_id || data.chatId;
+      } else if (data.text || data.message) {
+        // Direct message structure
+        messageData = data;
+        chatId = data.chat_id || data.chatId || data.roomId;
+      } else {
+        console.warn('Unknown message structure:', data);
+        return;
+      }
+      console.log('🔄 Extracted:', { messageData, chatId });
+      // Get expected chat ID
+      const expectedChatId = ticket.id || generateChatId();
+      // Check if message is for this chat
+      const isMessageForThisChat = (
+        (messageData.sender_id == ticket.vendorId && messageData.receiver_id == user?.id) ||
+        (messageData.receiver_id == ticket.vendorId && messageData.sender_id == user?.id)
+      );
+      if (!isMessageForThisChat) {
+        console.log('❌ Message not for this chat:', {
+          receivedChatId: chatId,
+          expectedChatId,
+          ticketId: ticket.id,
+          messageSender: messageData.sender_id,
+          userId: user?.id,
+          vendorId: ticket.vendorId
+        });
+        return;
+      }
+      console.log('✅ Message is for this chat');
+      // Prevent duplicate messages
+      const messageId = `msg_${messageData.sender_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const messageText = messageData.message || messageData.text || '';
+      const isFromCurrentUser = messageData.sender_id == user?.id;
+      // Check if we already have this message
+      const isDuplicate = messages.some(msg => 
+        msg.text === messageText && 
+        msg.sender_id === messageData.sender_id &&
+        Math.abs(new Date(msg.timestamp).getTime() - Date.now()) < 5000
+      );
       
-      if (isMessageFromMe) {
-        // This is our own message coming back from server
-        // Check if we already have it in our local messages
-        const messageAlreadyExists = messages.some(msg => 
-          msg.sender_id === messageData.sender_id && 
-          msg.text === messageData.message &&
-          Math.abs(new Date(msg.timestamp).getTime() - Date.now()) < 5000 // Within 5 seconds
-        );
-        
-        if (messageAlreadyExists) {
-          console.log('Skipping duplicate message from self');
-          return;
-        }
+      if (isDuplicate) {
+        console.log('⏭️ Skipping duplicate message');
+        return;
       }
       
-      // Determine if message is from vendor (incoming) or agent (outgoing)
-      const isFromVendor = messageData.sender_id === ticket.vendorId;
-      
+      // Determine sender type
+      let sender: SenderType;
+      if (isFromCurrentUser) {
+        sender = SenderType.AGENT;
+      } else if (messageData.sender_type === 'vendor') {
+        sender = SenderType.VENDOR;
+      } else {
+        sender = messageData.sender_id == ticket.vendorId ? SenderType.VENDOR : SenderType.AGENT;
+      }
       const newMessage: Message = {
-        id: Date.now().toString(),
-        text: messageData.message || messageData.text || '',
-        sender: isFromVendor ? SenderType.VENDOR : SenderType.AGENT,
-        timestamp: new Date(),
+        id: messageId,
+        text: messageText,
+        sender: sender,
+        timestamp: new Date(messageData.timestamp || Date.now()),
         sender_id: messageData.sender_id,
         receiver_id: messageData.receiver_id,
-        sender_type: messageData.sender_type,
-        message_type: messageData.message_type || 'text'
+        sender_type: messageData.sender_type || (isFromCurrentUser ? role : 'vendor'),
+        message_type: messageData.message_type || 'text',
+        chat_id: chatId
       };
 
-      console.log('Adding message to state:', newMessage);
+      console.log('➕ Adding new message to state:', newMessage);
       setMessages(prev => [...prev, newMessage]);
 
       // Reset typing indicator if vendor sent a message
-      if (isFromVendor) {
+      if (messageData.sender_id == ticket.vendorId) {
         setVendorTyping(false);
       }
-    } else {
-      console.log('Message not for this chat:', {
-        messageSender: messageData.sender_id,
-        userId: user?.id,
-        messageReceiver: messageData.receiver_id,
-        vendorId: ticket.vendorId
-      });
+    } catch (error) {
+      console.error('❌ Error processing incoming message:', error, data);
     }
-  };
+  }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
 
   const handleTyping = (data: any) => {
     // console.log('Typing event received:', data);
@@ -225,21 +266,14 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   };
 
   const handleSendMessage = () => {
-    if (!inputText.trim()) {
-      return;
-    }
-
+    if (!inputText.trim()) return;
     if (!socketService.isConnected()) {
       console.error('Not connected to chat server');
       return;
     }
-
-    // Don't show optimistic message - wait for server confirmation
-    // This prevents duplicates
     const messageToSend = inputText.trim();
-    setInputText('');
-    sendTypingIndicator(false);
-    // Send message via socket only
+    const chatId = ticket.id || generateChatId();
+    console.log('ChatPanel - Sending message:', { sender_id: user?.id, receiver_id: ticket.vendorId, chat_id: chatId, message: messageToSend });
     const success = socketService.sendMessage({
       sender_id: user?.id || '',
       receiver_id: ticket.vendorId || '',
@@ -248,11 +282,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       message_type: 'text'
     });
 
-    if (!success) {
-      console.error('Failed to send message via socket');
-      // Optionally, you could show an error toast here
+    if (success) {
+      console.log('✅ Message sent successfully');
+      setInputText('');
+      sendTypingIndicator(false);
     } else {
-      console.log('Message sent successfully');
+      console.error('❌ Failed to send message');
     }
   };
 
@@ -303,6 +338,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       e.preventDefault();
       handleSendMessage();
     }
+  };
+
+ 
+  const generateChatId = () => {
+    return ticket?.id || `chat_${ticket.vendorId}_${user?.id}_${ticket?.id}`;
   };
 
   return (

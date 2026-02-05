@@ -67,62 +67,69 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     // Initialize socket connection
     useEffect(() => {
         if (isOpen && vendorId && ticket) {
-            const token = localStorage.getItem('access_token') || '';
-            console.log('Attempting socket connection with token:', token ? 'Token exists' : 'No token');
+            const token = localStorage.getItem('aorboToken') || localStorage.getItem('access_token') || '';
+            console.log('LiveChatModal - Initializing with:', { vendorId, ticketId: ticket.ticket_id, hasToken: !!token });
             
             if (token) {
-                try {
-                    socketService.connect(token);
-                    setTimeout(() => {
-                        const connected = socketService.isConnected();
-                        console.log('Socket connection status after connect:', connected);
-                        setIsConnected(connected);
-                        setConnectionStatus(connected ? 'connected' : 'disconnected');
-                    }, 100);
-                    
-                    socketService.on('chat_message', handleNewMessage); // Changed from 'new_message'
-                    socketService.on('typing', handleTyping);
-                    socketService.on('joined_room', handleUserJoined);
-                    socketService.on('left_room', handleUserLeft);
-                     
-                    // Join chat room
-                    const chatId = ticket.ticket_id || generateChatId();
-                    console.log('Joining chat room:', chatId);
-                    socketService.joinRoom(chatId);
-                    
-                    // Monitor connection status continuously
-                    const connectionCheckInterval = setInterval(() => {
-                        const currentStatus = socketService.isConnected();
-                        setConnectionStatus(currentStatus ? 'connected' : 'disconnected');
-                        setIsConnected(currentStatus);
-                        if (!currentStatus) {
-                            console.warn('Socket disconnected. Attempting to reconnect...');
-                        }
-                    }, 2000);
-                    
-                    return () => {
-                        clearInterval(connectionCheckInterval);
-                        // Clean up listeners with correct event names
-                        socketService.off('chat_message', handleNewMessage);
-                        socketService.off('typing', handleTyping);
-                        socketService.off('joined_room', handleUserJoined);
-                        socketService.off('left_room', handleUserLeft);
-                        
-                        // Leave room
-                        if (chatId) {
-                            socketService.leaveRoom(chatId);
-                        }
-                    };
-                } catch (error) {
-                    console.error('Error in socket connection:', error);
-                    toast.error('Failed to connect to chat server');
-                }
-            } else {
-                toast.error('Authentication token not found');
-                console.error('No authentication token found in localStorage');
+            testServerConnection();
+            socketService.connect(token);
+            const setupListeners = () => {
+                // Listen for all message events
+                socketService.on('chat_message', handleNewMessage);
+                socketService.on('new_message', handleNewMessage);
+                socketService.on('message', handleNewMessage);
+                // Other events
+                socketService.on('typing', handleTyping);
+                socketService.on('joined_room', handleUserJoined);
+                socketService.on('left_room', handleUserLeft);
+                
+                console.log('📡 Event listeners setup complete');
+            };
+            // Join room with proper chat ID
+            const joinChatRoom = () => {
+                const chatId = ticket.ticket_id || generateChatId();
+                console.log('🚪 Joining room:', chatId);
+                socketService.joinRoom(chatId);
+            };
+            // Setup listeners and join room after short delay
+            setTimeout(() => {
+                setupListeners();
+                joinChatRoom();
+                // Check connection status
+                const status = socketService.getConnectionStatus();
+                console.log('Connection status:', status);
+                setIsConnected(status.connected);
+                setConnectionStatus(status.connected ? 'connected' : 'disconnected');
+            }, 500);
+            // Cleanup function
+            return () => {
+                console.log('🧹 Cleaning up LiveChatModal socket listeners');
+                socketService.off('chat_message', handleNewMessage);
+                socketService.off('new_message', handleNewMessage);
+                socketService.off('message', handleNewMessage);
+                socketService.off('typing', handleTyping);
+                socketService.off('joined_room', handleUserJoined);
+                socketService.off('left_room', handleUserLeft);
+                // Leave room
+                const chatId = ticket.ticket_id || generateChatId();
+                socketService.leaveRoom(chatId);
+            };
             }
         }
     }, [isOpen, vendorId, ticket]);
+
+    const testServerConnection = async () => {
+        try {
+            const testUrl = API_BASE_URL.replace('ws://', 'http://').replace('wss://', 'https://');
+            const response = await fetch(`${testUrl}health`, { 
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' }
+            });
+            console.log('Server health check:', response.ok ? '✅ OK' : '❌ Failed');
+        } catch (error) {
+            console.error('Server connection test failed:', error);
+        }
+    };
 
     // Add connection status monitoring
     useEffect(() => {
@@ -149,24 +156,31 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         const messageData = data.message || data;
         const chatId = data.chat_id || data.chatId;
         console.log('Processed message data:', { messageData, chatId });
+        const isSentByCurrentUser = messageData.sender_id == vendorId;
         
         // Check if message is for this chat
         const isMessageForThisChat = 
-            (messageData.sender_id === vendorId && messageData.receiver_id === ticket?.assigned_to?.id) ||
-            (messageData.receiver_id === vendorId && messageData.sender_id === ticket?.assigned_to?.id) || chatId === ticket?.ticket_id;
+            (messageData.sender_id == ticket?.assigned_to?.id || messageData.sender_id == ticket?.assigned_to) && (messageData.receiver_id == vendorId);
         
         if (isMessageForThisChat) {
+            let senderType;
+            if (isSentByCurrentUser) {
+                senderType = 'vendor'; // This is the current user (vendor) sending
+            } else {
+                senderType = (messageData.sender_type === 'agent' || messageData.sender_type === 'admin') ? 'agent' : 'vendor';
+            }
             const newMessageObj = {
                 id: Date.now(),
                 text: messageData.message || messageData.text || '',
-                sender: messageData.sender_type === 'agent' || messageData.sender_type === 'admin' ? 'agent' : 'vendor',
+                sender: senderType,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: messageData.message_type || 'text',
                 sender_id: messageData.sender_id,
                 receiver_id: messageData.receiver_id,
                 sender_type: messageData.sender_type,
                 message_type: messageData.message_type,
-                chat_id: chatId
+                chat_id: chatId,
+                is_from_current_user: isSentByCurrentUser
             };
             
             console.log('Adding message to state:', newMessageObj);
@@ -179,9 +193,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         } else {
             console.log('Message not for this chat:', {
                 messageSender: messageData.sender_id,
-                vendorId,
+                currentUserId: vendorId,
                 messageReceiver: messageData.receiver_id,
-                agentId: ticket?.assigned_to?.id
+                agentId: ticket?.assigned_to?.id,
+                chatId: chatId,
+                expectedChatId: ticket?.ticket_id || generateChatId()
             });
         }
     };
@@ -227,7 +243,12 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 text: newMessage,
                 sender: 'vendor',
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                type: 'text'
+                type: 'text',
+                sender_id: vendorId, // Important: Set the sender_id
+                receiver_id: ticket?.assigned_to?.id || '',
+                sender_type: 'vendor',
+                message_type: 'text',
+                is_from_current_user: true // Add this flag
             };
             
             setMessages(prev => [...prev, localMessage]);
@@ -249,6 +270,27 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
             setNewMessage('');
             sendTypingIndicator(false);
         }
+    };
+
+    // Add this helper function at the top of your component
+    const getMessageDirection = (message) => {
+        // If message has the is_from_current_user flag, use it
+        if (message.hasOwnProperty('is_from_current_user')) {
+            return message.is_from_current_user ? 'right' : 'left';
+        }
+        
+        // Otherwise, compare sender_id with current vendorId
+        if (message.sender_id == vendorId) {
+            return 'right'; // Sent by current user
+        }
+        
+        // Check if sender is agent/admin
+        if (message.sender_type === 'agent' || message.sender_type === 'admin') {
+            return 'left'; // Received from agent
+        }
+        
+        // Default to left if we're not sure
+        return 'left';
     };
 
     const sendTypingIndicator = (isTyping) => {
@@ -342,23 +384,34 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
 
                     {/* Messages Area */}
                     <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-white to-gray-50">
-                        {messages.map((message) => (
-                            <div 
-                                key={message.id} 
-                                className={`flex ${message.sender === 'vendor' ? 'justify-end' : 'justify-start'}`}
-                            >
-                                <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${
-                                    message.sender === 'vendor'
-                                        ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white'
-                                        : 'bg-white shadow-lg border-gray-200'
-                                }`}>
-                                    {renderMessageContent(message)}
-                                    <div className="text-xs opacity-75 mt-1">
-                                        {message.sender_type || message.sender}
+                        {messages.map((message) => {
+                            const direction = getMessageDirection(message);
+                            const isFromCurrentUser = direction === 'right';
+                            return (
+                                <div 
+                                    key={message.id} 
+                                    className={`flex ${isFromCurrentUser ? 'justify-end' : 'justify-start'}`}
+                                >
+                                    <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${
+                                        isFromCurrentUser
+                                            ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-br-none'
+                                            : 'bg-white shadow-lg border-gray-200 rounded-bl-none'
+                                    }`}>
+                                        <div className="flex flex-col">
+                                            <p className="text-sm">{message.text}</p>
+                                            <div className="flex justify-between items-center mt-2">
+                                                <p className="text-xs text-gray-500">
+                                                    {message.time}
+                                                </p>
+                                                <p className="text-xs opacity-75 ml-2">
+                                                    {isFromCurrentUser ? 'You' : (message.sender_type || 'Agent')}
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
 
                         {agentTyping && (
                             <div className="flex justify-start">
@@ -366,6 +419,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
                                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
                                     <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                                    <span className="text-xs text-gray-500 ml-2">Agent is typing...</span>
                                 </div>
                             </div>
                         )}
