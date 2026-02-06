@@ -11,67 +11,74 @@ import { apiVendor } from "@/lib/api";
 
 
 const compressImage = (file) => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target?.result;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target?.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let width = img.width;
+                let height = img.height;
 
-        const MAX_DIM = 1200;
-        if (width > height) {
-          if (width > MAX_DIM) {
-            height *= MAX_DIM / width;
-            width = MAX_DIM;
-          }
-        } else {
-          if (height > MAX_DIM) {
-            width *= MAX_DIM / height;
-            height = MAX_DIM;
-          }
-        }
+                const MAX_DIM = 1200;
+                if (width > height) {
+                    if (width > MAX_DIM) {
+                        height *= MAX_DIM / width;
+                        width = MAX_DIM;
+                    }
+                } else {
+                    if (height > MAX_DIM) {
+                        width *= MAX_DIM / height;
+                        height = MAX_DIM;
+                    }
+                }
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, width, height);
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx?.drawImage(img, 0, 0, width, height);
 
-        const mimeType = file.type || 'image/png';
+                const mimeType = file.type || 'image/png';
 
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return reject(new Error("Compression failed"));
+                canvas.toBlob(
+                    (blob) => {
+                        if (!blob) return reject(new Error("Compression failed"));
 
-            const newFile = new File(
-              [blob],
-              file.name, 
-              {
-                type: mimeType,
-                lastModified: Date.now(),
-              }
-            );
-            resolve(newFile);
-          },
-          mimeType,  
-          0.7         
-        );
-      };
-      img.onerror = (err) => reject(err);
-    };
-    reader.onerror = (err) => reject(err);
-  });
+                        const newFile = new File(
+                            [blob],
+                            file.name,
+                            {
+                                type: mimeType,
+                                lastModified: Date.now(),
+                            }
+                        );
+                        resolve(newFile);
+                    },
+                    mimeType,
+                    0.7
+                );
+            };
+            img.onerror = (err) => reject(err);
+        };
+        reader.onerror = (err) => reject(err);
+    });
 };
 
 
-const OnboardingWizard = ({ mobileNumber }) => {
+const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [status, setStatus] = useState('onboarding');
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [declarationChecked, setDeclarationChecked] = useState(false);
+    const handleMobileChange = (e) => {
+        const value = e.target.value;
+
+        if (/^\d*$/.test(value)) {
+            setMobileNumber(value);
+        }
+    };
 
     const [formData, setFormData] = useState({
         // Personal
@@ -268,7 +275,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
             case 'Proprietorship Firm':
                 return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
             case 'Partnership Firm':
-                return [...common,{ id: 'shopEstablishment', label: 'Shop License', required: true }];
+                return [...common, { id: 'shopEstablishment', label: 'Shop License', required: true }];
             case 'Private Limited Company':
             case 'LLP':
                 return [...common, { id: 'insurancePolicy', label: 'Cert. of Incorporation', required: true }, { id: 'experienceCertificate', label: 'Board Resolution', required: false }];
@@ -373,7 +380,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
                         let missingFiles = 0;
 
                         Object.entries(documents).forEach(([field, file]) => {
-                           
+
                             if (file && file instanceof File) {
                                 formDataUpload.append(field, file);
                                 filesAdded++;
@@ -386,7 +393,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
                             }
                         });
 
-                       
+
                         for (let [key, value] of formDataUpload.entries()) {
                             console.log(key, value);
                         }
@@ -402,7 +409,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
                             bankName: formData.bankName,
                             ifscCode: formData.ifsc,
                             accountNumber: formData.accountNumber,
-                            confirmAccountNumber: formData.accountNumber, 
+                            confirmAccountNumber: formData.accountNumber,
                         };
                         const response3 = await apiVendor.saveBankDetailsStep({ bankData });
                         if (!response3.success) throw new Error(response3.message);
@@ -415,7 +422,7 @@ const OnboardingWizard = ({ mobileNumber }) => {
 
                         toast.success("KYC submission completed!");
                         setStatus('submitted');
-                        return; 
+                        return;
                 }
 
                 setCurrentStep(prev => prev + 1);
@@ -713,11 +720,11 @@ const OnboardingWizard = ({ mobileNumber }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Number</label>
-                                    <input type="text" value={mobileNumber} readOnly className="w-full p-3 border border-slate-300 bg-slate-100 text-slate-500 rounded-lg cursor-not-allowed" />
+                                    <input type="text" value={mobileNumber} onChange={handleMobileChange} maxLength={10} className="w-full p-3 border border-slate-300 bg-slate-100 text-slate-500 rounded-lg cursor-not-allowed" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Email Address <span className="text-red-500">*</span></label>
-                                    <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" placeholder="john@example.com" />
+                                    <input type="email" name="email" value={ formData.email} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" placeholder="john@example.com" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Address</label>

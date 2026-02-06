@@ -1,7 +1,7 @@
 import React from 'react';
 import { Mountain, Menu } from 'lucide-react';
 
-const Navbar = ({ onPartnerSignupClick }) => {
+const Navbar = ({ onPartnerSignupClick,onLogin }) => {
   return (
     <header className="sticky top-0 z-50 w-full backdrop-blur-md bg-white/80 border-b border-slate-200">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
@@ -27,7 +27,7 @@ const Navbar = ({ onPartnerSignupClick }) => {
           <a href="#" className="hover:text-brand-600 transition-colors">
             Pricing
           </a>
-          <a href="/vendor/login" className="hover:text-brand-600 transition-colors">
+          <a href="#" onClick={onLogin} className="hover:text-brand-600 transition-colors">
             Login
           </a>
           <button  onClick={onPartnerSignupClick} className="bg-slate-900 text-white px-5 py-2.5 rounded-full hover:bg-slate-800 transition-all font-semibold text-sm">

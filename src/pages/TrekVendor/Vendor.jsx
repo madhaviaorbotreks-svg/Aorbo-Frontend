@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Navbar from '../../components/vendor/components/Navbar';
 import Footer from '../../components/vendor/components/Footer';
 import Hero from '../../components/vendor/components/Hero';
@@ -6,12 +6,20 @@ import Stats from '../../components/vendor/components/Stats';
 import HowItWorks from '../../components/vendor/components/HowItWorks';
 import PromiseCard from '../../components/vendor/components/PromiseCard';
 import OnboardingWizard from '../../components/vendor/components/OnboardingWizard';
+import { useLocation } from 'react-router-dom';
 
 
 const Vendor = () => {
   const [view, setView] = useState('landing');
   const [mobileNumber, setMobileNumber] = useState('');
+  const location = useLocation();
 
+  const isRegister = location.state?.isRegister || false;
+  useEffect(() => {
+    if (isRegister) {
+      setView('onboarding');
+    }
+  }, [isRegister]);
   const handleSignupSuccess = (mobile) => {
     setMobileNumber(mobile);
     // Add a small delay for the animation in SignupForm to finish
@@ -23,11 +31,11 @@ const Vendor = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <Navbar onPartnerSignupClick={() => setView('onboarding')}/> <main className="flex-grow">
+      <Navbar onPartnerSignupClick={() => setView('onboarding')} onLogin={() => setView('landing')} /> <main className="flex-grow">
         {view === 'landing' ? (
           <>
             {/* Hero Section containing the Main Marketing Copy and Signup Form */}
-            <Hero onSignupSuccess={handleSignupSuccess} />
+            <Hero onSignupSuccess={handleSignupSuccess} onPartnerSignupClick={() => setView('onboarding')} />
 
             {/* Statistics Section */}
             <Stats />
@@ -68,11 +76,11 @@ const Vendor = () => {
                 Finish setting up your account to start receiving bookings.
               </p>
             </div>
-            <OnboardingWizard mobileNumber={mobileNumber} />
+            <OnboardingWizard mobileNumber={mobileNumber} setMobileNumber={setMobileNumber} />
           </div>
         )}
       </main>
-  
+
       <Footer />
     </div>
   );

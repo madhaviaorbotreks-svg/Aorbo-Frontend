@@ -2,7 +2,7 @@ import React from 'react';
 import { ChevronRight, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
 import SignupForm from './SignupForm';
 
-const Hero = ({ onSignupSuccess }) => {
+const Hero = ({ onSignupSuccess,onPartnerSignupClick }) => {
   return (
     <section className="relative pt-12 pb-20 lg:pt-24 lg:pb-32 overflow-hidden">
       {/* Background Image with Overlay */}
@@ -64,7 +64,7 @@ const Hero = ({ onSignupSuccess }) => {
 
           {/* Right Column: Signup Form Card */}
           <div className="w-full lg:w-5/12 xl:w-1/3">
-            <SignupForm onComplete={onSignupSuccess} />
+            <SignupForm onComplete={onSignupSuccess} onPartnerSignupClick={onPartnerSignupClick} />
           </div>
         </div>
       </div>
