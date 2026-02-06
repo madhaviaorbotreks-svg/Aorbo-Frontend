@@ -5,10 +5,12 @@ const buildDocument = ( name: string, path?: string | null, verified?: boolean )
   url: normalizeImagePath(path),
   status: path ? (verified ? 'approved' : 'pending') : 'pending',
 });
-const normalizeImagePath = (path?: string | null) => {
+export const normalizeImagePath = (path?: string | null) => {
   if (!path) return null;
-  const cleanedPath = path.replace( /^.*arbo-trck-back\//, 'arbo-trck-back/' );
-  return `${import.meta.env.VITE_IMAGE_URL}/${cleanedPath}`;
+  if (path.startsWith('http')) return path;
+  const baseUrl = import.meta.env.VITE_IMAGE_URL?.replace(/\/+$/, '');
+  const cleanedPath = path.replace(/^.*arbo-trck-back\//, 'arbo-trck-back/').replace(/^\/+/, '');
+  return `${baseUrl}/${cleanedPath}`;
 };
 
 export const mapVendorToOperator = (item: any): Operator => {
@@ -44,6 +46,11 @@ export const mapVendorToOperator = (item: any): Operator => {
       item.shop_establishment_path,
       item.shop_establishment_verified
     ),
+    buildDocument(
+      "Business Logo",
+      item.business_logo,
+      item.business_logo_verified ||true
+    ),
   ];
 
   return {
@@ -52,6 +59,7 @@ export const mapVendorToOperator = (item: any): Operator => {
     operatorId: item.id.toString(),
     operatorName: item.OperatorDetails?.operatorName || company.contact_person || item.account_holder_name,
     businessType: item.business_type || company.business_type || "",
+    businessLogo: normalizeImagePath(item?.business_logo|| ""),
     businessName: item.business_name || company.company_name || "",
     businessEntity: item?.business_entity || "",
     accountHolder: item?.account_holder_name || "",

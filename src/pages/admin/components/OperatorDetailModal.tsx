@@ -260,7 +260,8 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Entity Verification ({operator.businessEntity})</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {renderDocumentCard(entityDocName, true)}
+                      {/* {renderDocumentCard(entityDocName, true)} */}
+                      {renderDocumentCard('Business Logo', true)}
                    </div>
                 </div>
 
