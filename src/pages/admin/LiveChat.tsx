@@ -151,7 +151,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     if (!activeChatId) return;
     
     const newStatus = data.type === 'RESOLVED' ? TicketStatus.RESOLVED : TicketStatus.ESCALATED;
- 
     try {
       // 1. Call API
       const result = await liveService.updateTicket(activeChatId, {

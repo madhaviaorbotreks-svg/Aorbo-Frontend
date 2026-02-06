@@ -860,8 +860,10 @@ const OnboardingWizard = ({ mobileNumber }) => {
                                         <input
                                             type="text"
                                             value={formData.bankName}
-                                            // readOnly
-                                            className="w-full p-3 border border-slate-300 bg-slate-50 text-slate-600 rounded-lg outline-none"
+                                            onChange={(e) =>
+                                                setFormData({ ...formData, bankName: e.target.value })
+                                            }
+                                            className="w-full p-3 border border-slate-300 rounded-lg outline-none"
                                             placeholder="Bank Name"
                                         />
                                     </div>
