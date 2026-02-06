@@ -10,7 +10,7 @@ interface CancellationsSectionProps {
     cancellations: Cancellation[];
     treks: Trek[];
     onViewTrek: (tbrId: string) => void;
-    vendorId:string
+    vendorId:string|number
 }
 
 const formatDateTime = (iso: string) => {

@@ -17,7 +17,7 @@ const formatDateTime = (iso: string) => {
     });
 };
 
-export const NotificationSection: React.FC<{vendorId:string }> = ({ vendorId }) => {
+export const NotificationSection: React.FC<{vendorId:string|number }> = ({ vendorId }) => {
     const [typeFilter, setTypeFilter] = useState<NotificationTypeFilter>('All');
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [categorySearch, setCategorySearch] = useState('');

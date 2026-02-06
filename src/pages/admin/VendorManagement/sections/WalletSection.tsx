@@ -11,7 +11,7 @@ import { ToastType } from '../ui/Toast';
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface WalletSectionProps {
-  userId: string;
+  userId: any;
 }
 
 export const WalletSection: React.FC<WalletSectionProps> = ({ userId }) => {

@@ -10,8 +10,6 @@ interface EndChatModalProps {
 }
 
 const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, ticket }) => {
-  console.log(ticket?.issue_category);
-  
   const [actionType, setActionType] = useState<'RESOLVED' | 'ESCALATED'>('RESOLVED');
   const [selectedIssue, setSelectedIssue] = useState('');
   const [reason, setReason] = useState('');

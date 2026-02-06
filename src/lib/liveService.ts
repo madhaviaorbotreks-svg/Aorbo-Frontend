@@ -9,5 +9,8 @@ export const liveService = {
             method: "PUT",
             body: JSON.stringify(data),
         });
+    },
+    getMessageList: (id = '', vendorId='') => {
+        return apiCall(`/api/admin/chats/get_messages/${id}/${vendorId}`);
     }
 };

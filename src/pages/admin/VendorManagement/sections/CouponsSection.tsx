@@ -8,7 +8,7 @@ import { ToastType } from '../ui/Toast';
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface CouponsSectionProps {
-    userId:string;
+    userId:any;
     vendor: Vendor;
     onUpdate: (vendor: Vendor) => void;
     showToast: (message: string, type?: ToastType) => void;

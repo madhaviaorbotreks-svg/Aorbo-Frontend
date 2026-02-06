@@ -6,7 +6,7 @@ import { StarIcon, SearchIcon, EyeIcon, ListIcon, ArrowUpIcon, ArrowDownIcon } f
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface ReviewsSectionProps {
-    userId: string;
+    userId: string|number;
 }
 const mapRatingCategory = ( category: 'All' | 'Excellent' | 'Good' | 'Average' | 'Poor') => {
   switch (category) {

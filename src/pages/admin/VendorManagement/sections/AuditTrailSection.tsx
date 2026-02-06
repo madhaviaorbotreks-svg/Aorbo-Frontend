@@ -34,7 +34,7 @@ const DiffModal: React.FC<{ vendorId:string, details: { field: string; oldValue:
     );
 };
 
-export const AuditTrailSection: React.FC<{ vendorId: string }> = ({ vendorId }) => {
+export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendorId }) => {
     const [actionFilter, setActionFilter] = useState('all');
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');

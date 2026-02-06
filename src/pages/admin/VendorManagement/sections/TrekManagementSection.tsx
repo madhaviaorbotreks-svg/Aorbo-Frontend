@@ -16,7 +16,7 @@ const getStatusBadge = (status: TrekStatus) => {
   }
 };
 
-export const TrekManagementSection: React.FC<{ vendorId:string }> = ({ vendorId }) => {
+export const TrekManagementSection: React.FC<{ vendorId:string|number }> = ({ vendorId }) => {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
    const [treks, setTreks] = useState<Trek[]>([]);
   const [trekLoading, setTrekLoading] = useState(true);

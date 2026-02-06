@@ -42,14 +42,14 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
     switch (activeSection) {
       case 'Vendor Profile': return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
       case 'Trek Routes': return <TrekRoutesSection userId={vendor?.user_id} vendorId ={vendor?.id} />;
-      case 'Trek Management': return <TrekManagementSection vendorId={vendor?.id} />;
-      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={vendor?.id} />;
+      case 'Trek Management': return <TrekManagementSection vendorId={vendor?.user_id} />;
+      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={vendor?.user_id} />;
       case 'Support & Disputes': return <SupportAndDisputesSection vendor={vendor} />;
-      case 'Wallet': return <WalletSection userId={vendor?.id} />;
-      case 'Coupons': return <CouponsSection userId={vendor?.id} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
-      case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.id} />;
-      case 'Notification': return <NotificationSection vendorId={vendor?.id} />;
-      case 'Audit Trial': return <AuditTrailSection vendorId={vendor?.id} />;
+      case 'Wallet': return <WalletSection userId={vendor?.user_id} />;
+      case 'Coupons': return <CouponsSection userId={vendor?.user_id} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
+      case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.user_id} />;
+      case 'Notification': return <NotificationSection vendorId={vendor?.user_id} />;
+      case 'Audit Trial': return <AuditTrailSection vendorId={vendor?.user_id} />;
       default: return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
     }
   };
