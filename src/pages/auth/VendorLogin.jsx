@@ -213,6 +213,7 @@ const VendorLogin = () => {
                                 </p>
                                 <Link
                                     to="/vendor/registration"
+                                    state={{ isRegister: true }}
                                     className="inline-flex items-center px-4 py-2 border border-green-600 text-sm font-medium rounded-md text-green-100 bg-green-700 hover:bg-green-600 hover:text-white transition-colors"
                                 >
                                     Register as Vendor
