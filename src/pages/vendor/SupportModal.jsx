@@ -14,11 +14,16 @@ import { toast } from 'sonner';
 import apiVendor from '../../lib/api';
 
 const ISSUE_CATEGORIES = [
+  "drunken_driving",
+  "rash_unsafe_driving",
+  "sexual_harassment",
+  "verbal_abuse_assault",
   "Payment Failure (UPI/Netbanking)",
-  "GST Invoice Mismatch",
+  "GST invoice Mismatch",
   "Delivery Delay (Logistics)",
   "Portal Login Issue",
-  "Technical Bug"
+  "Technical Bug",
+  "others",
 ];
 
 

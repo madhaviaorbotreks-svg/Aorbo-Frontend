@@ -377,9 +377,6 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                 </p>
                             </div>
                         </div>
-                        <div className="text-xs text-gray-500">
-                            <span>Socket ID: {socketService['socket']?.id || 'N/A'}</span>
-                        </div>
                     </div>
 
                     {/* Messages Area */}
