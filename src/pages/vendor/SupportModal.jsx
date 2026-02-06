@@ -13,6 +13,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import apiVendor from '../../lib/api';
 
+const ISSUE_CATEGORIES = [
+  "Payment Failure (UPI/Netbanking)",
+  "GST Invoice Mismatch",
+  "Delivery Delay (Logistics)",
+  "Portal Login Issue",
+  "Technical Bug"
+];
+
+
 const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSource }) => {
     const [formData, setFormData] = useState({
         name: name,
@@ -20,6 +29,7 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
         phone_number: phone,
         booking_id: '',
         issue_type: 'accommodation_issue',
+        issue_category: '',
         description: '',
         source: 'email',
     });
@@ -30,8 +40,10 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
         setFormData({
             name: name || '',
             email: email || '',
+            phone_number: phone || '',
             booking_id: '',
             issue_type: 'accommodation_issue',
+            issue_category: '',
             description: '',
             source: 'email',
         });
@@ -41,11 +53,11 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
             fetchBookings();
         }
     }, [isOpen]);
+
     const fetchBookings = async () => {
         setLoadingBookings(true);
         try {
-            // Replace with your API call
-            const response = await apiVendor.getBookings()
+            const response = await apiVendor.getBookings();
             setBookings(response?.bookings || []);
         } catch (error) {
             console.error('Error fetching bookings:', error);
@@ -53,25 +65,27 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
             setLoadingBookings(false);
         }
     };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
         try {
             await onSubmit(formData);
-            toast.success('Ticket created successfully!')
-            resetForm()
+            toast.success('Ticket created successfully!');
+            resetForm();
             onClose();
-
         } catch (error) {
             console.error('Submit error:', error);
         } finally {
             setLoading(false);
         }
     };
+
     const handleClose = () => {
         resetForm();
         onClose();
     };
+
     return (
         <Dialog open={isOpen} onOpenChange={handleClose}>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 rounded-2xl shadow-2xl">
@@ -80,7 +94,6 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
                         <DialogTitle className="text-2xl font-bold text-slate-800">
                             Create Support Ticket
                         </DialogTitle>
-
                     </div>
                 </DialogHeader>
 
@@ -154,11 +167,20 @@ const SupportModal = ({ isOpen, onClose, onSubmit, name, email, phone, supportSo
                                 </SelectContent>
                             </Select>
                         </div>
+                        <div>
+                            <Label htmlFor="issue_category">Issue Category *</Label>
+                            <Select value={formData.issue_category} onValueChange={(value) => setFormData({ ...formData, issue_category: value }) } required >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select issue category" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {ISSUE_CATEGORIES.map((category) => (
+                                        <SelectItem key={category} value={category}>{category}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
-
-
-
-
 
                     <div>
                         <Label htmlFor="description">Description *</Label>

@@ -10,6 +10,8 @@ interface EndChatModalProps {
 }
 
 const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, ticket }) => {
+  console.log(ticket?.issue_category);
+  
   const [actionType, setActionType] = useState<'RESOLVED' | 'ESCALATED'>('RESOLVED');
   const [selectedIssue, setSelectedIssue] = useState('');
   const [reason, setReason] = useState('');
@@ -18,12 +20,12 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
   useEffect(() => {
     if (isOpen) {
       setActionType('RESOLVED');
-      setSelectedIssue('');
+      setSelectedIssue(ticket?.issue_category || '');
       setReason('');
       const defaultDept = ticket?.issue_type === "accounts_issue" ? "Accounts" : "Technical";
       setEscalatedDept(defaultDept);
     }
-  }, [isOpen, ticket?.issue_type]);
+  }, [isOpen, ticket]);
 
   if (!isOpen) return null;
 
@@ -33,7 +35,7 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
 
     onSubmit({
       type: actionType,
-      issue: selectedIssue,
+      issue: ticket?.issue_category,
       reason,
       escalatedTo: actionType === 'ESCALATED' ? escalatedDept : undefined
     });
@@ -121,16 +123,14 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
           {/* Dropdown */}
           <div>
             <label className="text-xs font-semibold text-slate-600 mb-1 block uppercase">Issue Category</label>
-            <select
-              value={selectedIssue}
-              onChange={(e) => setSelectedIssue(e.target.value)}
-              className="w-full border border-slate-300 rounded px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 outline-none bg-white"
+            <div className="px-3 py-2 bg-slate-100 border rounded text-xs font-medium">{ticket?.issue_category}</div>
+            {/* <select value={ticket?.issue_category || selectedIssue} disabled className="w-full border border-slate-200 bg-slate-100 rounded px-3 py-2 text-xs text-slate-600 cursor-not-allowed"
             >
-              <option value="">Select Category...</option>
+              <option value="">{ticket?.issue_category || "No category"}</option>
               {ISSUE_TYPES.map(type => (
                 <option key={type} value={type}>{type}</option>
               ))}
-            </select>
+            </select> */}
           </div>
 
           {/* Textarea */}
