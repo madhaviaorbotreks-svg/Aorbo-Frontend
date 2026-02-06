@@ -31,6 +31,8 @@ const AdminLiveChat: React.FC = ({role}:any) => {
 
   // Get active ticket
   const activeTicket = tickets.find(t => t.id === activeChatId);
+  console.log(activeTicket);
+  
 
   // Fetch initial data on mount
   useEffect(() => {
@@ -105,7 +107,11 @@ const AdminLiveChat: React.FC = ({role}:any) => {
         createdAt: new Date(t.created_at),
         lastActivityAt: new Date(t.updated_at || t.created_at),
         unreadCount: 0,
-        messages: []
+        messages: [],
+        issue_type: t.issue_type,
+        issue_category: t.issue_category,
+        description: t.description,
+        ticket_id: t.ticket_id
       }));
       setTickets(normalizedTickets);
     } catch (err) {

@@ -1,67 +1,47 @@
 import React, { useState, useEffect } from 'react';
-import { X, Check, Server, Calculator, AlertTriangle, Image as ImageIcon } from 'lucide-react';
+import { X, Server, Calculator } from 'lucide-react';
 import { ISSUE_TYPES } from './constants';
-import { Ticket, SenderType } from '../../../Type/LiveChatTypes';
 
 interface EndChatModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: { type: 'RESOLVED' | 'ESCALATED'; issue: string; reason: string; escalatedTo?: string }) => void;
-  ticket: Ticket;
+  ticket: any;
 }
 
 const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, ticket }) => {
   const [actionType, setActionType] = useState<'RESOLVED' | 'ESCALATED'>('RESOLVED');
   const [selectedIssue, setSelectedIssue] = useState('');
   const [reason, setReason] = useState('');
-  const [selectedImages, setSelectedImages] = useState<Set<string>>(new Set());
   const [escalatedDept, setEscalatedDept] = useState<'Technical' | 'Accounts' | ''>('');
-
-  const vendorImages = ticket.messages
-    .filter(m => m.sender === SenderType.VENDOR && m.images && m.images.length > 0)
-    .flatMap(m => m.images || []);
-
-  const hasVendorImages = vendorImages.length > 0;
 
   useEffect(() => {
     if (isOpen) {
       setActionType('RESOLVED');
       setSelectedIssue('');
       setReason('');
-      setSelectedImages(new Set());
-      setEscalatedDept('');
+      const defaultDept = ticket?.issue_type === "accounts_issue" ? "Accounts" : "Technical";
+      setEscalatedDept(defaultDept);
     }
-  }, [isOpen]);
+  }, [isOpen, ticket?.issue_type]);
 
   if (!isOpen) return null;
 
-  const toggleImageSelection = (imgUrl: string) => {
-    const newSet = new Set(selectedImages);
-    if (newSet.has(imgUrl)) {
-      newSet.delete(imgUrl);
-    } else {
-      newSet.add(imgUrl);
-    }
-    setSelectedImages(newSet);
-  };
-
   const handleSubmit = () => {
     if (!selectedIssue || !reason) return;
-    if (hasVendorImages && selectedImages.size === 0) return;
     if (actionType === 'ESCALATED' && !escalatedDept) return;
 
     onSubmit({
       type: actionType,
       issue: selectedIssue,
       reason,
-      escalatedTo: escalatedDept
+      escalatedTo: actionType === 'ESCALATED' ? escalatedDept : undefined
     });
   };
 
   const isSubmitDisabled = 
     !selectedIssue || 
     !reason || 
-    (hasVendorImages && selectedImages.size === 0) ||
     (actionType === 'ESCALATED' && !escalatedDept);
 
   return (
@@ -72,7 +52,7 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
         <div className="px-4 py-3 flex justify-between items-center bg-slate-50 border-b border-slate-200 rounded-t-lg">
           <div>
             <h2 className="text-sm font-bold text-slate-800">Close Ticket</h2>
-            <div className="text-[10px] text-slate-500 font-mono">ID: {ticket.id}</div>
+            <div className="text-[10px] text-slate-500 font-mono">ID: {ticket.ticket_id}</div>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700">
             <X size={18} />
@@ -114,26 +94,26 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
              <div className="animate-in fade-in slide-in-from-top-1 duration-200">
                 <label className="text-xs font-semibold text-slate-600 mb-2 block uppercase">Department</label>
                 <div className="grid grid-cols-2 gap-2">
-                   <button 
-                     onClick={() => setEscalatedDept('Technical')}
-                     className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-medium ${
-                       escalatedDept === 'Technical' 
-                         ? 'border-blue-500 bg-blue-50 text-blue-700' 
-                         : 'border-slate-200 hover:border-blue-300'
-                     }`}
-                   >
+                   {/* Read-only Technical button - no onClick handler */}
+                   <div className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-medium ${
+                     escalatedDept === 'Technical' 
+                       ? 'border-blue-500 bg-blue-50 text-blue-700 cursor-default' 
+                       : 'border-slate-200 bg-slate-100 text-slate-400 cursor-default'
+                   }`}>
                       <Server size={14} /> Technical
-                   </button>
-                   <button 
-                     onClick={() => setEscalatedDept('Accounts')}
-                     className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-medium ${
-                       escalatedDept === 'Accounts' 
-                         ? 'border-indigo-500 bg-indigo-50 text-indigo-700' 
-                         : 'border-slate-200 hover:border-indigo-300'
-                     }`}
-                   >
+                   </div>
+                   {/* Read-only Accounts button - no onClick handler */}
+                   <div className={`flex items-center justify-center gap-2 p-2 rounded border text-xs font-medium ${
+                     escalatedDept === 'Accounts' 
+                       ? 'border-indigo-500 bg-indigo-50 text-indigo-700 cursor-default' 
+                       : 'border-slate-200 bg-slate-100 text-slate-400 cursor-default'
+                   }`}>
                       <Calculator size={14} /> Accounts
-                   </button>
+                   </div>
+                </div>
+                {/* Display which department is selected */}
+                <div className="mt-2 text-xs text-slate-500 italic">
+                  Auto-selected based on ticket type: {escalatedDept}
                 </div>
              </div>
           )}
@@ -163,46 +143,6 @@ const EndChatModal: React.FC<EndChatModalProps> = ({ isOpen, onClose, onSubmit, 
               className="w-full border border-slate-300 rounded px-3 py-2 text-xs text-slate-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 outline-none resize-none placeholder:text-slate-400"
               placeholder="Brief summary of resolution..."
             ></textarea>
-          </div>
-
-          {/* Attachments */}
-          <div>
-            <div className="flex justify-between items-center mb-1">
-              <label className="text-xs font-semibold text-slate-600 uppercase flex items-center gap-1">
-                 <ImageIcon size={12} /> Evidence
-              </label>
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${hasVendorImages ? (selectedImages.size > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'text-slate-400 bg-slate-100'}`}>
-                {hasVendorImages ? (selectedImages.size > 0 ? `${selectedImages.size} Selected` : "Required") : "N/A"}
-              </span>
-            </div>
-            
-            {hasVendorImages ? (
-              <div className="flex gap-2 overflow-x-auto py-1">
-                {vendorImages.map((img, idx) => {
-                  const isSelected = selectedImages.has(img);
-                  return (
-                    <div 
-                      key={idx}
-                      onClick={() => toggleImageSelection(img)}
-                      className={`relative w-16 h-12 flex-shrink-0 rounded border cursor-pointer overflow-hidden ${
-                        isSelected ? 'border-blue-600 ring-2 ring-blue-100' : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <img src={img} alt="Evidence" className="w-full h-full object-cover" />
-                      {isSelected && (
-                         <div className="absolute inset-0 bg-blue-600/20 flex items-center justify-center">
-                            <Check size={12} className="text-white drop-shadow-md" />
-                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-2 bg-slate-50 border border-dashed border-slate-200 rounded text-center text-[10px] text-slate-400">
-                 No images in chat.
-              </div>
-            )}
           </div>
         </div>
 
