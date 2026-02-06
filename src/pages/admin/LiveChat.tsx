@@ -31,8 +31,6 @@ const AdminLiveChat: React.FC = ({role}:any) => {
 
   // Get active ticket
   const activeTicket = tickets.find(t => t.id === activeChatId);
-  console.log(activeTicket);
-  
 
   // Fetch initial data on mount
   useEffect(() => {
@@ -153,14 +151,12 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     if (!activeChatId) return;
     
     const newStatus = data.type === 'RESOLVED' ? TicketStatus.RESOLVED : TicketStatus.ESCALATED;
-    
+ 
     try {
       // 1. Call API
-      await liveChatApi.closeTicket(activeChatId, {
+      const result = await liveService.updateTicket(activeChatId, {
         status: newStatus,
-        issue: data.issue,
         reason: data.reason,
-        escalatedTo: data.escalatedTo
       });
       
       // 2. Leave socket room
@@ -170,7 +166,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
       setTickets(prevTickets => {
         const updatedTickets = prevTickets.map(t => 
           t.id === activeChatId 
-            ? { ...t, status: newStatus, issueType: data.issue } 
+            ? { ...t, status: newStatus } 
             : t
         );
         

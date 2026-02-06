@@ -35,6 +35,8 @@ export interface Ticket {
   createdAt: Date;
   lastActivityAt: Date;
   agentId?: string;
+  ticket_id?: string;
+  description?: string;
   unreadCount: number;
   timerStartedAt?: Date; // For the 4-minute compliance
 }

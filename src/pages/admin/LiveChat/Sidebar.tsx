@@ -69,7 +69,8 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
             <div className="flex justify-between items-start mb-2 pl-2">
               <div className="flex flex-col">
                  <span className="font-bold text-slate-800 text-sm leading-tight truncate max-w-[180px]">{ticket.vendorName}</span>
-                 <span className="text-[10px] text-slate-400 font-mono mt-0.5">{ticket.vendorId}</span>
+                 <span className="text-[10px] text-slate-400 font-mono mt-0.5">{ticket.ticket_id}</span>
+                 <span className="text-[10px] text-slate-400 font-mono mt-0.5"><b>Reason:</b> {ticket.description}</span>
               </div>
               {ticket.status === TicketStatus.ACTIVE ? (
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-sm shadow-green-200"></div>
@@ -126,9 +127,10 @@ const Sidebar: React.FC<SidebarProps> = ({ tickets, activeChatId, onSelectTicket
                 </span>
               </div>
               <div className="text-slate-400 flex justify-between">
-                 <span className="truncate max-w-[100px]">{ticket.vendorId}</span>
-                 <span className="truncate max-w-[80px]">{ticket.issueType ? ticket.issueType.split(' ')[0] : 'General'}</span>
+                 <span className="truncate max-w-[100px]">{ticket.ticket_id}</span>
+                 <span className="truncate max-w-[80px]">{ticket.issueType=='accounts_issue' ? "Account Issue" : "Technical Issue"}</span>
               </div>
+                 <span className="text-[10px] text-slate-400 font-mono mt-0.5"><b>Reason:</b> {ticket.description}</span>
             </div>
           ))}
           {closedTickets.length === 0 && (
