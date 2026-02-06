@@ -33,7 +33,7 @@ export const TrekManagementSection: React.FC<{ vendorId:string|number }> = ({ ve
   useEffect(() => {
     const fetchDashboardTreks = async () => {
       try {
-        const response = await apiVendorManagement.getTrekDashboard();
+        const response = await apiVendorManagement.getTrekDashboard(vendorId);
         setDashboardData( response.data || response || []);
       } catch (err: any) {
         setDashboardData(null);

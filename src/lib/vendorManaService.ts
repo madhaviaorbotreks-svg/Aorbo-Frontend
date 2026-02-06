@@ -19,8 +19,8 @@ export const apiVendorManagement = {
             `/api/vendor/trekdetails/admin_treks/${queryString ? `?${queryString}` : ""}`
         );
     },
-    getTrekDashboard:()=>
-        apiCall(`/api/vendor/trekdetails/dashboard_treks`),
+    getTrekDashboard:(vendorId:'string | number')=>
+        apiCall(`/api/vendor/trekdetails/dashboard_treks?vendorId=${vendorId}`),
      getTrekManagement: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
