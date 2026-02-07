@@ -5,6 +5,7 @@ import { Send, AlertTriangle, Paperclip, Wifi, WifiOff, Loader2 } from 'lucide-r
 import { QUICK_REPLIES, TIMEOUT_CHAT_DURATION_LIMIT } from './constants';
 import { useAuth } from '../../../contexts/AuthContext';
 import { socketService } from '../../../lib/socketService';
+import { liveService } from '../../../lib/liveService';
 
 interface ChatPanelProps {
   ticket: Ticket;
@@ -36,6 +37,132 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   };
+  useEffect(()=>{
+    fetchMessages();
+  },[]);
+  // Update the fetchMessages function
+  const fetchMessages = useCallback(async () => {
+    try {
+      if (!user?.id || !ticket?.vendorId) {
+        console.warn('Cannot fetch messages: missing user ID or vendor ID');
+        return;
+      }
+      const response = await liveService.getMessageList(user.id, ticket.vendorId);
+      if (!response?.success) {
+        console.error('Failed to fetch messages:', response?.message);
+        return;
+      }
+      console.log('Messages API response:', {
+        total: response.total,
+        count: response.data?.length,
+        dataSample: response.data?.slice(0, 3) // Show first 3 messages for debugging
+      });
+      // Process and normalize the messages
+      if (response.data && Array.isArray(response.data)) {
+        const normalizedMessages: Message[] = response.data.map((msg: any) => {
+          // DEBUG: Log each message for analysis
+          console.log('Processing message:', {
+            msgId: msg.id,
+            sender_id: msg.sender_id,
+            receiver_id: msg.receiver_id,
+            message: msg.message,
+            user_id: user.id,
+            vendor_id: ticket.vendorId
+          });
+          // Determine sender type based on IDs
+          let sender: SenderType;
+          if (msg.sender_id == user.id) {
+            sender = SenderType.AGENT;
+            console.log(`Message ${msg.id}: Sender is AGENT (current user)`);
+          } else if (msg.sender_id == ticket.vendorId) {
+            sender = SenderType.VENDOR;
+            console.log(`Message ${msg.id}: Sender is VENDOR`);
+          } else {
+            // This shouldn't happen if the API is filtering correctly
+            console.warn(`Message ${msg.id}: Unknown sender_id ${msg.sender_id}`);
+            sender = SenderType.AGENT; // Default fallback
+          }
+          return {
+            id: `msg_db_${msg.id}`, // Use database ID to prevent duplicates
+            text: msg.message || '',
+            sender: sender,
+            timestamp: new Date(msg.createdAt || Date.now()),
+            sender_id: String(msg.sender_id),
+            receiver_id: String(msg.receiver_id),
+            sender_type: msg.sender_type || (sender === SenderType.AGENT ? role : 'vendor'),
+            message_type: msg.message_type || 'text',
+            chat_id: ticket.id || generateChatId(),
+            is_read: msg.is_read || false,
+            read_at: msg.read_at ? new Date(msg.read_at) : undefined
+          };
+        });
+        // Sort messages by timestamp (oldest to newest)
+        normalizedMessages.sort((a, b) => 
+          a.timestamp.getTime() - b.timestamp.getTime()
+        );
+        console.log('Normalized messages:', normalizedMessages.map(m => ({
+          id: m.id,
+          text: m.text,
+          sender: m.sender,
+          sender_id: m.sender_id,
+          timestamp: m.timestamp
+        })));
+        // Update messages state - REPLACE all messages
+        setMessages(normalizedMessages);
+        // Count messages by type
+        const agentMessages = normalizedMessages.filter(m => m.sender === SenderType.AGENT);
+        const vendorMessages = normalizedMessages.filter(m => m.sender === SenderType.VENDOR);
+        console.log(`Total messages: ${normalizedMessages.length} (Agent: ${agentMessages.length}, Vendor: ${vendorMessages.length})`);
+        // Mark messages as read if needed
+        const unreadMessages = normalizedMessages.filter(
+          msg => !msg.is_read && msg.sender_id != user.id
+        );
+        if (unreadMessages.length > 0) {
+          console.log(`Found ${unreadMessages.length} unread messages from vendor`);
+        }
+      } else {
+        console.warn('No messages data in response');
+        setMessages([]);
+      }
+    } catch (err) {
+      console.error('Message fetch failed:', err);
+    }
+  }, [ticket?.vendorId, ticket?.id, user?.id, role]);
+
+  // Remove or modify the local storage loading effect to avoid conflicts
+  useEffect(() => {
+    // Only load from local storage if we have no messages yet
+    if (!user?.id || !ticket?.vendorId || messages.length > 0) return;
+    try {
+      const chatHistoryKey = `chat_${user.id}_${ticket.vendorId}`;
+      const storedMessages = localStorage.getItem(chatHistoryKey);
+      if (storedMessages) {
+        console.log('Loading messages from local storage...');
+        const parsedMessages: Message[] = JSON.parse(storedMessages);
+        // Convert string dates back to Date objects
+        parsedMessages.forEach(msg => {
+          msg.timestamp = new Date(msg.timestamp);
+          if (msg.read_at) msg.read_at = new Date(msg.read_at);
+        });
+        // Sort by timestamp
+        parsedMessages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+        // Filter out any messages that might be in the API response
+        // We'll rely on the API fetch to get the full history
+        console.log(`Loaded ${parsedMessages.length} messages from local storage (temporary)`);
+        // Optionally, you can set these as initial messages
+        // setMessages(parsedMessages);
+      }
+    } catch (error) {
+      console.warn('Failed to load messages from local storage:', error);
+    }
+  }, [user?.id, ticket?.vendorId, messages.length]);
+  // Add a cleanup function to clear messages when ticket changes
+  useEffect(() => {
+    // Clear messages when ticket changes
+    return () => {
+      setMessages([]);
+    };
+  }, [ticket.id]);
 
   useEffect(() => {
     scrollToBottom();
@@ -158,7 +285,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   // Handle incoming messages
   const handleNewMessage = useCallback((data: any) => {
     console.log('📨 ChatPanel - Received socket event:', {
-      event: 'new_message', data: data, rawData: JSON.stringify(data)
+      event: 'new_message', data: data
     });
     
     try {
@@ -167,76 +294,82 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         messageData = data.message;
         chatId = data.chat_id || data.chatId;
       } else if (data.text || data.message) {
-        // Direct message structure
         messageData = data;
         chatId = data.chat_id || data.chatId || data.roomId;
       } else {
         console.warn('Unknown message structure:', data);
         return;
       }
-      console.log('🔄 Extracted:', { messageData, chatId });
-      // Get expected chat ID
-      const expectedChatId = ticket.id || generateChatId();
+      const senderId = String(messageData.sender_id);
+      const receiverId = String(messageData.receiver_id);
+      const userIdStr = String(user?.id);
+      const vendorIdStr = String(ticket.vendorId);
       // Check if message is for this chat
       const isMessageForThisChat = (
-        (messageData.sender_id == ticket.vendorId && messageData.receiver_id == user?.id) ||
-        (messageData.receiver_id == ticket.vendorId && messageData.sender_id == user?.id)
+        (senderId === vendorIdStr && receiverId === userIdStr) ||
+        (receiverId === vendorIdStr && senderId === userIdStr)
       );
       if (!isMessageForThisChat) {
         console.log('❌ Message not for this chat:', {
-          receivedChatId: chatId,
-          expectedChatId,
-          ticketId: ticket.id,
-          messageSender: messageData.sender_id,
-          userId: user?.id,
-          vendorId: ticket.vendorId
+          reason: `Expected chat between ${userIdStr} and ${vendorIdStr}, got ${senderId} to ${receiverId}`
         });
         return;
       }
-      console.log('✅ Message is for this chat');
-      // Prevent duplicate messages
-      const messageId = `msg_${messageData.sender_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      const messageText = messageData.message || messageData.text || '';
-      const isFromCurrentUser = messageData.sender_id == user?.id;
-      // Check if we already have this message
-      const isDuplicate = messages.some(msg => 
-        msg.text === messageText && 
-        msg.sender_id === messageData.sender_id &&
-        Math.abs(new Date(msg.timestamp).getTime() - Date.now()) < 5000
-      );
-      
+      // Generate a unique message ID for socket messages
+      const messageId = `socket_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const now = Date.now();
+      const isDuplicate = messages.some(msg => {
+        const isSameText = msg.text === (messageData.message || messageData.text);
+        const isSameSender = String(msg.sender_id) === senderId;
+        const timeDiff = Math.abs(msg.timestamp.getTime() - now);
+        return isSameText && isSameSender && timeDiff < 5000;
+      });
       if (isDuplicate) {
-        console.log('⏭️ Skipping duplicate message');
+        console.log('⏭️ Skipping duplicate socket message');
         return;
       }
-      
+
       // Determine sender type
-      let sender: SenderType;
-      if (isFromCurrentUser) {
-        sender = SenderType.AGENT;
-      } else if (messageData.sender_type === 'vendor') {
-        sender = SenderType.VENDOR;
-      } else {
-        sender = messageData.sender_id == ticket.vendorId ? SenderType.VENDOR : SenderType.AGENT;
-      }
+      const isFromCurrentUser = senderId === userIdStr;
+      const sender: SenderType = isFromCurrentUser ? SenderType.AGENT : SenderType.VENDOR;
+      console.log('Creating new message:', {
+        isFromCurrentUser,
+        sender,
+        text: messageData.message || messageData.text
+      });
       const newMessage: Message = {
         id: messageId,
-        text: messageText,
+        text: messageData.message || messageData.text || '',
         sender: sender,
         timestamp: new Date(messageData.timestamp || Date.now()),
-        sender_id: messageData.sender_id,
-        receiver_id: messageData.receiver_id,
+        sender_id: senderId,
+        receiver_id: receiverId,
         sender_type: messageData.sender_type || (isFromCurrentUser ? role : 'vendor'),
         message_type: messageData.message_type || 'text',
-        chat_id: chatId
+        chat_id: chatId,
+        is_read: isFromCurrentUser,
+        read_at: isFromCurrentUser ? new Date() : undefined
       };
 
-      console.log('➕ Adding new message to state:', newMessage);
-      setMessages(prev => [...prev, newMessage]);
-
-      // Reset typing indicator if vendor sent a message
-      if (messageData.sender_id == ticket.vendorId) {
+      console.log('➕ Adding new socket message to state:', newMessage);
+      // Add to messages state
+      setMessages(prev => {
+        const newMessages = [...prev, newMessage];
+        newMessages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+        return newMessages;
+      });
+      // Reset typing indicator
+      if (!isFromCurrentUser) {
         setVendorTyping(false);
+      }
+      // Save to local storage
+      try {
+        const chatHistoryKey = `chat_${user?.id}_${ticket.vendorId}`;
+        const existingHistory = JSON.parse(localStorage.getItem(chatHistoryKey) || '[]');
+        existingHistory.push(newMessage);
+        localStorage.setItem(chatHistoryKey, JSON.stringify(existingHistory));
+      } catch (storageError) {
+        console.warn('Failed to save message to local storage:', storageError);
       }
     } catch (error) {
       console.error('❌ Error processing incoming message:', error, data);

@@ -255,7 +255,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
                         {/* Right Column - Issue and Comments */}
                         <div className="md:col-span-2 space-y-6">
                             <InfoSection title="Issue Reason">
-                                <p className="text-slate-700 text-sm">{ticket?.reason || "NA"}</p>
+                                <p className="text-slate-700 text-sm">{ticket?.description || "NA"}</p>
                             </InfoSection>
 
                             <InfoSection title="Comments">
