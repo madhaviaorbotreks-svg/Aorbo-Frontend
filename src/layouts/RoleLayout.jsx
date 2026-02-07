@@ -5,7 +5,7 @@ import { Menu, Home, LogOut, ChevronDown, ChevronRight, MessageCircle } from "lu
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 // Define menu items configuration
-const getMenuItems = (roleType) => {
+const getMenuItems = (roleType, roleSubtype) => {
   const baseMenuItems = [
     {
       id: "dashboard",
@@ -25,7 +25,16 @@ const getMenuItems = (roleType) => {
   ];
 
   // Determine base path based on role
-  const basePath = roleType === 4 ? "/technical" : "/account";
+  let basePath;
+  if (roleType === 4) {
+    basePath = "/technical";
+  } else if (roleType === 5) {
+    basePath = "/account";
+  } else if (roleType === 6) {
+    basePath = "/agent";
+  } else {
+    basePath = "/";
+  }
 
   // Map menu items with full paths
   return baseMenuItems.map(item => ({
@@ -38,13 +47,13 @@ const getMenuItems = (roleType) => {
   }));
 };
 
-const RoleLayout = ({ roleType }) => {
+const RoleLayout = ({ roleType, roleSubtype = "" }) => {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState([]);
   const location = useLocation();
   
-  const menuItems = getMenuItems(roleType);
+  const menuItems = getMenuItems(roleType, roleSubtype);
 
   // Auto-expand parent menu when child is active
   useEffect(() => {
@@ -84,9 +93,42 @@ const RoleLayout = ({ roleType }) => {
     switch(roleType) {
       case 4: return "Technical Support";
       case 5: return "Account Support";
+      case 6: return "Agent";
       default: return "Support";
     }
   };
+
+  // Get role-specific styles
+  const getRoleStyles = () => {
+    switch(roleType) {
+      case 4:
+        return {
+          gradientFrom: "from-green-500",
+          gradientTo: "to-emerald-600",
+          activeGradient: "from-green-600 to-emerald-700"
+        };
+      case 5:
+        return {
+          gradientFrom: "from-purple-500",
+          gradientTo: "to-indigo-600",
+          activeGradient: "from-purple-600 to-indigo-700"
+        };
+      case 6:
+        return {
+          gradientFrom: "from-blue-500",
+          gradientTo: "to-cyan-600",
+          activeGradient: "from-blue-600 to-cyan-700"
+        };
+      default:
+        return {
+          gradientFrom: "from-gray-500",
+          gradientTo: "to-gray-600",
+          activeGradient: "from-gray-600 to-gray-700"
+        };
+    }
+  };
+
+  const roleStyles = getRoleStyles();
 
   return (
     <div className="flex min-h-screen">
@@ -108,7 +150,7 @@ const RoleLayout = ({ roleType }) => {
         {/* Sidebar header */}
         <div className="flex h-16 items-center justify-center px-4 bg-gray-800 border-b border-gray-700">
           <Link to={menuItems[0].fullPath} className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+            <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${roleStyles.gradientFrom} ${roleStyles.gradientTo} flex items-center justify-center shadow-lg`}>
               <span className="text-white font-bold text-lg">
                 {(user?.name?.[0] || "S").toUpperCase()}
               </span>
@@ -135,7 +177,7 @@ const RoleLayout = ({ roleType }) => {
                     <CollapsibleTrigger
                       className={`w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all duration-200 ${
                         isMenuActive(item)
-                          ? "bg-gradient-to-r from-blue-600 to-purple-600 shadow-lg"
+                          ? `bg-gradient-to-r ${roleStyles.activeGradient} shadow-lg`
                           : ""
                       }`}
                     >
@@ -170,7 +212,7 @@ const RoleLayout = ({ roleType }) => {
                     to={item.fullPath}
                     className={`group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all duration-200 ${
                       isMenuActive(item)
-                        ? "bg-gradient-to-r from-blue-600 to-purple-600 shadow-lg"
+                        ? `bg-gradient-to-r ${roleStyles.activeGradient} shadow-lg`
                         : ""
                     }`}
                     onClick={() => setSidebarOpen(false)}
@@ -221,7 +263,7 @@ const RoleLayout = ({ roleType }) => {
               <div className="text-sm font-medium text-gray-700">{user?.name}</div>
               <div className="text-xs text-gray-500">{user?.email}</div>
             </div>
-            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center shadow">
+            <div className={`h-10 w-10 rounded-full bg-gradient-to-br ${roleStyles.gradientFrom} ${roleStyles.gradientTo} text-white flex items-center justify-center shadow`}>
               <span className="font-bold text-lg">
                 {(user?.name?.[0] || "A").toUpperCase()}
               </span>

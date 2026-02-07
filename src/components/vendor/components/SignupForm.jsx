@@ -127,6 +127,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
                 <div className="space-y-4">
                   {/* Mobile Number */}
+                  {/* 
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">
                       Mobile Number
@@ -148,6 +149,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                       />
                     </div>
                   </div>
+                  */}
 
                   {/* Email */}
                   <div className="space-y-1">
@@ -217,7 +219,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
             <button
               type="submit"
-              disabled={isLoading || (step === 'phone' && mobile.length < 10) || (step === 'otp' && otp.length < 6)}
+              disabled={isLoading || (step === 'otp' && otp.length < 6)}
               className="w-full py-3.5 bg-green-600 hover:bg-brand-700 active:bg-green-800 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-bold shadow-lg shadow-brand-200 flex items-center justify-center transition-all transform hover:-translate-y-0.5"
             >
               {isLoading ? (

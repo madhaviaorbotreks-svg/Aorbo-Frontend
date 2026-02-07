@@ -12,17 +12,33 @@ const RoleLogin = ({roleType}) => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const getRoleName = () => {
+        switch(roleType) {
+            case 4: return "Technical";
+            case 5: return "Account";
+            case 6: return "Agent";
+            default: return "Support";
+        }
+    };
+    const roleName = getRoleName();
 
     // Redirect if user is already authenticated
     useEffect(() => {
         if (!isLoading && user) {
-            if (roleType == 5) {
-                navigate("/account", { replace: true });
-            } else {
-                navigate("/technical", { replace: true });
-            }
+            const redirectPath = getRedirectPath();
+            navigate(redirectPath, { replace: true });
         }
     }, [user, isLoading, navigate]);
+
+    // Get redirect path based on role
+    const getRedirectPath = () => {
+        switch(roleType) {
+            case 4: return "/technical";
+            case 5: return "/account";
+            case 6: return "/agent";
+            default: return "/";
+        }
+    };
 
     // Show loading while checking authentication
     if (isLoading) {
@@ -32,7 +48,7 @@ const RoleLogin = ({roleType}) => {
                     <div className="w-16 h-16 rounded-full bg-green-600 flex items-center justify-center mx-auto mb-4">
                         <Mountain className="h-8 w-8 text-white" />
                     </div>
-                    <p className="text-green-100">Loading vendor portal...</p>
+                    <p className="text-green-100">Loading {roleName} portal...</p>
                 </div>
             </div>
         );
@@ -44,7 +60,6 @@ const RoleLogin = ({roleType}) => {
     }
 
     const handleSubmit = async (e) => {
-        
         e.preventDefault();
         if (!email || !password) {
             toast.error("Please fill in all fields");
@@ -53,22 +68,14 @@ const RoleLogin = ({roleType}) => {
         try {
             setIsSubmitting(true);
             await roleLogin(email, password, roleType);
-            toast.success("User login successful");
+            toast.success(`${roleName} login successful`);
 
             // Redirect based on user role
             const storedUser = localStorage.getItem("aorboUser");
             if (storedUser) {
                 const user = JSON.parse(storedUser);
-                if (roleType == 5) {
-                    navigate("/account");
-                } else if (roleType == 4) {
-                    navigate("/technical");
-                } else {
-                    toast.error("Access denied. Role user account required.");
-                    // Clear the login attempt
-                    localStorage.removeItem("aorboUser");
-                    localStorage.removeItem("aorboToken");
-                }
+                const redirectPath = getRedirectPath();
+                navigate(redirectPath);
             } else {
                 navigate("/");
             }
@@ -98,10 +105,10 @@ const RoleLogin = ({roleType}) => {
                         </div>
                     </div>
                     <h2 className="mt-6 text-3xl font-bold text-center text-white">
-                        {roleType== 5 ? "Account":"Technical"} Portal
+                        {roleName} Portal
                     </h2>
-                    <p className="mt-2 text-sm text-center text-green-200">
-                        Manage your treks and bookings
+                    <p className="mt-2 text-sm text-center text-white/80">
+                        {roleType === 6 ? "Manage customer support tickets" : "Manage your treks and bookings"}
                     </p>
                 </div>
                 <div className="mt-8 mx-auto w-full max-w-sm">
@@ -112,7 +119,7 @@ const RoleLogin = ({roleType}) => {
                                     htmlFor="email"
                                     className="block text-sm font-medium text-green-100"
                                 >
-                                    {roleType== 5 ? "Account":"Technical"} Email
+                                    {roleName} Email
                                 </label>
                                 <div className="mt-1">
                                     <Input
@@ -126,7 +133,7 @@ const RoleLogin = ({roleType}) => {
                                             setEmail(e.target.value)
                                         }
                                         className="block w-full bg-green-700 border-green-600 text-white placeholder-green-300 focus:ring-green-500 focus:border-green-500"
-                                        placeholder="vendor@aorbo.com"
+                                        placeholder={`${roleName.toLowerCase()}@aorbo.com`}
                                     />
                                 </div>
                             </div>
@@ -153,30 +160,6 @@ const RoleLogin = ({roleType}) => {
                                     />
                                 </div>
                             </div>
-                            <div className="flex items-center justify-between">
-                                {/* <div className="flex items-center">
-                                    <input
-                                        id="remember-me"
-                                        name="remember-me"
-                                        type="checkbox"
-                                        className="h-4 w-4 rounded border-green-600 bg-green-700 text-green-600 focus:ring-green-500"
-                                    />
-                                    <label
-                                        htmlFor="remember-me"
-                                        className="ml-2 block text-sm text-green-100"
-                                    >
-                                        Remember me
-                                    </label>
-                                </div> */}
-                                {/* <div className="text-sm">
-                                    <a
-                                        href="#"
-                                        className="font-medium text-green-300 hover:text-green-200"
-                                    >
-                                        Forgot password?
-                                    </a>
-                                </div> */}
-                            </div>
                             <div>
                                 <Button
                                     type="submit"
@@ -191,7 +174,7 @@ const RoleLogin = ({roleType}) => {
                                     ) : (
                                         <div className="flex items-center">
                                             <MapPin className="mr-2 h-4 w-4" />
-                                            Access {roleType== 5 ? "Account":"Technical"} Portal
+                                            Access {roleName} Portal
                                         </div>
                                     )}
                                 </Button>

@@ -124,6 +124,7 @@ import Vendor from "./pages/TrekVendor/Vendor.jsx";
 import VendorCommission from "./pages/admin/VendorCommission.tsx";
 import AdminSupportDashboard from "./pages/admin/SupportDashboard.tsx";
 import AdminLiveChat from "./pages/admin/LiveChat.tsx";
+import AdminChat from "./pages/admin/AdminChat.tsx";
 import RoleLogin from "./pages/auth/RoleLogin";
 import RoleLayout from "./layouts/RoleLayout.jsx";
 
@@ -157,8 +158,16 @@ function App() {
                                 path="/vendor/login"
                                 element={
                                     <AuthRedirect>
-                                        <VendorLogin />
-                                        {/* <Vendor/> */}
+                                        {/* <VendorLogin /> */}
+                                        <Vendor/>
+                                    </AuthRedirect>
+                                }
+                            />
+                            <Route
+                                path="/agent/login"
+                                element={
+                                    <AuthRedirect>
+                                        <RoleLogin roleType={6}/>
                                     </AuthRedirect>
                                 }
                             />
@@ -436,7 +445,7 @@ function App() {
                                     path="finance/manual-payments"
                                     element={<AdminFinanceManualPayments />}
                                 />
-                                <Route path="liveChat" element={<AdminLiveChat role='admin'/>} />
+                                <Route path="liveChat" element={<AdminChat role='admin'/>} />
                                 <Route path="roles" element={<AdminRoles />} />
                                 <Route
                                     path="roles/admin"
@@ -586,7 +595,7 @@ function App() {
                                 path="/account"
                                 element={
                                     <Protected role={5}>
-                                        <RoleLayout roleType={5} />
+                                        <RoleLayout roleType={5} roleSubtype="account" />
                                     </Protected>
                                 }
                             >
@@ -597,12 +606,23 @@ function App() {
                                 path="/technical"
                                 element={
                                     <Protected role={4}>
-                                        <RoleLayout roleType={4} />
+                                        <RoleLayout roleType={4} roleSubtype="technical"/>
                                     </Protected>
                                 }
                             >
                                 <Route index element={<AdminSupportRole />} />
                                 <Route path="liveChat" element={<AdminLiveChat role='technical' />} />
+                            </Route>
+                            <Route
+                                path="/agent"
+                                element={
+                                    <Protected role={6}>
+                                        <RoleLayout roleType={6} roleSubtype="agent" />
+                                    </Protected>
+                                }
+                            >
+                                <Route index element={<AdminSupportRole />} />
+                                <Route path="liveChat" element={<AdminLiveChat role='agent' />} />
                             </Route>
                             
                             <Route path="*" element={<NotFound />} />

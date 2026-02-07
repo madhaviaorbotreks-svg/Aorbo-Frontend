@@ -65,6 +65,12 @@ const Index = () => {
                                     Vendor
                                 </Link>
                                 <Link
+                                    to="/agent/login"
+                                    className="text-white hover:text-gray-200 transition-colors"
+                                >
+                                    Agent
+                                </Link>
+                                <Link
                                     to="/account/login"
                                     className="text-white hover:text-gray-200 transition-colors"
                                 >

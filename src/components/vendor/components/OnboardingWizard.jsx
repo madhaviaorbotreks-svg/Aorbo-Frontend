@@ -720,7 +720,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Number</label>
-                                    <input type="text" value={mobileNumber} onChange={handleMobileChange} maxLength={10} className="w-full p-3 border border-slate-300 bg-slate-100 text-slate-500 rounded-lg cursor-not-allowed" />
+                                    <input type="text" placeholder="Mobile Number" value={mobileNumber} onChange={handleMobileChange} maxLength={10} className="w-full p-3 border border-slate-300 text-slate-500 rounded-lg " />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Email Address <span className="text-red-500">*</span></label>
