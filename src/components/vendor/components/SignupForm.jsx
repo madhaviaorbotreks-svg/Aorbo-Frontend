@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Smartphone, Eye, EyeOff, ArrowRight, Loader2, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "@/contexts/AuthContext";
+import { toast } from 'sonner';
 
 // import { apiService } from '../services/api';
 
@@ -22,7 +23,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
     if (
       // mobile.length < 10 ||
-      !email || password.length < 6) {
+      !email ) {
       toast.error("Please fill all fields (Mobile 10 digits, Email, Password 6+ chars)");
       return;
     }
