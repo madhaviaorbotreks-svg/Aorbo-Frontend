@@ -41,6 +41,8 @@ const getEventTypeStyles = (type: HistoryEventType) => {
 };
 
 const TicketHistoryView: React.FC<{ ticket: Ticket; users: User[] }> = ({ ticket, users }) => {
+    console.log("Ticket data:", ticket);
+    console.log("Users data:", users);
     const allEventTypes = useMemo(() => Object.values(HistoryEventType), []);
     const [activeFilters, setActiveFilters] = useState<Set<HistoryEventType>>(new Set(allEventTypes));
     
@@ -68,10 +70,18 @@ const TicketHistoryView: React.FC<{ ticket: Ticket; users: User[] }> = ({ ticket
     };
 
     const filteredHistory = useMemo(() => {
-        return [...ticket?.history]
-            .filter(event => activeFilters.has(event?.type))
+        if (!ticket?.history || !Array.isArray(ticket.history)) {
+            console.log("No history found or history is not an array");
+            return [];
+        }
+        return ticket.history
+            .filter(event => event && activeFilters.has(event?.type))
             .sort((a,b) => new Date(b?.timestamp).getTime() - new Date(a?.timestamp).getTime());
     }, [ticket?.history, activeFilters]);
+
+    useEffect(() => {
+        console.log("Filtered history:", filteredHistory);
+    }, [filteredHistory]);
 
     return (
         <div className="flex flex-col h-full">
@@ -243,7 +253,7 @@ const TicketDetailModal: React.FC<TicketDetailModalProps> = ({ ticket, user, use
                                 <InfoItem label="Issue Type" value={ticket?.issue_type.replace(/_/g, ' ')} />
                                 <InfoItem label="Category" value={ticket?.issue_category.replace(/_/g, ' ')} />
                                 <InfoItem label="Priority" value={<Badge priority={ticket?.priority} />} />
-                                <InfoItem label="Agent" value={teamAgents.find(a => a.id === ticket?.assignedAgentId)?.name || 'N/A'} />
+                                <InfoItem label="Agent" value={ticket?.assignedUser?.name || 'N/A'} />
                                 <InfoItem label="Status" value={<Badge status={ticket?.status} />} />
                                 <InfoItem label="SLA Deadline" value={slaDeadline ? slaDeadline.toLocaleString() : 'Not started'} />
                                 <InfoItem label="Ticket Age" value={formatDistanceToNow(new Date(ticket?.created_at), { addSuffix: true })} />
