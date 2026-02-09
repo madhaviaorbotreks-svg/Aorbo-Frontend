@@ -424,6 +424,18 @@ export const apiVendor = {
             body: JSON.stringify({ email, password }),
         }),
 
+    sendOtp: (mobile) =>
+        apiCall("/api/vendor/auth/sendOtp", {
+            method: "POST",
+            body: JSON.stringify({ mobile }),
+        }),
+
+    verifyOtp: (mobile, otp) =>
+        apiCall("/api/vendor/auth/verifyOtp", {
+            method: "POST",
+            body: JSON.stringify({ mobile, otp }),
+        }),
+
     logout: () =>
         apiCall("/api/vendor/auth/logout", {
             method: "POST",

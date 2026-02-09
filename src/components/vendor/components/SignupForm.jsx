@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Smartphone, Eye, EyeOff, ArrowRight, Loader2, Check } from 'lucide-react';
+import { Smartphone, ArrowRight, Loader2, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from 'sonner';
-
-// import { apiService } from '../services/api';
+import { apiVendor } from "@/lib/api";
 
 const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
   const [step, setStep] = useState('phone');
@@ -12,19 +11,15 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [lastOtpTime, setLastOtpTime] = useState(0);
   const [mobile, setMobile] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const navigate = useNavigate()
-  const { login } = useAuth();
+  const [userStatus, setUserStatus] = useState(null); // 'registered' or 'new'
+  const navigate = useNavigate();
+  const { verifyOtp } = useAuth();
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
 
-    if (
-      // mobile.length < 10 ||
-      !email ) {
-      toast.error("Please fill all fields (Mobile 10 digits, Email, Password 6+ chars)");
+    if (mobile.length < 10) {
+      toast.error("Please enter valid 10 digit mobile number");
       return;
     }
 
@@ -37,29 +32,54 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
     try {
       setIsLoading(true);
-
-      await login(email, password, "vendor");
-
-      const storedUser = localStorage.getItem("aorboUser");
-      if (storedUser) {
-        const user = JSON.parse(storedUser);
-        if (user.role === "vendor") {
-          if (user.application_status == "REVERIFY" || user.application_status == "KYC_UPDATE_PENDING") {
-            navigate("/vendor/profile");
+      const response = await apiVendor.sendOtp(mobile);
+      if (response.status === false) {
+        if (response.message?.toLowerCase().includes('not registered')) {
+          setUserStatus('new');
+          toast.info("Mobile number not registered. Redirecting to registration...");
+          localStorage.setItem("mobileForRegistration", mobile);
+          if (onPartnerSignupClick) {
+            onPartnerSignupClick(mobile); // Pass mobile to registration
           } else {
-            navigate("/vendor");
+            navigate("/vendor/register", { 
+              state: { mobile, step: 'registration' } 
+            });
           }
-          //  setLastOtpTime(Date.now());
-          //   setStep('otp'); 
+          return;
         } else {
-          toast.error("Access denied. Valid user account required.");
-          localStorage.removeItem("aorboUser");
-          localStorage.removeItem("aorboToken");
+          throw new Error(response.message || "Failed to send OTP");
         }
       }
-
+      
+      // Mobile is registered - OTP sent successfully
+      setUserStatus('registered');
+      setLastOtpTime(Date.now());
+      setStep('otp');
+      
+      // Show OTP code in development/staging for testing
+      const otpCode = response.otp_code || response.data?.otp_code;
+      if (otpCode) {
+        toast.success(`OTP sent to ${mobile}. OTP: ${otpCode} (for testing)`);
+      } else {
+        toast.success(`OTP sent to ${mobile}`);
+      }
     } catch (error) {
-      toast.error(error.message || "Failed to register/send OTP");
+      // Handle network errors or API errors
+      if (error.response?.data?.status === false && 
+          error.response?.data?.message?.toLowerCase().includes('not registered')) {
+        setUserStatus('new');
+        toast.info("Mobile number not registered. Redirecting to registration...");
+        localStorage.setItem("mobileForRegistration", mobile);
+        if (onPartnerSignupClick) {
+          onPartnerSignupClick(mobile);
+        } else {
+          navigate("/vendor/register", { 
+            state: { mobile, step: 'registration' } 
+          });
+        }
+      } else {
+        toast.error(error.message || "Failed to send OTP");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -68,27 +88,42 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (otp.length < 6) return;
+    if (otp.length < 6) {
+      toast.error("Please enter 6-digit OTP");
+      return;
+    }
 
     setIsLoading(true);
     try {
-      //   await apiService.verifyOtp(mobile, otp);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      setStep('success');
-      // Trigger parent callback
-      if (onComplete) {
-        onComplete(mobile);
-        localStorage.setItem("tempToken", "static-temp-token-12345");
-        localStorage.setItem("verifiedPhone", mobile);
-        localStorage.setItem("verifiedEmail", email)
-
+      const result = await verifyOtp(mobile, otp, "vendor");
+      if (result.success) {
+        toast.success("Login successful!");
+        const { user } = result;
+        if (user.application_status === "REVERIFY" || 
+            user.application_status === "KYC_UPDATE_PENDING" ||
+            user.kyc_status !== "completed") {
+          navigate("/vendor/profile");
+        } else if (user.application_status === "APPROVED") {
+          navigate("/vendor");
+        } else {
+          // Pending approval or other status
+          navigate("/vendor/pending");
+        }
+        // Trigger parent callback
+        if (onComplete) {
+          onComplete(mobile);
+        }
       }
     } catch (error) {
-      alert("Invalid OTP. Please try '123456' for demo.");
+      toast.error(error.message || "Invalid OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleDirectRegistration = () => {
+    localStorage.setItem("mobileForRegistration", mobile);
+    onPartnerSignupClick(mobile);
   };
 
   return (
@@ -121,81 +156,51 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                 ? 'Join 300+ top-rated operators today.'
                 : `Enter the 6-digit OTP sent to +91 ${mobile}`}
             </p>
+            {step === 'phone' && userStatus === 'new' && (
+              <div className="mt-2 p-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs rounded">
+                🔍 Mobile number not found. You'll be redirected to registration.
+              </div>
+            )}
           </div>
 
           <form onSubmit={step === 'phone' ? handleSendOtp : handleVerifyOtp} className="space-y-4">
-
             {step === 'phone' && (
-              <>
-                {/* Same step='phone' mein Mobile + Email + Password SAB fields */}
-
-                <div className="space-y-4">
-                  {/* Mobile Number */}
-                  {/* 
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">
-                      Mobile Number
-                    </label>
-                    <div className="relative">
-                      <div className="absolute left-0 top-0 h-full w-12 flex items-center justify-center text-slate-400 bg-slate-50 border-r border-slate-200 rounded-l-lg">
-                        <Smartphone size={18} />
-                      </div>
-                      <input
-                        type="tel"
-                        placeholder="98765 43210"
-                        className="w-full pl-14 pr-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 placeholder:text-slate-400"
-                        value={mobile}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, '');
-                          if (val.length <= 10) setMobile(val);
-                        }}
-                        required
-                      />
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">
+                    Mobile Number
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-0 top-0 h-full w-12 flex items-center justify-center text-slate-400 bg-slate-50 border-r border-slate-200 rounded-l-lg">
+                      <Smartphone size={18} />
                     </div>
-                  </div>
-                  */}
-
-                  {/* Email */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">
-                      Email Address
-                    </label>
                     <input
-                      type="email"
-                      placeholder="john@example.com"
-                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 placeholder:text-slate-400"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      type="tel"
+                      placeholder="98765 43210"
+                      className="w-full pl-14 pr-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 placeholder:text-slate-400"
+                      value={mobile}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        if (val.length <= 10) setMobile(val);
+                      }}
                       required
                     />
                   </div>
-
-                  {/* Password */}
-                  <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">
-                      Password
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        placeholder="Enter password"
-                        className="w-full pr-12 px-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 placeholder:text-slate-400"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-500 ml-1">
+                    Enter your 10-digit mobile number
+                  </p>
                 </div>
-
-              </>
+                {/* Alternative registration button */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    className="w-full py-3 border-2 border-green-600 text-green-600 hover:bg-green-50 rounded-lg font-bold flex items-center justify-center transition-all"
+                    onClick={handleDirectRegistration}
+                  >
+                    New to platform? Register directly
+                  </button>
+                </div>
+              </div>
             )}
 
             {step === 'otp' && (
@@ -215,41 +220,62 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                     required
                   />
                 </div>
-                <div className="text-right">
-                  <button type="button" onClick={() => setStep('phone')} className="text-xs text-brand-600 hover:text-brand-700 font-medium">Change Number?</button>
+                <div className="flex justify-between items-center">
+                  <p className="text-xs text-slate-500">
+                    Enter the 6-digit OTP sent to your mobile
+                  </p>
+                  <button 
+                    type="button" 
+                    onClick={() => {
+                      setStep('phone');
+                      setOtp('');
+                      setUserStatus(null);
+                    }} 
+                    className="text-xs text-brand-600 hover:text-brand-700 font-medium"
+                  >
+                    Change Number
+                  </button>
                 </div>
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={isLoading || (step === 'otp' && otp.length < 6)}
-              className="w-full py-3.5 bg-green-600 hover:bg-brand-700 active:bg-green-800 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-bold shadow-lg shadow-brand-200 flex items-center justify-center transition-all transform hover:-translate-y-0.5"
-            >
-              {isLoading ? (
-                <Loader2 size={20} className="animate-spin" />
-              ) : (
-                <>
-                  {step === 'phone' ? 'Login' : 'Verify & Continue'}
-                  {!isLoading && <ArrowRight size={18} className="ml-2" />}
-                </>
-              )}
-            </button>
-            <p className="text-sm text-center text-slate-500">
-              Don't have an account?
+            {step === 'phone' ? (
               <button
-                type="button"
-                onClick={onPartnerSignupClick}
-                className="ml-1 text-green-600 hover:text-green-700 font-semibold"
+                type="submit"
+                disabled={isLoading || mobile.length < 10}
+                className="w-full py-3.5 bg-green-600 hover:bg-green-700 active:bg-green-800 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-bold shadow-lg shadow-green-200 flex items-center justify-center transition-all transform hover:-translate-y-0.5"
               >
-                Register here
+                {isLoading ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : (
+                  <>
+                    Check & Continue
+                    {!isLoading && <ArrowRight size={18} className="ml-2" />}
+                  </>
+                )}
               </button>
-            </p>
+            ) : (
+              <button
+                type="submit"
+                disabled={isLoading || otp.length < 6}
+                className="w-full py-3.5 bg-green-600 hover:bg-green-700 active:bg-green-800 disabled:opacity-70 disabled:cursor-not-allowed text-white rounded-lg font-bold shadow-lg shadow-green-200 flex items-center justify-center transition-all transform hover:-translate-y-0.5"
+              >
+                {isLoading ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : (
+                  <>
+                    Verify OTP
+                    {!isLoading && <ArrowRight size={18} className="ml-2" />}
+                  </>
+                )}
+              </button>
+            )}
           </form>
 
           <div className="mt-6 pt-6 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-400">
-              By continuing, you agree to our <a href="#" className="underline hover:text-slate-600">Terms of Service</a> & <a href="#" className="underline hover:text-slate-600">Privacy Policy</a>.
+              By continuing, you agree to our{' '}<a href="#" className="underline hover:text-slate-600">Terms of Service</a>{' '}&{' '}
+              <a href="#" className="underline hover:text-slate-600">Privacy Policy</a>.
             </p>
           </div>
         </>

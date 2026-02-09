@@ -8,17 +8,92 @@ const AuthContext = createContext(undefined);
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [otpLoading, setOtpLoading] = useState(false);
 
     useEffect(() => {
-        // Check if user is already logged in
         const storedUser = safeStorage.getJSON("aorboUser");
         const storedToken = safeStorage.getItem("aorboToken");
-
         if (storedUser && storedToken) {
             setUser(storedUser);
         }
         setIsLoading(false);
     }, []);
+
+    // Send OTP to mobile
+    const sendOtp = async (mobile, loginType = "vendor") => {
+        setOtpLoading(true);
+        try {
+            let data;
+            if (loginType === "vendor") {
+                data = await apiVendor.sendOtp(mobile);
+            } else if (loginType === "admin") {
+                throw new Error("Admin OTP not implemented");
+            } else {
+                throw new Error("Invalid login type for OTP");
+            }
+            return data;
+        } catch (err) {
+            throw err;
+        } finally {
+            setOtpLoading(false);
+        }
+    };
+
+    // Verify OTP
+    const verifyOtp = async (mobile, otp, loginType = "vendor") => {
+        setIsLoading(true);
+        try {
+            let data;
+            if (loginType === "vendor") {
+                data = await apiVendor.verifyOtp(mobile, otp);
+            } else if (loginType === "admin") {
+                throw new Error("Admin OTP verification not implemented");
+            } else {
+                throw new Error("Invalid login type for OTP verification");
+            }
+            if (data.token && data.vendor) {
+                const { token, vendor } = data;
+                const userData = {
+                    id: vendor.user_id,
+                    email: vendor.email,
+                    name: vendor.name,
+                    role: "vendor",
+                    vendorId: vendor.id,
+                    company_info: vendor.company_info,
+                    status: vendor.status,
+                    application_status: vendor.application_status,
+                    kyc_status: vendor.kyc_status
+                };
+                safeStorage.setJSON("aorboUser", userData);
+                safeStorage.setItem("aorboToken", token);
+                setUser(userData);
+                return {
+                    success: true,
+                    user: userData,
+                    token,
+                    isNewUser: false,
+                    message: "OTP verified successfully"
+                };
+            } else {
+                throw new Error("Invalid OTP response");
+            }
+        } catch (err) {
+            if (err.message?.includes('not registered') || 
+                err.response?.status === 404) {
+                safeStorage.setItem("verifiedMobile", mobile);
+                return {
+                    success: true,
+                    user: null,
+                    token: null,
+                    isNewUser: true,
+                    message: "OTP verified. Please complete registration."
+                };
+            }
+            throw err;
+        } finally {
+            setIsLoading(false);
+        }
+    };
 
     const login = async (email, password, loginType = "general") => {
         setIsLoading(true);
@@ -95,16 +170,21 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const register = async (name, email, phone, password) => {
+    const register = async (name, email, phone, password, additionalData = {}) => {
         setIsLoading(true);
         try {
-            const data = await api.register(name, email, phone, password);
+            const verifiedMobile = safeStorage.getItem("verifiedMobile");
+            if (verifiedMobile && verifiedMobile !== phone) {
+                throw new Error("Mobile number doesn't match verified OTP");
+            }
+            const data = await api.register(name, email, phone, password, additionalData);
             const { user, token } = data.data || data;
 
             setUser(user);
             if (user && token) {
                 safeStorage.setJSON("aorboUser", user);
                 safeStorage.setItem("aorboToken", token);
+                safeStorage.removeItem("verifiedMobile");
             }
         } catch (err) {
             throw err;
@@ -116,11 +196,15 @@ export const AuthProvider = ({ children }) => {
     const logout = () => {
         setUser(null);
         safeStorage.clearAuth();
+        safeStorage.removeItem("verifiedMobile");
     };
 
     const value = {
         user,
         isLoading,
+        otpLoading,
+        sendOtp,
+        verifyOtp,
         roleLogin,
         login,
         register,
@@ -133,6 +217,8 @@ export const AuthProvider = ({ children }) => {
         },
         isAdmin: () => user?.role === "admin",
         isVendor: () => user?.role === "vendor",
+        hasVerifiedMobile: () => !!safeStorage.getItem("verifiedMobile"),
+        getVerifiedMobile: () => safeStorage.getItem("verifiedMobile"),
     };
 
     return (
