@@ -44,7 +44,11 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       if (storedUser) {
         const user = JSON.parse(storedUser);
         if (user.role === "vendor") {
-          navigate('/vendor')
+          if (user.application_status == "REVERIFY" || user.application_status == "KYC_UPDATE_PENDING") {
+            navigate("/vendor/profile");
+          } else {
+            navigate("/vendor");
+          }
           //  setLastOtpTime(Date.now());
           //   setStep('otp'); 
         } else {

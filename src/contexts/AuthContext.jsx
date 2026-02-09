@@ -38,6 +38,7 @@ export const AuthProvider = ({ children }) => {
                     vendorId: vendor.id,
                     company_info: vendor.company_info,
                     status: vendor.status,
+                    application_status: vendor.application_status,
                 };
                 setUser(userData);
                 if (userData && token) {

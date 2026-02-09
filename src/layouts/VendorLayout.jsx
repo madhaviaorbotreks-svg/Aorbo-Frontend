@@ -80,6 +80,7 @@ const VendorLayout = () => {
                     </Link>
                 </div>
                 <nav className="mt-5 px-2 space-y-1">
+                    {user?.application_status !== "REVERIFY" && user?.application_status !== "KYC_UPDATE_PENDING" && <>
                     {/* Dashboard */}
                     <Link
                         to="/vendor"
@@ -217,7 +218,7 @@ const VendorLayout = () => {
                         <HelpCircle className="mr-3 h-5 w-5" />
                         <span>Support & FAQs</span>
                     </Link>
-
+                    </>}
                     {/* Settings Dropdown */}
                     <div className="relative">
                         <button
