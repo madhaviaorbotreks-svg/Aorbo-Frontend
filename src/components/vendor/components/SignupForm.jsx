@@ -39,7 +39,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         }
       } else {
         setUserStatus('registered');
-        toast.info(`Test OTP: ${otpCode}`);
+        toast.info(`Test OTP: ${response.otp_code}`);
       }
       setLastOtpTime(Date.now());
       setStep('otp');
