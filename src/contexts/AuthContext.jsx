@@ -51,44 +51,49 @@ export const AuthProvider = ({ children }) => {
             } else {
                 throw new Error("Invalid login type for OTP verification");
             }
-            if (data.token && data.vendor) {
-                const { token, vendor } = data;
-                const userData = {
-                    id: vendor.user_id,
-                    email: vendor.email,
-                    name: vendor.name,
-                    role: "vendor",
-                    vendorId: vendor.id,
-                    company_info: vendor.company_info,
-                    status: vendor.status,
-                    application_status: vendor.application_status,
-                    kyc_status: vendor.kyc_status
-                };
-                safeStorage.setJSON("aorboUser", userData);
-                safeStorage.setItem("aorboToken", token);
-                setUser(userData);
-                return {
-                    success: true,
-                    user: userData,
-                    token,
-                    isNewUser: false,
-                    message: "OTP verified successfully"
-                };
-            } else {
-                throw new Error("Invalid OTP response");
+            if (data.status === true) {
+                if (data.flow === "LOGIN") {
+                    const { token, user, vendor } = data;
+                    const userData = {
+                        id: user.id,
+                        email: user.email,
+                        name: user.name,
+                        mobile: user.mobile,
+                        role: "vendor",
+                        vendorId: vendor.id,
+                        company_info: vendor.company_info,
+                        status: vendor.status,
+                        application_status: vendor.application_status,
+                        kyc_status: vendor.kyc_status
+                    };
+                    safeStorage.setJSON("aorboUser", userData);
+                    safeStorage.setItem("aorboToken", token);
+                    setUser(userData);
+                    return {
+                        success: true,
+                        user: userData,
+                        token,
+                        flow: "LOGIN",
+                        isNewUser: false,
+                        message: data.message || "Login successful"
+                    };
+                } else if (data.flow === "ONBOARD") {
+                    safeStorage.setItem("verifiedMobile", mobile);
+                    if (data.token) {
+                        safeStorage.setItem("onboardingToken", data.token);
+                    }
+                    return {
+                        success: true,
+                        user: null,
+                        token: data.token,
+                        flow: "ONBOARD",
+                        isNewUser: true,
+                        message: data.message || "OTP verified. Please complete registration."
+                    };
+                }
             }
+            throw new Error(data.message || "Invalid OTP response");
         } catch (err) {
-            if (err.message?.includes('not registered') || 
-                err.response?.status === 404) {
-                safeStorage.setItem("verifiedMobile", mobile);
-                return {
-                    success: true,
-                    user: null,
-                    token: null,
-                    isNewUser: true,
-                    message: "OTP verified. Please complete registration."
-                };
-            }
             throw err;
         } finally {
             setIsLoading(false);
@@ -170,21 +175,47 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    // In AuthContext.jsx - register function
     const register = async (name, email, phone, password, additionalData = {}) => {
         setIsLoading(true);
         try {
             const verifiedMobile = safeStorage.getItem("verifiedMobile");
+            const onboardingToken = safeStorage.getItem("onboardingToken");
             if (verifiedMobile && verifiedMobile !== phone) {
                 throw new Error("Mobile number doesn't match verified OTP");
             }
-            const data = await api.register(name, email, phone, password, additionalData);
-            const { user, token } = data.data || data;
+            if (onboardingToken) {
+                const data = await apiVendor.register(name, email, phone, password, additionalData);
+                const { token, vendor } = data;
+                const userData = {
+                    id: vendor.user_id,
+                    email: vendor.email,
+                    name: vendor.name,
+                    mobile: vendor.mobile,
+                    role: "vendor",
+                    vendorId: vendor.id,
+                    company_info: vendor.company_info,
+                    status: vendor.status,
+                    application_status: vendor.application_status,
+                    kyc_status: vendor.kyc_status
+                };
+                setUser(userData);
+                if (userData && token) {
+                    safeStorage.setJSON("aorboUser", userData);
+                    safeStorage.setItem("aorboToken", token);
+                    safeStorage.removeItem("verifiedMobile");
+                    safeStorage.removeItem("onboardingToken");
+                }
+            } else {
+                const data = await api.register(name, email, phone, password, additionalData);
+                const { user, token } = data.data || data;
 
-            setUser(user);
-            if (user && token) {
-                safeStorage.setJSON("aorboUser", user);
-                safeStorage.setItem("aorboToken", token);
-                safeStorage.removeItem("verifiedMobile");
+                setUser(user);
+                if (user && token) {
+                    safeStorage.setJSON("aorboUser", user);
+                    safeStorage.setItem("aorboToken", token);
+                    safeStorage.removeItem("verifiedMobile");
+                }
             }
         } catch (err) {
             throw err;

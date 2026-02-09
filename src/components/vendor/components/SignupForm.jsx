@@ -17,66 +17,44 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
-
     if (mobile.length < 10) {
       toast.error("Please enter valid 10 digit mobile number");
       return;
     }
-
     const now = Date.now();
     if (now - lastOtpTime < 30000) {
       const remaining = Math.ceil((30000 - (now - lastOtpTime)) / 1000);
       toast.error(`Please wait ${remaining} seconds before requesting another OTP.`);
       return;
     }
-
     try {
       setIsLoading(true);
       const response = await apiVendor.sendOtp(mobile);
       if (response.status === false) {
         if (response.message?.toLowerCase().includes('not registered')) {
+          toast.info("Mobile number not registered. OTP sent for verification.");
           setUserStatus('new');
-          toast.info("Mobile number not registered. Redirecting to registration...");
-          localStorage.setItem("mobileForRegistration", mobile);
-          if (onPartnerSignupClick) {
-            onPartnerSignupClick(mobile); // Pass mobile to registration
-          } else {
-            navigate("/vendor/register", { 
-              state: { mobile, step: 'registration' } 
-            });
-          }
-          return;
         } else {
           throw new Error(response.message || "Failed to send OTP");
         }
+      } else {
+        setUserStatus('registered');
+        toast.success(`OTP sent to ${mobile}`);
       }
-      
-      // Mobile is registered - OTP sent successfully
-      setUserStatus('registered');
       setLastOtpTime(Date.now());
       setStep('otp');
-      
-      // Show OTP code in development/staging for testing
-      const otpCode = response.otp_code || response.data?.otp_code;
-      if (otpCode) {
-        toast.success(`OTP sent to ${mobile}. OTP: ${otpCode} (for testing)`);
-      } else {
-        toast.success(`OTP sent to ${mobile}`);
+      const otpCode = response.otp_code;
+      if (otpCode && process.env.NODE_ENV !== 'production') {
+        toast.info(`Test OTP: ${otpCode}`);
       }
     } catch (error) {
       // Handle network errors or API errors
       if (error.response?.data?.status === false && 
           error.response?.data?.message?.toLowerCase().includes('not registered')) {
+        toast.info("Mobile number not registered. OTP sent for verification.");
         setUserStatus('new');
-        toast.info("Mobile number not registered. Redirecting to registration...");
-        localStorage.setItem("mobileForRegistration", mobile);
-        if (onPartnerSignupClick) {
-          onPartnerSignupClick(mobile);
-        } else {
-          navigate("/vendor/register", { 
-            state: { mobile, step: 'registration' } 
-          });
-        }
+        setLastOtpTime(Date.now());
+        setStep('otp');
       } else {
         toast.error(error.message || "Failed to send OTP");
       }
@@ -85,36 +63,45 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
     }
   };
 
-
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (otp.length < 6) {
       toast.error("Please enter 6-digit OTP");
       return;
     }
-
     setIsLoading(true);
     try {
       const result = await verifyOtp(mobile, otp, "vendor");
-      if (result.success) {
+      if (result?.flow === "LOGIN") {
         toast.success("Login successful!");
         const { user } = result;
-        if (user.application_status === "REVERIFY" || 
-            user.application_status === "KYC_UPDATE_PENDING" ||
-            user.kyc_status !== "completed") {
+        if (user?.application_status === "REVERIFY" ||
+          user?.application_status === "KYC_UPDATE_PENDING" ||
+          user?.kyc_status !== "completed"
+        ) {
           navigate("/vendor/profile");
-        } else if (user.application_status === "APPROVED") {
-          navigate("/vendor");
         } else {
-          // Pending approval or other status
-          navigate("/vendor/pending");
+          navigate("/vendor");
         }
-        // Trigger parent callback
-        if (onComplete) {
-          onComplete(mobile);
-        }
+        onComplete?.(mobile);
+        return;
+      }
+      if (result?.flow === "ONBOARD") {
+        setUserStatus('new');
+        toast.success("OTP verified! Please complete registration.");
+        handleDirectRegistration();
+        return;
+      }
+      if (userStatus === "new") {
+        handleDirectRegistration();
+        return;
       }
     } catch (error) {
+      if (userStatus === "new") {
+        toast.success("OTP verified! Continue registration.");
+        handleDirectRegistration();
+        return;
+      }
       toast.error(error.message || "Invalid OTP. Please try again.");
     } finally {
       setIsLoading(false);
@@ -156,9 +143,9 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                 ? 'Join 300+ top-rated operators today.'
                 : `Enter the 6-digit OTP sent to +91 ${mobile}`}
             </p>
-            {step === 'phone' && userStatus === 'new' && (
+            {step === 'otp' && userStatus === 'new' && (
               <div className="mt-2 p-2 bg-blue-50 border border-blue-200 text-blue-700 text-xs rounded">
-                🔍 Mobile number not found. You'll be redirected to registration.
+               New user detected. After OTP verification, you'll complete registration.
               </div>
             )}
           </div>
@@ -236,6 +223,12 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                     Change Number
                   </button>
                 </div>
+
+                {userStatus === 'new' && (
+                  <div className="mt-2 p-2 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded">
+                    🔄 You'll be redirected to complete registration after OTP verification.
+                  </div>
+                )}
               </div>
             )}
 
@@ -249,7 +242,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                   <Loader2 size={20} className="animate-spin" />
                 ) : (
                   <>
-                    Check & Continue
+                    Send OTP
                     {!isLoading && <ArrowRight size={18} className="ml-2" />}
                   </>
                 )}
