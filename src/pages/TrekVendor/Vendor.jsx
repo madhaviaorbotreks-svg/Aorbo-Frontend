@@ -10,9 +10,20 @@ import { useLocation } from 'react-router-dom';
 
 
 const Vendor = () => {
-  const [view, setView] = useState('landing');
+  const [view, setView] = useState(() => {
+    return localStorage.getItem("vendor_onboarding") === "true" ? "onboarding" : "landing";
+  });
   const [mobileNumber, setMobileNumber] = useState('');
   const location = useLocation();
+  useEffect(() => {
+    const handleReload = () => {
+      localStorage.removeItem("vendor_onboarding");
+    };
+    window.addEventListener("beforeunload", handleReload);
+    return () => {
+      window.removeEventListener("beforeunload", handleReload);
+    };
+  }, []);
 
   const isRegister = location.state?.isRegister || false;
   useEffect(() => {

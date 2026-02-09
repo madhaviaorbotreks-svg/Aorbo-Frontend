@@ -110,6 +110,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
   const handleDirectRegistration = () => {
     localStorage.setItem("mobileForRegistration", mobile);
+    localStorage.setItem("vendor_onboarding", "true");
     onPartnerSignupClick(mobile);
   };
 
