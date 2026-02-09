@@ -39,14 +39,12 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         }
       } else {
         setUserStatus('registered');
-        toast.success(`OTP sent to ${mobile}`);
+        toast.info(`Test OTP: ${otpCode}`);
       }
       setLastOtpTime(Date.now());
       setStep('otp');
       const otpCode = response.otp_code;
-      if (otpCode && process.env.NODE_ENV !== 'production') {
-        toast.info(`Test OTP: ${otpCode}`);
-      }
+      toast.info(`Test OTP: ${otpCode}`);
     } catch (error) {
       // Handle network errors or API errors
       if (error.response?.data?.status === false && 
