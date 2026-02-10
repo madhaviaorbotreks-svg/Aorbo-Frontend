@@ -147,8 +147,8 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
 
   // Button Visibility Logic
   const showReverify = operator.status === ApplicationStatus.NEW;
-  const showReject = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION_UPDATED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
-  const showApprove = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION_UPDATED || operator.status === ApplicationStatus.REJECTED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  const showReject = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  const showApprove = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.REJECTED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
   
   // Pending State
   const isPending = operator.status === ApplicationStatus.REVERIFICATION_PENDING;
