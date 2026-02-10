@@ -28,58 +28,56 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiVendor } from "@/lib/api";
+import { normalizeImagePath } from "../../lib/mappers/operatorMapper";
 
 const Profile = () => {
     const { user } = useAuth();
     const [loading, setLoading] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [profileData, setProfileData] = useState({
+        user_id: user?.user_id,
         name: user?.name || "",
         email: user?.email || "",
         phone: "",
         company_name: "",
         business_type: "",
         address: "",
-        city: "",
-        state: "",
-        country: "",
-        website: "",
-        description: "",
-        experience_years: "",
+        // city: "",
+        // state: "",
+        // country: "",
+        // website: "",
+        // description: "",
+        // experience_years: "",
         specialties: [],
         certifications: [],
-        profile_image: null,
+        business_logo: null,
     });
 
     // Load profile data from API
     const loadProfileData = async () => {
         try {
             setLoading(true);
-            // TODO: Replace with actual API call when endpoint is available
-            // const response = await apiVendor.getProfile();
-            // setProfileData(response.data);
-
-            // For now, use mock data
-            await new Promise((resolve) => setTimeout(resolve, 1000));
+            const response = await apiVendor.getProfile({ user_id: user?.id });
+            const apiData = response?.data;
+            if (!apiData) return;
+            const vendor = apiData.vendor;
             setProfileData({
-                ...profileData,
-                phone: "+91 98765 43210",
-                company_name: "Aorbo Treks & Adventures",
-                business_type: "Travel Agency",
-                address: "123 Adventure Street, Thamel",
-                city: "Kathmandu",
-                state: "Bagmati",
-                country: "Nepal",
-                website: "www.aorbo.com",
-                description:
-                    "Leading adventure travel company specializing in trekking and outdoor activities across the Himalayas.",
-                experience_years: "8",
-                specialties: ["Trekking", "Mountaineering", "Adventure Sports"],
-                certifications: [
-                    "Licensed Travel Agent",
-                    "First Aid Certified",
-                    "Mountain Guide License",
-                ],
+                user_id: user?.id,
+                name: apiData.name || "",
+                email: apiData.email || "",
+                phone: apiData.phone || "",
+                company_name: vendor?.business_name || "",
+                business_type: vendor?.business_type || "",
+                address: vendor?.address || vendor?.business_address || "",
+                // city: "",
+                // state: "",
+                // country: "",
+                // website: vendor?.website || "",
+                // description: vendor?.company_info || "",
+                // experience_years: 0,
+                specialties: [],
+                certifications: [],
+                business_logo: normalizeImagePath(vendor?.business_logo) || null,
             });
         } catch (error) {
             console.error("Error loading profile:", error);
@@ -96,9 +94,7 @@ const Profile = () => {
     const handleSave = async () => {
         try {
             setLoading(true);
-            // TODO: Replace with actual API call
-            // await apiVendor.updateProfile(profileData);
-
+            const res = await apiVendor.editProfile(profileData);
             await new Promise((resolve) => setTimeout(resolve, 1000));
             setIsEditing(false);
             toast.success("Profile updated successfully");
@@ -177,7 +173,7 @@ const Profile = () => {
                                 <div className="relative">
                                     <Avatar className="h-24 w-24">
                                         <AvatarImage
-                                            src={profileData.profile_image}
+                                            src={profileData.business_logo}
                                         />
                                         <AvatarFallback className="text-2xl">
                                             {profileData.name?.charAt(0) || "V"}
@@ -215,8 +211,7 @@ const Profile = () => {
                                     <div className="flex items-center space-x-2 text-sm">
                                         <MapPin className="h-4 w-4 text-muted-foreground" />
                                         <span>
-                                            {profileData.city},{" "}
-                                            {profileData.state}
+                                            {profileData?.address}
                                         </span>
                                     </div>
                                 </div>
@@ -338,7 +333,7 @@ const Profile = () => {
                                         disabled={!isEditing}
                                     />
                                 </div>
-                                <div className="space-y-2">
+                                {/* <div className="space-y-2">
                                     <Label htmlFor="website">Website</Label>
                                     <Input
                                         id="website"
@@ -351,7 +346,7 @@ const Profile = () => {
                                         }
                                         disabled={!isEditing}
                                     />
-                                </div>
+                                </div> */}
                             </div>
                         </CardContent>
                     </Card>
@@ -406,7 +401,7 @@ const Profile = () => {
                                     </Select>
                                 </div>
                             </div>
-                            <div className="space-y-2">
+                            {/* <div className="space-y-2">
                                 <Label htmlFor="description">
                                     Business Description
                                 </Label>
@@ -440,7 +435,7 @@ const Profile = () => {
                                         disabled={!isEditing}
                                     />
                                 </div>
-                            </div>
+                            </div> */}
                         </CardContent>
                     </Card>
 
@@ -465,7 +460,7 @@ const Profile = () => {
                                     rows={2}
                                 />
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="city">City</Label>
                                     <Input
@@ -508,7 +503,7 @@ const Profile = () => {
                                         disabled={!isEditing}
                                     />
                                 </div>
-                            </div>
+                            </div> */}
                         </CardContent>
                     </Card>
 

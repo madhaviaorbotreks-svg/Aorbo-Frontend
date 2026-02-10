@@ -441,7 +441,15 @@ export const apiVendor = {
             method: "POST",
         }),
 
-    getProfile: () => apiCall("/api/vendor/auth/profile"),
+    getProfile: (profile) => apiCall("/api/vendor/auth/get-profile", {
+            method: "POST",
+            body: JSON.stringify(profile),
+        }),
+    editProfile: (profileData) =>
+        apiCall("/api/vendor/auth/update-profile", {
+            method: "POST",
+            body: JSON.stringify(profileData),
+        }),
     updateProfile: (profileData) =>
         apiCall("/api/vendor/auth/profile", {
             method: "PUT",
