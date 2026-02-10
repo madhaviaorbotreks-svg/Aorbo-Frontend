@@ -174,6 +174,7 @@ const Kyc = () => {
                 submittedDate: vendor.createdAt ? new Date(vendor.createdAt).toISOString().split('T')[0] : "",
                 lastUpdated: vendor.updatedAt ? new Date(vendor.updatedAt).toISOString().split('T')[0] : "",
                 application_status: vendor.application_status,
+                status_reason: vendor?.status_reason,
             };
 
             setKycData(mappedData);
@@ -506,11 +507,12 @@ const Kyc = () => {
                                     <>No submission date available</>
                                 )}
                             </p>
-                            {kycData.kycStatus && (
-                                <p className="text-sm text-gray-600 mt-1">
-                                    KYC Status: {kycData.kycStatus.toUpperCase()}
-                                </p>
-                            )}
+                            <p className={`text-sm mt-1 border rounded px-2 py-1 ${kycData?.application_status ? "border-red-500" : "border-gray-200 text-gray-600"}`}>
+                                Application Status: {kycData?.application_status?.toUpperCase() || "-"}
+                            </p>
+                            <p className={`text-sm mt-1 px-2 py-1`}>
+                                Status Reason: {kycData?.status_reason?.toUpperCase() || "-"}
+                            </p>
                         </div>
                         {getOverallStatusBadge()}
                     </div>
