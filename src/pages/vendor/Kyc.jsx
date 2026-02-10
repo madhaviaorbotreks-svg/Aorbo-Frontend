@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Shield,
@@ -22,14 +21,18 @@ import {
     Clock,
     AlertCircle,
     X,
-    Download,
     Eye,
     Edit,
     Save,
     Info,
+    User,
+    Building,
+    CreditCard,
+    Phone,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiVendor } from "@/lib/api";
+import { normalizeImagePath } from "../../lib/mappers/operatorMapper";
 
 const Kyc = () => {
     const { user } = useAuth();
@@ -60,20 +63,12 @@ const Kyc = () => {
 
         // Documents
         documents: {
-            aadharCard: { file: null, uploaded: false, verified: "pending" },
-            panCard: { file: null, uploaded: true, verified: "verified" },
-            gstCertificate: {
-                file: null,
-                uploaded: false,
-                verified: "pending",
-            },
-            bankPassbook: { file: null, uploaded: true, verified: "verified" },
-            businessLicense: {
-                file: null,
-                uploaded: false,
-                verified: "rejected",
-            },
-            addressProof: { file: null, uploaded: false, verified: "pending" },
+            panCard: { file: null, uploaded: false, verified: "pending", path: "" },
+            idProof: { file: null, uploaded: false, verified: "pending", path: "" },
+            gstCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
+            cancelledCheque: { file: null, uploaded: false, verified: "pending", path: "" },
+            businessLicense: { file: null, uploaded: false, verified: "pending", path: "" },
+            msmeCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
         },
 
         // Additional Information
@@ -85,8 +80,9 @@ const Kyc = () => {
 
         // Verification Status
         overallStatus: "pending",
-        submittedDate: "2024-01-15",
-        lastUpdated: "2024-01-20",
+        kycStatus: "",
+        submittedDate: "",
+        lastUpdated: "",
     });
 
     useEffect(() => {
@@ -96,66 +92,91 @@ const Kyc = () => {
     const loadKycData = async () => {
         try {
             setIsLoading(true);
-            // Mock data for now - replace with actual API call
-            const mockData = {
-                aadharNumber: "1234-5678-9012",
-                panNumber: "ABCDE1234F",
-                dateOfBirth: "1985-06-15",
-                gender: "male",
-                businessName: "Adventure Vibes",
-                businessType: "Sole Proprietorship",
-                gstNumber: "27ABCDE1234F1Z5",
-                businessAddress: "123 Adventure Street, Bandra West",
-                businessCity: "Mumbai",
-                businessState: "Maharashtra",
-                businessPincode: "400050",
-                bankName: "HDFC Bank",
-                accountNumber: "1234567890",
-                ifscCode: "HDFC0001234",
-                accountHolderName: "Rajesh Kumar",
+            const response = await apiVendor.getProfile({ user_id: user?.id });
+            const apiData = response?.data;
+            if (!apiData?.vendor) {
+                console.log("No vendor data found");
+                return;
+            }
+            const vendor = apiData.vendor;
+            const userData = apiData;
+            const mappedData = {
+                // Personal Information
+                user_id: user.id,
+                aadharNumber: "",
+                panNumber: "",
+                dateOfBirth: "",
+                gender: "",
+
+                // Business Information
+                businessName: vendor.business_name || "",
+                businessType: vendor.business_type || "",
+                gstNumber: vendor.gstin || "",
+                businessAddress: vendor.business_address || vendor.address || "",
+                businessCity: "",
+                businessState: "",
+                businessPincode: "",
+
+                // Bank Information
+                bankName: vendor.bank_name || "",
+                accountNumber: vendor.account_number || "",
+                ifscCode: vendor.ifsc_code || "",
+                accountHolderName: vendor.account_holder_name || "",
+                // Documents - Map document paths
                 documents: {
-                    aadharCard: {
-                        file: null,
-                        uploaded: false,
-                        verified: "pending",
-                    },
                     panCard: {
                         file: null,
-                        uploaded: true,
-                        verified: "verified",
+                        uploaded: !!vendor.pan_card_path,
+                        verified: vendor.pan_card_verified ? "verified" : "pending",
+                        path: vendor.pan_card_path || ""
+                    },
+                    idProof: {
+                        file: null,
+                        uploaded: !!vendor.id_proof_path,
+                        verified: vendor.id_proof_verified ? "verified" : "pending",
+                        path: vendor.id_proof_path || ""
                     },
                     gstCertificate: {
                         file: null,
-                        uploaded: false,
-                        verified: "pending",
+                        uploaded: !!vendor.gstin_certificate_path,
+                        verified: vendor.gstin_certificate_verified ? "verified" : "pending",
+                        path: vendor.gstin_certificate_path || ""
                     },
-                    bankPassbook: {
+                    cancelledCheque: {
                         file: null,
-                        uploaded: true,
-                        verified: "verified",
+                        uploaded: !!vendor.cancelled_cheque_path,
+                        verified: vendor.cancelled_cheque_verified ? "verified" : "pending",
+                        path: vendor.cancelled_cheque_path || ""
                     },
                     businessLicense: {
                         file: null,
-                        uploaded: false,
-                        verified: "rejected",
+                        uploaded: !!vendor.shop_establishment_path,
+                        verified: vendor.shop_establishment_verified ? "verified" : "pending",
+                        path: vendor.shop_establishment_path || ""
                     },
-                    addressProof: {
+                    msmeCertificate: {
                         file: null,
-                        uploaded: false,
-                        verified: "pending",
+                        uploaded: !!vendor.msme_certificate_path,
+                        verified: vendor.msme_certificate_verified ? "verified" : "pending",
+                        path: vendor.msme_certificate_path || ""
                     },
                 },
+                // Emergency Contact - Not in API response
                 emergencyContact: {
-                    name: "Priya Kumar",
-                    relationship: "Spouse",
-                    phone: "+91 98765 43211",
+                    name: "",
+                    relationship: "",
+                    phone: "",
                 },
-                overallStatus: "pending",
-                submittedDate: "2024-01-15",
-                lastUpdated: "2024-01-20",
+                // Verification Status
+                overallStatus: vendor.application_status === "APPROVED" ? "verified" : 
+                             vendor.application_status === "REJECTED" ? "rejected" : "pending",
+                kycStatus: vendor.kyc_status || "",
+                submittedDate: vendor.createdAt ? new Date(vendor.createdAt).toISOString().split('T')[0] : "",
+                lastUpdated: vendor.updatedAt ? new Date(vendor.updatedAt).toISOString().split('T')[0] : "",
+                application_status: vendor.application_status,
             };
 
-            setKycData(mockData);
+            setKycData(mappedData);
         } catch (error) {
             console.error("Error loading KYC data:", error);
         } finally {
@@ -180,36 +201,67 @@ const Kyc = () => {
         }));
     };
 
-    const handleFileUpload = (documentType, file) => {
-        setKycData((prev) => ({
-            ...prev,
-            documents: {
-                ...prev.documents,
-                [documentType]: {
-                    ...prev.documents[documentType],
-                    file: file,
-                    uploaded: true,
-                    verified: "pending",
-                },
-            },
-        }));
+    const handleFileUpload = async (documentType, file) => {
+        try {
+            setIsLoading(true);
+            // Create FormData for file upload
+            const formData = new FormData();
+            formData.append('file', file);
+            // Map document type to API field name
+            const fieldMapping = {
+                panCard: 'pan_card',
+                idProof: 'id_proof',
+                gstCertificate: 'gstin_certificate',
+                cancelledCheque: 'cancelled_cheque',
+                businessLicense: 'shop_establishment',
+                msmeCertificate: 'msme_certificate'
+            };
+            const apiFieldName = fieldMapping[documentType];
+            if (!apiFieldName) {
+                throw new Error(`Unknown document type: ${documentType}`);
+            }
+            formData.append('document_type', apiFieldName);
+            // Call API to upload document
+            const response = await apiVendor.uploadDocument(formData);
+            if (response.success) {
+                // Update local state
+                setKycData((prev) => ({
+                    ...prev,
+                    documents: {
+                        ...prev.documents,
+                        [documentType]: {
+                            ...prev.documents[documentType],
+                            file: file,
+                            uploaded: true,
+                            verified: "pending",
+                            path: response.data?.path || ""
+                        },
+                    },
+                }));
+                setSaveStatus("success");
+                setTimeout(() => setSaveStatus(null), 3000);
+            }
+        } catch (error) {
+            console.error("Error uploading document:", error);
+            setSaveStatus("error");
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleSubmitKyc = async () => {
         try {
             setIsLoading(true);
             setSaveStatus(null);
-
-            // Mock API call - replace with actual API
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-
-            // Simulate API call
-            // await apiVendor.submitKyc(kycData);
-
-            setSaveStatus("success");
-            setIsEditing(false);
-
-            setTimeout(() => setSaveStatus(null), 3000);
+            const response = await apiVendor.editProfile(kycData);
+            if (response.success) {
+                setSaveStatus("success");
+                setIsEditing(false);
+                await loadKycData();
+                setTimeout(() => setSaveStatus(null), 3000);
+            } else {
+                throw new Error(response.message || "Failed to update KYC");
+            }
         } catch (error) {
             console.error("Error submitting KYC:", error);
             setSaveStatus("error");
@@ -247,12 +299,22 @@ const Kyc = () => {
     };
 
     const getOverallStatusBadge = () => {
-        switch (kycData.overallStatus) {
+        const status = kycData.overallStatus;
+        const kycStatus = kycData.kycStatus;
+        if (kycStatus === "completed") {
+            return (
+                <Badge className="bg-green-100 text-green-800 text-sm">
+                    <CheckCircle className="w-3 h-3 mr-1" />
+                    KYC Completed
+                </Badge>
+            );
+        }
+        switch (status) {
             case "verified":
                 return (
                     <Badge className="bg-green-100 text-green-800 text-sm">
                         <CheckCircle className="w-3 h-3 mr-1" />
-                        Fully Verified
+                        Verified
                     </Badge>
                 );
             case "pending":
@@ -279,39 +341,59 @@ const Kyc = () => {
     };
 
     const documentTypes = {
-        aadharCard: {
-            name: "Aadhar Card",
-            required: true,
-            description: "Front and back side of Aadhar card",
-        },
         panCard: {
             name: "PAN Card",
             required: true,
             description: "Clear image of PAN card",
+            field: "pan_card_path"
+        },
+        idProof: {
+            name: "ID Proof",
+            required: true,
+            description: "Aadhar Card or other government ID",
+            field: "id_proof_path"
         },
         gstCertificate: {
             name: "GST Certificate",
             required: true,
             description: "GST registration certificate",
+            field: "gstin_certificate_path"
         },
-        bankPassbook: {
-            name: "Bank Passbook",
+        cancelledCheque: {
+            name: "Cancelled Cheque",
             required: true,
-            description: "First page of bank passbook",
+            description: "Cancelled cheque for bank verification",
+            field: "cancelled_cheque_path"
         },
         businessLicense: {
-            name: "Business License",
+            name: "Shop Establishment",
             required: false,
-            description: "Business registration or license",
+            description: "Shop establishment certificate",
+            field: "shop_establishment_path"
         },
-        addressProof: {
-            name: "Address Proof",
-            required: true,
-            description: "Utility bill or rental agreement",
+        msmeCertificate: {
+            name: "MSME Certificate",
+            required: false,
+            description: "MSME registration certificate",
+            field: "msme_certificate_path"
         },
     };
 
-    if (isLoading) {
+    const handleFileInputChange = (documentType, event) => {
+        const file = event.target.files[0];
+        if (file) {
+            handleFileUpload(documentType, file);
+        }
+    };
+
+    const openDocument = (path) => {
+        if (path) {
+            const fullUrl = normalizeImagePath(path);
+            window.open(fullUrl, '_blank');
+        }
+    };
+
+    if (isLoading && !kycData.businessName) {
         return (
             <div className="container mx-auto p-6">
                 <div className="animate-pulse">
@@ -348,13 +430,16 @@ const Kyc = () => {
                             className="flex items-center gap-2"
                         >
                             <Edit className="w-4 h-4" />
-                            Update KYC
+                            {kycData.kycStatus === "completed" ? "Update Info" : "Complete KYC"}
                         </Button>
                     ) : (
                         <>
                             <Button
                                 variant="outline"
-                                onClick={() => setIsEditing(false)}
+                                onClick={() => {
+                                    setIsEditing(false);
+                                    loadKycData();
+                                }}
                                 className="flex items-center gap-2"
                             >
                                 <X className="w-4 h-4" />
@@ -390,8 +475,8 @@ const Kyc = () => {
                         }
                     >
                         {saveStatus === "success"
-                            ? "KYC submitted successfully! We will review your documents within 2-3 business days."
-                            : "Failed to submit KYC. Please try again."}
+                            ? "KYC updated successfully!"
+                            : "Failed to update KYC. Please try again."}
                     </AlertDescription>
                 </Alert>
             )}
@@ -411,9 +496,21 @@ const Kyc = () => {
                                 Overall Status
                             </h3>
                             <p className="text-sm text-gray-600 mt-1">
-                                Submitted on {kycData.submittedDate} • Last
-                                updated {kycData.lastUpdated}
+                                {kycData.submittedDate && (
+                                    <>Submitted on {kycData.submittedDate} • </>
+                                )}
+                                {kycData.lastUpdated && (
+                                    <>Last updated {kycData.lastUpdated}</>
+                                )}
+                                {!kycData.submittedDate && !kycData.lastUpdated && (
+                                    <>No submission date available</>
+                                )}
                             </p>
+                            {kycData.kycStatus && (
+                                <p className="text-sm text-gray-600 mt-1">
+                                    KYC Status: {kycData.kycStatus.toUpperCase()}
+                                </p>
+                            )}
                         </div>
                         {getOverallStatusBadge()}
                     </div>
@@ -425,7 +522,7 @@ const Kyc = () => {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <Shield className="w-5 h-5" />
+                            <User className="w-5 h-5" />
                             Personal Information
                         </CardTitle>
                         <CardDescription>
@@ -514,7 +611,7 @@ const Kyc = () => {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <Shield className="w-5 h-5" />
+                            <Building className="w-5 h-5" />
                             Business Information
                         </CardTitle>
                         <CardDescription>
@@ -556,19 +653,12 @@ const Kyc = () => {
                                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                                 >
                                     <option value="">Select Type</option>
-                                    <option value="Sole Proprietorship">
-                                        Sole Proprietorship
-                                    </option>
-                                    <option value="Partnership">
-                                        Partnership
-                                    </option>
-                                    <option value="Private Limited">
-                                        Private Limited
-                                    </option>
-                                    <option value="Public Limited">
-                                        Public Limited
-                                    </option>
-                                    <option value="LLP">LLP</option>
+                                    <option value="Adventure Company">Adventure Company</option>
+                                    <option value="Travel Agency">Travel Agency</option>
+                                    <option value="Tour Operator">Tour Operator</option>
+                                    <option value="Hotel/Resort">Hotel/Resort</option>
+                                    <option value="Transport Service">Transport Service</option>
+                                    <option value="Other">Other</option>
                                 </select>
                             </div>
                             <div>
@@ -662,7 +752,7 @@ const Kyc = () => {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <Shield className="w-5 h-5" />
+                            <CreditCard className="w-5 h-5" />
                             Bank Information
                         </CardTitle>
                         <CardDescription>
@@ -747,7 +837,7 @@ const Kyc = () => {
                 <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
-                            <Shield className="w-5 h-5" />
+                            <Phone className="w-5 h-5" />
                             Emergency Contact
                         </CardTitle>
                         <CardDescription>
@@ -868,17 +958,28 @@ const Kyc = () => {
                                                 size="sm"
                                                 variant="outline"
                                                 className="h-8"
+                                                onClick={() => openDocument(kycData.documents[key].path)}
                                             >
                                                 <Eye className="w-3 h-3" />
                                             </Button>
                                             {isEditing && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    className="h-8"
-                                                >
-                                                    <Upload className="w-3 h-3" />
-                                                </Button>
+                                                <label htmlFor={`file-upload-${key}`}>
+                                                    <input
+                                                        id={`file-upload-${key}`}
+                                                        type="file"
+                                                        className="hidden"
+                                                        accept=".jpg,.jpeg,.png,.pdf"
+                                                        onChange={(e) => handleFileInputChange(key, e)}
+                                                    />
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="h-8 cursor-pointer"
+                                                        as="span"
+                                                    >
+                                                        <Upload className="w-3 h-3" />
+                                                    </Button>
+                                                </label>
                                             )}
                                         </div>
                                     </div>
@@ -888,15 +989,29 @@ const Kyc = () => {
                                         <p className="text-sm text-gray-600 mb-2">
                                             Upload {doc.name}
                                         </p>
-                                        {isEditing && (
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="flex items-center gap-2"
-                                            >
-                                                <Camera className="w-3 h-3" />
-                                                Choose File
-                                            </Button>
+                                        {isEditing ? (
+                                            <label htmlFor={`file-upload-${key}`}>
+                                                <input
+                                                    id={`file-upload-${key}`}
+                                                    type="file"
+                                                    className="hidden"
+                                                    accept=".jpg,.jpeg,.png,.pdf"
+                                                    onChange={(e) => handleFileInputChange(key, e)}
+                                                />
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="flex items-center gap-2 cursor-pointer"
+                                                    as="span"
+                                                >
+                                                    <Camera className="w-3 h-3" />
+                                                    Choose File
+                                                </Button>
+                                            </label>
+                                        ) : (
+                                            <p className="text-sm text-gray-500">
+                                                Not uploaded yet
+                                            </p>
                                         )}
                                     </div>
                                 )}

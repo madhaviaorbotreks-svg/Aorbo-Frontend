@@ -177,7 +177,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                   </p>
                 </div>
                 {/* Alternative registration button */}
-                <div className="pt-2">
+                {/* <div className="pt-2">
                   <button
                     type="button"
                     className="w-full py-3 border-2 border-green-600 text-green-600 hover:bg-green-50 rounded-lg font-bold flex items-center justify-center transition-all"
@@ -185,7 +185,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                   >
                     New to platform? Register directly
                   </button>
-                </div>
+                </div> */}
               </div>
             )}
 
