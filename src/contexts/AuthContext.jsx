@@ -78,7 +78,7 @@ export const AuthProvider = ({ children }) => {
                         message: data.message || "Login successful"
                     };
                 } else if (data.flow === "ONBOARD") {
-                    safeStorage.setItem("verifiedMobile", mobile);
+                    safeStorage.setItem("verifiedPhone", mobile);
                     if (data.token) {
                         safeStorage.setItem("onboardingToken", data.token);
                     }
@@ -179,7 +179,7 @@ export const AuthProvider = ({ children }) => {
     const register = async (name, email, phone, password, additionalData = {}) => {
         setIsLoading(true);
         try {
-            const verifiedMobile = safeStorage.getItem("verifiedMobile");
+            const verifiedMobile = safeStorage.getItem("verifiedPhone");
             const onboardingToken = safeStorage.getItem("onboardingToken");
             if (verifiedMobile && verifiedMobile !== phone) {
                 throw new Error("Mobile number doesn't match verified OTP");
@@ -203,7 +203,7 @@ export const AuthProvider = ({ children }) => {
                 if (userData && token) {
                     safeStorage.setJSON("aorboUser", userData);
                     safeStorage.setItem("aorboToken", token);
-                    safeStorage.removeItem("verifiedMobile");
+                    safeStorage.removeItem("verifiedPhone");
                     safeStorage.removeItem("onboardingToken");
                 }
             } else {
@@ -214,7 +214,7 @@ export const AuthProvider = ({ children }) => {
                 if (user && token) {
                     safeStorage.setJSON("aorboUser", user);
                     safeStorage.setItem("aorboToken", token);
-                    safeStorage.removeItem("verifiedMobile");
+                    safeStorage.removeItem("verifiedPhone");
                 }
             }
         } catch (err) {
@@ -227,7 +227,7 @@ export const AuthProvider = ({ children }) => {
     const logout = () => {
         setUser(null);
         safeStorage.clearAuth();
-        safeStorage.removeItem("verifiedMobile");
+        safeStorage.removeItem("verifiedPhone");
     };
 
     const value = {
@@ -248,8 +248,8 @@ export const AuthProvider = ({ children }) => {
         },
         isAdmin: () => user?.role === "admin",
         isVendor: () => user?.role === "vendor",
-        hasVerifiedMobile: () => !!safeStorage.getItem("verifiedMobile"),
-        getVerifiedMobile: () => safeStorage.getItem("verifiedMobile"),
+        hasVerifiedMobile: () => !!safeStorage.getItem("verifiedPhone"),
+        getVerifiedMobile: () => safeStorage.getItem("verifiedPhone"),
     };
 
     return (

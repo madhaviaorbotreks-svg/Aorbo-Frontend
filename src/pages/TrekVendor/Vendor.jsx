@@ -13,7 +13,9 @@ const Vendor = () => {
   const [view, setView] = useState(() => {
     return localStorage.getItem("vendor_onboarding") === "true" ? "onboarding" : "landing";
   });
-  const [mobileNumber, setMobileNumber] = useState('');
+  const [mobileNumber, setMobileNumber] = useState(() => {
+    return localStorage.getItem("verifiedPhone") || "";
+  });
   const location = useLocation();
   useEffect(() => {
     const handleReload = () => {
