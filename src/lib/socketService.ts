@@ -24,6 +24,15 @@ interface TypingData {
   is_typing: boolean;
 }
 
+interface TicketAssignedData {
+  ticket_id: string | number;
+  issue_id: string | number;
+  assigned_to?: string | number;
+  priority: string;
+  status: string;
+  created_at: string;
+}
+
 type EventCallback<T> = (data: T) => void;
 const API_BASE_URL = "http://72.61.239.111:3001/";
 type Socket = ReturnType<typeof io>;
@@ -120,6 +129,12 @@ class SocketService {
     this.socket.on('chat_message', (data: any) => {
       console.log(`📨 Received event "chat_message":`, data);
       this.processIncomingMessage(data);
+    });
+
+    // Ticket assigned handler
+    this.socket.on('ticket_assigned', (data: TicketAssignedData) => {
+      console.log('🎫 Ticket assigned:', data);
+      this.emitToListeners('ticket_assigned', data);
     });
 
     // Typing handler

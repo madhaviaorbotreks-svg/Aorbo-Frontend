@@ -50,6 +50,8 @@ const AdminLiveChat: React.FC = ({role}:any) => {
       }
     });
     
+    socketService.on('ticket_assigned',checkData);
+
     socketService.on('disconnect', () => {
       console.log('Socket disconnected');
       setIsSocketConnected(false);
@@ -66,6 +68,9 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     };
   }, []);
 
+  const checkData = () => {
+    console.log('Socket ticket_assigned ticket_assigned ticket_assigned ticket_assignedticket_assignedticket_assigned');
+  };
   // Add this effect to track socket messages for debugging
   useEffect(() => {
     const debugHandler = (data: any) => {
