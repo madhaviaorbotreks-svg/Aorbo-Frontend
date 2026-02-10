@@ -52,6 +52,45 @@ const Profile = () => {
         certifications: [],
         business_logo: null,
     });
+const ALL_SPECIALTIES = [
+  "Trekking",
+  "Mountaineering",
+  "Adventure Sports",
+];
+
+const ALL_CERTIFICATIONS = [
+  "Licensed Travel Agent",
+  "First Aid Certified",
+  "Mountain Guide License",
+];
+    const parseStringArray = (value) => {
+        if (!value) return [];
+        try {
+            // Remove trailing commas & whitespace issues
+            const cleaned = value.trim().replace(/,\s*$/, "");
+            return JSON.parse(cleaned);
+        } catch {
+            return [];
+        }
+    };
+    const stringifyArray = (value) => JSON.stringify(value);
+    const toggleSpecialty = (value) => {
+        setProfileData(prev => ({
+            ...prev,
+            specialties: prev.specialties.includes(value)
+            ? prev.specialties.filter(item => item !== value)
+            : [...prev.specialties, value],
+        }));
+    };
+
+    const toggleCertification = (value) => {
+        setProfileData(prev => ({
+            ...prev,
+            certifications: prev.certifications.includes(value)
+            ? prev.certifications.filter(item => item !== value)
+            : [...prev.certifications, value],
+        }));
+    };
 
     // Load profile data from API
     const loadProfileData = async () => {
@@ -75,8 +114,8 @@ const Profile = () => {
                 // website: vendor?.website || "",
                 // description: vendor?.company_info || "",
                 // experience_years: 0,
-                specialties: [],
-                certifications: [],
+                specialties: parseStringArray(vendor?.specialties),
+                certifications: parseStringArray(vendor?.certifications),
                 business_logo: normalizeImagePath(vendor?.business_logo) || null,
             });
         } catch (error) {
@@ -94,7 +133,12 @@ const Profile = () => {
     const handleSave = async () => {
         try {
             setLoading(true);
-            const res = await apiVendor.editProfile(profileData);
+            const payload = {
+                ...profileData,
+                specialties: stringifyArray(profileData.specialties),
+                certifications: stringifyArray(profileData.certifications),
+            };
+            const res = await apiVendor.editProfile(payload);
             await new Promise((resolve) => setTimeout(resolve, 1000));
             setIsEditing(false);
             toast.success("Profile updated successfully");
@@ -513,38 +557,64 @@ const Profile = () => {
                             <CardHeader>
                                 <CardTitle>Specialties</CardTitle>
                             </CardHeader>
-                            <CardContent>
-                                <div className="flex flex-wrap gap-2">
-                                    {profileData.specialties.map(
-                                        (specialty, index) => (
-                                            <Badge
-                                                key={index}
-                                                variant="secondary"
-                                            >
-                                                {specialty}
-                                            </Badge>
-                                        )
-                                    )}
-                                </div>
-                            </CardContent>
+                            <CardContent className="space-y-4">
+                            <div className="space-y-2">
+                            {ALL_SPECIALTIES.map((specialty) => (
+                                <label
+                                key={specialty}
+                                className={`flex items-center gap-2 ${
+                                    !isEditing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                                }`}
+                                >
+                                <input
+                                    type="checkbox"
+                                    disabled={!isEditing}
+                                    checked={profileData.specialties.includes(specialty)}
+                                    onChange={() => toggleSpecialty(specialty)}
+                                />
+                                <span>{specialty}</span>
+                                </label>
+                            ))}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {profileData.specialties.map((specialty, index) => (
+                                    <Badge key={index} variant="secondary">
+                                    {specialty}
+                                    </Badge>
+                                ))}
+                            </div>
+                        </CardContent>
                         </Card>
 
                         <Card className="shadow-md">
                             <CardHeader>
                                 <CardTitle>Certifications</CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="space-y-4">
+                                <div className="space-y-2">
+                                {ALL_CERTIFICATIONS.map((cert) => (
+                                    <label
+                                    key={cert}
+                                    className={`flex items-center gap-2 ${
+                                        !isEditing ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
+                                    }`}
+                                    >
+                                    <input
+                                        type="checkbox"
+                                        disabled={!isEditing}
+                                        checked={profileData.certifications.includes(cert)}
+                                        onChange={() => toggleCertification(cert)}
+                                    />
+                                    <span>{cert}</span>
+                                    </label>
+                                ))}
+                                </div>
                                 <div className="flex flex-wrap gap-2">
-                                    {profileData.certifications.map(
-                                        (cert, index) => (
-                                            <Badge
-                                                key={index}
-                                                variant="outline"
-                                            >
-                                                {cert}
-                                            </Badge>
-                                        )
-                                    )}
+                                {profileData.certifications.map((cert, index) => (
+                                    <Badge key={index} variant="outline">
+                                    {cert}
+                                    </Badge>
+                                ))}
                                 </div>
                             </CardContent>
                         </Card>
