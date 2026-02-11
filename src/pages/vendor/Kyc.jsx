@@ -33,6 +33,58 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { apiVendor } from "@/lib/api";
 import { normalizeImagePath } from "../../lib/mappers/operatorMapper";
+import { toast } from "sonner";
+// const fieldMapping = {
+//     panCard: 'pan_card',
+//     idProof: 'id_proof',
+//     gstCertificate: 'gstin_certificate',
+//     cancelledCheque: 'cancelled_cheque',
+//     businessLicense: 'shop_establishment',
+//     msmeCertificate: 'msme_certificate'
+// };
+// const apiFieldName = fieldMapping[documentType];
+const compressImage = (file) => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result;
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        let width = img.width;
+        let height = img.height;
+        const MAX_DIM = 1200;
+        if (width > height && width > MAX_DIM) {
+          height *= MAX_DIM / width;
+          width = MAX_DIM;
+        } else if (height > MAX_DIM) {
+          width *= MAX_DIM / height;
+          height = MAX_DIM;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return reject(new Error("Compression failed"));
+            resolve(
+              new File([blob], file.name, {
+                type: file.type || "image/png",
+                lastModified: Date.now()
+              })
+            );
+          },
+          file.type,
+          0.7
+        );
+      };
+      img.onerror = reject;
+    };
+    reader.onerror = reject;
+  });
+};
 
 const Kyc = () => {
     const { user } = useAuth();
@@ -47,19 +99,19 @@ const Kyc = () => {
         gender: "",
 
         // Business Information
-        businessName: "",
+        business_name: "",
         businessType: "",
         gstNumber: "",
-        businessAddress: "",
+        business_address: "",
         businessCity: "",
         businessState: "",
         businessPincode: "",
 
         // Bank Information
-        bankName: "",
-        accountNumber: "",
-        ifscCode: "",
-        accountHolderName: "",
+        bank_name: "",
+        account_number: "",
+        ifsc_code: "",
+        account_holder_name: "",
 
         // Documents
         documents: {
@@ -80,7 +132,7 @@ const Kyc = () => {
 
         // Verification Status
         overallStatus: "pending",
-        kycStatus: "",
+        kyc_status: "",
         submittedDate: "",
         lastUpdated: "",
     });
@@ -109,19 +161,19 @@ const Kyc = () => {
                 gender: "",
 
                 // Business Information
-                businessName: vendor.business_name || "",
+                business_name: vendor.business_name || "",
                 businessType: vendor.business_type || "",
                 gstNumber: vendor.gstin || "",
-                businessAddress: vendor.business_address || vendor.address || "",
+                business_address: vendor.business_address || vendor.address || "",
                 businessCity: "",
                 businessState: "",
                 businessPincode: "",
 
                 // Bank Information
-                bankName: vendor.bank_name || "",
-                accountNumber: vendor.account_number || "",
-                ifscCode: vendor.ifsc_code || "",
-                accountHolderName: vendor.account_holder_name || "",
+                bank_name: vendor.bank_name || "",
+                account_number: vendor.account_number || "",
+                ifsc_code: vendor.ifsc_code || "",
+                account_holder_name: vendor.account_holder_name || "",
                 // Documents - Map document paths
                 documents: {
                     panCard: {
@@ -170,7 +222,7 @@ const Kyc = () => {
                 // Verification Status
                 overallStatus: vendor.application_status === "APPROVED" ? "verified" : 
                              vendor.application_status === "REJECTED" ? "rejected" : "pending",
-                kycStatus: vendor.kyc_status || "",
+                kyc_status: vendor.kyc_status || "",
                 submittedDate: vendor.createdAt ? new Date(vendor.createdAt).toISOString().split('T')[0] : "",
                 lastUpdated: vendor.updatedAt ? new Date(vendor.updatedAt).toISOString().split('T')[0] : "",
                 application_status: vendor.application_status,
@@ -202,51 +254,40 @@ const Kyc = () => {
         }));
     };
 
-    const handleFileUpload = async (documentType, file) => {
+    const handleFileChange = async (e, docId) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("File size exceeds 5MB.");
+            return;
+        }
+        // setProcessingDocs((prev) => [...prev, docId]);
         try {
-            setIsLoading(true);
-            // Create FormData for file upload
-            const formData = new FormData();
-            formData.append('file', file);
-            // Map document type to API field name
-            const fieldMapping = {
-                panCard: 'pan_card',
-                idProof: 'id_proof',
-                gstCertificate: 'gstin_certificate',
-                cancelledCheque: 'cancelled_cheque',
-                businessLicense: 'shop_establishment',
-                msmeCertificate: 'msme_certificate'
-            };
-            const apiFieldName = fieldMapping[documentType];
-            if (!apiFieldName) {
-                throw new Error(`Unknown document type: ${documentType}`);
+            let finalFile = file;
+            if (file.type.startsWith("image/")) {
+                finalFile = await compressImage(file);
             }
-            formData.append('document_type', apiFieldName);
-            // Call API to upload document
-            const response = await apiVendor.uploadDocument(formData);
-            if (response.success) {
-                // Update local state
-                setKycData((prev) => ({
-                    ...prev,
-                    documents: {
-                        ...prev.documents,
-                        [documentType]: {
-                            ...prev.documents[documentType],
-                            file: file,
-                            uploaded: true,
-                            verified: "pending",
-                            path: response.data?.path || ""
-                        },
+            console.log(finalFile, 'finalFile');
+            
+            setKycData((prev) => ({
+                ...prev,
+                documents: {
+                    ...prev.documents,
+                    [docId]: {
+                        ...prev.documents[docId],
+                        file: finalFile,
+                        uploaded: true,
+                        verified: "pending",
                     },
-                }));
-                setSaveStatus("success");
-                setTimeout(() => setSaveStatus(null), 3000);
-            }
+                },
+            }));
+            console.log(docId, kycData, 'kycccccccccccData');
+            
+            toast.success("Document uploaded successfully!");
         } catch (error) {
-            console.error("Error uploading document:", error);
-            setSaveStatus("error");
+            toast.error("Failed to process file.");
         } finally {
-            setIsLoading(false);
+            // setProcessingDocs((prev) => prev.filter((id) => id !== docId));
         }
     };
 
@@ -254,17 +295,37 @@ const Kyc = () => {
         try {
             setIsLoading(true);
             setSaveStatus(null);
-            const response = await apiVendor.editProfile(kycData);
-            if (response.success) {
-                setSaveStatus("success");
-                setIsEditing(false);
-                await loadKycData();
-                setTimeout(() => setSaveStatus(null), 3000);
-            } else {
-                throw new Error(response.message || "Failed to update KYC");
+            const formData = new FormData();
+            Object.entries(kycData).forEach(([key, value]) => {
+                if (key !== "documents" && key !== "emergencyContact") {
+                    formData.append(key, value ?? "");
+                }
+            });
+            formData.append(
+                "emergencyContact",
+                JSON.stringify(kycData.emergencyContact)
+            );
+            Object.entries(kycData.documents).forEach(([key, doc]) => {
+                if (doc.file instanceof File) {
+                    formData.append(key, doc.file);
+                } else if (doc.path) {
+                    formData.append(`${key}_existing`, doc.path);
+                }
+            });
+            for (let pair of formData.entries()) {
+                console.log(pair[0], pair[1]);
             }
+            const response = await apiVendor.editProfile(formData);
+            if (!response?.success) {
+                throw new Error(response?.message || "Submission failed");
+            }
+            setSaveStatus("success");
+            setIsEditing(false);
+            await loadKycData();
+            setTimeout(() => setSaveStatus(null), 3000);
         } catch (error) {
             console.error("Error submitting KYC:", error);
+            toast.error(error.message || "Something went wrong");
             setSaveStatus("error");
         } finally {
             setIsLoading(false);
@@ -301,7 +362,7 @@ const Kyc = () => {
 
     const getOverallStatusBadge = () => {
         const status = kycData.overallStatus;
-        const kycStatus = kycData.kycStatus;
+        const kycStatus = kycData.kyc_status;
         if (kycStatus === "completed") {
             return (
                 <Badge className="bg-green-100 text-green-800 text-sm">
@@ -380,13 +441,6 @@ const Kyc = () => {
         },
     };
 
-    const handleFileInputChange = (documentType, event) => {
-        const file = event.target.files[0];
-        if (file) {
-            handleFileUpload(documentType, file);
-        }
-    };
-
     const openDocument = (path) => {
         if (path) {
             const fullUrl = normalizeImagePath(path);
@@ -394,7 +448,7 @@ const Kyc = () => {
         }
     };
 
-    if (isLoading && !kycData.businessName) {
+    if (isLoading && !kycData.business_name) {
         return (
             <div className="container mx-auto p-6">
                 <div className="animate-pulse">
@@ -431,7 +485,7 @@ const Kyc = () => {
                             className="flex items-center gap-2"
                         >
                             <Edit className="w-4 h-4" />
-                            {kycData.kycStatus === "completed" ? "Update Info" : "Complete KYC"}
+                            {kycData.kyc_status === "completed" ? "Update Info" : "Complete KYC"}
                         </Button>
                     ) : (
                         <>
@@ -625,10 +679,10 @@ const Kyc = () => {
                             <Label htmlFor="businessName">Business Name</Label>
                             <Input
                                 id="businessName"
-                                value={kycData.businessName}
+                                value={kycData.business_name}
                                 onChange={(e) =>
                                     handleInputChange(
-                                        "businessName",
+                                        "business_name",
                                         e.target.value
                                     )
                                 }
@@ -687,10 +741,10 @@ const Kyc = () => {
                             </Label>
                             <Textarea
                                 id="businessAddress"
-                                value={kycData.businessAddress}
+                                value={kycData.business_address}
                                 onChange={(e) =>
                                     handleInputChange(
-                                        "businessAddress",
+                                        "business_address",
                                         e.target.value
                                     )
                                 }
@@ -766,10 +820,10 @@ const Kyc = () => {
                             <Label htmlFor="bankName">Bank Name</Label>
                             <Input
                                 id="bankName"
-                                value={kycData.bankName}
+                                value={kycData.bank_name}
                                 onChange={(e) =>
                                     handleInputChange(
-                                        "bankName",
+                                        "bank_name",
                                         e.target.value
                                     )
                                 }
@@ -784,10 +838,10 @@ const Kyc = () => {
                             </Label>
                             <Input
                                 id="accountNumber"
-                                value={kycData.accountNumber}
+                                value={kycData.account_number}
                                 onChange={(e) =>
                                     handleInputChange(
-                                        "accountNumber",
+                                        "account_number",
                                         e.target.value
                                     )
                                 }
@@ -802,10 +856,10 @@ const Kyc = () => {
                                 <Label htmlFor="ifscCode">IFSC Code</Label>
                                 <Input
                                     id="ifscCode"
-                                    value={kycData.ifscCode}
+                                    value={kycData.ifsc_code}
                                     onChange={(e) =>
                                         handleInputChange(
-                                            "ifscCode",
+                                            "ifsc_code",
                                             e.target.value
                                         )
                                     }
@@ -820,10 +874,10 @@ const Kyc = () => {
                                 </Label>
                                 <Input
                                     id="accountHolderName"
-                                    value={kycData.accountHolderName}
+                                    value={kycData.account_holder_name}
                                     onChange={(e) =>
                                         handleInputChange(
-                                            "accountHolderName",
+                                            "account_holder_name",
                                             e.target.value
                                         )
                                     }
@@ -965,23 +1019,26 @@ const Kyc = () => {
                                                 <Eye className="w-3 h-3" />
                                             </Button>
                                             {isEditing && (
-                                                <label htmlFor={`file-upload-${key}`}>
+                                                <>
                                                     <input
                                                         id={`file-upload-${key}`}
                                                         type="file"
                                                         className="hidden"
                                                         accept=".jpg,.jpeg,.png,.pdf"
-                                                        onChange={(e) => handleFileInputChange(key, e)}
+                                                        onChange={(e) => handleFileChange(e, key)}
                                                     />
                                                     <Button
                                                         size="sm"
                                                         variant="outline"
+                                                        // className="flex items-center gap-2"
                                                         className="h-8 cursor-pointer"
-                                                        as="span"
+                                                        onClick={() =>
+                                                            document.getElementById(`file-upload-${key}`).click()
+                                                        }
                                                     >
                                                         <Upload className="w-3 h-3" />
                                                     </Button>
-                                                </label>
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -992,24 +1049,27 @@ const Kyc = () => {
                                             Upload {doc.name}
                                         </p>
                                         {isEditing ? (
-                                            <label htmlFor={`file-upload-${key}`}>
+                                            <>
                                                 <input
                                                     id={`file-upload-${key}`}
                                                     type="file"
                                                     className="hidden"
                                                     accept=".jpg,.jpeg,.png,.pdf"
-                                                    onChange={(e) => handleFileInputChange(key, e)}
+                                                    onChange={(e) => handleFileChange(e, key)}
                                                 />
                                                 <Button
                                                     size="sm"
                                                     variant="outline"
+                                                    // className="h-8"
                                                     className="flex items-center gap-2 cursor-pointer"
-                                                    as="span"
+                                                    onClick={() =>
+                                                        document.getElementById(`file-upload-${key}`).click()
+                                                    }
                                                 >
                                                     <Camera className="w-3 h-3" />
                                                     Choose File
                                                 </Button>
-                                            </label>
+                                            </>
                                         ) : (
                                             <p className="text-sm text-gray-500">
                                                 Not uploaded yet
