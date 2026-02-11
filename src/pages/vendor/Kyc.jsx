@@ -267,8 +267,6 @@ const Kyc = () => {
             if (file.type.startsWith("image/")) {
                 finalFile = await compressImage(file);
             }
-            console.log(finalFile, 'finalFile');
-            
             setKycData((prev) => ({
                 ...prev,
                 documents: {
@@ -281,8 +279,6 @@ const Kyc = () => {
                     },
                 },
             }));
-            console.log(docId, kycData, 'kycccccccccccData');
-            
             toast.success("Document uploaded successfully!");
         } catch (error) {
             toast.error("Failed to process file.");
@@ -312,9 +308,9 @@ const Kyc = () => {
                     formData.append(`${key}_existing`, doc.path);
                 }
             });
-            for (let pair of formData.entries()) {
-                console.log(pair[0], pair[1]);
-            }
+            // for (let pair of formData.entries()) {
+            //     console.log(pair[0], pair[1]);
+            // }
             const response = await apiVendor.editProfile(formData);
             if (!response?.success) {
                 throw new Error(response?.message || "Submission failed");
