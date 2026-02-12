@@ -17,7 +17,9 @@ export const apiCall = async (endpoint, options = {}) => {
 
     const defaultOptions = {
         headers: {
-            "Content-Type": "application/json",
+            ...(options.body instanceof FormData
+                ? {}
+                : { "Content-Type": "application/json" }),
         },
     };
 
