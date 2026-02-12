@@ -3,9 +3,11 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { MessageCircle, Send } from 'lucide-react';
+import { MessageCircle, Send, Paperclip, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { socketService } from '@/lib/socketService';
+import { liveService } from '@/lib/liveService';
+import { imagePath } from '../../lib/mappers/operatorMapper';
 
 const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const [messages, setMessages] = useState([]);
@@ -13,6 +15,10 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const [agentTyping, setAgentTyping] = useState(false);
     const [isConnected, setIsConnected] = useState(false);
     const [connectionStatus, setConnectionStatus] = useState('disconnected');
+    const [isUploading, setIsUploading] = useState(false);
+    const [imagePreview, setImagePreview] = useState(null);
+    const [selectedFile, setSelectedFile] = useState(null);
+    const fileInputRef = useRef(null);
     const messagesEndRef = useRef(null);
 
     // Add missing function
@@ -180,7 +186,8 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 sender_type: messageData.sender_type,
                 message_type: messageData.message_type,
                 chat_id: chatId,
-                is_from_current_user: isSentByCurrentUser
+                is_from_current_user: isSentByCurrentUser,
+                image_url: messageData.image_url || messageData.file_url
             };
             
             console.log('Adding message to state:', newMessageObj);
@@ -232,7 +239,105 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         scrollToBottom();
     }, [messages]);
 
+    // Handle file selection
+    const handleFileSelect = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        // Validate file type
+        if (!file.type.startsWith('image/')) {
+            toast.error('Please upload an image file');
+            return;
+        }
+        // Validate file size (5MB limit)
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('Image must be less than 5MB');
+            return;
+        }
+        setSelectedFile(file);
+        // Create preview
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            setImagePreview(reader.result);
+        };
+        reader.readAsDataURL(file);
+    };
+
+    // Clear image selection
+    const clearImageSelection = () => {
+        setSelectedFile(null);
+        setImagePreview(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    // Upload image attachment
+    const handleImageUpload = async () => {
+        if (!selectedFile) return;
+        if (!isConnected) {
+            toast.error('Not connected to chat server');
+            return;
+        }
+        setIsUploading(true);
+        try {
+            const response = await liveService.uploadAttachment(
+                vendorId,
+                ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                selectedFile
+            );
+            if (response?.success) {
+                toast.success('Image uploaded successfully');
+                // Get the actual file URL from the response and apply imagePath
+                const uploadedFileUrl = response?.newMessage?.file_url || '';
+                const fullImageUrl = imagePath(uploadedFileUrl);
+                // Send message via socket with the correct file URL
+                const success = socketService.sendMessage({
+                    sender_id: vendorId,
+                    receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                    sender_type: 'vendor',
+                    message: newMessage || '', // Include any text message
+                    message_type: 'image',
+                    file_url: uploadedFileUrl // Send the file_url to server
+                });
+                if (!success) {
+                    toast.error('Failed to send message. Please check connection.');
+                } else {
+                    // Add local message with the actual uploaded image URL
+                    const localMessage = {
+                        id: Date.now(),
+                        text: newMessage || '', // Include any text message
+                        sender: 'vendor',
+                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        type: 'image',
+                        sender_id: vendorId,
+                        receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                        sender_type: 'vendor',
+                        message_type: 'image',
+                        is_from_current_user: true,
+                        image_url: fullImageUrl, // Use the actual uploaded file URL with imagePath
+                    };
+                    setMessages(prev => [...prev, localMessage]);
+                }
+                // Clear selections
+                clearImageSelection();
+                setNewMessage('');
+            } else {
+                toast.error(response?.message || 'Failed to upload image');
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            toast.error('Error uploading image');
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
     const handleSendMessage = () => {
+        // If there's an image selected, upload it
+        if (selectedFile) {
+            handleImageUpload();
+            return;
+        }
         if (newMessage.trim()) {
             if (!socketService.isConnected()) {
                 toast.error('Not connected to chat server. Please try again.');
@@ -244,11 +349,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 sender: 'vendor',
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'text',
-                sender_id: vendorId, // Important: Set the sender_id
+                sender_id: vendorId,
                 receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
                 sender_type: 'vendor',
                 message_type: 'text',
-                is_from_current_user: true // Add this flag
+                is_from_current_user: true
             };
             
             setMessages(prev => [...prev, localMessage]);
@@ -323,7 +428,15 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const renderMessageContent = (message) => {
         return (
             <>
-                <p>{message.text}</p>
+                {message.image_url && (
+                    <img 
+                        src={message.image_url} 
+                        alt="Attachment" 
+                        className="rounded-lg mb-2 max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
+                        onClick={() => window.open(imagePath(message.image_url), '_blank')}
+                    />
+                )}
+                {message.text && <p>{message.text}</p>}
                 <p className="text-xs mt-1 text-gray-500">{message.time}</p>
             </>
         );
@@ -394,17 +507,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                             ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-br-none'
                                             : 'bg-white shadow-lg border-gray-200 rounded-bl-none'
                                     }`}>
-                                        <div className="flex flex-col">
-                                            <p className="text-sm">{message.text}</p>
-                                            <div className="flex justify-between items-center mt-2">
-                                                <p className={`text-xs ${isFromCurrentUser ? 'text-white' : 'text-gray-500'}`}>
-                                                    {message.time}
-                                                </p>
-                                                {/* <p className="text-xs opacity-75 ml-2">
-                                                    {isFromCurrentUser ? 'You' : (message.sender_type || 'Agent')}
-                                                    </p> */}
-                                            </div>
-                                        </div>
+                                        {renderMessageContent(message)}
                                     </div>
                                 </div>
                             );
@@ -427,6 +530,23 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
 
                 {/* Input Area */}
                 <div className="p-4 bg-white border-t border-gray-200">
+                    {/* Image Preview */}
+                    {imagePreview && (
+                        <div className="mb-3 relative inline-block">
+                            <img 
+                                src={imagePreview} 
+                                alt="Preview" 
+                                className="h-24 w-auto rounded-lg border-2 border-blue-200"
+                            />
+                            <button
+                                onClick={clearImageSelection}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+                            >
+                                <X size={14} />
+                            </button>
+                        </div>
+                    )}
+                    {/* Quick Replies */}
                     <div className="flex flex-wrap gap-2 mb-2">
                         <button
                             type="button"
@@ -459,16 +579,38 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                                 onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
                                 placeholder={`Type your message... ${!isConnected ? '(Not connected)' : ''}`}
                                 className={`h-12 pr-12 focus-visible:ring-blue-500 bg-gray-50 border-gray-200 ${!isConnected ? 'opacity-70' : ''}`}
-                                disabled={!isConnected}
+                                disabled={!isConnected || isUploading}
                             />
+                            {/* Hidden file input */}
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleFileSelect}
+                                className="hidden"
+                            />
+                            {/* Attachment button */}
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={!isConnected || isUploading}
+                                className="absolute right-12 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-600 transition-colors disabled:opacity-50"
+                            >
+                                <Paperclip size={20} />
+                            </button>
+                            {/* Send button */}
                             <Button
                                 type="button"
                                 size="sm"
                                 className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 p-0 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 disabled:opacity-50"
                                 onClick={handleSendMessage}
-                                disabled={!newMessage.trim() || !isConnected}
+                                disabled={(!newMessage.trim() && !selectedFile) || !isConnected || isUploading}
                             >
-                                <Send className="h-4 w-4" />
+                                {isUploading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Send className="h-4 w-4" />
+                                )}
                             </Button>
                         </div>
                     </div>
