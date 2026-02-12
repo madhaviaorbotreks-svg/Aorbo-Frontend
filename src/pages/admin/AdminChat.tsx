@@ -1,310 +1,488 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import Header from './LiveChat/Header';
-import Sidebar from './LiveChat/Sidebar';
-import AdminChatPanel from './LiveChat/AdminChatPanel';
-import EndChatModal from './LiveChat/EndChatModal';
-import ProfileView from './LiveChat/ProfileView';
-import HistoryView from './LiveChat/HistoryView';
-import { Ticket, TicketStatus, Message, SenderType, AgentProfile } from './../../Type/LiveChatTypes';
-import { MOCK_AGENT, MAX_ACTIVE_CHATS } from './LiveChat/constants';
-import { liveChatApi } from '../../lib/liveChatApi';
+import React, { useState, useEffect } from 'react';
 import { liveService } from '../../lib/liveService';
-import { MessageCircle, Maximize2, LayoutGrid } from 'lucide-react';
-import { useAuth } from "../../contexts/AuthContext";
-import { socketService } from '../../lib/socketService';
+import { imagePath } from "../../lib/mappers/operatorMapper";
 
-type ViewState = 'dashboard' | 'profile' | 'history';
+const AdminChat = () => {
+  // State management
+  const [vendors, setVendors] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [selectedVendor, setSelectedVendor] = useState(null);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [currentView, setCurrentView] = useState('vendors'); // vendors, tickets, chat
+  const [pagination, setPagination] = useState({
+    vendors: { currentPage: 1, totalPages: 1 },
+    tickets: { currentPage: 1, totalPages: 1 },
+    messages: { currentPage: 1, totalPages: 1 }
+  });
 
-const AdminChat: React.FC = ({role}:any) => {
-  const auth: any = useAuth();
-  const { user, logout } = auth;
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [isEndModalOpen, setIsEndModalOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [currentView, setCurrentView] = useState<ViewState>('dashboard');
-  const [isSocketConnected, setIsSocketConnected] = useState(false);
-  
-  // UI States
-  const [isAppMinimized, setIsAppMinimized] = useState(false);
-  const [isChatDocked, setIsChatDocked] = useState(false);
-
-  // Get active ticket
-  const activeTicket = tickets.find(t => t.id === activeChatId);
-
-  // Fetch initial data on mount
-  useEffect(() => {
-    // Initialize socket connection
-    const token = localStorage.getItem("aorboToken");
-    if (token) {
-      console.log('Connecting socket with token');
-      socketService.connect(token);
-    }
-
-    socketService.on('connect', () => {
-      console.log('Socket connected');
-      setIsSocketConnected(true);
-      // Re-join room if we have an active chat
-      if (activeChatId) {
-        socketService.joinRoom(activeChatId);
-      }
-    });
-    
-    socketService.on('disconnect', () => {
-      console.log('Socket disconnected');
-      setIsSocketConnected(false);
-    });
-    
-    socketService.on('connect_error', (error) => {
-      console.error('Socket connection error:', error);
-      setIsSocketConnected(false);
-    });
-    
-    // Cleanup on unmount
-    return () => {
-      socketService.disconnect();
-    };
-  }, []);
-
-  // Add this effect to track socket messages for debugging
-  useEffect(() => {
-    const debugHandler = (data: any) => {
-      console.log('Socket event received:', data);
-    };
-    socketService.on('user_joined', debugHandler);
-    socketService.on('user_left', debugHandler);
-    socketService.on('typing', debugHandler);
-    return () => {
-      socketService.off('user_joined', debugHandler);
-      socketService.off('user_left', debugHandler);
-      socketService.off('typing', debugHandler);
-    };
-  }, []);
-
-  useEffect(() => {
-    fetchTicketList();
-  }, []);
-
-  const fetchTicketList = async () => {
+  // Fetch vendor list
+  const fetchVendors = async (page = 1) => {
+    setLoading(true);
     try {
-      const response = await liveService.ticketList({}, user?.id);
-      if (!response?.success) {
-        setTickets([]);
-        return;
+      const response = await liveService.getVendorManagementList({
+        page: page,
+        limit: 10
+      });
+      if (response.status) {
+        setVendors(response.data);
+        setPagination(prev => ({
+          ...prev,
+          vendors: {
+            currentPage: response.pagination.currentPage,
+            totalPages: response.pagination.totalPages
+          }
+        }));
       }
-      const normalizedTickets: Ticket[] = response.tickets.map((t: any) => ({
-        id: String(t.id),
-        vendorName: t.name || 'Unknown',
-        vendorId: t.vendor_id ? String(t.vendor_id) : '-',
-        status:
-          t.status === 'resolved' ? TicketStatus.RESOLVED :
-          t.status === 'escalated' ? TicketStatus.ESCALATED :
-          t.status === 'cancelled' ? TicketStatus.CANCELLED :
-          t.status === 'active' ? TicketStatus.ACTIVE : TicketStatus.QUEUED,
-        issueType: t.issue_type || 'General',
-        createdAt: new Date(t.created_at),
-        lastActivityAt: new Date(t.updated_at || t.created_at),
-        unreadCount: 0,
-        messages: [],
-        issue_type: t.issue_type,
-        issue_category: t.issue_category,
-        description: t.description,
-        ticket_id: t.ticket_id
-      }));
-      setTickets(normalizedTickets);
-    } catch (err) {
-      console.error('Ticket fetch failed', err);
+    } catch (error) {
+      console.error('Error fetching vendors:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch tickets by vendor ID
+  const fetchTickets = async (vendorId, page = 1) => {
+    setLoading(true);
+    try {
+      const response = await liveService.getTickets(1, {
+        limit: 10,
+        page: page
+      });
+      if (response.success) {
+        setTickets(response.data || []);
+        setPagination(prev => ({
+          ...prev,
+          tickets: {
+            currentPage: response.meta?.page || 1,
+            totalPages: response.meta?.totalPages || 1
+          }
+        }));
+      }
+    } catch (error) {
+      console.error('Error fetching tickets:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Fetch chat messages
+  const fetchMessages = async (vendorId, agentId, page = 1) => {
+    setLoading(true);
+    try {
+      const response = await liveService.getMessageList(vendorId, agentId);
+      if (response.success) {
+        setMessages(response.data);
+        setPagination(prev => ({
+          ...prev,
+          messages: {
+            currentPage: response.currentPage,
+            totalPages: response.totalPages
+          }
+        }));
+      }
+    } catch (error) {
+      console.error('Error fetching messages:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Initial load
+  useEffect(() => {
+    fetchVendors();
+  }, []);
+
+  // Handle vendor selection
+  const handleVendorSelect = (vendor) => {
+    setSelectedVendor(vendor);
+    setSelectedTicket(null);
+    setMessages([]);
+    setCurrentView('tickets');
+    fetchTickets(vendor.user_id);
+  };
+
+  // Handle ticket selection
+  const handleTicketSelect = (ticket) => {
+    setSelectedTicket(ticket);
+    setCurrentView('chat');
+    // Use selectedVendor.user_id (vendor's actual user ID) and ticket.assigned_agent.id
+    fetchMessages(ticket?.vendor?.id, ticket.assigned_agent.id);
+  };
+
+  // Handle back navigation
+  const handleBack = () => {
+    if (currentView === 'chat') {
+      setCurrentView('tickets');
+      setSelectedTicket(null);
+      setMessages([]);
+    } else if (currentView === 'tickets') {
+      setCurrentView('vendors');
+      setSelectedVendor(null);
       setTickets([]);
     }
   };
 
-  // When a ticket is selected, join its socket room
-  const handleTicketSelect = useCallback((id: string) => {
-    const selectedTicket = tickets.find(t => t.id === id);
-    if (!selectedTicket) return;
-
-    const activeCount = tickets.filter(t => t.status === TicketStatus.ACTIVE).length;
-    
-    if (selectedTicket.status === TicketStatus.QUEUED) {
-      if (activeCount >= MAX_ACTIVE_CHATS) {
-        setToastMessage("Maximum active chats (3) reached. Close one to open another.");
-        setTimeout(() => setToastMessage(null), 3000);
-        return;
-      }
-      setTickets(prev => prev.map(t => 
-        t.id === id ? { ...t, status: TicketStatus.ACTIVE, unreadCount: 0, timerStartedAt: new Date() } : t
-      ));
-    } else {
-       setTickets(prev => prev.map(t => t.id === id ? { ...t, unreadCount: 0 } : t));
-    }
-
-    setActiveChatId(id);
-    
-    // Join socket room for this chat
-    socketService.joinRoom(id);
-    
-    setIsChatDocked(false);
-    setCurrentView('dashboard');
-  }, [tickets]);
-
-  const handleEndChat = async (data: { type: 'RESOLVED' | 'ESCALATED'; issue: string; reason: string; escalatedTo?: string }) => {
-    if (!activeChatId) return;
-    
-    const newStatus = data.type === 'RESOLVED' ? TicketStatus.RESOLVED : TicketStatus.ESCALATED;
-    try {
-      // 1. Call API
-      const result = await liveService.updateTicket(activeChatId, {
-        status: newStatus,
-        reason: data.reason,
-      });
-      
-      // 2. Leave socket room
-      socketService.leaveRoom(activeChatId);
-      
-      // 3. Update Local State and Calculate Next Ticket
-      setTickets(prevTickets => {
-        const updatedTickets = prevTickets.map(t => 
-          t.id === activeChatId 
-            ? { ...t, status: newStatus } 
-            : t
-        );
-        
-        // Auto-switch Logic: Find next ACTIVE, else next QUEUED
-        const remainingActive = updatedTickets.find(t => t.status === TicketStatus.ACTIVE && t.id !== activeChatId);
-        
-        // Update active ID immediately based on current state calculation
-        if (remainingActive) {
-          setActiveChatId(remainingActive.id);
-          // Join socket room for the new active chat
-          socketService.joinRoom(remainingActive.id);
-        } else {
-          setActiveChatId(null);
-        }
-
-        return updatedTickets;
-      });
-      
-      setToastMessage(`Ticket Closed Successfully`);
-      setTimeout(() => setToastMessage(null), 3000);
-      setIsEndModalOpen(false);
-
-    } catch (e) {
-      setToastMessage("Failed to close ticket. Please retry.");
-      setTimeout(() => setToastMessage(null), 3000);
-    }
+  // Format date
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
 
-  // Derived Counts
-  const openCount = tickets.filter(t => t.status === TicketStatus.ACTIVE).length;
-  const closedCount = tickets.filter(t => [TicketStatus.RESOLVED, TicketStatus.ESCALATED, TicketStatus.CANCELLED].includes(t.status)).length;
-  const totalUnread = tickets.reduce((acc, t) => acc + (t.unreadCount || 0), 0);
-
-  // --- RENDER LOGIC ---
-
-  if (isAppMinimized) {
-    return (
-      <div className="fixed bottom-6 right-6 z-50 animate-in fade-in zoom-in duration-300">
-         <button 
-           onClick={() => setIsAppMinimized(false)}
-           className="bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-2xl flex items-center justify-center relative transition-transform hover:scale-105"
-         >
-            <MessageCircle size={32} />
-            {totalUnread > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full border-2 border-white animate-pulse">
-                {totalUnread}
-              </span>
-            )}
-         </button>
+  // Render vendor list view
+  const renderVendorList = () => (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-gray-800">Vendor List</h2>
+        <span className="text-sm text-gray-500">
+          Page {pagination.vendors.currentPage} of {pagination.vendors.totalPages}
+        </span>
       </div>
-    );
-  }
 
-  const renderMainContent = () => {
-    if (currentView === 'profile') {
-      return <ProfileView agent={user} onBack={() => setCurrentView('dashboard')} />;
-    }
-    
-    if (currentView === 'history') {
-      return <HistoryView tickets={tickets} onBack={() => setCurrentView('dashboard')} />;
-    }
-
-    // "Background" View (When chat is docked or no ticket selected)
-    const renderBackground = () => (
-       <div className="flex-1 flex flex-col items-center justify-center bg-white">
-          {/* Admin Background Simulation */}
-          <div className="w-full h-full p-8 flex flex-col">
-             <div className="flex justify-between items-center mb-8 pb-4 border-b border-slate-100">
-                <h2 className="text-xl font-bold text-slate-800">Admin Dashboard</h2>
-                <div className="flex gap-2">
-                   <div className="w-8 h-8 bg-slate-100 rounded-full"></div>
-                   <div className="w-8 h-8 bg-slate-100 rounded-full"></div>
+      <div className="grid gap-4">
+        {vendors.map((vendor) => (
+          <div
+            key={vendor.id}
+            onClick={() => handleVendorSelect(vendor)}
+            className="bg-white border border-gray-200 rounded-lg p-5 hover:shadow-lg transition-shadow cursor-pointer hover:border-blue-400"
+          >
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-gray-800 mb-2">
+                  {vendor.business_name}
+                </h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <span className="text-gray-500">Operator:</span>
+                    <span className="ml-2 text-gray-700">
+                      {vendor.OperatorDetails?.operatorName}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Email:</span>
+                    <span className="ml-2 text-gray-700">
+                      {vendor.OperatorDetails?.operatorEmail}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Phone:</span>
+                    <span className="ml-2 text-gray-700">
+                      {vendor.OperatorDetails?.operatorMobile}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Business Type:</span>
+                    <span className="ml-2 text-gray-700">{vendor.business_type}</span>
+                  </div>
                 </div>
-             </div>
-             {/* Simulated Admin Content */}
-             <div className="grid grid-cols-3 gap-6 mb-8">
-                <div className="h-32 bg-slate-50 border border-slate-100 rounded-lg"></div>
-                <div className="h-32 bg-slate-50 border border-slate-100 rounded-lg"></div>
-                <div className="h-32 bg-slate-50 border border-slate-100 rounded-lg"></div>
-             </div>
-             <div className="flex-1 bg-slate-50 border border-slate-100 rounded-lg flex items-center justify-center">
-                 <div className="text-center text-slate-400">
-                    <LayoutGrid size={48} className="mx-auto mb-4 opacity-20" />
-                    <p className="text-sm font-medium">Select a ticket to overlay chat</p>
-                 </div>
-             </div>
+              </div>
+              <div className="ml-4">
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-medium ${
+                    vendor.status === 'active'
+                      ? 'bg-green-100 text-green-700'
+                      : 'bg-gray-100 text-gray-700'
+                  }`}
+                >
+                  {vendor.status}
+                </span>
+              </div>
+            </div>
           </div>
-       </div>
-    );
+        ))}
+      </div>
 
-    // Dashboard View
-    return (
-      <div className="flex-1 flex overflow-hidden relative">
-        <Sidebar 
-          tickets={tickets} 
-          activeChatId={activeChatId} 
-          onSelectTicket={handleTicketSelect}
-          isMinimized={false} 
-        />
-        
-        <main className="flex-1 flex flex-col relative bg-slate-50/50">
-          {!activeTicket ? (
-             renderBackground()
-          ) : (
-             isChatDocked ? (
-               renderBackground()
-             ) : (
-                <AdminChatPanel 
-                  ticket={activeTicket}
-                  role={role}
-                />
-             )
-          )}
-        </main>
+      {/* Pagination */}
+      <div className="flex justify-center gap-2 mt-6">
+        <button
+          onClick={() => fetchVendors(pagination.vendors.currentPage - 1)}
+          disabled={pagination.vendors.currentPage === 1}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+        >
+          Previous
+        </button>
+        <button
+          onClick={() => fetchVendors(pagination.vendors.currentPage + 1)}
+          disabled={pagination.vendors.currentPage === pagination.vendors.totalPages}
+          className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
 
-        {/* Docked/Floating Chat Widget */}
-        {activeTicket && isChatDocked && (
-          <div className="absolute bottom-4 right-6 w-[400px] h-[500px] bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col z-40 animate-in slide-in-from-bottom-10 duration-300 overflow-hidden">
-             {/* Mini Header */}
-             <div 
-               className="bg-slate-900 text-white px-4 py-3 flex justify-between items-center cursor-pointer"
-               onClick={() => setIsChatDocked(false)}
-             >
-                <div className="flex items-center gap-2">
-                   <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                   <span className="font-bold text-sm truncate w-48">{activeTicket.vendorName}</span>
+  // Render ticket list view
+  const renderTicketList = () => (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleBack}
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-800">Tickets</h2>
+            <p className="text-sm text-gray-500">
+              Vendor: {selectedVendor?.business_name}
+            </p>
+          </div>
+        </div>
+        <span className="text-sm text-gray-500">
+          Page {pagination.tickets.currentPage} of {pagination.tickets.totalPages}
+        </span>
+      </div>
+
+      {tickets.length === 0 ? (
+        <div className="bg-white border border-gray-200 rounded-lg p-10 text-center">
+          <svg className="w-16 h-16 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+          </svg>
+          <p className="text-gray-500 text-lg">No tickets found for this vendor</p>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {tickets.map((ticket) => (
+            <div
+              key={ticket.id}
+              onClick={() => handleTicketSelect(ticket)}
+              className="bg-white border border-gray-200 rounded-lg p-5 hover:shadow-lg transition-shadow cursor-pointer hover:border-blue-400"
+            >
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-800">
+                    {ticket.ticket_id}
+                  </h3>
+                  <p className="text-sm text-gray-500">{ticket.issue_category}</p>
                 </div>
-                <button className="text-slate-300 hover:text-white" title="Expand" onClick={(e) => { e.stopPropagation(); setIsChatDocked(false); }} >
-                   <Maximize2 size={16} />
-                </button>
-             </div>
-             
-             {/* Mini Chat Panel */}
-             <div className="flex-1 relative flex flex-col">
-                <AdminChatPanel 
-                   ticket={activeTicket} 
-                   role={role}
-                />
-             </div>
+                <div className="flex gap-2">
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-medium ${
+                      ticket.status === 'open'
+                        ? 'bg-yellow-100 text-yellow-700'
+                        : ticket.status === 'closed'
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-blue-100 text-blue-700'
+                    }`}
+                  >
+                    {ticket.status}
+                  </span>
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-medium ${
+                      ticket.priority === 'high'
+                        ? 'bg-red-100 text-red-700'
+                        : ticket.priority === 'medium'
+                        ? 'bg-orange-100 text-orange-700'
+                        : 'bg-gray-100 text-gray-700'
+                    }`}
+                  >
+                    {ticket.priority}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div>
+                  <span className="text-gray-500">Agent:</span>
+                  <span className="ml-2 text-gray-700 font-medium">
+                    {ticket.assigned_agent?.name || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Vendor :</span>
+                  <span className="ml-2 text-gray-700">{ticket.vendor?.name || 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">Amount:</span>
+                  <span className="ml-2 text-gray-700">₹{ticket.disputed_amount || '0'}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 text-xs text-gray-500">
+                Created: {formatDate(ticket.created_at)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {tickets.length > 0 && pagination.tickets.totalPages > 1 && (
+        <div className="flex justify-center gap-2 mt-6">
+          <button
+            onClick={() =>
+              fetchTickets(selectedVendor.user_id, pagination.tickets.currentPage - 1)
+            }
+            disabled={pagination.tickets.currentPage === 1}
+            className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+          >
+            Previous
+          </button>
+          <button
+            onClick={() =>
+              fetchTickets(selectedVendor.user_id, pagination.tickets.currentPage + 1)
+            }
+            disabled={pagination.tickets.currentPage === pagination.tickets.totalPages}
+            className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  // Render chat view
+  const renderChat = () => {
+    // Get vendor user_id from selectedVendor (the one we clicked on)
+    const vendorUserId = selectedVendor?.user_id;
+    const agentId = selectedTicket?.assigned_agent?.id;
+
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3 mb-6">
+          <button
+            onClick={handleBack}
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <div className="flex-1">
+            <h2 className="text-2xl font-bold text-gray-800">Chat Messages</h2>
+            <p className="text-sm text-gray-500">
+              Ticket: {selectedTicket?.ticket_id} | Vendor: {selectedVendor?.business_name} ↔ Agent:{' '}
+              {selectedTicket?.assigned_agent?.name}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-gray-200 rounded-lg p-6 max-h-[600px] overflow-y-auto">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10">
+              <svg className="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+              <p className="text-gray-500 text-lg">No messages found</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {messages.map((message) => {
+                // Check if sender is vendor by comparing sender_id with vendor's user_id
+                const isVendor = message.sender_id === vendorUserId;
+                return (
+                  <div
+                    key={message.id}
+                    className={`flex ${isVendor ? 'justify-start' : 'justify-end'}`}
+                  >
+                    <div
+                      className={`max-w-[70%] ${
+                        isVendor
+                          ? 'bg-gray-100 text-gray-800'
+                          : 'bg-blue-500 text-white'
+                      } rounded-lg p-4 shadow-sm`}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-xs font-semibold">
+                          {isVendor ? `Vendor (${selectedVendor?.business_name})` : `Agent (${selectedTicket?.assigned_agent?.name})`}
+                        </span>
+                        <span className={`text-xs ${isVendor ? 'text-gray-500' : 'text-blue-100'}`}>
+                          {formatDate(message.createdAt)}
+                        </span>
+                      </div>
+                      <p className="text-sm break-words">{message.message}</p>
+                      {message.attachment_url && (
+                        <div className="mt-2">
+                          <img
+                            src={imagePath(message.attachment_url)}
+                            alt="Attachment"
+                            className="max-w-full h-auto rounded border border-gray-300"
+                            style={{ maxHeight: '300px' }}
+                          />
+                        </div>
+                      )}
+                      {message.file_url && (
+                        <div className="mt-2">
+                          {message.file_url.match(/\.(jpg|jpeg|png|gif|webp)$/i) ? (
+                            <img
+                              src={imagePath(message.file_url)}
+                              alt="File"
+                              className="max-w-full h-auto rounded border border-gray-300"
+                              style={{ maxHeight: '300px' }}
+                            />
+                          ) : (
+                            <a
+                              href={imagePath(message.file_url)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`text-xs underline ${isVendor ? 'text-blue-600' : 'text-blue-100'}`}
+                            >
+                              📄 View File
+                            </a>
+                          )}
+                        </div>
+                      )}
+                      {!message.is_read && (
+                        <div className={`mt-2 text-xs ${isVendor ? 'text-gray-500' : 'text-blue-100'}`}>
+                          ✓ Sent
+                        </div>
+                      )}
+                      {message.is_read && (
+                        <div className={`mt-2 text-xs ${isVendor ? 'text-gray-500' : 'text-blue-100'}`}>
+                          ✓✓ Read {message.read_at ? `at ${formatDate(message.read_at)}` : ''}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Pagination */}
+        {pagination.messages.totalPages > 1 && (
+          <div className="flex justify-center gap-2 mt-6">
+            <button
+              onClick={() =>
+                fetchMessages(
+                  vendorUserId,
+                  agentId,
+                  pagination.messages.currentPage - 1
+                )
+              }
+              disabled={pagination.messages.currentPage === 1}
+              className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+            >
+              Previous
+            </button>
+            <span className="px-4 py-2 text-gray-700">
+              Page {pagination.messages.currentPage} of {pagination.messages.totalPages}
+            </span>
+            <button
+              onClick={() =>
+                fetchMessages(
+                  vendorUserId,
+                  agentId,
+                  pagination.messages.currentPage + 1
+                )
+              }
+              disabled={pagination.messages.currentPage === pagination.messages.totalPages}
+              className="px-4 py-2 bg-blue-500 text-white rounded-lg disabled:bg-gray-300 disabled:cursor-not-allowed hover:bg-blue-600"
+            >
+              Next
+            </button>
           </div>
         )}
       </div>
@@ -312,14 +490,32 @@ const AdminChat: React.FC = ({role}:any) => {
   };
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 font-sans">
-      {renderMainContent()}
-      {toastMessage && (
-        <div className="fixed bottom-6 left-6 bg-slate-800 text-white px-4 py-3 rounded-lg shadow-xl flex items-center gap-3 animate-bounce z-50">
-          <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-          <span className="text-sm font-medium">{toastMessage}</span>
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-gray-900">Admin Chat Monitor</h1>
+          <p className="text-gray-600 mt-2">
+            Monitor conversations between vendors and support agents
+          </p>
         </div>
-      )}
+
+        {/* Loading Spinner */}
+        {loading && (
+          <div className="flex justify-center items-center py-10">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+          </div>
+        )}
+
+        {/* Content */}
+        {!loading && (
+          <div>
+            {currentView === 'vendors' && renderVendorList()}
+            {currentView === 'tickets' && renderTicketList()}
+            {currentView === 'chat' && renderChat()}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

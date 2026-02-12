@@ -587,7 +587,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
                     </div>
                   )}
 
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
+                  {msg.message_type === "image" ? (
+                    <img src={msg.text} alt="attachment" className="rounded-lg max-w-full h-auto border border-white/20"/>
+                  ) : (
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
+                  )}
                   
                   {/* Debug info - only show in development */}
                   {/* {process.env.NODE_ENV === 'development' && (

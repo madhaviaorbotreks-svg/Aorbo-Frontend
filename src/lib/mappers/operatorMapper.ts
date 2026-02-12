@@ -5,6 +5,10 @@ const buildDocument = ( name: string, path?: string | null, verified?: boolean )
   url: normalizeImagePath(path),
   status: path ? (verified ? 'approved' : 'pending') : 'pending',
 });
+export const imagePath= (path?: string | null) =>{
+  const baseUrl = `${import.meta.env.VITE_IMAGE_URL}arbo-trck-back/`;
+  return `${baseUrl}${path}`;
+}
 export const normalizeImagePath = (path?: string | null) => {
   if (!path) return null;
   if (path.startsWith('http')) return path;

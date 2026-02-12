@@ -100,7 +100,7 @@ const Support = () => {
     const vendorId = vendorObj?.vendorId;
     const vendorName = vendorObj?.name;
     const vendorEmail = vendorObj?.email;
-    const vendorPhone = vendorObj?.company_info?.phone
+    const vendorPhone = vendorObj?.mobile || vendorObj?.company_info?.phone
     const handleCardClick = (source) => {
         setSupportSource(source);
         setShowSupportModal(true);
