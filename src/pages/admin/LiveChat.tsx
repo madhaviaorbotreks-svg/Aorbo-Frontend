@@ -68,8 +68,8 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     };
   }, []);
 
-  const checkData = () => {
-    console.log('Socket ticket_assigned ticket_assigned ticket_assigned ticket_assignedticket_assignedticket_assigned');
+  const checkData = (data:any) => {
+    data?.assigned_to==user?.id ? fetchTicketList(): "";
   };
   // Add this effect to track socket messages for debugging
   useEffect(() => {

@@ -201,6 +201,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             socketService.on('new_message', handleNewMessage);
             socketService.on('message', handleNewMessage);
             socketService.on('send_message', handleNewMessage);
+            socketService.on('receive_attachment', handleReceiveAttachment);
             socketService.on('receive_message', handleNewMessage);
             socketService.on('typing', handleTyping);
             socketService.on('joined_room', handleUserJoined);
@@ -232,6 +233,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             socketService.off('new_message', handleNewMessage);
             socketService.off('message', handleNewMessage);
             socketService.off('send_message', handleNewMessage);
+            socketService.off('receive_attachment', handleReceiveAttachment);
             socketService.off('receive_message', handleNewMessage);
             socketService.off('typing', handleTyping);
             socketService.off('joined_room', handleUserJoined);
@@ -376,6 +378,71 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       }
     } catch (error) {
       console.error('❌ Error processing incoming message:', error, data);
+    }
+  }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
+
+  const handleReceiveAttachment = useCallback((data: any) => {
+    console.log('📎 ChatPanel - Received attachment:', data);
+    try {
+      const attachment = data.rawData || data; // depending on socketService output
+      const chatId = attachment.chat_id || data.chat_id || ticket.id;
+      const senderId = String(attachment.sender_id);
+      const receiverId = String(attachment.receiver_id);
+      const userIdStr = String(user?.id);
+      const vendorIdStr = String(ticket.vendorId);
+
+      // Verify this attachment belongs to the current chat
+      const isForThisChat = (
+        (senderId === vendorIdStr && receiverId === userIdStr) ||
+        (senderId === userIdStr && receiverId === vendorIdStr)
+      );
+
+      if (!isForThisChat) {
+        console.log('❌ Attachment not for this chat');
+        return;
+      }
+
+      // Prevent duplicates (simple time‑based check)
+      const now = Date.now();
+      const isDuplicate = messages.some(msg => 
+        msg.message_type === 'image' &&
+        msg.file_url === attachment.file_url &&
+        Math.abs(msg.timestamp.getTime() - now) < 5000
+      );
+      if (isDuplicate) {
+        console.log('⏭️ Skipping duplicate attachment');
+        return;
+      }
+
+      const isFromCurrentUser = senderId === userIdStr;
+      const sender: SenderType = isFromCurrentUser ? SenderType.AGENT : SenderType.VENDOR;
+
+      const newMessage: Message = {
+        id: `attach_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        text: '', // images may have no text
+        sender: sender,
+        timestamp: new Date(attachment.timestamp || Date.now()),
+        sender_id: senderId,
+        receiver_id: receiverId,
+        sender_type: attachment.sender_type || (isFromCurrentUser ? role : 'vendor'),
+        message_type: 'image',
+        chat_id: chatId,
+        is_read: isFromCurrentUser,
+        read_at: isFromCurrentUser ? new Date() : undefined,
+        file_url: attachment.file_url,
+        images: attachment.file_url ? [attachment.file_url] : [],
+      };
+
+      setMessages(prev => [...prev, newMessage].sort((a, b) => 
+        a.timestamp.getTime() - b.timestamp.getTime()
+      ));
+
+      // Clear typing indicator if it was from the other side
+      if (!isFromCurrentUser) {
+        setVendorTyping(false);
+      }
+    } catch (error) {
+      console.error('❌ Error processing attachment:', error, data);
     }
   }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
 
@@ -658,12 +725,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
               disabled={!isConnected || isSending}
               className="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl pl-4 pr-10 py-3.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none disabled:opacity-50"
             />
-            <button 
+            {/* <button 
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors disabled:opacity-50"
               disabled={!isConnected}
             >
               <Paperclip size={20} />
-            </button>
+            </button> */}
           </div>
           
           <button

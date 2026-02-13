@@ -84,6 +84,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 socketService.on('chat_message', handleNewMessage);
                 socketService.on('new_message', handleNewMessage);
                 socketService.on('message', handleNewMessage);
+                socketService.on('receive_attachment', handleIncomingAttachment);
                 // Other events
                 socketService.on('typing', handleTyping);
                 socketService.on('joined_room', handleUserJoined);
@@ -113,6 +114,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 socketService.off('chat_message', handleNewMessage);
                 socketService.off('new_message', handleNewMessage);
                 socketService.off('message', handleNewMessage);
+                socketService.off('receive_attachment', handleIncomingAttachment);
                 socketService.off('typing', handleTyping);
                 socketService.off('joined_room', handleUserJoined);
                 socketService.off('left_room', handleUserLeft);
@@ -287,36 +289,18 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
             );
             if (response?.success) {
                 toast.success('Image uploaded successfully');
-                // Get the actual file URL from the response and apply imagePath
+                // Get the actual file URL from the response
                 const uploadedFileUrl = response?.newMessage?.file_url || '';
                 const fullImageUrl = imagePath(uploadedFileUrl);
-                // Send message via socket with the correct file URL
-                const success = socketService.sendMessage({
+                // Send attachment via socket using sendAttachment method
+                const success = socketService.sendAttachment({
                     sender_id: vendorId,
                     receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
-                    sender_type: 'vendor',
-                    message: newMessage || '', // Include any text message
-                    message_type: 'image',
-                    file_url: uploadedFileUrl // Send the file_url to server
+                    file_url: uploadedFileUrl,
+                    message_type: 'image'
                 });
                 if (!success) {
-                    toast.error('Failed to send message. Please check connection.');
-                } else {
-                    // Add local message with the actual uploaded image URL
-                    const localMessage = {
-                        id: Date.now(),
-                        text: newMessage || '', // Include any text message
-                        sender: 'vendor',
-                        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                        type: 'image',
-                        sender_id: vendorId,
-                        receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
-                        sender_type: 'vendor',
-                        message_type: 'image',
-                        is_from_current_user: true,
-                        image_url: fullImageUrl, // Use the actual uploaded file URL with imagePath
-                    };
-                    setMessages(prev => [...prev, localMessage]);
+                    toast.error('Failed to send attachment. Please check connection.');
                 }
                 // Clear selections
                 clearImageSelection();
@@ -423,6 +407,34 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         const chatId = ticket.ticket_id || generateChatId();
         socketService.leaveRoom(chatId);
         onClose();
+    };
+
+    const handleIncomingAttachment = (data) => {
+        console.log('Incoming attachment received:', data);
+        const isForThisChat = 
+            (data.sender_id == ticket?.assigned_to?.id && data.receiver_id == vendorId) ||
+            (data.sender_id == vendorId && data.receiver_id == ticket?.assigned_to?.id);
+        if (!isForThisChat) return;
+        // 🚫 prevent duplicate by ID
+        setMessages(prev => {
+            const alreadyExists = prev.some(msg => msg.id === data.id);
+            if (alreadyExists) return prev;
+            const isSentByCurrentUser = data.sender_id == vendorId;
+            const newMessageObj = {
+                id: data.id || Date.now(),
+                text: '',
+                sender: isSentByCurrentUser ? 'vendor' : 'agent',
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                type: data.message_type || 'image',
+                sender_id: data.sender_id,
+                receiver_id: data.receiver_id,
+                sender_type: isSentByCurrentUser ? 'vendor' : 'agent',
+                message_type: data.message_type || 'image',
+                is_from_current_user: isSentByCurrentUser,
+                image_url: imagePath(data.file_url)
+            };
+            return [...prev, newMessageObj];
+        });
     };
 
     const renderMessageContent = (message) => {

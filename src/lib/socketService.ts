@@ -131,6 +131,11 @@ class SocketService {
       this.processIncomingMessage(data);
     });
 
+    this.socket.on('receive_attachment', (data: any) => {
+      console.log('📎 Received attachment:', data);
+      this.processIncomingAttachment(data);
+    });
+
     // Ticket assigned handler
     this.socket.on('ticket_assigned', (data: TicketAssignedData) => {
       console.log('🎫 Ticket assigned:', data);
@@ -188,6 +193,27 @@ class SocketService {
       this.emitToListeners('chat_message', processedData);
     } catch (error) {
       console.error('❌ Error processing message:', error, data);
+    }
+  }
+
+  private processIncomingAttachment(data: any) {
+    try {
+      const processedAttachment = {
+        id: data.id,
+        sender_id: data.sender_id,
+        receiver_id: data.receiver_id,
+        file_url: data.file_url,
+        message_type: data.message_type || 'file',
+        timestamp: data.timestamp || new Date().toISOString(),
+        chat_id: data.chat_id || this.roomId,
+        rawData: data
+      };
+
+      console.log('✅ Processed attachment:', processedAttachment);
+
+      this.emitToListeners('receive_attachment', processedAttachment);
+    } catch (error) {
+      console.error('❌ Error processing attachment:', error, data);
     }
   }
 
@@ -277,6 +303,17 @@ class SocketService {
       return true;
     }
     // console.warn('⚠️ Socket not connected, message not sent');
+    return false;
+  }
+
+  sendAttachment(data: { sender_id: string | number; receiver_id: string | number; file_url: string; message_type: 'image' | 'file'; }) {
+    if (this.socket?.connected) {
+      this.socket.emit('send_attachment', {
+        ...data,
+        chat_id: this.roomId
+      });
+      return true;
+    }
     return false;
   }
 
