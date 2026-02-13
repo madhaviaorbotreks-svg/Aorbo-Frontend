@@ -37,53 +37,53 @@ import { toast } from "sonner";
 // const fieldMapping = {
 //     panCard: 'pan_card',
 //     idProof: 'id_proof',
-//     gstCertificate: 'gstin_certificate',
+//     gstinCertificate: 'gstin_certificate',
 //     cancelledCheque: 'cancelled_cheque',
-//     businessLicense: 'shop_establishment',
+//     shopEstablishment: 'shop_establishment',
 //     msmeCertificate: 'msme_certificate'
 // };
 // const apiFieldName = fieldMapping[documentType];
 const compressImage = (file) => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target?.result;
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let width = img.width;
-        let height = img.height;
-        const MAX_DIM = 1200;
-        if (width > height && width > MAX_DIM) {
-          height *= MAX_DIM / width;
-          width = MAX_DIM;
-        } else if (height > MAX_DIM) {
-          width *= MAX_DIM / height;
-          height = MAX_DIM;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return reject(new Error("Compression failed"));
-            resolve(
-              new File([blob], file.name, {
-                type: file.type || "image/png",
-                lastModified: Date.now()
-              })
-            );
-          },
-          file.type,
-          0.7
-        );
-      };
-      img.onerror = reject;
-    };
-    reader.onerror = reject;
-  });
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target?.result;
+            img.onload = () => {
+                const canvas = document.createElement("canvas");
+                let width = img.width;
+                let height = img.height;
+                const MAX_DIM = 1200;
+                if (width > height && width > MAX_DIM) {
+                    height *= MAX_DIM / width;
+                    width = MAX_DIM;
+                } else if (height > MAX_DIM) {
+                    width *= MAX_DIM / height;
+                    height = MAX_DIM;
+                }
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                ctx?.drawImage(img, 0, 0, width, height);
+                canvas.toBlob(
+                    (blob) => {
+                        if (!blob) return reject(new Error("Compression failed"));
+                        resolve(
+                            new File([blob], file.name, {
+                                type: file.type || "image/png",
+                                lastModified: Date.now()
+                            })
+                        );
+                    },
+                    file.type,
+                    0.7
+                );
+            };
+            img.onerror = reject;
+        };
+        reader.onerror = reject;
+    });
 };
 
 const Kyc = () => {
@@ -117,9 +117,9 @@ const Kyc = () => {
         documents: {
             panCard: { file: null, uploaded: false, verified: "pending", path: "" },
             idProof: { file: null, uploaded: false, verified: "pending", path: "" },
-            gstCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
+            gstinCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
             cancelledCheque: { file: null, uploaded: false, verified: "pending", path: "" },
-            businessLicense: { file: null, uploaded: false, verified: "pending", path: "" },
+            shopEstablishment: { file: null, uploaded: false, verified: "pending", path: "" },
             msmeCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
         },
 
@@ -188,7 +188,7 @@ const Kyc = () => {
                         verified: vendor.id_proof_verified ? "verified" : "pending",
                         path: vendor.id_proof_path || ""
                     },
-                    gstCertificate: {
+                    gstinCertificate: {
                         file: null,
                         uploaded: !!vendor.gstin_certificate_path,
                         verified: vendor.gstin_certificate_verified ? "verified" : "pending",
@@ -200,7 +200,7 @@ const Kyc = () => {
                         verified: vendor.cancelled_cheque_verified ? "verified" : "pending",
                         path: vendor.cancelled_cheque_path || ""
                     },
-                    businessLicense: {
+                    shopEstablishment: {
                         file: null,
                         uploaded: !!vendor.shop_establishment_path,
                         verified: vendor.shop_establishment_verified ? "verified" : "pending",
@@ -220,8 +220,8 @@ const Kyc = () => {
                     phone: "",
                 },
                 // Verification Status
-                overallStatus: vendor.application_status === "APPROVED" ? "verified" : 
-                             vendor.application_status === "REJECTED" ? "rejected" : "pending",
+                overallStatus: vendor.application_status === "APPROVED" ? "verified" :
+                    vendor.application_status === "REJECTED" ? "rejected" : "pending",
                 kyc_status: vendor.kyc_status || "",
                 submittedDate: vendor.createdAt ? new Date(vendor.createdAt).toISOString().split('T')[0] : "",
                 lastUpdated: vendor.updatedAt ? new Date(vendor.updatedAt).toISOString().split('T')[0] : "",
@@ -255,18 +255,23 @@ const Kyc = () => {
     };
 
     const handleFileChange = async (e, docId) => {
-        const file = e.target.files?.[0];
+        const file = e.target.files?.[0];  // ✅ Bug 1: fdoc.file → file
         if (!file) return;
+
         if (file.size > 5 * 1024 * 1024) {
             toast.error("File size exceeds 5MB.");
+            e.target.value = '';  // Clear input
             return;
         }
-        // setProcessingDocs((prev) => [...prev, docId]);
+
         try {
-            let finalFile = file;
+            let finalFile = file;  // ✅ Use 'file', not undefined 'fdoc.file'
+
             if (file.type.startsWith("image/")) {
                 finalFile = await compressImage(file);
             }
+
+            // ✅ Store file.name instead of blob URL for backend
             setKycData((prev) => ({
                 ...prev,
                 documents: {
@@ -276,53 +281,47 @@ const Kyc = () => {
                         file: finalFile,
                         uploaded: true,
                         verified: "pending",
+                        path: finalFile.name,  // ✅ File name for handleSubmitKyc
                     },
                 },
             }));
+
             toast.success("Document uploaded successfully!");
         } catch (error) {
             toast.error("Failed to process file.");
-        } finally {
-            // setProcessingDocs((prev) => prev.filter((id) => id !== docId));
+            e.target.value = '';
         }
     };
+
 
     const handleSubmitKyc = async () => {
         try {
             setIsLoading(true);
-            setSaveStatus(null);
+
             const formData = new FormData();
-            Object.entries(kycData).forEach(([key, value]) => {
-                if (key !== "documents" && key !== "emergencyContact") {
-                    formData.append(key, value ?? "");
-                }
-            });
-            formData.append(
-                "emergencyContact",
-                JSON.stringify(kycData.emergencyContact)
-            );
+
+            formData.append('user_id', String(kycData.user_id));
+            formData.append('business_name', kycData.business_name || '');
+            formData.append('business_address', kycData.business_address || '');
+            formData.append('application_status', kycData.application_status || 'NEW');
+            formData.append('kyc_status', kycData.kyc_status || 'pending');
+            formData.append('status_reason', kycData.status_reason || '');
+            formData.append('account_holder_name', kycData.account_holder_name || '');
+            formData.append('bank_name', kycData.bank_name || '');
+            formData.append('ifsc_code', kycData.ifsc_code || '');
+            formData.append('account_number', kycData.account_number || '');
+
             Object.entries(kycData.documents).forEach(([key, doc]) => {
-                if (doc.file instanceof File) {
+
+                if (doc?.file instanceof File) {
                     formData.append(key, doc.file);
-                } else if (doc.path) {
-                    formData.append(`${key}_existing`, doc.path);
                 }
             });
-            // for (let pair of formData.entries()) {
-            //     console.log(pair[0], pair[1]);
-            // }
+
             const response = await apiVendor.editProfile(formData);
-            if (!response?.success) {
-                throw new Error(response?.message || "Submission failed");
-            }
-            setSaveStatus("success");
-            setIsEditing(false);
-            await loadKycData();
-            setTimeout(() => setSaveStatus(null), 3000);
+
         } catch (error) {
-            console.error("Error submitting KYC:", error);
-            toast.error(error.message || "Something went wrong");
-            setSaveStatus("error");
+            toast.error(error.message);
         } finally {
             setIsLoading(false);
         }
@@ -411,7 +410,7 @@ const Kyc = () => {
             description: "Aadhar Card or other government ID",
             field: "id_proof_path"
         },
-        gstCertificate: {
+        gstinCertificate: {
             name: "GST Certificate",
             required: true,
             description: "GST registration certificate",
@@ -423,7 +422,7 @@ const Kyc = () => {
             description: "Cancelled cheque for bank verification",
             field: "cancelled_cheque_path"
         },
-        businessLicense: {
+        shopEstablishment: {
             name: "Shop Establishment",
             required: false,
             description: "Shop establishment certificate",
