@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Message, SenderType, Ticket } from '../../../Type/LiveChatTypes';
 import { format } from 'date-fns';
-import { Send, AlertTriangle, Paperclip, Wifi, WifiOff, Loader2 } from 'lucide-react';
+import { Send, AlertTriangle, Paperclip, Wifi, WifiOff, Loader2, X } from 'lucide-react';
 import { QUICK_REPLIES, TIMEOUT_CHAT_DURATION_LIMIT } from './constants';
 import { useAuth } from '../../../contexts/AuthContext';
 import { socketService } from '../../../lib/socketService';
 import { liveService } from '../../../lib/liveService';
 import { imagePath } from '../../../lib/mappers/operatorMapper';
+import { toast } from 'sonner';
 
 interface ChatPanelProps {
   ticket: Ticket;
@@ -31,6 +32,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   const [isOvertime, setIsOvertime] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const sentMessageIds = useRef<Set<string>>(new Set());
+  // New states for file upload
+  const [isUploading, setIsUploading] = useState(false);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-scroll to bottom
   const scrollToBottom = () => {
@@ -56,12 +62,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       console.log('Messages API response:', {
         total: response.total,
         count: response.data?.length,
-        dataSample: response.data?.slice(0, 3) // Show first 3 messages for debugging
+        dataSample: response.data?.slice(0, 3)
       });
-      // Process and normalize the messages
       if (response.data && Array.isArray(response.data)) {
         const normalizedMessages: Message[] = response.data.map((msg: any) => {
-          // DEBUG: Log each message for analysis
           console.log('Processing message:', {
             msgId: msg.id,
             sender_id: msg.sender_id,
@@ -70,7 +74,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             user_id: user.id,
             vendor_id: ticket.vendorId
           });
-          // Determine sender type based on IDs
           let sender: SenderType;
           if (msg.sender_id == user.id) {
             sender = SenderType.AGENT;
@@ -79,12 +82,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             sender = SenderType.VENDOR;
             console.log(`Message ${msg.id}: Sender is VENDOR`);
           } else {
-            // This shouldn't happen if the API is filtering correctly
             console.warn(`Message ${msg.id}: Unknown sender_id ${msg.sender_id}`);
-            sender = SenderType.AGENT; // Default fallback
+            sender = SenderType.AGENT;
           }
           return {
-            id: `msg_db_${msg.id}`, // Use database ID to prevent duplicates
+            id: `msg_db_${msg.id}`,
             text: msg.message || '',
             sender: sender,
             timestamp: new Date(msg.createdAt || Date.now()),
@@ -99,24 +101,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             images: msg.file_url ? [msg.file_url] : [],
           };
         });
-        // Sort messages by timestamp (oldest to newest)
         normalizedMessages.sort((a, b) => 
           a.timestamp.getTime() - b.timestamp.getTime()
         );
-        console.log('Normalized messages:', normalizedMessages.map(m => ({
-          id: m.id,
-          text: m.text,
-          sender: m.sender,
-          sender_id: m.sender_id,
-          timestamp: m.timestamp
-        })));
-        // Update messages state - REPLACE all messages
         setMessages(normalizedMessages);
-        // Count messages by type
         const agentMessages = normalizedMessages.filter(m => m.sender === SenderType.AGENT);
         const vendorMessages = normalizedMessages.filter(m => m.sender === SenderType.VENDOR);
         console.log(`Total messages: ${normalizedMessages.length} (Agent: ${agentMessages.length}, Vendor: ${vendorMessages.length})`);
-        // Mark messages as read if needed
         const unreadMessages = normalizedMessages.filter(
           msg => !msg.is_read && msg.sender_id != user.id
         );
@@ -132,9 +123,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     }
   }, [ticket?.vendorId, ticket?.id, user?.id, role]);
 
-  // Remove or modify the local storage loading effect to avoid conflicts
   useEffect(() => {
-    // Only load from local storage if we have no messages yet
     if (!user?.id || !ticket?.vendorId || messages.length > 0) return;
     try {
       const chatHistoryKey = `chat_${user.id}_${ticket.vendorId}`;
@@ -142,26 +131,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       if (storedMessages) {
         console.log('Loading messages from local storage...');
         const parsedMessages: Message[] = JSON.parse(storedMessages);
-        // Convert string dates back to Date objects
         parsedMessages.forEach(msg => {
           msg.timestamp = new Date(msg.timestamp);
           if (msg.read_at) msg.read_at = new Date(msg.read_at);
         });
-        // Sort by timestamp
         parsedMessages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-        // Filter out any messages that might be in the API response
-        // We'll rely on the API fetch to get the full history
         console.log(`Loaded ${parsedMessages.length} messages from local storage (temporary)`);
-        // Optionally, you can set these as initial messages
-        // setMessages(parsedMessages);
       }
     } catch (error) {
       console.warn('Failed to load messages from local storage:', error);
     }
   }, [user?.id, ticket?.vendorId, messages.length]);
-  // Add a cleanup function to clear messages when ticket changes
   useEffect(() => {
-    // Clear messages when ticket changes
     return () => {
       setMessages([]);
     };
@@ -194,7 +175,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
           setIsConnected(status.connected);
           setConnectionStatus(status.connected ? 'connected' : 'disconnected');
 
-          // Set up socket listeners
           const setupListeners = () => {
             console.log('ChatPanel - Setting up listeners');
             socketService.on('chat_message', handleNewMessage);
@@ -206,17 +186,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             socketService.on('typing', handleTyping);
             socketService.on('joined_room', handleUserJoined);
             socketService.on('left_room', handleUserLeft);
-            socketService.on('connection_status', (data:any) => {
+            socketService.on('connection_status', (data: any) => {
               console.log('Connection status event:', data);
               setIsConnected(data.connected);
             });
           };
           setupListeners();
 
-          // Join chat room
           const chatId = ticket.id || generateChatId();
           console.log('ChatPanel - Joining chat room with ID:', chatId);
-          // Join with a slight delay to ensure socket is ready
           setTimeout(() => {
             if (socketService.isConnected()) {
               socketService.joinRoom(chatId);
@@ -228,7 +206,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
           return () => {
             console.log('ChatPanel - Cleaning up');
             connectionCleanup();
-            // Clean up listeners
             socketService.off('chat_message', handleNewMessage);
             socketService.off('new_message', handleNewMessage);
             socketService.off('message', handleNewMessage);
@@ -239,7 +216,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             socketService.off('joined_room', handleUserJoined);
             socketService.off('left_room', handleUserLeft);
 
-            // Leave room
             if (chatId) {
               socketService.leaveRoom(chatId);
             }
@@ -280,9 +256,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       setIsConnected(connected);
     };
     
-    // Check initially
     checkConnection();
-    // Check periodically
     const interval = setInterval(checkConnection, 3000);
     return () => clearInterval(interval);
   }, []);
@@ -309,7 +283,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       const receiverId = String(messageData.receiver_id);
       const userIdStr = String(user?.id);
       const vendorIdStr = String(ticket.vendorId);
-      // Check if message is for this chat
+      
       const isMessageForThisChat = (
         (senderId === vendorIdStr && receiverId === userIdStr) ||
         (receiverId === vendorIdStr && senderId === userIdStr)
@@ -320,7 +294,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         });
         return;
       }
-      // Generate a unique message ID for socket messages
+      
       const messageId = `socket_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       const now = Date.now();
       const isDuplicate = messages.some(msg => {
@@ -334,7 +308,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         return;
       }
 
-      // Determine sender type
       const isFromCurrentUser = senderId === userIdStr;
       const sender: SenderType = isFromCurrentUser ? SenderType.AGENT : SenderType.VENDOR;
       console.log('Creating new message:', {
@@ -357,17 +330,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       };
 
       console.log('➕ Adding new socket message to state:', newMessage);
-      // Add to messages state
       setMessages(prev => {
         const newMessages = [...prev, newMessage];
         newMessages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
         return newMessages;
       });
-      // Reset typing indicator
+      
       if (!isFromCurrentUser) {
         setVendorTyping(false);
       }
-      // Save to local storage
+      
       try {
         const chatHistoryKey = `chat_${user?.id}_${ticket.vendorId}`;
         const existingHistory = JSON.parse(localStorage.getItem(chatHistoryKey) || '[]');
@@ -384,14 +356,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   const handleReceiveAttachment = useCallback((data: any) => {
     console.log('📎 ChatPanel - Received attachment:', data);
     try {
-      const attachment = data.rawData || data; // depending on socketService output
+      const attachment = data.rawData || data;
       const chatId = attachment.chat_id || data.chat_id || ticket.id;
       const senderId = String(attachment.sender_id);
       const receiverId = String(attachment.receiver_id);
       const userIdStr = String(user?.id);
       const vendorIdStr = String(ticket.vendorId);
 
-      // Verify this attachment belongs to the current chat
       const isForThisChat = (
         (senderId === vendorIdStr && receiverId === userIdStr) ||
         (senderId === userIdStr && receiverId === vendorIdStr)
@@ -402,7 +373,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         return;
       }
 
-      // Prevent duplicates (simple time‑based check)
+      // Prevent duplicates
       const now = Date.now();
       const isDuplicate = messages.some(msg => 
         msg.message_type === 'image' &&
@@ -419,7 +390,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
       const newMessage: Message = {
         id: `attach_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-        text: '', // images may have no text
+        text: '',
         sender: sender,
         timestamp: new Date(attachment.timestamp || Date.now()),
         sender_id: senderId,
@@ -437,7 +408,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         a.timestamp.getTime() - b.timestamp.getTime()
       ));
 
-      // Clear typing indicator if it was from the other side
       if (!isFromCurrentUser) {
         setVendorTyping(false);
       }
@@ -447,8 +417,6 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
 
   const handleTyping = (data: any) => {
-    // console.log('Typing event received:', data);
-    // Check if typing is for this chat and from vendor
     if (data.chat_id === ticket.id && data.sender_id === ticket.vendorId) {
       setVendorTyping(data.is_typing);
     }
@@ -468,10 +436,83 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     }
   };
 
+  // Handle file selection
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please upload an image file');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be less than 5MB');
+      return;
+    }
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setImagePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+ 
+  const clearImageSelection = () => {
+    setSelectedFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleImageUpload = async () => {
+    if (!selectedFile) return;
+    if (!isConnected) {
+      toast.error('Not connected to chat server');
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const response = await liveService.uploadAttachment(
+        user?.id || '',
+        ticket.vendorId || '',
+        selectedFile
+      );
+      if (response?.success) {
+        toast.success('Image uploaded successfully');
+        const uploadedFileUrl = response?.newMessage?.file_url || '';
+        const fullImageUrl = imagePath(uploadedFileUrl);
+        // Send attachment via socket using sendAttachment method
+        const success = socketService.sendAttachment({
+          sender_id: user?.id || '',
+          receiver_id: ticket.vendorId || '',
+          file_url: uploadedFileUrl,
+          message_type: 'image'
+        });
+        if (!success) {
+          toast.error('Failed to send attachment. Please check connection.');
+        }
+        // Clear selections
+        clearImageSelection();
+        setInputText('');
+      } else {
+        toast.error(response?.message || 'Failed to upload image');
+      }
+    } catch (error) {
+      console.error('Upload error:', error);
+      toast.error('Error uploading image');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleSendMessage = () => {
+    if (selectedFile) {
+      handleImageUpload();
+      return;
+    }
     if (!inputText.trim()) return;
     if (!socketService.isConnected()) {
-      console.error('Not connected to chat server');
+      toast.error('Not connected to chat server');
       return;
     }
     const messageToSend = inputText.trim();
@@ -490,13 +531,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       setInputText('');
       sendTypingIndicator(false);
     } else {
+      toast.error('Failed to send message');
       console.error('❌ Failed to send message');
     }
   };
 
   const sendTypingIndicator = (isTyping: boolean) => {
     if (socketService.isConnected() && user?.id && ticket.id) {
-      // console.log('Sending typing indicator:', { chatId: ticket.id, userId: user.id, isTyping });
       socketService.sendTyping(ticket.id, user.id, isTyping);
     }
   };
@@ -516,14 +557,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
   const handleQuickReply = (reply: string) => {
     setInputText(reply);
-    // Auto-send after short delay
     setTimeout(() => {
       handleSendMessage();
     }, 100);
   };
 
   const handleEndChat = () => {
-    // Leave room before ending chat
     if (ticket.id) {
       socketService.leaveRoom(ticket.id);
     }
@@ -543,12 +582,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     }
   };
 
- 
   const generateChatId = () => {
     return ticket?.id || `chat_${ticket.vendorId}_${user?.id}_${ticket?.id}`;
   };
 
-  // In ChatPanel.tsx, add:
   const resetChat = useCallback(() => {
     console.log('Resetting chat state');
     setMessages(ticket.messages || []);
@@ -557,13 +594,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     setIsTyping(false);
     setIsSending(false);
     sentMessageIds.current.clear();
-    // Leave any existing room
     if (ticket.id) {
       socketService.leaveRoom(ticket.id);
     }
   }, [ticket.id]);
 
-  // Call reset when ticket changes
   useEffect(() => {
     resetChat();
   }, [ticket.id, resetChat]);
@@ -648,27 +683,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
                       : 'bg-white text-slate-800 border border-slate-200 rounded-bl-none'
                   }`}
                 >
-                  {/* Images in message */}
-                  {/* {msg.images && msg.images.length > 0 && (
-                    <div className="grid grid-cols-2 gap-2 mb-2">
-                      {msg.images.map((img, idx) => (
-                        <img key={idx} src={img} alt="Attachment" className="rounded-lg border border-white/20 w-full h-auto object-cover" />
-                      ))}
-                    </div>
-                  )} */}
-
-                  {msg.message_type === "image" ? (
-                    <img src={imagePath(msg.file_url)} alt="attachment"onError={(e) => { e.currentTarget.src = '/placeholder-image.png'; }} className="rounded-lg max-w-full h-auto border border-white/20"/>
+                  {msg.message_type === "image" && msg.file_url ? (
+                    <img 
+                      src={imagePath(msg.file_url)} 
+                      alt="attachment"
+                      onError={(e) => { 
+                        e.currentTarget.src = '/placeholder-image.png'; 
+                      }} 
+                      className="rounded-lg max-w-full h-auto border border-white/20 cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => window.open(imagePath(msg.file_url!), '_blank')}
+                    />
                   ) : (
                     <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
                   )}
-                  
-                  {/* Debug info - only show in development */}
-                  {/* {process.env.NODE_ENV === 'development' && (
-                    <div className="text-xs opacity-50 mt-1">
-                      {msg.sender === SenderType.AGENT ? 'You' : 'Vendor'}
-                    </div>
-                  )} */}
                 </div>
                 <span
                   className={`text-[10px] mt-1 px-1 ${
@@ -700,6 +727,22 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
       {/* Input Area */}
       <div className="bg-white border-t border-slate-200 p-4">
+        {/* Image Preview */}
+        {imagePreview && (
+          <div className="mb-3 relative inline-block">
+            <img 
+              src={imagePreview} 
+              alt="Preview" 
+              className="h-24 w-auto rounded-lg border-2 border-blue-200"
+            />
+            <button
+              onClick={clearImageSelection}
+              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 transition-colors"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {/* Quick Replies */}
         <div className="flex gap-2 overflow-x-auto pb-3 mb-1 no-scrollbar">
           {QUICK_REPLIES.map((reply, i) => (
@@ -707,7 +750,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
               key={i}
               onClick={() => handleQuickReply(reply)}
               className="whitespace-nowrap px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-medium rounded-full border border-blue-200 transition-colors disabled:opacity-50"
-              disabled={!isConnected || isSending}
+              disabled={!isConnected || isSending || isUploading}
             >
               {reply}
             </button>
@@ -722,23 +765,22 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={`Type your message... ${!isConnected ? '(Not connected)' : ''}`}
-              disabled={!isConnected || isSending}
-              className="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl pl-4 pr-10 py-3.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none disabled:opacity-50"
+              disabled={!isConnected || isSending || isUploading}
+              className="w-full bg-slate-50 border border-slate-300 text-slate-900 rounded-xl pl-4 pr-20 py-3.5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none disabled:opacity-50"
             />
-            {/* <button 
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors disabled:opacity-50"
-              disabled={!isConnected}
+            {/* Attachment button */}
+            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden"/>
+            <button type="button" onClick={() => fileInputRef.current?.click()}
+              disabled={!isConnected || isUploading} className="absolute right-12 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-600 transition-colors disabled:opacity-50"
             >
               <Paperclip size={20} />
-            </button> */}
+            </button>
           </div>
           
-          <button
-            onClick={handleSendMessage}
-            disabled={!inputText.trim() || !isConnected || isSending}
+          <button onClick={handleSendMessage} disabled={(!inputText.trim() && !selectedFile) || !isConnected || isSending || isUploading}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white p-3.5 rounded-xl shadow-md hover:shadow-lg transition-all active:scale-95 disabled:active:scale-100 flex items-center justify-center min-w-[44px]"
           >
-            {isSending ? (
+            {isSending || isUploading ? (
               <Loader2 size={20} className="animate-spin" />
             ) : (
               <Send size={20} />
@@ -747,7 +789,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
           
           <button
             onClick={handleEndChat}
-            disabled={isSending}
+            disabled={isSending || isUploading}
             className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-4 py-3.5 rounded-xl text-sm font-bold transition-colors whitespace-nowrap disabled:opacity-50"
           >
             End Chat
