@@ -73,14 +73,15 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       if (result?.flow === "LOGIN") {
         toast.success("Login successful!");
         const { user } = result;
-        if (user?.application_status === "REVERIFY" ||
-          user?.application_status === "KYC_UPDATE_PENDING" ||
-          user?.kyc_status !== "completed"
-        ) {
-          navigate("/vendor/profile");
-        } else {
-          navigate("/vendor");
-        }
+        user?.application_status === "APPROVED" ? navigate("/vendor") : navigate("/vendor/profile");
+        // if (user?.application_status === "REVERIFY" ||
+        //   user?.application_status === "KYC_UPDATE_PENDING" ||
+        //   user?.kyc_status !== "completed"
+        // ) {
+        //   navigate("/vendor/profile");
+        // } else {
+        //   navigate("/vendor");
+        // }
         onComplete?.(mobile);
         return;
       }
