@@ -44,7 +44,7 @@ const Vendor = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <Navbar onPartnerSignupClick={() => setView('onboarding')} onLogin={() => setView('landing')} /> <main className="flex-grow">
+      <Navbar onPartnerSignupClick={() => setView('landing')} onLogin={() => setView('landing')} /> <main className="flex-grow">
         {view === 'landing' ? (
           <>
             {/* Hero Section containing the Main Marketing Copy and Signup Form */}

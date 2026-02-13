@@ -68,7 +68,7 @@ export const PerformanceTable: React.FC<Props> = ({ title, data, onViewAgent }) 
                 </td>
                 <td className={UI.td + " text-center"}>
                   <button 
-                    onClick={() => onViewAgent(a.agent_id)}
+                    onClick={() => onViewAgent(a.assigned_to)}
                     className="p-2 bg-slate-900 text-white rounded-lg hover:scale-105 active:scale-95 transition-all shadow-md"
                   >
                     <Eye size={14} />

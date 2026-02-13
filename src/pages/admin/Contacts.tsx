@@ -246,7 +246,7 @@ const agents = (currentStats || []).map((agent: any) => ({
 
 
   const handleAuditAgent = (id: string) => {
-    if (agents.some((a: any) => a.agent_id === id)) {
+    if (agents.some((a: any) => a.agent_id == id)) {
       setViewingAgentId(id);
     }
   };
@@ -341,30 +341,40 @@ const TabButton = ({ active, label, onClick }: any) => (
  * MODULARIZED: Audit View for deeper inspection of Agent activity
  */
 const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) => {
-  const agent = agents.find((a: Agent) => a.agent_id === agentId);
+  const agent = agents.find((a: Agent) => a.agent_id == agentId);
   const agentTickets = useMemo(() =>
-    tickets.filter((t: Ticket) => t.assigned_agent_id === agentId),
+    tickets.filter((t: Ticket) => t.assigned_agent_id == agentId),
     [tickets, agentId]
   );
   const groupedData = useMemo(() => groupTicketsByDay(agentTickets), [agentTickets]);
 
   if (!agent) return null;
+  const hasTickets = agentTickets.length > 0;
 
   return (
     <Modal
       isOpen={!!agentId}
       onClose={onClose}
-      title={`Activity Audit — ${agent.agent_name}`}
-      maxWidth="max-w-[95vw]"
+      title={`Activity Audit — ${agent.name}`}
+      maxWidth="max-w-[65vw]"
       actions={
         <div className="flex gap-3">
-          <button onClick={() => downloadCSV(agentTickets, `Audit_${agentId}.csv`)} className="px-4 py-2 bg-white border rounded-lg text-[10px] font-black uppercase flex items-center gap-2 hover:bg-slate-50"><Download size={14} /> Full Export</button>
+          <button disabled={!hasTickets} onClick={() => downloadCSV(agentTickets, `Audit_${agentId}.csv`)} className={`px-4 py-2 border rounded-lg text-[10px] font-black uppercase flex items-center gap-2 ${hasTickets ? "bg-white hover:bg-slate-50" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}><Download size={14} /> Full Export</button>
           <button onClick={onClose} className="px-6 py-2 bg-slate-900 text-white rounded-lg text-[10px] font-black uppercase shadow-lg shadow-slate-900/20">Exit Audit</button>
         </div>
       }
     >
       <div className="space-y-8">
-        {Object.entries(groupedData).map(([date, items]) => (
+        {!hasTickets ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="text-sm font-bold text-slate-700">
+              No tickets assigned to this agent
+            </div>
+            <div className="text-xs text-slate-400 mt-2">
+              Tickets will appear here once the agent starts handling cases.
+            </div>
+          </div>
+        ) : (Object.entries(groupedData).map(([date, items]) => (
           <div key={date}>
             <div className="flex items-center gap-4 mb-4">
               <span className="h-px flex-1 bg-slate-100" />
@@ -382,7 +392,7 @@ const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) 
                     <th className="p-4 uppercase text-[9px] font-black text-slate-400">Timing</th>
                     <th className="p-4 text-center uppercase text-[9px] font-black text-slate-400">Duration</th>
                     <th className="p-4 text-center uppercase text-[9px] font-black text-slate-400">State</th>
-                    <th className="p-4 uppercase text-[9px] font-black text-slate-400">Agent Commentary</th>
+                    {/* <th className="p-4 uppercase text-[9px] font-black text-slate-400">Agent Commentary</th> */}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
@@ -390,31 +400,31 @@ const AgentAuditModal = ({ agentId, agents, tickets, revealPII, onClose }: any) 
                     <tr key={t.ticket_id} className="hover:bg-slate-50/50">
                       <td className="p-4 font-black text-slate-900">{t.ticket_id}</td>
                       <td className="p-4">
-                        <div className="font-bold text-slate-800">{t.type === 'vendor' ? (t as VendorTicket).vendor_name : (t as UserTicket).user_name}</div>
-                        <div className="text-[10px] text-blue-500 font-bold uppercase">{t.type === 'vendor' ? (t as VendorTicket).vendor_id : (t as UserTicket).user_id}</div>
+                        <div className="font-bold text-slate-800">{t.vendor_name || "NA"}</div>
+                        <div className="text-[10px] text-blue-500 font-bold uppercase">{t.vendor_id || 0}</div>
                       </td>
                       <td className="p-4">
-                        <div className="font-semibold text-slate-700">{revealPII ? (t.type === 'vendor' ? (t as VendorTicket).vendor_phone : (t as UserTicket).user_phone) : maskData(t.type === 'vendor' ? (t as VendorTicket).vendor_phone : (t as UserTicket).user_phone, 'phone')}</div>
-                        <div className="text-slate-400 text-[10px] lowercase">{revealPII ? (t.type === 'vendor' ? (t as VendorTicket).vendor_email : (t as UserTicket).user_email) : maskData(t.type === 'vendor' ? (t as VendorTicket).vendor_email : (t as UserTicket).user_email, 'email')}</div>
+                        <div className="font-semibold text-slate-700">{t.vendor_phone || "NA"}</div>
+                        <div className="text-slate-400 text-[10px] lowercase">{t.vendor_email || "NA"}</div>
                       </td>
                       <td className="p-4 max-w-[200px]">
                         <div className="font-bold text-slate-800 leading-tight">{t.issue_title}</div>
                         <div className="text-[10px] text-slate-400 mt-1 line-clamp-1">{t.issue_description}</div>
                       </td>
                       <td className="p-4 text-slate-600 font-bold">
-                        <div>{t.open_time}</div>
+                        <div>{t.created_at}</div>
                         <div className="text-slate-300">{t.close_time || '--'}</div>
                       </td>
-                      <td className="p-4 text-center font-bold text-slate-500">{formatDuration(t.duration_sec)}</td>
+                      <td className="p-4 text-center font-bold text-slate-500">{formatDuration(t.duration_sec || 0)}</td>
                       <td className="p-4 text-center"><Badge type="status" value={t.status} /></td>
-                      <td className="p-4 italic text-slate-500 max-w-[200px] leading-relaxed">"{t.commentary}"</td>
+                      {/* <td className="p-4 italic text-slate-500 max-w-[200px] leading-relaxed">"{t.commentary}"</td> */}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
-        ))}
+        )))}
       </div>
     </Modal>
   );
