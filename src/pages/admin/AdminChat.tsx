@@ -46,7 +46,7 @@ const AdminChat = () => {
   const fetchTickets = async (vendorId, page = 1) => {
     setLoading(true);
     try {
-      const response = await liveService.getTickets(1, {
+      const response = await liveService.getTickets(vendorId, {
         limit: 10,
         page: page
       });

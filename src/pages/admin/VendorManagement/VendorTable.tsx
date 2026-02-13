@@ -147,7 +147,7 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                     </div>
                     <div className="flex items-center mt-1.5 text-xs text-slate-500 space-x-2">
                       <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-slate-600">
-                        {vendor?.id}
+                        {vendor?.vin_id}
                       </span>
                       <span className="text-slate-300">|</span>
                       <span className="flex items-center" title={`Credibility Score: ${vendor.credibilityScore}`}>

@@ -6,6 +6,7 @@ import { QUICK_REPLIES, TIMEOUT_CHAT_DURATION_LIMIT } from './constants';
 import { useAuth } from '../../../contexts/AuthContext';
 import { socketService } from '../../../lib/socketService';
 import { liveService } from '../../../lib/liveService';
+import { imagePath } from '../../../lib/mappers/operatorMapper';
 
 interface ChatPanelProps {
   ticket: Ticket;
@@ -93,7 +94,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
             message_type: msg.message_type || 'text',
             chat_id: ticket.id || generateChatId(),
             is_read: msg.is_read || false,
-            read_at: msg.read_at ? new Date(msg.read_at) : undefined
+            read_at: msg.read_at ? new Date(msg.read_at) : undefined,
+            file_url: msg.file_url || msg.attachment_url || null,
+            images: msg.file_url ? [msg.file_url] : [],
           };
         });
         // Sort messages by timestamp (oldest to newest)
@@ -579,16 +582,16 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
                   }`}
                 >
                   {/* Images in message */}
-                  {msg.images && msg.images.length > 0 && (
+                  {/* {msg.images && msg.images.length > 0 && (
                     <div className="grid grid-cols-2 gap-2 mb-2">
                       {msg.images.map((img, idx) => (
                         <img key={idx} src={img} alt="Attachment" className="rounded-lg border border-white/20 w-full h-auto object-cover" />
                       ))}
                     </div>
-                  )}
+                  )} */}
 
                   {msg.message_type === "image" ? (
-                    <img src={msg.text} alt="attachment" className="rounded-lg max-w-full h-auto border border-white/20"/>
+                    <img src={imagePath(msg.file_url)} alt="attachment"onError={(e) => { e.currentTarget.src = '/placeholder-image.png'; }} className="rounded-lg max-w-full h-auto border border-white/20"/>
                   ) : (
                     <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{msg.text}</p>
                   )}
