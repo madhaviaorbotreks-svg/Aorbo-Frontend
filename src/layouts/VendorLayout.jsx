@@ -181,7 +181,7 @@ const VendorLayout = () => {
                     </Link>
 
                     {/* Service Locations */}
-                    <Link
+                    {/* <Link
                         to="/vendor/service-locations"
                         className={`group flex items-center px-4 py-3 rounded-md transition-all ${
                             isActive("/vendor/service-locations")
@@ -191,7 +191,7 @@ const VendorLayout = () => {
                     >
                         <MapPin className="mr-3 h-5 w-5" />
                         <span>Service Locations</span>
-                    </Link>
+                    </Link> */}
 
                     {/* Performance Insights */}
                     <Link

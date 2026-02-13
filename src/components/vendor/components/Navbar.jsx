@@ -18,10 +18,10 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
         </div>
 
         <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-600">
-          <a href="#" className="hover:text-brand-600 transition-colors">
+          <a href="#how-it-works" className="hover:text-brand-600 transition-colors">
             How it Works
           </a>
-          <a href="#" className="hover:text-brand-600 transition-colors">
+          {/* <a href="#" className="hover:text-brand-600 transition-colors">
             Success Stories
           </a>
           <a href="#" className="hover:text-brand-600 transition-colors">
@@ -30,6 +30,7 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
           <a href="#" onClick={onLogin} className="hover:text-brand-600 transition-colors">
             Login
           </a>
+            */}
           <button  onClick={onPartnerSignupClick} className="bg-slate-900 text-white px-5 py-2.5 rounded-full hover:bg-slate-800 transition-all font-semibold text-sm">
             Partner Signup
           </button>

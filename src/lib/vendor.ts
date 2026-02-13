@@ -1,41 +1,27 @@
 import { Operator, ActionType, AuditLogEntry } from './../../types';
-import { getAuthToken } from './auth';
+import { apiCall } from "./api";
 
 // API Configuration
-const API_BASE_URL = 'http://72.61.239.111:3001/api';
-// In a real app, this would come from a login response/cookie. 
-// For this review fix, we match the server's hardcoded secret.
-const AUTH_TOKEN = getAuthToken();
-
-const getHeaders = () => ({
-  'Content-Type': 'application/json',
-  'Authorization': `Bearer ${AUTH_TOKEN}`
-});
 
 /**
  * Fetch operators with optional filters
  */
 export const fetchOperators = async (status?: string, search?: string): Promise<Operator[]> => {
   try {
-    let endpoint = '/vendor/vindetails';
-    // 🔥 conditional API
+    let endpoint = '/api/vendor/vindetails';
+    // conditional API
     if (status === 'KYC_UPDATE_PENDING') {
-      endpoint = '/vendor/vindetails/kyc/kyc-pending-list';
+      endpoint = '/api/vendor/vindetails/kyc/kyc-pending-list';
     }
     const params = new URLSearchParams();
     if (status) params.append('status', status);
     if (search) params.append('search', search);
 
-    const url = `${API_BASE_URL}${endpoint}${
-      params.toString() ? `?${params.toString()}` : ''
-    }`;
-    const response = await fetch(url, {
-      headers: getHeaders()
-    });
-    
-    if (!response.ok) throw new Error('Network response was not ok');
-    const json = await response.json();
-    return json.data ?? [];
+    const finalEndpoint =
+      params.toString() ? `${endpoint}?${params.toString()}` : endpoint;
+
+      const response = await apiCall(finalEndpoint);
+    return response?.data ?? [];
   } catch (error) {
     console.error('API Error:', error);
     throw error;
@@ -47,14 +33,8 @@ export const fetchOperators = async (status?: string, search?: string): Promise<
  */
 export const fetchAuditLogs = async (): Promise<AuditLogEntry[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/vendor/vindetails/logs/audit-logs`, {
-      headers: getHeaders()
-    });
-    if (!response.ok) {
-      throw new Error('Failed to fetch logs');
-    }
-    const json = await response.json();
-    return json;
+    const response = await apiCall('/api/vendor/vindetails/logs/audit-logs');
+    return response ?? [];
   } catch (error) {
     console.error('API Error:', error);
     throw error;
@@ -70,19 +50,16 @@ export const performOperatorAction = async (
   payload: { reason?: string; comment?: string; vendorId?: string }
 ): Promise<Operator> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/vendor/vindetails/change-status`, {
+    const response = await apiCall('/api/vendor/vindetails/change-status', {
       method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({        
-          vendor_id: Number(vendorId),
-          status: action,
-          reason: payload.reason ?? ''
-       }),
+      body: JSON.stringify({
+        vendor_id: Number(vendorId),
+        status: action,
+        reason: payload.reason ?? ''
+      })
     });
 
-    if (!response.ok) throw new Error('Action failed');
-    const data = await response.json();
-    return data.data;
+    return response?.data;
   } catch (error) {
     console.error('API Action Error:', error);
     throw error;
@@ -90,16 +67,15 @@ export const performOperatorAction = async (
 };
 
 /**
- * Simulates a mobile app update (For testing purposes from the browser console)
+ * Simulates a mobile app update (For testing purposes)
  */
 export const submitKycUpdate = async (id: string, updates: Partial<Operator>) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/operators/${id}`, {
+    const response = await apiCall(`/api/operators/${id}`, {
       method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(updates),
+      body: JSON.stringify(updates)
     });
-    return await response.json();
+    return response;
   } catch (error) {
     console.error('Update Error:', error);
     throw error;

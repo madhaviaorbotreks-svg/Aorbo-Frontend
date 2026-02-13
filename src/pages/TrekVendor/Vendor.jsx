@@ -42,6 +42,20 @@ const Vendor = () => {
     }, 2000);
   };
 
+  useEffect(() => {
+    if (view !== "onboarding") return;
+    window.history.pushState({ onboarding: true }, "");
+    const handlePopState = () => {
+      window.history.pushState({ onboarding: true }, "");
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [view]);
+
+
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <Navbar onPartnerSignupClick={() => setView('landing')} onLogin={() => setView('landing')} /> <main className="flex-grow">
@@ -54,7 +68,9 @@ const Vendor = () => {
             <Stats />
 
             {/* How It Works Section */}
-            <HowItWorks />
+            <section id="how-it-works">
+              <HowItWorks />
+            </section>
 
             {/* Instant Visibility Promise Section */}
             <section className="py-16 md:py-24 bg-white relative overflow-hidden">

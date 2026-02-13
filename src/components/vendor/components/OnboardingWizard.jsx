@@ -669,9 +669,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     </ul>
                 </div>
 
-                <button onClick={() => window.location.reload()} className="w-full bg-slate-900 text-white px-8 py-3 rounded-lg font-semibold hover:bg-slate-800 transition-colors mb-8">
+                {/* <button onClick={() => window.location.reload()} className="w-full bg-slate-900 text-white px-8 py-3 rounded-lg font-semibold hover:bg-slate-800 transition-colors mb-8">
                     Return to Home
-                </button>
+                </button> */}
 
                 {/* DEMO CONTROLS - FOR PREVIEWING OTHER STATES */}
                 <div className="border-t border-slate-200 pt-6">
