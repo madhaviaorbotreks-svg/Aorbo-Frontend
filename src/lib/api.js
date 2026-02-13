@@ -38,9 +38,9 @@ export const apiCall = async (endpoint, options = {}) => {
         ...options,
         headers: options.headers
             ? {
-                  ...defaultOptions.headers,
-                  ...options.headers,
-              }
+                ...defaultOptions.headers,
+                ...options.headers,
+            }
             : defaultOptions.headers,
     };
 
@@ -51,8 +51,8 @@ export const apiCall = async (endpoint, options = {}) => {
         if (!response.ok) {
             const error = new Error(
                 data.message ||
-                    data.error ||
-                    `HTTP error! status: ${response.status}`
+                data.error ||
+                `HTTP error! status: ${response.status}`
             );
             // Preserve the full response data for better error handling
             error.response = { data, status: response.status };
@@ -79,14 +79,14 @@ export const apiAdmin = {
     postFormData: (endpoint, formData) => {
         const token = localStorage.getItem("aorboToken");
         const tempToken = localStorage.getItem("tempToken");
-        
+
         const headers = {};
         if (token && token !== "null" && token !== "undefined") {
             headers["Authorization"] = `Bearer ${token}`;
         } else if (tempToken && tempToken !== "null" && tempToken !== "undefined") {
             headers["Authorization"] = `Bearer ${tempToken}`;
         }
-        
+
         return fetch(`${API_BASE_URL}${endpoint}`, {
             method: "POST",
             body: formData, // Send FormData directly, don't stringify
@@ -156,16 +156,14 @@ export const apiAdmin = {
     getUserBookingHistory: (id, params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/admin/users/${id}/bookings-history${
-                queryString ? `?${queryString}` : ""
+            `/api/admin/users/${id}/bookings-history${queryString ? `?${queryString}` : ""
             }`
         );
     },
-     getChats: ( params = {}) => {
+    getChats: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/admin/chats${
-                queryString ? `?${queryString}` : ""
+            `/api/admin/chats${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -444,14 +442,15 @@ export const apiVendor = {
         }),
 
     getProfile: (profile) => apiCall("/api/vendor/auth/get-profile", {
-            method: "POST",
-            body: JSON.stringify(profile),
-        }),
-    editProfile: (profileData) =>
-        apiCall("/api/vendor/auth/update-profile", {
-            method: "POST",
-            body: JSON.stringify(profileData),
-        }),
+        method: "POST",
+        body: JSON.stringify(profile),
+    }),
+    editProfile: (data) => apiCall("/api/vendor/auth/update-profile", {
+        method: "POST",
+        body: data
+    }),
+
+
     updateProfile: (profileData) =>
         apiCall("/api/vendor/auth/profile", {
             method: "PUT",
@@ -463,24 +462,21 @@ export const apiVendor = {
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -493,8 +489,7 @@ export const apiVendor = {
     getRealTimeAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/realtime${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/realtime${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -640,8 +635,7 @@ export const apiVendor = {
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/bookings/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/bookings/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -659,8 +653,7 @@ export const apiVendor = {
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/customers/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/customers/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -679,8 +672,7 @@ export const apiVendor = {
     getCities: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/locations/cities${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/locations/cities${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1093,8 +1085,7 @@ export const apiVendor = {
     getReviewAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/reviews/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/reviews/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1113,8 +1104,7 @@ export const apiVendor = {
     getVendorRatingsUnlimited: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/reviews/ratings/unlimited${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/reviews/ratings/unlimited${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1128,24 +1118,21 @@ export const apiVendor = {
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1445,8 +1432,7 @@ export const api = {
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/customers/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/customers/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1506,8 +1492,7 @@ export const api = {
     getVendorBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/bookings/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/bookings/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1596,8 +1581,7 @@ export const apiV1 = {
     getTreksByCategory: (categoryId, params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/v1/treks/category/${categoryId}${
-                queryString ? `?${queryString}` : ""
+            `/api/v1/treks/category/${categoryId}${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1771,8 +1755,7 @@ export const apiV1 = {
     getReviewAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/reviews/analytics${
-                queryString ? `?${queryString}` : ""
+            `/api/vendor/reviews/analytics${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -1923,8 +1906,8 @@ export const apiV1 = {
         }),
     getKYCStatus: (userId) =>
         apiCall(`/api/vendor/registration/kyc-status/${userId}`),
-    
-    
+
+
 
 };
 
