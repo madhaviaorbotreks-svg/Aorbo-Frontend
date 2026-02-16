@@ -31,7 +31,11 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
             Login
           </a>
             */}
-          <button  onClick={onPartnerSignupClick} className="bg-slate-900 text-white px-5 py-2.5 rounded-full hover:bg-slate-800 transition-all font-semibold text-sm">
+          <button  onClick={()=>{
+            localStorage.clear();
+            sessionStorage.clear();
+            onPartnerSignupClick();
+          }} className="bg-slate-900 text-white px-5 py-2.5 rounded-full hover:bg-slate-800 transition-all font-semibold text-sm">
             Partner Signup
           </button>
         </nav>

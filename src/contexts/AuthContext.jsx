@@ -226,6 +226,8 @@ export const AuthProvider = ({ children }) => {
 
     const logout = () => {
         setUser(null);
+        localStorage.clear();
+        sessionStorage.clear();
         safeStorage.clearAuth();
         safeStorage.removeItem("verifiedPhone");
     };

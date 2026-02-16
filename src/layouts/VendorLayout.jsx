@@ -33,6 +33,8 @@ const VendorLayout = () => {
     const location = useLocation();
 
     const handleLogout = () => {
+        localStorage.clear();
+        sessionStorage.clear();
         logout();
         navigate("/vendor/login");
     };

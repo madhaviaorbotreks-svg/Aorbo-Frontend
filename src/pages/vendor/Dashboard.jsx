@@ -182,6 +182,7 @@ const VendorDashboard = () => {
                         />
                         Refresh
                     </Button>
+                    {/* 
                     <Link to="/vendor/registration">
                         <Button
                             variant="outline"
@@ -197,6 +198,7 @@ const VendorDashboard = () => {
                             Add New Trek
                         </Button>
                     </Link>
+                     */}
                 </div>
             </div>
 
