@@ -78,13 +78,14 @@ export const apiRole = {
     getTicket: (id: string, params = {}) => {
         return apiCall(`/api/admin/support_dashboard/get_ticket/${id}`);
     },
-    addPermission: (data={}) =>
-        apiCall('/api/admin/permission/', {
+    addPermission: (data={}) =>{
+        return apiCall('/api/admin/permission/', {
             method: "POST", body: JSON.stringify(data),
-        }),
+        });
+    },
     updatePermission: (id:string, data={}) => {
-        apiCall(`/api/admin/permission/${id}`, {
-            method: "POST", body: JSON.stringify(data),
+        return apiCall(`/api/admin/permission/${id}`, {
+            method: "PUT", body: JSON.stringify(data),
         });
     },
     getPermission: () => {
@@ -94,7 +95,7 @@ export const apiRole = {
         return apiCall(`/api/admin/permission/${id}`);
     },
     deletePermission: (id:string) => {
-        apiCall(`/api/admin/permission/${id}`,{
+        return apiCall(`/api/admin/permission/${id}`,{
             method: "DELETE"
         });
     },

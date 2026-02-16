@@ -61,36 +61,115 @@ const AdminLayout = () => {
             title: "User Management",
             icon: Users,
             path: "/admin/users",
-            // subItems: [
-            //     {
-            //         title: "All Users",
-            //         path: "/admin/users",
-            //     },
-            //     {
-            //         title: "User Activity",
-            //         path: "/admin/users/activity",
-            //     },
-            //     {
-            //         title: "Support Tickets",
-            //         path: "/admin/users/tickets",
-            //     },
-            //     {
-            //         title: "Emergency Contacts",
-            //         path: "/admin/users/emergency",
-            //     },
-            // ],
+            subItems: [
+                {
+                    title: "User Management",
+                    path: "/admin/users",
+                    icon: Users,
+                },
+            ],
         },
-        {
-            id: "vendors",
-            title: "Vendor Approval",
-            icon: Building2,
-            path: "/admin/vendors",
-        },
+        // {
+        //     id: "vendors",
+        //     title: "Vendor Approval",
+        //     icon: Building2,
+        //     path: "/admin/vendors",
+        // },
         {
             id: "vendorManagement",
             title: "Vendor Management",
             icon: Building2,
             path: "/admin/vendorManagement",
+            subItems: [
+                {
+                    title: "Vendor Management",
+                    path: "/admin/vendorManagement",
+                    icon: Building2,
+                },
+                {
+                    title: "Vendor approval",
+                    path: "/admin/vendors",
+                    icon: Shield,
+                },
+                {
+                    title: "Vendor performance",
+                    path: "/admin/vendorPerformance",
+                    icon: BarChart,
+                },
+                {
+                    title: "Trek Listing",
+                    icon: Map,
+                    path: "/admin/trekApprovals",
+                    subItems: [
+                        {
+                            title: "Dashboard",
+                            path: "/admin/trekApprovals?id=dashboard",
+                            icon: LayoutDashboard,
+                        },
+                        {
+                            title: "Approvals",
+                            path: "/admin/trekApprovals?id=approvals",
+                            icon: CheckSquare,
+                        },
+                        {
+                            title: "Audit Logs",
+                            path: "/admin/trekApprovals?id=audit",
+                            icon: FileClock,
+                        },
+                    ]
+                }
+            ]
+        },
+        {
+            id: "account",
+            title: "Accounts",
+            icon: Building2,
+            path: "/admin/vendorCommission",
+            subItems: [
+                {
+                    id: "inventory",
+                    title: "Trek Inventory",
+                    icon: Map,
+                    path: "/admin/inventory",
+                },
+                {
+                    id: "finance",
+                    title: "Finance",
+                    icon: CreditCard,
+                    path: "/admin/finance",
+                },
+                {      
+                    id: "complianceAnalytics",
+                    title: "Tax & Compliance",
+                    icon: Building2,
+                    path: "/admin/complianceAnalytics",
+                },
+                {
+                    title: "Payout Management",
+                    path: "/admin/users",
+                    icon: Wallet,
+                },
+                {
+                    title: "Customer Management",
+                    path: "/admin/users",
+                    icon: Users,
+                },
+                {
+                    title: "Coupon Management",
+                    path: "/admin/users",
+                    icon: Percent,
+                },
+                {
+                    title: "Customer Refund",
+                    path: "/admin/users",
+                    icon: Building2,
+                },
+                {
+                    title: "Omani faq Management",
+                    path: "/admin/OmniFAQ",
+                    icon: Building2,
+                }
+             ]
         },
         {
             id: "vendorCommission",
@@ -104,91 +183,94 @@ const AdminLayout = () => {
             icon: Building2,
             path: "/admin/contact",
         },
-        {
-            id: "complianceAnalytics",
-            title: "Compliance Analytics",
-            icon: Building2,
-            path: "/admin/complianceAnalytics",
-        },
-        {
-            id: "approvals",
-            title: "Trek Listing",
-            icon: Building2,
-            path: "/admin/trekApprovals",
-            subItems: [
-                {
-                    title: "Dashboard",
-                    path: "/admin/trekApprovals?id=dashboard",
-                },
-                {
-                    title: "Approvals",
-                    path: "/admin/trekApprovals?id=approvals",
-                },
-                {
-                    title: "Audit Logs",
-                    path: "/admin/trekApprovals?id=audit",
-                },
-            ],
-        },
-        {
-            id: "inventory",
-            title: "Trek Inventory",
-            icon: Map,
-            path: "/admin/inventory",
-        },
-        {
-            id: "vendors",
-            title: "Vendor Performance",
-            icon: Building2,
-            path: "/admin/vendorPerformance",
-        },
-        {
-            id: "OmniFAQ",
-            title: "OmniFAQ",
-            icon: Building2,
-            path: "/admin/OmniFAQ"
-        },
+        // {
+        //     id: "complianceAnalytics",
+        //     title: "Compliance Analytics",
+        //     icon: Building2,
+        //     path: "/admin/complianceAnalytics",
+        // },
+        // {
+        //     id: "approvals",
+        //     title: "Trek Listing",
+        //     icon: Building2,
+        //     path: "/admin/trekApprovals",
+        //     subItems: [
+        //         {
+        //             title: "Dashboard",
+        //             path: "/admin/trekApprovals?id=dashboard",
+        //         },
+        //         {
+        //             title: "Approvals",
+        //             path: "/admin/trekApprovals?id=approvals",
+        //         },
+        //         {
+        //             title: "Audit Logs",
+        //             path: "/admin/trekApprovals?id=audit",
+        //         },
+        //     ],
+        // },
+        // {
+            // id: "inventory",
+            // title: "Trek Inventory",
+            // icon: Map,
+            // path: "/admin/inventory",
+        // },
+        // {
+        //     id: "vendors",
+        //     title: "Vendor Performance",
+        //     icon: Building2,
+        //     path: "/admin/vendorPerformance",
+        // },
+        // {
+        //     id: "OmniFAQ",
+        //     title: "OmniFAQ",
+        //     icon: Building2,
+        //     path: "/admin/OmniFAQ"
+        // },
         {
             id: "reviewsFeedback",
             title: "Reviews and Feedback",
-            icon: Building2,
+            icon: MessageSquare,
             path: "/admin/reviewsFeedback",
             subItems:[
                 {
                     title: "Overview",
                     path: "/admin/reviewsFeedback?id=overview",
+                    icon: LayoutDashboard,
                 },
                 {
                     title: "Reviews",
                     path: "/admin/reviewsFeedback?id=reviews",
+                    icon: MessageSquare,
                 },
                 {
                     title: "Vendors",
                     path: "/admin/reviewsFeedback?id=vendors",
+                    icon: Building2,
                 },
                 {
                     title: "Audit Trail",
                     path: "/admin/reviewsFeedback?id=audit-logs",
+                    icon: FileClock,
                 }
             ]
         },
         {
             id: "personalizedTrek",
             title: "Personalized Treks Admin",
-            icon: Building2,
+            icon: Map,
             path: "/admin/personalizedTreksAdmin"
         },
         {
             id: "liveChat",
             title: "Live Chat",
-            icon: Building2,
+            icon: MessageSquare,
             path: "/admin/liveChat"
         },
-        // liveChat
         {
             id: "supportDashboard",
             title: "Support Dashboard",
-            icon: Building2,
+            icon: LayoutDashboard,
             path: "/admin/supportDashboard"
         },
         {
@@ -200,18 +282,22 @@ const AdminLayout = () => {
                 {
                     title: "All Treks",
                     path: "/admin/treks",
+                    icon: Map,
                 },
                 {
                     title: "Categories",
                     path: "/admin/treks/categories",
+                    icon: Building2,
                 },
                 {
                     title: "Safety Guidelines",
                     path: "/admin/treks/safety",
+                    icon: Shield,
                 },
                 {
                     title: "Batch Management",
                     path: "/admin/treks/batches",
+                    icon: Building2,
                 },
             ],
         },
@@ -249,14 +335,14 @@ const AdminLayout = () => {
             icon: Percent,
             path: "/admin/coupons",
             subItems: [
-                { title: "Dashboard", path: "/admin/coupons?id=dashboard" },
-                { title: "Platform Coupons", path: "/admin/coupons?id=platform" },
-                { title: "Partner Coupons", path: "/admin/coupons?id=normal" },
-                { title: "Special Deals", path: "/admin/coupons?id=special" },
-                { title: "Premium Elite", path: "/admin/coupons?id=premium" },
-                { title: "Influencers", path: "/admin/coupons?id=influencer" },
-                { title: "Audit Logs", path: "/admin/coupons?id=audit" },
-                { title: "Global Settings", path: "/admin/coupons?id=settings" }
+                { title: "Dashboard", path: "/admin/coupons?id=dashboard", icon: LayoutDashboard },
+                { title: "Platform Coupons", path: "/admin/coupons?id=platform", icon: Percent },
+                { title: "Partner Coupons", path: "/admin/coupons?id=normal", icon: Percent },
+                { title: "Special Deals", path: "/admin/coupons?id=special", icon: Percent },
+                { title: "Premium Elite", path: "/admin/coupons?id=premium", icon: Percent },
+                { title: "Influencers", path: "/admin/coupons?id=influencer", icon: Users },
+                { title: "Audit Logs", path: "/admin/coupons?id=audit", icon: FileClock },
+                { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
             ],
         },
         {
@@ -268,26 +354,32 @@ const AdminLayout = () => {
                 {
                     title: "Overview",
                     path: "/admin/communications",
+                    icon: LayoutDashboard,
                 },
                 {
                     title: "Templates",
                     path: "/admin/communications/templates",
+                    icon: Building2,
                 },
                 {
                     title: "Email Campaigns",
                     path: "/admin/communications/email",
+                    icon: MessageSquare,
                 },
                 {
                     title: "Push Notifications",
                     path: "/admin/communications/push",
+                    icon: Building2,
                 },
                 {
                     title: "Scheduled Messages",
                     path: "/admin/communications/scheduled",
+                    icon: Calendar,
                 },
                 {
                     title: "Alerts",
                     path: "/admin/communications/alerts",
+                    icon: Building2,
                 },
             ],
         },
@@ -307,22 +399,27 @@ const AdminLayout = () => {
                 {
                     title: "Overview",
                     path: "/admin/support",
+                    icon: LayoutDashboard,
                 },
                 {
                     title: "Complaints",
                     path: "/admin/support/complaints",
+                    icon: Building2,
                 },
                 {
                     title: "Vendor Issues",
                     path: "/admin/support/vendor-issues",
+                    icon: Building2,
                 },
                 {
                     title: "Refunds",
                     path: "/admin/support/refunds",
+                    icon: Building2,
                 },
                 {
                     title: "Routing",
                     path: "/admin/support/routing",
+                    icon: Building2,
                 },
             ],
         },
@@ -335,26 +432,32 @@ const AdminLayout = () => {
                 {
                     title: "Overview",
                     path: "/admin/locations",
+                    icon: LayoutDashboard,
                 },
                 {
                     title: "Cities",
                     path: "/admin/locations/cities",
+                    icon: Building2,
                 },
                 {
                     title: "States",
                     path: "/admin/locations/states",
+                    icon: MapPin,
                 },
                 {
                     title: "Mapping",
                     path: "/admin/locations/mapping",
+                    icon: Map,
                 },
                 {
                     title: "Pickup Points",
                     path: "/admin/locations/pickup",
+                    icon: MapPin,
                 },
                 {
                     title: "Weather",
                     path: "/admin/locations/weather",
+                    icon: Building2,
                 },
             ],
         },
@@ -379,12 +482,12 @@ const AdminLayout = () => {
             path: "/admin/cancellation-policies",
             subItems: [],
         },
-        {
-            id: "finance",
-            title: "Finance",
-            icon: CreditCard,
-            path: "/admin/finance",
-        },
+        // {
+        //     id: "finance",
+        //     title: "Finance",
+        //     icon: CreditCard,
+        //     path: "/admin/finance",
+        // },
         {
             id: "roles",
             title: "Roles & Permissions",
@@ -394,6 +497,7 @@ const AdminLayout = () => {
                 {
                     title: "Overview",
                     path: "/admin/roles",
+                    icon: LayoutDashboard,
                 },
                 // {
                 //     title: "Admin Roles",
@@ -402,6 +506,7 @@ const AdminLayout = () => {
                 {
                     title: "Permissions",
                     path: "/admin/roles/permissions",
+                    icon: Shield,
                 },
                 // {
                 //     title: "Activity Logs",
@@ -461,10 +566,12 @@ const AdminLayout = () => {
                 {
                     title: "Banner Type",
                     path: "/admin/banners/type",
+                    icon: Building2,
                 },
                 {
                     title: "Banner Items",
                     path: "/admin/banners/items",
+                    icon: Image,
                 },
             ],
         },
@@ -483,6 +590,7 @@ const AdminLayout = () => {
             subItems: [],
         },
     ];
+
     const isMenuActive = (item) => {
         if (item.path) {
             if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
@@ -540,55 +648,96 @@ const AdminLayout = () => {
                                                 : ""
                                         }`}
                                     >
-                                        <div className="flex items-center">
-                                            <item.icon className="mr-3 h-5 w-5" />
-                                            <span>{item.title}</span>
+                                        <div className="flex items-center gap-3">
+                                            <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
+                                            <span className="text-sm">{item.title}</span>
                                         </div>
                                         {expandedMenus.includes(item.id) ? (
-                                            <ChevronDown className="h-4 w-4" />
+                                            <ChevronDown className="h-4 w-4 flex-shrink-0" />
                                         ) : (
-                                            <ChevronRight className="h-4 w-4" />
+                                            <ChevronRight className="h-4 w-4 flex-shrink-0" />
                                         )}
                                     </CollapsibleTrigger>
-                                    <CollapsibleContent className="ml-4 mt-1">
+                                    <CollapsibleContent className="space-y-0.5 mt-1">
                                         {item.subItems.map((subItem) => (
-                                            <Link
-                                                key={subItem.path}
-                                                to={subItem.path}
-                                                className={`block px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
-                                                    isSubItemActive(
-                                                        subItem.path
-                                                    )
-                                                        ? "bg-white bg-opacity-10 text-white"
-                                                        : ""
-                                                }`}
-                                            >
-                                                {subItem.title}
-                                            </Link>
+                                            <div key={subItem.path}>
+                                                {subItem.subItems && subItem.subItems.length > 0 ? (
+                                                    <Collapsible
+                                                        open={expandedMenus.includes(`${item.id}-${subItem.path}`)}
+                                                        onOpenChange={() => toggleMenu(`${item.id}-${subItem.path}`)}
+                                                    >
+                                                        <CollapsibleTrigger
+                                                            className={`w-full flex items-center justify-between px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                                                isSubItemActive(subItem.path)
+                                                                    ? "bg-white bg-opacity-10 text-white"
+                                                                    : ""
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-2">
+                                                                {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
+                                                                <span>{subItem.title}</span>
+                                                            </div>
+                                                            {expandedMenus.includes(`${item.id}-${subItem.path}`) ? (
+                                                                <ChevronDown className="h-3 w-3 flex-shrink-0" />
+                                                            ) : (
+                                                                <ChevronRight className="h-3 w-3 flex-shrink-0" />
+                                                            )}
+                                                        </CollapsibleTrigger>
+                                                        <CollapsibleContent className="space-y-0.5 ml-6 mt-1">
+                                                            {subItem.subItems.map((nestedItem) => (
+                                                                <Link
+                                                                    key={nestedItem.path}
+                                                                    to={nestedItem.path}
+                                                                    className={`flex items-center gap-2 px-4 py-2 text-xs rounded-md transition-all ${
+                                                                        isSubItemActive(nestedItem.path)
+                                                                            ? "bg-white bg-opacity-10 text-white"
+                                                                            : "text-gray-400 hover:bg-white hover:bg-opacity-10 hover:text-gray-200"
+                                                                    }`}
+                                                                >
+                                                                    {nestedItem.icon && <nestedItem.icon className="h-3.5 w-3.5 flex-shrink-0" />}
+                                                                    <span>{nestedItem.title}</span>
+                                                                </Link>
+                                                            ))}
+                                                        </CollapsibleContent>
+                                                    </Collapsible>
+                                                ) : (
+                                                    <Link
+                                                        to={subItem.path}
+                                                        className={`flex items-center gap-2 px-4 py-2 text-sm rounded-md transition-all ${
+                                                            isSubItemActive(subItem.path)
+                                                                ? "bg-white bg-opacity-10 text-white"
+                                                                : "text-gray-300 hover:bg-white hover:bg-opacity-10"
+                                                        }`}
+                                                    >
+                                                        {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
+                                                        <span>{subItem.title}</span>
+                                                    </Link>
+                                                )}
+                                            </div>
                                         ))}
                                     </CollapsibleContent>
                                 </Collapsible>
                             ) : (
                                 <Link
                                     to={item.path}
-                                    className={`group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                    className={`flex items-center gap-3 px-4 py-3 text-white rounded-md transition-all ${
                                         isMenuActive(item)
                                             ? "bg-white bg-opacity-10"
-                                            : ""
+                                            : "hover:bg-white hover:bg-opacity-10"
                                     }`}
                                 >
-                                    <item.icon className="mr-3 h-5 w-5" />
-                                    <span>{item.title}</span>
+                                    <item.icon className="h-5 w-5 flex-shrink-0" />
+                                    <span className="text-sm">{item.title}</span>
                                 </Link>
                             )}
                         </div>
                     ))}
                     <button
                         onClick={logout}
-                        className="w-full mt-4 group flex items-center px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all"
+                        className="w-full mt-6 flex items-center gap-3 px-4 py-3 text-white rounded-md hover:bg-white hover:bg-opacity-10 transition-all"
                     >
-                        <LogOut className="mr-3 h-5 w-5" />
-                        <span>Logout</span>
+                        <LogOut className="h-5 w-5 flex-shrink-0" />
+                        <span className="text-sm">Logout</span>
                     </button>
                 </nav>
             </aside>
