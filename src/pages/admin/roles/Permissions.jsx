@@ -16,14 +16,10 @@ const AdminRolesPermissions = () => {
   const [editingId, setEditingId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
-
-  // Form state
   const [formData, setFormData] = useState({
     name: "",
     description: [],
   });
-
-  // Available permission actions
   const availableActions = ["add", "view", "edit", "delete", "export", "import"];
 
   useEffect(() => {
@@ -94,7 +90,6 @@ const AdminRolesPermissions = () => {
     const updatedDescription = formData.description.includes(action)
       ? formData.description.filter((a) => a !== action)
       : [...formData.description, action];
-
     setFormData({
       ...formData,
       description: updatedDescription,
