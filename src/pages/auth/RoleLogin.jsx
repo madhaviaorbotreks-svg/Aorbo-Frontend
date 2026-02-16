@@ -11,7 +11,7 @@ const RoleLogin = ({roleType}) => {
     const { roleLogin, user, isLoading } = useAuth();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [team, setTeam] = useState("");
+    const [team, setTeam] = useState("account");
     const [isSubmitting, setIsSubmitting] = useState(false);
     useEffect(() => {
         if (roleType !== 6) { setTeam("");}
@@ -29,14 +29,14 @@ const RoleLogin = ({roleType}) => {
     // Redirect if user is already authenticated
     useEffect(() => {
         if (!isLoading && user) {
-            const redirectPath = getRedirectPath();
+            const redirectPath = getRedirectPath(user.roleId);
             navigate(redirectPath, { replace: true });
         }
     }, [user, isLoading, navigate]);
 
     // Get redirect path based on role
-    const getRedirectPath = () => {
-        switch(roleType) {
+    const getRedirectPath = (roleId) => {
+        switch(roleId) {
             case 4: return "/technical";
             case 5: return "/account";
             case 6: return "/agent";
@@ -82,7 +82,7 @@ const RoleLogin = ({roleType}) => {
             const storedUser = localStorage.getItem("aorboUser");
             if (storedUser) {
                 const user = JSON.parse(storedUser);
-                const redirectPath = getRedirectPath();
+                const redirectPath = getRedirectPath(finalRoleId);
                 navigate(redirectPath);
             } else {
                 navigate("/");
