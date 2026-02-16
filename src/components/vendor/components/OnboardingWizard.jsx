@@ -136,19 +136,16 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     ];
 
     const [formData, setFormData] = useState({
-        // Personal
         fullName: '',
         email: '',
         address: '',
         city: '',
         state: '',
         pincode: '',
-        // Business
         businessName: '',
         businessType: '',
         businessEntity: '',
         gstin: '',
-        // Bank
         accountNumber: '',
         ifsc: '',
         bankName: '',
@@ -156,26 +153,16 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         accountHolderName: '',
     });
 
-    // State to store uploaded files (File objects for UI preview)
     const [documents, setDocuments] = useState({});
-
-    // State to store uploaded URLs returned from API
     const [uploadedUrls, setUploadedUrls] = useState({});
-
-    // Track files currently being compressed/uploaded
     const [processingDocs, setProcessingDocs] = useState([]);
     const [isFetchingBank, setIsFetchingBank] = useState(false);
 
-    // Auto-fetch bank details via API
     useEffect(() => {
         const ifscCode = formData.ifsc.toUpperCase();
-
         if (ifscCode.length === 11) {
             const fetchBank = async () => {
                 setIsFetchingBank(true);
-                // const details = await apiService.getBankDetails(ifscCode);
-
-                // Mock Fallback if API fails locally
                 if (ifscCode === 'INDB0000231') {
                     setFormData(prev => ({ ...prev, bankName: 'IndusInd Bank', branchName: 'Hyderabad' }));
                 } else {
@@ -183,11 +170,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 }
                 setIsFetchingBank(false);
             };
-
-            // Debounce slightly to avoid too many API calls
             const timer = setTimeout(fetchBank, 500);
             return () => clearTimeout(timer);
-
         } else {
             setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
         }
@@ -195,20 +179,19 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        // Validation for Full Name - only letters and spaces
+        
         if (name === 'fullName') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
                 setFormData(prev => ({ ...prev, [name]: value }));
             }
             return;
         }
-        // Validation for Email
+        
         if (name === 'email') {
             setFormData(prev => ({ ...prev, [name]: value }));
             return;
         }
         
-        // Validation for Business Name - no special characters
         if (name === 'businessName') {
             if (value === '' || /^[a-zA-Z0-9\s]*$/.test(value)) {
                 setFormData(prev => ({ ...prev, [name]: value }));
@@ -216,7 +199,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             return;
         }
         
-        // Validation for Account Holder Name - only letters and spaces
         if (name === 'accountHolderName') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
                 setFormData(prev => ({ ...prev, [name]: value }));
@@ -224,7 +206,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             return;
         }
         
-        // Validation for IFSC - uppercase alphanumeric only, max 11 chars
         if (name === 'ifsc') {
             const upperValue = value.toUpperCase();
             if (upperValue === '' || (/^[A-Z0-9]*$/.test(upperValue) && upperValue.length <= 11)) {
@@ -233,7 +214,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             return;
         }
         
-        // Validation for Pincode - only numbers, max 6 digits
         if (name === 'pincode') {
             if (value === '' || (/^\d*$/.test(value) && value.length <= 6)) {
                 setFormData(prev => ({ ...prev, [name]: value }));
@@ -241,7 +221,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             return;
         }
         
-        // Validation for Account Number - only numbers
         if (name === 'accountNumber') {
             if (value === '' || (/^\d*$/.test(value) && value.length <= 16)) {
                 setFormData(prev => ({ ...prev, [name]: value }));
@@ -249,7 +228,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             return;
         }
         
-        // Default case for other fields
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
@@ -257,7 +235,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         if (e.target.files && e.target.files[0]) {
             const originalFile = e.target.files[0];
 
-            // 1. Validation
             if (originalFile.size > 5 * 1024 * 1024) {
                 toast.error("File size exceeds 5MB limit.");
                 e.target.value = '';
@@ -269,14 +246,12 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             try {
                 let fileToUpload = originalFile;
 
-                // 2. Compress Images (kept exactly as before)
                 if (originalFile.type.startsWith('image/')) {
                     fileToUpload = await compressImage(originalFile);
                 }
 
                 setDocuments(prev => ({ ...prev, [docId]: fileToUpload }));
 
-                // 4. NEW: Local storage logic (replaces API upload)
                 const newFileData = {
                     file: fileToUpload,
                     name: fileToUpload.name,
@@ -284,13 +259,11 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     verified: false,
                 };
 
-                // Store in uploadedUrls state (for preview URLs)
                 setUploadedUrls(prev => ({
                     ...prev,
-                    [docId]: newFileData.path  // URL for preview
+                    [docId]: newFileData.path
                 }));
 
-                // Store structured data for form submission (add these states if missing)
                 const fileInfo = {
                     filename: fileToUpload.name,
                     originalname: fileToUpload.name,
@@ -301,7 +274,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     verified: false,
                 };
 
-                // Update your formData.documents (adjust path if different)
                 setFormData(prev => ({
                     ...prev,
                     documents: {
@@ -327,13 +299,11 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     };
 
-
     const handleRemoveFile = (e, docId) => {
         e.preventDefault();
         e.stopPropagation();
 
         try {
-            // 1. Clear from UI preview states (your existing logic - unchanged)
             setDocuments(prev => ({ ...prev, [docId]: null }));
             setUploadedUrls(prev => {
                 const newState = { ...prev };
@@ -341,16 +311,14 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 return newState;
             });
 
-            // 2. NEW: Clear from formData.documents (local storage equivalent)
             setFormData(prev => ({
                 ...prev,
                 documents: {
                     ...prev.documents,
-                    [docId]: null  // or delete prev.documents[docId]
+                    [docId]: null
                 }
             }));
 
-            // 3. Revoke object URL to free memory (good practice)
             if (uploadedUrls[docId]) {
                 URL.revokeObjectURL(uploadedUrls[docId]);
             }
@@ -362,7 +330,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             toast?.error?.("Failed to remove document");
         }
     };
-
 
     const getRequiredDocs = (entity) => {
         const common = [
@@ -440,14 +407,19 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     toast.error("ID Proof is required");
                     return false;
                 }
-                // if (!documents.shopEstablishment) {
-                //     toast.error("Shop Establishment is required");
-                //     return false;
-                // }
-                // if (!documents.cancelledCheque) {
-                //     toast.error("ID Proof is required");
-                //     return false;
-                // }
+                const entity = formData.businessEntity;
+                if (entity !== 'Individual/Freelancer' && !documents.cancelledCheque) {
+                    toast.error("Cancelled Cheque is required");
+                    return false;
+                }
+                if ((entity === 'Private Limited Company' || entity === 'LLP') && !documents.insurancePolicy) {
+                    toast.error("Certificate of Incorporation is required");
+                    return false;
+                }
+                if ((entity === 'Proprietorship Firm' || entity === 'Partnership Firm') && !documents.shopEstablishment) {
+                    toast.error("Shop & Establishment License is required");
+                    return false;
+                }
                 return true;
             case 3:
                 if (!formData.accountNumber || !formData.ifsc || !formData.accountHolderName || !formData.bankName) {
@@ -477,11 +449,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const handleNext = async () => {
         if (validateStep(currentStep)) {
             setIsLoading(true);
-
             try {
                 switch (currentStep) {
                     case 1:
-                        // Step 1: Personal + Business Details
                         const personalData = {
                             fullName: formData.fullName,
                             email: formData.email,
@@ -505,39 +475,18 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         if (!response1.success) throw new Error(response1.message);
                         toast.success("Personal & Business details saved!");
                         break;
-
                     case 2:
                         const formDataUpload = new FormData();
-
-                        let filesAdded = 0;
-                        let existingFiles = 0;
-                        let missingFiles = 0;
-
                         Object.entries(documents).forEach(([field, file]) => {
-
                             if (file && file instanceof File) {
                                 formDataUpload.append(field, file);
-                                filesAdded++;
-                            } else if (uploadedUrls[field] && uploadedUrls[field].startsWith("blob:")) {
-                                missingFiles++;
-                            } else if (uploadedUrls[field] && !uploadedUrls[field].startsWith("blob:")) {
-                                existingFiles++;
-                            } else {
-                                missingFiles++;
                             }
                         });
-
-
-                        for (let [key, value] of formDataUpload.entries()) {
-                            console.log(key, value);
-                        }
-
                         const response2 = await apiVendor.testDocumentsStep(formDataUpload);
                         if (!response2.success) throw new Error(response2.message);
                         toast.success("Documents step completed successfully!");
                         break;
                     case 3:
-                        // Step 3: Bank Details
                         const bankData = {
                             accountHolderName: formData.accountHolderName,
                             bankName: formData.bankName,
@@ -549,18 +498,14 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         if (!response3.success) throw new Error(response3.message);
                         toast.success("Bank details saved!");
                         break;
-
                     case 4:
                         const response4 = await apiVendor.submitKYC();
                         if (!response4.success) throw new Error(response4.message);
-
                         toast.success("KYC submission completed!");
                         setStatus('submitted');
                         return;
                 }
-
                 setCurrentStep(prev => prev + 1);
-
             } catch (error) {
                 console.error("Step save failed:", error);
                 toast.error(error.message || "Failed to save step. Please try again.");
@@ -577,8 +522,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
         return (
             <div key={id} className={`relative border-2 rounded-xl p-6 text-center transition-all group hover:bg-slate-50 overflow-hidden ${file ? 'border-dashed border-green-500 bg-white' : 'border-dashed border-slate-300 bg-slate-50/50'}`}>
-
-                {/* Loader State */}
                 {isProcessing && (
                     <div className="flex flex-col items-center justify-center py-4">
                         <Loader2 className="animate-spin text-green-600 mb-2" size={32} />
@@ -586,7 +529,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     </div>
                 )}
 
-                {/* File Present State */}
                 {!isProcessing && file && (
                     <>
                         <button
@@ -617,7 +559,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     </>
                 )}
 
-                {/* Empty State */}
                 {!isProcessing && !file && (
                     <div className="relative z-10 pointer-events-none">
                         <div className="w-12 h-12 bg-white border border-slate-200 shadow-sm rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400 group-hover:border-green-300 group-hover:text-green-600 transition-colors">
@@ -643,7 +584,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const getDocLabel = (key) => {
         if (key === 'businessLicense') return 'Business License';
         if (key === 'buisness_logo') return 'Business Logo';
-
         if (key === 'msmeCertificate') return 'MSME Certificate';
         if (key === 'gstinCertificate') return 'GSTIN Certificate';
         const allDocs = [
@@ -658,16 +598,14 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         return found ? found.label : key;
     };
 
-    // 1. REJECTED VIEW
     if (status === 'rejected') {
         return (
-            <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-8 md:p-12 text-center border-t-8 border-red-500 animate-in zoom-in duration-300">
+            <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-8 md:p-12 text-center border-t-8 border-red-500">
                 <div className="w-24 h-24 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6">
                     <XCircle size={48} strokeWidth={2.5} />
                 </div>
                 <h2 className="text-3xl font-bold text-slate-900 mb-2">Application Rejected</h2>
                 <p className="text-slate-500 mb-8 font-medium">Reference ID: #TRK-{Math.floor(Math.random() * 10000)}</p>
-
                 <div className="bg-red-50 border border-red-100 rounded-xl p-6 mb-8 text-left">
                     <h4 className="font-semibold text-red-900 mb-2 flex items-center gap-2">
                         <AlertTriangle size={18} />
@@ -677,22 +615,12 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         We were unable to verify your business identity. The business name on your PAN card does not match the name on the provided shop license. Please ensure all documents belong to the same entity.
                     </p>
                 </div>
-
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                    <button
-                        onClick={() => {
-                            setStatus('onboarding');
-                            setCurrentStep(1);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="px-8 py-3 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
-                    >
-                        <RefreshCw size={18} />
-                        Re-apply
+                    <button onClick={() => { setStatus('onboarding'); setCurrentStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="px-8 py-3 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 flex items-center justify-center gap-2">
+                        <RefreshCw size={18} /> Re-apply
                     </button>
                     <button className="px-8 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg font-semibold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
-                        <HelpCircle size={18} />
-                        Contact Support
+                        <HelpCircle size={18} /> Contact Support
                     </button>
                 </div>
             </div>
@@ -708,7 +636,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 </div>
                 <h2 className="text-3xl font-bold text-slate-900 mb-2">Action Required</h2>
                 <p className="text-slate-500 mb-8 font-medium">We need you to update a few details.</p>
-
                 <div className="bg-orange-50 border border-orange-100 rounded-xl p-6 mb-8 text-left">
                     <h4 className="font-semibold text-orange-900 mb-3">Please fix the following:</h4>
                     <ul className="space-y-3 text-sm text-orange-800">
@@ -722,7 +649,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         </li>
                     </ul>
                 </div>
-
                 <button
                     onClick={() => {
                         setStatus('onboarding');
@@ -748,7 +674,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <div className="absolute bottom-10 left-1/4 w-5 h-5 bg-red-400 rounded-full"></div>
                     <div className="absolute top-1/3 right-10 w-3 h-3 bg-green-500 rounded-full"></div>
                 </div>
-
                 <div className="relative z-10">
                     <div className="w-28 h-28 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner ring-8 ring-green-50/50">
                         <Rocket size={56} strokeWidth={2} className="ml-1" />
@@ -758,7 +683,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         Your application has been verified and <span className="text-green-600 font-bold">Approved</span>.
                         You now have full access to list treks, manage bookings, and grow your business.
                     </p>
-
                     <button
                         onClick={() => window.location.reload()}
                         className="px-10 py-4 bg-green-600 text-white rounded-xl font-bold text-lg hover:bg-green-700 shadow-xl shadow-green-200 transition-all transform hover:-translate-y-1 flex items-center justify-center gap-3 mx-auto"
@@ -766,7 +690,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         <LayoutDashboard size={24} />
                         Enter Dashboard
                     </button>
-
                     <p className="mt-6 text-sm text-slate-400">
                         Redirecting to Partner Dashboard in 30s...
                     </p>
@@ -775,35 +698,22 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         );
     }
 
-    // 4. SUBMITTED VIEW (UNDER REVIEW)
     if (status === 'submitted') {
         return (
-            <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-12 text-center border-t-8 border-green-500 animate-in zoom-in duration-300">
+            <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-12 text-center border-t-8 border-green-500">
                 <div className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
                     <ShieldCheck size={48} strokeWidth={3} />
                 </div>
                 <h2 className="text-3xl font-bold text-slate-900 mb-2">Application Under Review</h2>
                 <p className="text-slate-500 mb-6 font-medium">Reference ID: #TRK-{Math.floor(Math.random() * 10000)}</p>
-
                 <div className="bg-slate-50 rounded-xl p-6 mb-8 text-left">
                     <h4 className="font-semibold text-slate-900 mb-2">What happens next?</h4>
                     <ul className="space-y-3 text-sm text-slate-600">
-                        <li className="flex gap-2">
-                            <Check size={16} className="text-green-500 mt-0.5" />
-                            Our team will verify your documents within 24-48 hours.
-                        </li>
-                        <li className="flex gap-2">
-                            <Check size={16} className="text-green-500 mt-0.5" />
-                            You will receive an SMS and Email once approved.
-                        </li>
-                        <li className="flex gap-2">
-                            <Check size={16} className="text-green-500 mt-0.5" />
-                            Dashboard access will be unlocked immediately after approval.
-                        </li>
+                        <li className="flex gap-2"><Check size={16} className="text-green-500 mt-0.5" />Our team will verify your documents within 24-48 hours.</li>
+                        <li className="flex gap-2"><Check size={16} className="text-green-500 mt-0.5" />You will receive an SMS and Email once approved.</li>
+                        <li className="flex gap-2"><Check size={16} className="text-green-500 mt-0.5" />Dashboard access will be unlocked immediately after approval.</li>
                     </ul>
                 </div>
-
-                {/* DEMO CONTROLS - FOR PREVIEWING OTHER STATES */}
                 <div className="border-t border-slate-200 pt-6">
                     <p className="text-xs text-slate-400 uppercase tracking-widest font-bold mb-4">— Demo Controls (For Testing) —</p>
                     <div className="flex flex-wrap justify-center gap-3">
@@ -831,128 +741,59 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         );
     }
 
-    // -------------------------
-    // MAIN WIZARD RENDER
-    // -------------------------
-
     const renderStepContent = () => {
         switch (currentStep) {
             case 1:
                 return (
-                    <div className="space-y-8 animate-in slide-in-from-right-4 duration-300">
-                        {/* Personal Info Section */}
+                    <div className="space-y-8">
                         <div>
                             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Personal Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Full Name <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        name="fullName" 
-                                        value={formData.fullName} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="John Doe" 
-                                    />
+                                    <input type="text" name="fullName" value={formData.fullName} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="John Doe" />
                                     <p className="text-xs text-slate-500 mt-1">Only letters allowed</p>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Number</label>
-                                    <input 
-                                        type="text" 
-                                        readOnly 
-                                        placeholder="Mobile Number" 
-                                        value={mobileNumber} 
-                                        onChange={handleMobileChange} 
-                                        maxLength={10} 
-                                        className="w-full p-3 border border-slate-300 text-slate-500 rounded-lg bg-slate-50" 
-                                    />
+                                    <input type="text" readOnly placeholder="Mobile Number" value={mobileNumber} className="w-full p-3 border border-slate-300 text-slate-500 rounded-lg bg-slate-50" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Email Address <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="email" 
-                                        name="email" 
-                                        value={formData.email} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="john@example.com" 
-                                    />
+                                    <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="john@example.com" />
                                     <p className="text-xs text-slate-500 mt-1">Valid email format required</p>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Address <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        name="address" 
-                                        value={formData.address} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="Street Address" 
-                                    />
+                                    <input type="text" name="address" value={formData.address} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Street Address" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">City <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        name="city" 
-                                        value={formData.city} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="City Name" 
-                                    />
+                                    <input type="text" name="city" value={formData.city} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="City Name" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">State <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        name="state" 
-                                        value={formData.state} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="State Name" 
-                                    />
+                                    <input type="text" name="state" value={formData.state} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="State Name" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Pincode <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        name="pincode" 
-                                        value={formData.pincode} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="123456" 
-                                        maxLength={6}
-                                    />
+                                    <input type="text" name="pincode" value={formData.pincode} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="123456" maxLength={6} />
                                     <p className="text-xs text-slate-500 mt-1">6-digit pincode required</p>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Business Info Section */}
                         <div>
                             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Business Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Business Name</label>
-                                    <input 
-                                        type="text" 
-                                        name="businessName" 
-                                        value={formData.businessName} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="Summit Treks" 
-                                    />
+                                    <input type="text" name="businessName" value={formData.businessName} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Summit Treks" />
                                     <p className="text-xs text-slate-500 mt-1">No special characters allowed</p>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Business Type <span className="text-red-500">*</span></label>
-                                    <select 
-                                        name="businessType" 
-                                        value={formData.businessType} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all"
-                                    >
+                                    <select name="businessType" value={formData.businessType} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
                                         <option value="">Select Type</option>
                                         <option value="Adventure Company">Adventure Company</option>
                                         <option value="Travel Agency">Travel Agency</option>
@@ -962,12 +803,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Business Entity <span className="text-red-500">*</span></label>
-                                    <select 
-                                        name="businessEntity" 
-                                        value={formData.businessEntity} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all"
-                                    >
+                                    <select name="businessEntity" value={formData.businessEntity} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
                                         <option value="">Select Entity</option>
                                         <option value="Individual/Freelancer">Individual/Freelancer</option>
                                         <option value="Proprietorship Firm">Proprietorship Firm</option>
@@ -978,14 +814,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">GSTIN (Optional)</label>
-                                    <input 
-                                        type="text" 
-                                        name="gstin" 
-                                        value={formData.gstin} 
-                                        onChange={handleInputChange} 
-                                        className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all" 
-                                        placeholder="22AAAAA0000A1Z5" 
-                                    />
+                                    <input type="text" name="gstin" value={formData.gstin} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="22AAAAA0000A1Z5" />
                                 </div>
                             </div>
                         </div>
@@ -993,73 +822,42 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 );
             case 2:
                 return (
-                    <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                    <div className="space-y-6">
                         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
                             <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
-                            <p className="text-sm text-blue-700">
-                                Please upload valid documents in JPG, PNG, or PDF format (Max 5MB each).
-                                Files are securely compressed and encrypted.
-                            </p>
+                            <p className="text-sm text-blue-700">Please upload valid documents in JPG, PNG, or PDF format (Max 5MB each). Files are securely compressed and encrypted.</p>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {/* Business License Field - REQUIRED */}
                             {renderUploadField('businessLicense', 'Business License', true)}
-                            {/* Business Logo Field - REQUIRED */}
                             {renderUploadField('buisness_logo', 'Business Logo', true)}
-
-                            {/* Dynamic Required Docs */}
-                            {getRequiredDocs(formData.businessEntity).map((doc) =>
-                                renderUploadField(doc.id, doc.label, doc.required)
-                            )}
-
-                            {/* Optional Common Docs */}
+                            {getRequiredDocs(formData.businessEntity).map((doc) => renderUploadField(doc.id, doc.label, doc.required))}
                             {renderUploadField('msmeCertificate', 'MSME Certificate (Optional)', false)}
-                            {/* New GSTIN Certificate Field */}
                             {renderUploadField('gstinCertificate', 'GSTIN Certificate (Optional)', false)}
                         </div>
                     </div>
                 );
             case 3:
                 return (
-                    <div className="space-y-8 animate-in slide-in-from-right-4 duration-300">
-                        <div className="bg-white rounded-lg p-1">
+                    <div className="space-y-8">
+                        <div>
                             <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-6 border-b border-slate-100 pb-2">Bank Account Details</h3>
                             <div className="space-y-6 max-w-2xl">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Account Holder Name <span className="text-red-500">*</span></label>
                                     <div className="relative">
-                                        <input
-                                            type="text"
-                                            name="accountHolderName"
-                                            value={formData.accountHolderName}
-                                            onChange={handleInputChange}
-                                            className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all"
-                                            placeholder="Name as per Bank Records"
-                                        />
+                                        <input type="text" name="accountHolderName" value={formData.accountHolderName} onChange={handleInputChange} className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Name as per Bank Records" />
                                         <User className="absolute left-3 top-3.5 text-slate-400" size={18} />
                                     </div>
-                                    <p className="text-xs text-slate-500 mt-1">Only letters allowed.</p>
+                                    <p className="text-xs text-slate-500 mt-1">Only letters allowed</p>
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Account Number <span className="text-red-500">*</span></label>
                                     <div className="relative">
-                                        <input
-                                            type={showAccountNumber ? "text" : "password"}
-                                            name="accountNumber"
-                                            value={formData.accountNumber}
-                                            onChange={handleInputChange}
-                                            className="w-full pl-10 pr-12 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all font-mono tracking-widest"
-                                            placeholder="000000000000"
-                                            maxLength={16}
-                                        />
+                                        <input type={showAccountNumber ? "text" : "password"} name="accountNumber" value={formData.accountNumber} onChange={handleInputChange} className="w-full pl-10 pr-12 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none font-mono tracking-widest" placeholder="000000000000" maxLength={16} />
                                         <Landmark className="absolute left-3 top-3.5 text-slate-400" size={18} />
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowAccountNumber(!showAccountNumber)}
-                                            className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-600 transition-colors"
-                                        >
+                                        <button type="button" onClick={() => setShowAccountNumber(!showAccountNumber)} className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-600">
                                             {showAccountNumber ? <EyeOff size={18} /> : <Eye size={18} />}
                                         </button>
                                     </div>
@@ -1069,65 +867,27 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 mb-1">IFSC Code <span className="text-red-500">*</span></label>
-                                        <div className="relative">
-                                            <input
-                                                type="text"
-                                                name="ifsc"
-                                                value={formData.ifsc}
-                                                onChange={handleInputChange}
-                                                className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all uppercase"
-                                                placeholder="HDFC0001234"
-                                                maxLength={11}
-                                            />
-                                            {/* {isFetchingBank && (
-                                                <div className="absolute right-3 top-3">
-                                                    <Loader2 className="animate-spin text-green-600" size={20} />
-                                                </div>
-                                            )}
-                                            {!isFetchingBank && formData.bankName && (
-                                                <div className="absolute right-3 top-3">
-                                                    <Check className="text-green-500" size={20} />
-                                                </div>
-                                            )} */}
-                                        </div>
+                                        <input type="text" name="ifsc" value={formData.ifsc} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none uppercase" placeholder="HDFC0001234" maxLength={11} />
                                         <p className="text-xs text-slate-500 mt-1">Uppercase alphanumeric, 11 characters</p>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 mb-1">Bank Name <span className="text-red-500">*</span></label>
-                                        <select
-                                            name="bankName"
-                                            value={formData.bankName}
-                                            onChange={handleInputChange}
-                                            className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition-all"
-                                        >
+                                        <select name="bankName" value={formData.bankName} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
                                             <option value="">Select Bank</option>
-                                            {banks.map((bank) => (
-                                                <option key={bank} value={bank}>
-                                                    {bank}
-                                                </option>
-                                            ))}
+                                            {banks.map((bank) => (<option key={bank} value={bank}>{bank}</option>))}
                                         </select>
                                     </div>
                                 </div>
-
-                                {/* {formData.branchName && (
-                                    <div className="p-3 bg-green-50 text-green-700 text-sm rounded-lg flex items-center gap-2 border border-green-100 animate-in fade-in">
-                                        <Check size={16} />
-                                        Verified: {formData.bankName}, {formData.branchName}
-                                    </div>
-                                )} */}
                             </div>
                         </div>
                     </div>
                 );
             case 4:
                 return (
-                    <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                    <div className="space-y-6">
                         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
                             <FileCheck className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
-                            <p className="text-sm text-blue-700">
-                                Please review your details carefully. You can edit any section before final submission.
-                            </p>
+                            <p className="text-sm text-blue-700">Please review your details carefully. You can edit any section before final submission.</p>
                         </div>
 
                         {/* Review Section 1: Details */}
@@ -1227,15 +987,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         {/* Declaration */}
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
                             <label className="flex items-start gap-3 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    className="mt-1 w-4 h-4 text-green-600 rounded border-slate-300 focus:ring-green-500"
-                                    checked={declarationChecked}
-                                    onChange={(e) => setDeclarationChecked(e.target.checked)}
-                                />
-                                <span className="text-sm text-slate-600 leading-relaxed">
-                                    I hereby declare that the information provided above is true and accurate. I understand that providing false information may lead to the rejection of my application. I agree to the <a href="#" className="text-green-600 underline">Terms and Conditions</a>.
-                                </span>
+                                <input type="checkbox" className="mt-1 w-4 h-4 text-green-600 rounded border-slate-300 focus:ring-green-500" checked={declarationChecked} onChange={(e) => setDeclarationChecked(e.target.checked)} />
+                                <span className="text-sm text-slate-600 leading-relaxed">I hereby declare that the information provided above is true and accurate. I understand that providing false information may lead to the rejection of my application. I agree to the <a href="#" className="text-green-600 underline">Terms and Conditions</a>.</span>
                             </label>
                         </div>
                     </div>
@@ -1254,15 +1007,11 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         {currentStep === 2 && <FileText className="text-green-600" size={24} />}
                         {currentStep === 3 && <Landmark className="text-green-600" size={24} />}
                         {currentStep === 4 && <FileCheck className="text-green-600" size={24} />}
-
                         {currentStep === 1 && 'Personal & Business Details'}
                         {currentStep === 2 && 'Document Uploads'}
                         {currentStep === 3 && 'Bank Details'}
                         {currentStep === 4 && 'Review & Submit'}
                     </h2>
-                    <button className="text-slate-500 hover:text-green-600 text-sm font-medium flex items-center gap-1 transition-colors">
-                        <Save size={16} /> <span className="hidden sm:inline">Save Draft</span>
-                    </button>
                 </div>
 
                 <div className="p-6 md:p-8 min-h-[400px]">
@@ -1271,27 +1020,13 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
                 <div className="bg-slate-50 px-6 py-5 border-t border-slate-200 flex justify-between items-center">
                     {currentStep > 1 ? (
-                        <button onClick={() => setCurrentStep(prev => prev - 1)} className="px-5 py-2.5 text-slate-600 font-semibold hover:bg-white hover:shadow-sm rounded-lg transition-all border border-transparent hover:border-slate-200 flex items-center gap-2">
+                        <button onClick={() => setCurrentStep(prev => prev - 1)} className="px-5 py-2.5 text-slate-600 font-semibold hover:bg-white hover:shadow-sm rounded-lg flex items-center gap-2">
                             <ChevronLeft size={18} /> Back
                         </button>
-                    ) : (
-                        <div></div>
-                    )}
+                    ) : (<div></div>)}
 
-                    <button
-                        onClick={handleNext}
-                        disabled={isLoading}
-                        className="px-8 py-3 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 disabled:bg-slate-700 shadow-lg shadow-slate-300/50 flex items-center gap-2 transition-all transform active:scale-95"
-                    >
-                        {isLoading ? (
-                            <>
-                                <Loader2 className="animate-spin" size={18} /> Processing...
-                            </>
-                        ) : (
-                            <>
-                                {currentStep === 4 ? 'Submit Application' : 'Next Step'} <ChevronRight size={18} />
-                            </>
-                        )}
+                    <button onClick={handleNext} disabled={isLoading} className="px-8 py-3 bg-slate-900 text-white font-bold rounded-lg hover:bg-slate-800 disabled:bg-slate-700 shadow-lg flex items-center gap-2">
+                        {isLoading ? (<><Loader2 className="animate-spin" size={18} /> Processing...</>) : (<>{currentStep === 4 ? 'Submit Application' : 'Next Step'} <ChevronRight size={18} /></>)}
                     </button>
                 </div>
             </div>

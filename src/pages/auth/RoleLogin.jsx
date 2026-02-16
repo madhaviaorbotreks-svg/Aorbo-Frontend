@@ -11,7 +11,11 @@ const RoleLogin = ({roleType}) => {
     const { roleLogin, user, isLoading } = useAuth();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [team, setTeam] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    useEffect(() => {
+        if (roleType !== 6) { setTeam("");}
+    }, [roleType]);
     const getRoleName = () => {
         switch(roleType) {
             case 4: return "Technical";
@@ -67,7 +71,11 @@ const RoleLogin = ({roleType}) => {
         }
         try {
             setIsSubmitting(true);
-            await roleLogin(email, password, roleType);
+            let finalRoleId = roleType;
+            if (roleType === 6) {
+                finalRoleId = team === "account" ? 5 : 4;
+            };
+            await roleLogin(email, password, finalRoleId);
             toast.success(`${roleName} login successful`);
 
             // Redirect based on user role
@@ -160,6 +168,37 @@ const RoleLogin = ({roleType}) => {
                                     />
                                 </div>
                             </div>
+                                {roleType === 6 && (
+                                    <div className="mt-3">
+                                        <h4 className="text-sm font-medium text-green-100 mb-2">
+                                        Select Team
+                                        </h4>
+                                        <div className="d-flex align-items-center">
+                                        <label className="d-flex align-items-center text-sm font-medium text-green-100 me-4">
+                                            <input
+                                            type="radio"
+                                            name="team"
+                                            value="account"
+                                            checked={team === "account"}
+                                            onChange={(e) => setTeam(e.target.value)}
+                                            className="me-2"
+                                            />
+                                            Account Team
+                                        </label>
+                                        <label className="d-flex align-items-center text-sm font-medium text-green-100">
+                                            <input
+                                            type="radio"
+                                            name="team"
+                                            value="technical"
+                                            checked={team === "technical"}
+                                            onChange={(e) => setTeam(e.target.value)}
+                                            className="me-2"
+                                            />
+                                            Technical Team
+                                        </label>
+                                        </div>
+                                    </div>
+                                )}
                             <div>
                                 <Button
                                     type="submit"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Smartphone, ArrowRight, Loader2, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,17 +14,37 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
   const [userStatus, setUserStatus] = useState(null); // 'registered' or 'new'
   const navigate = useNavigate();
   const { verifyOtp } = useAuth();
+  const [resendTimer, setResendTimer] = useState(0);
+  const [canResend, setCanResend] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    if (resendTimer > 0) {
+      const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (resendTimer === 0 && step === 'otp') {
+      setCanResend(true);
+    }
+  }, [resendTimer, step]);
+
+  // Restore OTP session on mount
+  useEffect(() => {
+    const savedFlow = sessionStorage.getItem("otp_flow");
+    if (savedFlow) {
+      const { mobile: savedMobile, step: savedStep } = JSON.parse(savedFlow);
+      if (savedMobile && savedStep === "otp") {
+        setMobile(savedMobile);
+        setStep("otp");
+        setResendTimer(60); // optional restart timer
+        setCanResend(false);
+      }
+    }
+  }, []);
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
     if (mobile.length < 10) {
       toast.error("Please enter valid 10 digit mobile number");
-      return;
-    }
-    const now = Date.now();
-    if (now - lastOtpTime < 30000) {
-      const remaining = Math.ceil((30000 - (now - lastOtpTime)) / 1000);
-      toast.error(`Please wait ${remaining} seconds before requesting another OTP.`);
       return;
     }
     try {
@@ -39,23 +59,52 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         }
       } else {
         setUserStatus('registered');
+        toast.success("OTP sent successfully!");
         toast.info(`Test OTP: ${response.otp_code}`);
       }
-      setLastOtpTime(Date.now());
       setStep('otp');
-      const otpCode = response.otp_code;
-      toast.info(`Test OTP: ${otpCode}`);
+      sessionStorage.setItem("otp_flow", JSON.stringify({mobile, step: "otp"}));
+      setResendTimer(60);
+      setCanResend(false);
     } catch (error) {
       // Handle network errors or API errors
       if (error.response?.data?.status === false && 
           error.response?.data?.message?.toLowerCase().includes('not registered')) {
         toast.info("Mobile number not registered. OTP sent for verification.");
         setUserStatus('new');
-        setLastOtpTime(Date.now());
         setStep('otp');
+        setResendTimer(60);
+        setCanResend(false);
       } else {
         toast.error(error.message || "Failed to send OTP");
       }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!canResend || resendTimer > 0) return;
+    try {
+      setIsLoading(true);
+      const response = await apiVendor.sendOtp(mobile);
+      if (response.status === false) {
+        if (response.message?.toLowerCase().includes('not registered')) {
+          toast.info("OTP resent successfully!");
+          setUserStatus('new');
+        } else {
+          throw new Error(response.message || "Failed to resend OTP");
+        }
+      } else {
+        toast.success("OTP resent successfully!");
+        toast.info(`Test OTP: ${response.otp_code}`);
+      }
+      setOtp('');
+      setRetryCount(0); // Reset retry count on resend
+      setResendTimer(60);
+      setCanResend(false);
+    } catch (error) {
+      toast.error(error.message || "Failed to resend OTP");
     } finally {
       setIsLoading(false);
     }
@@ -73,35 +122,30 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       if (result?.flow === "LOGIN") {
         toast.success("Login successful!");
         const { user } = result;
+        sessionStorage.removeItem("otp_flow");
         user?.application_status === "APPROVED" ? navigate("/vendor") : navigate("/vendor/profile");
-        // if (user?.application_status === "REVERIFY" ||
-        //   user?.application_status === "KYC_UPDATE_PENDING" ||
-        //   user?.kyc_status !== "completed"
-        // ) {
-        //   navigate("/vendor/profile");
-        // } else {
-        //   navigate("/vendor");
-        // }
         onComplete?.(mobile);
         return;
       }
       if (result?.flow === "ONBOARD") {
-        setUserStatus('new');
         toast.success("OTP verified! Please complete registration.");
-        handleDirectRegistration();
-        return;
-      }
-      if (userStatus === "new") {
+        sessionStorage.removeItem("otp_flow");
         handleDirectRegistration();
         return;
       }
     } catch (error) {
-      if (userStatus === "new") {
-        toast.success("OTP verified! Continue registration.");
-        handleDirectRegistration();
-        return;
+      const newRetryCount = retryCount + 1;
+      setRetryCount(newRetryCount);
+      if (newRetryCount >= 3) {
+        sessionStorage.removeItem("otp_flow");
+        toast.error("Too many invalid attempts. Please request a new OTP.");
+        setStep('phone');
+        setOtp('');
+        setRetryCount(0);
+      } else {
+        toast.error(`Invalid OTP. ${3 - newRetryCount} attempts remaining.`);
+        setOtp("");
       }
-      toast.error(error.message || "Invalid OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -111,6 +155,15 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
     localStorage.setItem("mobileForRegistration", mobile);
     localStorage.setItem("vendor_onboarding", "true");
     onPartnerSignupClick(mobile);
+  };
+  const handleChangeNumber = () => {
+    setStep('phone');
+    setOtp('');
+    setUserStatus(null);
+    setResendTimer(0);
+    setCanResend(false);
+    setRetryCount(0);
+    sessionStorage.removeItem("otp_flow");
   };
 
   return (
@@ -177,56 +230,62 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                     Enter your 10-digit mobile number
                   </p>
                 </div>
-                {/* Alternative registration button */}
-                {/* <div className="pt-2">
-                  <button
-                    type="button"
-                    className="w-full py-3 border-2 border-green-600 text-green-600 hover:bg-green-50 rounded-lg font-bold flex items-center justify-center transition-all"
-                    onClick={handleDirectRegistration}
-                  >
-                    New to platform? Register directly
-                  </button>
-                </div> */}
               </div>
             )}
 
             {step === 'otp' && (
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">One Time Password</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="000000"
-                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 text-center tracking-[0.5em] text-lg"
-                    value={otp}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/\D/g, '');
-                      if (val.length <= 6) setOtp(val);
-                    }}
-                    autoFocus
-                    required
-                  />
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider ml-1">One Time Password</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="000000"
+                      className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none transition-all font-medium text-slate-900 text-center tracking-[0.5em] text-lg"
+                      value={otp}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        if (val.length <= 6) setOtp(val);
+                      }}
+                      autoFocus
+                      required
+                    />
+                  </div>
+                  <div className="flex justify-between items-center mt-2">
+                    <p className="text-xs text-slate-500">
+                      Enter the 6-digit OTP
+                    </p>
+                    <button 
+                      type="button" 
+                      onClick={handleChangeNumber}
+                      className="text-xs text-brand-600 hover:text-brand-700 font-medium"
+                    >
+                      Change Number
+                    </button>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-xs text-slate-500">
-                    Enter the 6-digit OTP sent to your mobile
-                  </p>
-                  <button 
-                    type="button" 
-                    onClick={() => {
-                      setStep('phone');
-                      setOtp('');
-                      setUserStatus(null);
-                    }} 
-                    className="text-xs text-brand-600 hover:text-brand-700 font-medium"
-                  >
-                    Change Number
-                  </button>
+
+                {/* Resend OTP Section */}
+                <div className="flex justify-center items-center py-2">
+                  {canResend && resendTimer === 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={isLoading}
+                      className="text-sm text-green-600 hover:text-green-700 font-semibold underline disabled:opacity-50"
+                    >
+                      Resend OTP
+                    </button>
+                  ) : (
+                    <p className="text-sm text-slate-500">
+                      Resend OTP in <span className="font-bold text-slate-700">{resendTimer}s</span>
+                    </p>
+                  )}
                 </div>
 
                 {userStatus === 'new' && (
-                  <div className="mt-2 p-2 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded">
-                    🔄 You'll be redirected to complete registration after OTP verification.
+                  <div className="p-3 bg-amber-50 border border-amber-200 text-amber-700 text-xs rounded flex items-start gap-2">
+                    <span className="text-base">🔄</span><span>You'll be redirected to complete registration after OTP verification.</span>
                   </div>
                 )}
               </div>
