@@ -9,6 +9,13 @@ import {
 import { toast } from 'sonner';
 import { apiVendor } from "@/lib/api";
 
+const STORAGE_KEYS = {
+    FORM_DATA: 'onboarding_form_data',
+    CURRENT_STEP: 'onboarding_current_step',
+    DOCUMENTS_META: 'onboarding_documents_meta',
+    STATUS: 'onboarding_status',
+    DECLARATION_CHECKED: 'onboarding_declaration_checked'
+};
 
 const compressImage = (file) => {
     return new Promise((resolve, reject) => {
@@ -66,20 +73,13 @@ const compressImage = (file) => {
     });
 };
 
-
 const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [status, setStatus] = useState('onboarding');
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [declarationChecked, setDeclarationChecked] = useState(false);
     const [showAccountNumber, setShowAccountNumber] = useState(false);
-    const handleMobileChange = (e) => {
-        const value = e.target.value;
-
-        if (/^\d*$/.test(value)) {
-            setMobileNumber(value);
-        }
-    };
+    const [isInitialized, setIsInitialized] = useState(false);
     const banks = [
         "Airtel Payments Bank",
         "Andhra Pradesh Grameena Bank",
@@ -157,6 +157,120 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [uploadedUrls, setUploadedUrls] = useState({});
     const [processingDocs, setProcessingDocs] = useState([]);
     const [isFetchingBank, setIsFetchingBank] = useState(false);
+
+    // Load data from localStorage on mount
+    useEffect(() => {
+        const loadFromStorage = () => {
+            try {
+                // Load form data
+                const savedFormData = localStorage.getItem(STORAGE_KEYS.FORM_DATA);
+                if (savedFormData) {
+                    setFormData(JSON.parse(savedFormData));
+                }
+
+                // Load current step
+                const savedStep = localStorage.getItem(STORAGE_KEYS.CURRENT_STEP);
+                if (savedStep) {
+                    setCurrentStep(parseInt(savedStep));
+                }
+
+                // Load status
+                const savedStatus = localStorage.getItem(STORAGE_KEYS.STATUS);
+                if (savedStatus) {
+                    setStatus(savedStatus);
+                }
+
+                // Load declaration
+                const savedDeclaration = localStorage.getItem(STORAGE_KEYS.DECLARATION_CHECKED);
+                if (savedDeclaration) {
+                    setDeclarationChecked(JSON.parse(savedDeclaration));
+                }
+
+                // Load document metadata
+                const savedDocsMeta = localStorage.getItem(STORAGE_KEYS.DOCUMENTS_META);
+                if (savedDocsMeta) {
+                    const docsMeta = JSON.parse(savedDocsMeta);
+                    // Restore document metadata (not File objects - those are lost on page refresh)
+                    Object.entries(docsMeta).forEach(([key, meta]) => {
+                        if (meta && meta.localStorageKey) {
+                            const docData = localStorage.getItem(meta.localStorageKey);
+                            if (docData) {
+                                try {
+                                    const blobData = JSON.parse(docData);
+                                    const blob = new Blob([new Uint8Array(blobData.data)], { type: blobData.type });
+                                    const file = new File([blob], blobData.name, { type: blobData.type });
+                                    setDocuments(prev => ({ ...prev, [key]: file }));
+                                    setUploadedUrls(prev => ({ ...prev, [key]: blobData.preview }));
+                                } catch (e) {
+                                    console.log(`Could not restore document ${key}`, e);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                setIsInitialized(true);
+            } catch (error) {
+                console.error("Error loading from storage:", error);
+                setIsInitialized(true);
+            }
+        };
+
+        loadFromStorage();
+    }, []);
+
+    // Save form data to localStorage
+    useEffect(() => {
+        if (isInitialized) {
+            localStorage.setItem(STORAGE_KEYS.FORM_DATA, JSON.stringify(formData));
+        }
+    }, [formData, isInitialized]);
+
+    // Save current step to localStorage
+    useEffect(() => {
+        if (isInitialized) {
+            localStorage.setItem(STORAGE_KEYS.CURRENT_STEP, currentStep.toString());
+        }
+    }, [currentStep, isInitialized]);
+
+    // Save declaration to localStorage
+    useEffect(() => {
+        if (isInitialized) {
+            localStorage.setItem(STORAGE_KEYS.DECLARATION_CHECKED, JSON.stringify(declarationChecked));
+        }
+    }, [declarationChecked, isInitialized]);
+
+    // Save status to localStorage
+    useEffect(() => {
+        if (isInitialized) {
+            localStorage.setItem(STORAGE_KEYS.STATUS, status);
+        }
+    }, [status, isInitialized]);
+
+    // Save documents metadata to localStorage
+    useEffect(() => {
+        if (isInitialized && Object.keys(documents).length > 0) {
+            const docsMeta = {};
+            Object.entries(documents).forEach(([key, file]) => {
+                if (file) {
+                    docsMeta[key] = {
+                        name: file.name,
+                        type: file.type,
+                        size: file.size,
+                        localStorageKey: `doc_${key}_blob`
+                    };
+                }
+            });
+            localStorage.setItem(STORAGE_KEYS.DOCUMENTS_META, JSON.stringify(docsMeta));
+        }
+    }, [documents, isInitialized]);
+
+    const handleMobileChange = (e) => {
+        const value = e.target.value;
+        if (/^\d*$/.test(value)) {
+            setMobileNumber(value);
+        }
+    };
 
     useEffect(() => {
         const ifscCode = formData.ifsc.toUpperCase();
@@ -322,6 +436,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             if (uploadedUrls[docId]) {
                 URL.revokeObjectURL(uploadedUrls[docId]);
             }
+            localStorage.removeItem(`doc_${docId}_blob`);
 
             toast?.success?.("Document removed successfully");
 
@@ -503,6 +618,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         if (!response4.success) throw new Error(response4.message);
                         toast.success("KYC submission completed!");
                         setStatus('submitted');
+                        Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
                         return;
                 }
                 setCurrentStep(prev => prev + 1);
@@ -598,6 +714,17 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         return found ? found.label : key;
     };
 
+    if (!isInitialized) {
+        return (
+            <div className="max-w-4xl mx-auto my-12 px-4 flex items-center justify-center h-96">
+                <div className="text-center">
+                    <Loader2 className="animate-spin text-green-600 mx-auto mb-4" size={40} />
+                    <p className="text-slate-600 font-medium">Loading your application...</p>
+                </div>
+            </div>
+        );
+    }
+
     if (status === 'rejected') {
         return (
             <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-8 md:p-12 text-center border-t-8 border-red-500">
@@ -627,7 +754,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         );
     }
 
-    // 2. RE-VERIFICATION (CHANGES REQUESTED) VIEW
     if (status === 'changes_requested') {
         return (
             <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-8 md:p-12 text-center border-t-8 border-orange-400 animate-in zoom-in duration-300">
@@ -652,7 +778,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 <button
                     onClick={() => {
                         setStatus('onboarding');
-                        setCurrentStep(2); // Jump back to Documents step
+                        setCurrentStep(2);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="w-full sm:w-auto px-10 py-3 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 shadow-lg shadow-orange-200 transition-colors flex items-center justify-center gap-2 mx-auto"
@@ -663,11 +789,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         );
     }
 
-    // 3. APPROVED (DASHBOARD ACCESS) VIEW
     if (status === 'approved') {
         return (
             <div className="max-w-2xl mx-auto my-12 bg-white rounded-2xl shadow-xl p-12 text-center border-t-8 border-green-500 animate-in zoom-in duration-300 relative overflow-hidden">
-                {/* Background Confetti Effect (Simple CSS dots) */}
                 <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
                     <div className="absolute top-10 left-10 w-4 h-4 bg-yellow-400 rounded-full"></div>
                     <div className="absolute top-20 right-20 w-6 h-6 bg-blue-400 rounded-full"></div>

@@ -34,7 +34,7 @@ const VendorLayout = () => {
 
     const handleLogout = () => {
         logout();
-        navigate("/login");
+        navigate("/vendor/login");
     };
 
     const isActive = (path) => {

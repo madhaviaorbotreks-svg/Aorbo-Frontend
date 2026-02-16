@@ -11,42 +11,35 @@ import { useLocation } from 'react-router-dom';
 
 const Vendor = () => {
   const [view, setView] = useState(() => {
-    return localStorage.getItem("vendor_onboarding") === "true" ? "onboarding" : "landing";
+    const onboardingFormData = localStorage.getItem("onboarding_form_data");
+    const onboardingStep = localStorage.getItem("onboarding_current_step");
+    if (onboardingFormData || onboardingStep) {
+      return "onboarding";
+    }
+    if (localStorage.getItem("vendor_onboarding") === "true") {
+      return "onboarding";
+    }
+    return "landing";
   });
   const [mobileNumber, setMobileNumber] = useState(() => {
     return localStorage.getItem("verifiedPhone") || "";
   });
   const location = useLocation();
   useEffect(() => {
-    const handleReload = () => {
-      localStorage.removeItem("vendor_onboarding");
-    };
-    window.addEventListener("beforeunload", handleReload);
-    return () => {
-      window.removeEventListener("beforeunload", handleReload);
-    };
-  }, []);
-
-  const isRegister = location.state?.isRegister || false;
-  useEffect(() => {
-    if (isRegister) {
+    if (location.state?.isRegister) {
       setView('onboarding');
+      localStorage.setItem("vendor_view", "onboarding");
     }
-  }, [isRegister]);
-  const handleSignupSuccess = (mobile) => {
-    setMobileNumber(mobile);
-    // Add a small delay for the animation in SignupForm to finish
-    setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setView('onboarding');
-    }, 2000);
-  };
+  }, [location.state?.isRegister]);
 
   useEffect(() => {
     if (view !== "onboarding") return;
+    localStorage.setItem("vendor_view", "onboarding");
     window.history.pushState({ onboarding: true }, "");
-    const handlePopState = () => {
-      window.history.pushState({ onboarding: true }, "");
+    const handlePopState = (e) => {
+      if (e.state?.onboarding) {
+        window.history.pushState({ onboarding: true }, "");
+      }
     };
     window.addEventListener("popstate", handlePopState);
     return () => {
@@ -54,15 +47,57 @@ const Vendor = () => {
     };
   }, [view]);
 
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (view === 'onboarding') {
+        localStorage.setItem("vendor_view", "onboarding");
+        localStorage.setItem("vendor_onboarding", "true");
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [view]);
 
+  const handleSignupSuccess = (mobile) => {
+    setMobileNumber(mobile);
+    localStorage.setItem("verifiedPhone", mobile);
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setView('onboarding');
+      localStorage.setItem("vendor_view", "onboarding");
+      localStorage.setItem("vendor_onboarding", "true");
+    }, 2000);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <Navbar onPartnerSignupClick={() => setView('landing')} onLogin={() => setView('landing')} /> <main className="flex-grow">
+      <Navbar 
+        onPartnerSignupClick={() => {
+          setView('landing');
+          localStorage.setItem("vendor_view", "landing");
+          localStorage.removeItem("vendor_onboarding");
+        }} 
+        onLogin={() => {
+          setView('landing');
+          localStorage.setItem("vendor_view", "landing");
+          localStorage.removeItem("vendor_onboarding");
+        }} 
+      />
+      
+      <main className="flex-grow">
         {view === 'landing' ? (
           <>
             {/* Hero Section containing the Main Marketing Copy and Signup Form */}
-            <Hero onSignupSuccess={handleSignupSuccess} onPartnerSignupClick={() => setView('onboarding')} />
+            <Hero 
+              onSignupSuccess={handleSignupSuccess}
+              onPartnerSignupClick={() => {
+                 setView('onboarding'); 
+                 localStorage.setItem("vendor_view", "onboarding"); 
+                 localStorage.setItem("vendor_onboarding", "true"); 
+                 }
+              }/>
 
             {/* Statistics Section */}
             <Stats />
