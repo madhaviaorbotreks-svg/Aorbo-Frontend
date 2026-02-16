@@ -241,13 +241,13 @@ const DatesPricingSection = () => {
 
         // Validate based on discount type
         if (formData.discount_type === 'percentage') {
-            if (discountValue > 20) {
-                setDiscountError('Percentage discount cannot exceed 20%. This policy ensures fair pricing across all vendors.');
+            if (discountValue > 10) {
+                setDiscountError('Percentage discount cannot exceed 10%. This policy ensures fair pricing across all vendors.');
                 return; // Don't update the value
             }
         } else if (formData.discount_type === 'fixed') {
-            if (discountValue > 1000) {
-                setDiscountError('Flat discount cannot exceed ₹1,000. This policy ensures fair pricing across all vendors.');
+            if (discountValue > 500) {
+                setDiscountError('Flat discount cannot exceed ₹500. This policy ensures fair pricing across all vendors.');
                 return; // Don't update the value
             }
         }
@@ -655,18 +655,18 @@ const DatesPricingSection = () => {
                                         onChange={(e) => handleDiscountValueChange(e.target.value)}
                                         placeholder={
                                             formData.discount_type === 'percentage'
-                                                ? 'Enter percentage (max 20%)'
-                                                : 'Enter amount (max ₹1,000)'
+                                                ? 'Enter percentage (max 10%)'
+                                                : 'Enter amount (max ₹500)'
                                         }
                                         min="0"
-                                        max={formData.discount_type === 'percentage' ? '20' : '1000'}
+                                        max={formData.discount_type === 'percentage' ? '10' : '500'}
                                         step="0.01"
                                         className={discountError || validationErrors.discount_value ? 'border-red-500' : ''}
                                     />
                                     <p className="text-xs text-gray-500 mt-1">
                                         {formData.discount_type === 'percentage'
-                                            ? 'Maximum: 20% (Policy: Fair pricing across vendors)'
-                                            : 'Maximum: ₹1,000 (Policy: Fair pricing across vendors)'}
+                                            ? 'Maximum: 10% (Policy: Fair pricing across vendors)'
+                                            : 'Maximum: ₹500 (Policy: Fair pricing across vendors)'}
                                     </p>
                                     {discountError && (
                                         <Alert variant="destructive" className="mt-2">

@@ -399,10 +399,10 @@ const AdminLayout = () => {
                 //     title: "Admin Roles",
                 //     path: "/admin/roles/admin",
                 // },
-                // {
-                //     title: "Permissions",
-                //     path: "/admin/roles/permissions",
-                // },
+                {
+                    title: "Permissions",
+                    path: "/admin/roles/permissions",
+                },
                 // {
                 //     title: "Activity Logs",
                 //     path: "/admin/roles/activity",

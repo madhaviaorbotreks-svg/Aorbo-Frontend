@@ -12,6 +12,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, } from "@/components/ui/form";
 import {
     Loader2,
     MapPin,
@@ -20,12 +22,16 @@ import {
     Search,
     ChevronDown,
     X,
+    Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTrekForm } from "@/contexts/TrekFormContext";
 import { useTrekFormValidation } from "@/hooks/useTrekFormValidation";
 import { apiVendor } from "@/lib/api";
 import { toast } from "sonner";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 
 // Simple debounce utility
 const debounce = (func, delay) => {
@@ -35,6 +41,13 @@ const debounce = (func, delay) => {
         timeoutId = setTimeout(() => func.apply(null, args), delay);
     };
 };
+
+// Validation schema for captain form
+const captainSchema = z.object({
+    name: z.string().min(2, "Name must be at least 2 characters"),
+    email: z.string().email("Please enter a valid email"),
+    phone: z.string().min(10, "Phone number must be at least 10 digits"),
+});
 
 const BasicInfoSection = () => {
     const { formData, updateField, validationErrors } = useTrekForm();
@@ -47,19 +60,19 @@ const BasicInfoSection = () => {
     const [citySearchTerm, setCitySearchTerm] = useState("");
     const [showCityDropdown, setShowCityDropdown] = useState(false);
     const [citySearchResults, setCitySearchResults] = useState([]);
-    const [selectedCitiesData, setSelectedCitiesData] = useState([]); // Store full city objects
-    const [cities, setCities] = useState([]); // All available cities
+    const [selectedCitiesData, setSelectedCitiesData] = useState([]);
+    const [cities, setCities] = useState([]);
     const [citiesLoading, setCitiesLoading] = useState(true);
+    // Captain dialog state
+    const [isCreateCaptainDialogOpen, setIsCreateCaptainDialogOpen] = useState(false);
+    const [isSubmittingCaptain, setIsSubmittingCaptain] = useState(false);
     // Pickup point functionality
     const [showPickupPointModal, setShowPickupPointModal] = useState(false);
     const [selectedCityForPickup, setSelectedCityForPickup] = useState(null);
     const [newPickupPoint, setNewPickupPoint] = useState("");
     const [pickupPointSearchTerm, setPickupPointSearchTerm] = useState("");
-    const [pickupPointSearchResults, setPickupPointSearchResults] = useState(
-        []
-    );
-    const [showPickupPointDropdown, setShowPickupPointDropdown] =
-        useState(false);
+    const [pickupPointSearchResults, setPickupPointSearchResults] = useState([]);
+    const [showPickupPointDropdown, setShowPickupPointDropdown] = useState(false);
 
     // Add new city modal states
     const [showAddCityModal, setShowAddCityModal] = useState(false);
@@ -75,12 +88,25 @@ const BasicInfoSection = () => {
         isChecking: false,
     });
 
+    // Captain form setup
+    const captainForm = useForm({
+        resolver: zodResolver(captainSchema),
+        defaultValues: {
+            name: "",
+            email: "",
+            phone: "",
+        },
+    });
+
     // Fetch captains and cities on component mount
     useEffect(() => {
         const fetchCaptains = async () => {
             try {
                 const response = await apiVendor.getTrekCaptains();
-                setCaptains(response.data || []);
+                const activeCaptains = Array.isArray(response.data)
+                    ? response.data.filter((captain) => captain.is_active !== false)
+                    : [];
+                setCaptains(activeCaptains);
             } catch (error) {
                 console.error("Error fetching captains:", error);
             }
@@ -134,13 +160,12 @@ const BasicInfoSection = () => {
                     );
 
                     if (response.success && response.data) {
-                        // Filter out already selected cities
                         const selectedCityIds = formData.selectedCities || [];
                         const filteredCities = response.data.cities.filter(
                             (city) => !selectedCityIds.includes(city.id)
                         );
 
-                        setCitySearchResults(filteredCities.slice(0, 5)); // Limit to 5 results
+                        setCitySearchResults(filteredCities.slice(0, 5));
                         setShowCityDropdown(true);
                     } else {
                         setCitySearchResults([]);
@@ -199,6 +224,31 @@ const BasicInfoSection = () => {
         };
     }, [showPickupPointDropdown]);
 
+    // Handle captain creation
+    const handleCreateCaptain = async (data) => {
+        try {
+            setIsSubmittingCaptain(true);
+            const response = await apiVendor.createTrekCaptain(data);
+            if (response.success) {
+                toast.success("Captain created successfully!");
+                setIsCreateCaptainDialogOpen(false);
+                captainForm.reset();
+                const captainsResponse = await apiVendor.getTrekCaptains();
+                const activeCaptains = Array.isArray(captainsResponse.data)
+                    ? captainsResponse.data.filter((captain) => captain.is_active !== false)
+                    : [];
+                setCaptains(activeCaptains);
+            } else {
+                toast.error(response.message || "Failed to create captain");
+            }
+        } catch (error) {
+            console.error("Error creating captain:", error);
+            toast.error("Failed to create captain: " + error.message);
+        } finally {
+            setIsSubmittingCaptain(false);
+        }
+    };
+
     // Handle destination search
     const searchDestinations = async (searchTerm) => {
         if (!searchTerm || searchTerm.length < 2) {
@@ -234,12 +284,10 @@ const BasicInfoSection = () => {
         let validatedValue = value;
 
         if (field === "title") {
-            // Real-time title validation
             if (value && !/^[a-zA-Z0-9\s\-_.,!?()]+$/.test(value)) {
                 validatedValue = value.replace(/[^a-zA-Z0-9\s\-_.,!?()]/g, "");
             }
         } else if (field === "short_description") {
-            // Limit short description length
             if (value && value.length > 200) {
                 validatedValue = value.substring(0, 200);
             }
@@ -252,7 +300,7 @@ const BasicInfoSection = () => {
     const handleDestinationChange = (value) => {
         updateField("destination", value);
         if (value !== formData.destination) {
-            updateField("destination_id", ""); // Clear ID when text changes
+            updateField("destination_id", "");
             searchDestinations(value);
         }
     };
@@ -260,7 +308,6 @@ const BasicInfoSection = () => {
     // Handle city checkbox change
     const handleCityCheckboxChange = (city, checked) => {
         if (checked) {
-            // Check if we can add more cities
             if ((formData.selectedCities?.length || 0) >= 5) {
                 toast.error(
                     "Maximum 5 cities can be selected (1 mandatory + 4 optional)"
@@ -278,7 +325,6 @@ const BasicInfoSection = () => {
             updateField("city_ids", updatedCityIds);
             setSelectedCitiesData(updatedCitiesData);
         } else {
-            // Check if we can remove cities (minimum 1 required)
             if ((formData.selectedCities?.length || 0) <= 1) {
                 return;
             }
@@ -289,7 +335,6 @@ const BasicInfoSection = () => {
                 (c) => c.id !== city.id
             );
 
-            // Also remove boarding points associated with this city
             const updatedBoardingPoints = (
                 formData.selectedBoardingPoints || []
             ).filter((bp) => bp.cityId !== city.id);
@@ -421,7 +466,6 @@ const BasicInfoSection = () => {
                 const newState = response.data;
                 toast.success(`State '${newState.name}' created successfully!`);
 
-                // Refresh states list and select the new state
                 const statesResponse = await apiVendor.getStates();
                 if (statesResponse.success && statesResponse.data) {
                     setAvailableStates(statesResponse.data || []);
@@ -448,7 +492,6 @@ const BasicInfoSection = () => {
             return;
         }
 
-        // If user selected "request-new", they need to create the state first
         if (selectedStateId === "request-new") {
             if (!newStateRequest.trim()) {
                 toast.error("Please enter the new state name first");
@@ -459,7 +502,7 @@ const BasicInfoSection = () => {
                 return;
             }
             await handleCreateNewState();
-            return; // State creation will auto-select the new state
+            return;
         }
 
         try {
@@ -482,7 +525,6 @@ const BasicInfoSection = () => {
                 );
                 setShowAddCityModal(false);
                 setCitySearchTerm("");
-                // Refresh cities list
                 const citiesResponse = await apiVendor.getCities();
                 if (citiesResponse.success && citiesResponse.data) {
                     setCities(citiesResponse.data.cities || []);
@@ -545,7 +587,6 @@ const BasicInfoSection = () => {
     };
 
     const handlePickupPointSelect = (boardingPoint) => {
-        // Add the selected boarding point to selectedBoardingPoints
         const newBoardingPoint = {
             id: boardingPoint.id,
             name: boardingPoint.name,
@@ -554,7 +595,6 @@ const BasicInfoSection = () => {
         };
 
         const currentBoardingPoints = formData.selectedBoardingPoints || [];
-        // Check if this boarding point is already selected
         const isAlreadySelected = currentBoardingPoints.some(
             (bp) =>
                 bp.id === boardingPoint.id &&
@@ -585,7 +625,6 @@ const BasicInfoSection = () => {
             return;
         }
 
-        // Check if pickup point already exists
         const existingPickupPoint = pickupPointSearchResults.find(
             (bp) =>
                 bp.name.toLowerCase() === newPickupPoint.trim().toLowerCase()
@@ -609,7 +648,6 @@ const BasicInfoSection = () => {
             );
 
             if (boardingPointResponse.success) {
-                // Replace any existing boarding point for this city with the new one
                 const newBoardingPoint = {
                     id: boardingPointResponse.data.id,
                     name: newPickupPoint.trim(),
@@ -617,7 +655,6 @@ const BasicInfoSection = () => {
                     cityName: selectedCityForPickup.cityName,
                 };
 
-                // Remove existing boarding point for this city and add the new one
                 const currentBoardingPoints =
                     formData.selectedBoardingPoints || [];
                 const updatedBoardingPoints = currentBoardingPoints.filter(
@@ -798,47 +835,33 @@ const BasicInfoSection = () => {
                         )}
                     </div>
 
-                    {/* Description */}
-                    {/* 
-                    <div className="space-y-2">
-                        <Label htmlFor="shortDescription">Description</Label>
-                        <Textarea
-                            id="shortDescription"
-                            name="shortDescription"
-                            value={formData.short_description || ""}
-                            onChange={(e) =>
-                                handleInputChange(
-                                    "short_description",
-                                    e.target.value
-                                )
-                            }
-                            placeholder="Provide a description of your trek (optional)"
-                            rows={3}
-                            className={
-                                validationErrors.shortDescription
-                                    ? "border-red-500"
-                                    : ""
-                            }
-                        />
-                        {validationErrors.shortDescription && (
-                            <p className="text-red-500 text-xs mt-1">
-                                {validationErrors.shortDescription}
-                            </p>
-                        )}
-                    </div>
-                    */}
-
                     {/* Assign Trek Captain */}
                     <Card className="border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50">
                         <CardHeader>
-                            <CardTitle className="text-lg flex items-center gap-2">
-                                <UserCheck className="h-5 w-5 text-blue-600" />
-                                Assign Trek Captain
-                            </CardTitle>
-                            <p className="text-sm text-gray-600">
-                                Select an experienced trek leader for this
-                                adventure. You can change this anytime.
-                            </p>
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                    <UserCheck className="h-5 w-5 text-blue-600" />
+                                    <div>
+                                        <CardTitle className="text-lg">
+                                            Assign Trek Captain
+                                        </CardTitle>
+                                        <p className="text-sm text-gray-600 mt-1">
+                                            Select an experienced trek leader for this
+                                            adventure. You can change this anytime.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setIsCreateCaptainDialogOpen(true)}
+                                    className="border-2 border-blue-300 hover:bg-blue-100 whitespace-nowrap"
+                                >
+                                    <Plus className="h-4 w-4 text-blue-600 mr-2" />
+                                    Add Captain
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div>
@@ -881,13 +904,14 @@ const BasicInfoSection = () => {
                                     </SelectContent>
                                 </Select>
                                 {validationErrors.captain_id && (
-                                    <p className="text-red-500 text-xs mt-1">
+                                    <p className="text-red-500 text-xs mt-2">
                                         {validationErrors.captain_id}
                                     </p>
                                 )}
-                                <p className="text-xs text-gray-500 mt-1">
+                                <p className="text-xs text-gray-500 mt-2">
                                     Assign a trek captain to lead this
-                                    expedition. Only active captains are shown.
+                                    expedition. Only active captains are shown. Click "Add Captain" to
+                                    create a new one.
                                 </p>
                             </div>
                         </CardContent>
@@ -902,7 +926,7 @@ const BasicInfoSection = () => {
                                         <MapPin className="h-5 w-5 text-green-600" />
                                         Trek Location & Coverage
                                     </CardTitle>
-                                    <p className="text-sm text-gray-600">
+                                    <p className="text-sm text-gray-600 mt-2">
                                         Select cities where this trek is
                                         available. Choose one boarding point per
                                         city for Stage 1: Boarding.
@@ -1186,6 +1210,111 @@ const BasicInfoSection = () => {
                 </CardContent>
             </Card>
 
+            {/* Add Trek Captain Dialog */}
+            <Dialog open={isCreateCaptainDialogOpen} onOpenChange={setIsCreateCaptainDialogOpen}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <UserCheck className="h-5 w-5 text-blue-600" />
+                            Add New Trek Captain
+                        </DialogTitle>
+                    </DialogHeader>
+                    <Form {...captainForm}>
+                        <form
+                            onSubmit={captainForm.handleSubmit(handleCreateCaptain)}
+                            className="space-y-4"
+                        >
+                            <FormField
+                                control={captainForm.control}
+                                name="name"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Full Name *</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="Enter captain name"
+                                                {...field}
+                                                disabled={isSubmittingCaptain}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={captainForm.control}
+                                name="email"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Email Address *</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="Enter email address"
+                                                type="email"
+                                                {...field}
+                                                disabled={isSubmittingCaptain}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={captainForm.control}
+                                name="phone"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Phone Number *</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="Enter phone number"
+                                                type="tel"
+                                                {...field}
+                                                disabled={isSubmittingCaptain}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <DialogFooter className="gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => {
+                                        setIsCreateCaptainDialogOpen(false);
+                                        captainForm.reset();
+                                    }}
+                                    disabled={isSubmittingCaptain}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={isSubmittingCaptain}
+                                    className="bg-blue-600 hover:bg-blue-700"
+                                >
+                                    {isSubmittingCaptain ? (
+                                        <>
+                                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                                            Creating...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Plus className="h-4 w-4 mr-2" />
+                                            Create Captain
+                                        </>
+                                    )}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
             {/* Pickup Point Modal */}
             {showPickupPointModal && selectedCityForPickup && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -1410,7 +1539,7 @@ const BasicInfoSection = () => {
                                                 : ""
                                         }`}
                                     />
-                                    {/* Real-time validation feedback - only show errors or checking status */}
+                                    {/* Real-time validation feedback */}
                                     {(stateValidation.isChecking ||
                                         (stateValidation.message &&
                                             stateValidation.isValid ===

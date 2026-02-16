@@ -78,4 +78,24 @@ export const apiRole = {
     getTicket: (id: string, params = {}) => {
         return apiCall(`/api/admin/support_dashboard/get_ticket/${id}`);
     },
+    addPermission: (data={}) =>
+        apiCall('/api/admin/permission/', {
+            method: "POST", body: JSON.stringify(data),
+        }),
+    updatePermission: (id:string, data={}) => {
+        apiCall(`/api/admin/permission/${id}`, {
+            method: "POST", body: JSON.stringify(data),
+        });
+    },
+    getPermission: () => {
+        return apiCall('/api/admin/permission/');
+    },
+    getPermissionByID: (id:string) => {
+        return apiCall(`/api/admin/permission/${id}`);
+    },
+    deletePermission: (id:string) => {
+        apiCall(`/api/admin/permission/${id}`,{
+            method: "DELETE"
+        });
+    },
 };
