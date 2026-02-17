@@ -1,5 +1,5 @@
-import React from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import React, { useEffect } from "react";
+import { BrowserRouter, Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import "./lib/set-test-token.js"; // Load test token function
 import Protected from "./components/auth/Protected";
@@ -129,510 +129,316 @@ import RoleLogin from "./pages/auth/RoleLogin";
 import RoleLayout from "./layouts/RoleLayout.jsx";
 
 const queryClient = new QueryClient();
+const RouteTracker = ({ children }) => {
+  const location = useLocation();
+  const EXCLUDED_ROUTES = [
+    "/",
+    "/debug/admin-login",
+  ];
+  const shouldPersistRoute = (pathname) => {
+    if (EXCLUDED_ROUTES.includes(pathname)) {
+      return false;
+    }
+    if (pathname.includes("kyc-onboarding")) {
+      return false;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (shouldPersistRoute(location.pathname)) {
+      localStorage.setItem("lastVisitedRoute", location.pathname);
+      const fullPath = location.pathname + location.search + location.hash;
+      localStorage.setItem("lastVisitedFullPath", fullPath);
+      console.log("✅ Route persisted:", location.pathname);
+    }
+  }, [location]);
+  return children;
+};
+
+const RouteRestorer = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    if (window.location.pathname !== "/") {
+      return;
+    }
+    const savedRoute = localStorage.getItem("lastVisitedRoute");
+    const savedFullPath = localStorage.getItem("lastVisitedFullPath");
+    if (!savedRoute) {
+      console.log("ℹ️  No saved route found");
+      return;
+    }
+    const EXCLUDED_ROUTES = [
+      "/",
+      "/debug/admin-login",
+    ];
+    if (EXCLUDED_ROUTES.includes(savedRoute) || savedRoute.includes("kyc-onboarding")) {
+      console.log("⏭️  Skipping excluded route:", savedRoute);
+      return;
+    }
+    const pathToRestore = savedFullPath || savedRoute;
+    console.log("🔄 Restoring route:", pathToRestore);
+    navigate(pathToRestore, { replace: true });
+  }, [navigate]);
+  return null;
+};
 
 function App() {
-    return (
-        <QueryClientProvider client={queryClient}>
-            <AuthProvider>
-                <BrowserRouter>
-                    <div className="min-h-screen bg-gray-50">
-                        <Routes>
-                            <Route path="/" element={<Index />} />
-                            <Route
-                                path="/login"
-                                element={
-                                    <AuthRedirect>
-                                        <Login />
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/admin/login"
-                                element={
-                                    <AuthRedirect>
-                                        <AdminLogin />
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/vendor/login"
-                                element={
-                                    <AuthRedirect>
-                                        {/* <VendorLogin /> */}
-                                        <Vendor/>
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/agent/login"
-                                element={
-                                    <AuthRedirect>
-                                        <RoleLogin roleType={6}/>
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/account/login"
-                                element={
-                                    <AuthRedirect>
-                                        <RoleLogin roleType={5}/>
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/technical/login"
-                                element={
-                                    <AuthRedirect>
-                                        <RoleLogin roleType={4}/>
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/register"
-                                element={
-                                    <AuthRedirect>
-                                        <Register />
-                                    </AuthRedirect>
-                                }
-                            />
-                            <Route
-                                path="/debug/admin-login"
-                                element={<AdminLoginDebug />}
-                            />
-                            <Route
-                                path="/registration-flow"
-                                element={<RegistrationFlow />}
-                            />
-                            <Route
-                                path="/registration-success"
-                                element={<RegistrationSuccess />}
-                            />
-                            <Route
-                                path="/vendor/registration"
-                                element={
-                                // <VendorRegistration />
-                                <Vendor/>
-                            }
-                            />
-                            <Route
-                                path="/vendor/otp-verification"
-                                element={<VendorOTPVerification />}
-                            />
-                            <Route
-                                path="/vendor/kyc-onboarding"
-                                element={<KycOnboarding />}
-                            />
-                            <Route
-                                path="/admin"
-                                element={
-                                    <Protected>
-                                        <AdminLayout />
-                                    </Protected>
-                                }
-                            >
-                                <Route index element={<AdminDashboard />} />
-                                <Route path="users" element={<AdminUsers />} />
-                                <Route
-                                    path="users/activity"
-                                    element={<AdminUserActivity />}
-                                />
-                                <Route
-                                    path="users/tickets"
-                                    element={<AdminUserTickets />}
-                                />
-                                <Route
-                                    path="users/emergency"
-                                    element={<AdminUserEmergency />}
-                                />
-                                <Route
-                                    path="vendors"
-                                    element={<AdminVendors />}
-                                />
-                                <Route
-                                    path="vendorManagement"
-                                    element={<AdminVendorManagement/>}
-                                />
-                                <Route
-                                    path='vendorCommission'
-                                    element={<VendorCommission/>}
-                                />
-                                <Route
-                                    path="complianceAnalytics"
-                                    element={<AdminComplianceAnalytics/>}
-                                />
-                                <Route
-                                    path="trekApprovals"
-                                    element={<AdminApprovals/>}
-                                />
-                                <Route
-                                    path="supportDashboard"
-                                    element={<AdminSupportDashboard/>}
-                                />
-                                <Route
-                                    path="contact"
-                                    element={<AdminContacts/>}
-                                />
-                                <Route
-                                    path="inventory"
-                                    element={<AdminInventory/>}
-                                />
-                                <Route
-                                    path="OmniFAQ"
-                                    element={<AdminOmniFAQ/>}
-                                />
-                                <Route
-                                    path="reviewsFeedback"
-                                    element={<AdminReviewsFeedback/>}
-                                />
-                                <Route
-                                    path="personalizedTreksAdmin"
-                                    element={<AdminPersonalizedTreks/>}
-                                />
-                                <Route
-                                    path="vendorPerformance"
-                                    element={<AdminVendorPerformance />}
-                                />
-                                <Route path="treks" element={<AdminTreks />} />
-                                <Route
-                                    path="treks/categories"
-                                    element={<AdminTrekCategories />}
-                                />
-                                <Route
-                                    path="treks/safety"
-                                    element={<AdminTrekSafety />}
-                                />
-                                <Route
-                                    path="treks/batches"
-                                    element={<AdminTrekBatches />}
-                                />
-                                <Route
-                                    path="bookings"
-                                    element={<AdminBookings />}
-                                />
-                                <Route
-                                    path="bookings/cancellations"
-                                    element={<AdminBookingCancellations />}
-                                />
-                                <Route
-                                    path="bookings/payment-logs"
-                                    element={<AdminBookingPaymentLogs />}
-                                />
-                                <Route
-                                    path="bookings/adjustments"
-                                    element={<AdminBookingAdjustments />}
-                                />
-                                <Route
-                                    path="bookings/reconciliation"
-                                    element={<AdminBookingReconciliation />}
-                                />
-                                <Route
-                                    path="coupons"
-                                    element={<AdminCoupons />}
-                                />
-                                <Route
-                                    path="coupons/tracking"
-                                    element={<AdminCouponTracking />}
-                                />
-                                <Route
-                                    path="coupons/assign"
-                                    element={<AdminCouponAssign />}
-                                />
-                                <Route
-                                    path="coupons/campaigns"
-                                    element={<AdminCouponCampaigns />}
-                                />
-                                <Route
-                                    path="communications"
-                                    element={<AdminCommunications />}
-                                />
-                                <Route
-                                    path="communications/templates"
-                                    element={<AdminCommunicationTemplates />}
-                                />
-                                <Route
-                                    path="communications/email"
-                                    element={<AdminCommunicationEmail />}
-                                />
-                                <Route
-                                    path="communications/push"
-                                    element={<AdminCommunicationPush />}
-                                />
-                                <Route
-                                    path="communications/scheduled"
-                                    element={<AdminCommunicationScheduled />}
-                                />
-                                <Route
-                                    path="communications/alerts"
-                                    element={<AdminCommunicationAlerts />}
-                                />
-                                <Route
-                                    path="support"
-                                    element={<AdminSupport />}
-                                />
-                                <Route
-                                    path="support/complaints"
-                                    element={<AdminSupportComplaints />}
-                                />
-                                <Route
-                                    path="support/vendor-issues"
-                                    element={<AdminSupportVendorIssues />}
-                                />
-                                <Route
-                                    path="support/disputes"
-                                    element={<AdminDisputes />}
-                                />
-                                <Route
-                                    path="support/refunds"
-                                    element={<AdminSupportRefunds />}
-                                />
-                                <Route
-                                    path="support/routing"
-                                    element={<AdminSupportRouting />}
-                                />
-                                <Route
-                                    path="locations"
-                                    element={<AdminLocations />}
-                                />
-                                <Route
-                                    path="locations/cities"
-                                    element={<AdminLocationCities />}
-                                />
-                                <Route
-                                    path="locations/states"
-                                    element={<AdminLocationStates />}
-                                />
-                                <Route
-                                    path="locations/mapping"
-                                    element={<AdminLocationMapping />}
-                                />
-                                <Route
-                                    path="locations/pickup"
-                                    element={<AdminLocationPickup />}
-                                />
-                                <Route
-                                    path="locations/weather"
-                                    element={<AdminLocationWeather />}
-                                />
-                                <Route
-                                    path="destinations"
-                                    element={<AdminDestinations />}
-                                />
-                                <Route
-                                    path="activities"
-                                    element={<AdminActivities />}
-                                />
-                                <Route
-                                    path="cancellation-policies"
-                                    element={<AdminCancellationPolicies />}
-                                />
-                                <Route
-                                    path="finance"
-                                    element={<AdminFinance />}
-                                />
-                                <Route
-                                    path="finance/sales"
-                                    element={<AdminFinanceSales />}
-                                />
-                                <Route
-                                    path="finance/settlements"
-                                    element={<AdminFinanceSettlements />}
-                                />
-                                <Route
-                                    path="finance/tax"
-                                    element={<AdminFinanceTax />}
-                                />
-                                <Route
-                                    path="finance/manual-payments"
-                                    element={<AdminFinanceManualPayments />}
-                                />
-                                <Route path="liveChat" element={<AdminChat role='admin'/>} />
-                                <Route path="roles" element={<AdminRoles />} />
-                                <Route
-                                    path="roles/admin"
-                                    element={<AdminRolesAdmin />}
-                                />
-                                <Route
-                                    path="roles/permissions"
-                                    element={<AdminRolesPermissions />}
-                                />
-                                <Route
-                                    path="roles/activity"
-                                    element={<AdminRolesActivity />}
-                                />
-                                <Route
-                                    path="roles/2fa"
-                                    element={<AdminRoles2FA />}
-                                />
-                                <Route
-                                    path="system"
-                                    element={<AdminSystem />}
-                                />
-                                <Route
-                                    path="system/api-keys"
-                                    element={<AdminSystemApiKeys />}
-                                />
-                                <Route
-                                    path="system/version"
-                                    element={<AdminSystemVersion />}
-                                />
-                                <Route
-                                    path="system/maintenance"
-                                    element={<AdminSystemMaintenance />}
-                                />
-                                <Route
-                                    path="system/policies"
-                                    element={<AdminSystemPolicies />}
-                                />
-                                <Route
-                                    path="system/health"
-                                    element={<AdminSystemHealth />}
-                                />
-                                <Route
-                                    path="settings"
-                                    element={<AdminSettings />}
-                                />
-                                <Route
-                                    path="analytics"
-                                    element={<Analytics />}
-                                />
-                                <Route
-                                    path="withdrawals"
-                                    element={<AdminWithdrawals />}
-                                />
-                                <Route
-                                    path="banners/type"
-                                    element={<AdminBannerType />}
-                                />
-                                <Route
-                                    path="banners/items"
-                                    element={<AdminBannerItems />}
-                                />
-                                <Route
-                                    path="chats"
-                                    element={<AdminChats />}
-                                />
-                            </Route>
-                            <Route
-                                path="/vendor"
-                                element={
-                                    <Protected role="vendor">
-                                        <VendorLayout />
-                                    </Protected>
-                                }
-                            >
-                                <Route index element={<VendorDashboard />} />
-                                <Route path="treks" element={<VendorTreks />} />
-                                <Route
-                                    path="create-trek"
-                                    element={<CreateTrek />}
-                                />
-
-                                <Route
-                                    path="bookings-customers"
-                                    element={<BookingsCustomers />}
-                                />
-                                <Route
-                                    path="bookings/batch/:batchId"
-                                    element={<BookingDetails />}
-                                />
-                                <Route
-                                    path="bookings/:id"
-                                    element={<BookingDetails />}
-                                />
-                                <Route
-                                    path="manage-locations"
-                                    element={<ManageLocations />}
-                                />
-                                <Route path="payments" element={<Payments />} />
-                                <Route path="reviews" element={<Reviews />} />
-                                <Route path="messages" element={<Messages />} />
-                                <Route path="reports" element={<Reports />} />
-                                <Route
-                                    path="settings"
-                                    element={<VendorSettings />}
-                                />
-                                <Route
-                                    path="withdrawals"
-                                    element={<VendorWithdrawals />}
-                                />
-                                <Route
-                                    path="wallets"
-                                    element={<VendorWallets />}
-                                />
-                                <Route
-                                    path="coupons"
-                                    element={<VendorCoupons />}
-                                />
-                                <Route
-                                    path="destinations"
-                                    element={<Destinations />}
-                                />
-                                <Route
-                                    path="performance"
-                                    element={<Performance />}
-                                />
-                                <Route path="support" element={<Support />} />
-                                <Route
-                                    path="service-locations"
-                                    element={<ServiceLocations />}
-                                />
-                                <Route path="profile" element={<Profile />} />
-                                <Route
-                                    path="edit-details"
-                                    element={<EditDetails />}
-                                />
-                                <Route path="kyc" element={<Kyc />} />
-                                <Route
-                                    path="trek-captains"
-                                    element={<TrekCaptains />}
-                                />
-                                <Route
-                                    path="registration"
-                                    element={<Registration />}
-                                />
-                            </Route>
-                            <Route
-                                path="/account"
-                                element={
-                                    <Protected role={5}>
-                                        <RoleLayout roleType={5} roleSubtype="account" />
-                                    </Protected>
-                                }
-                            >
-                                <Route index element={<AdminSupportRole />} />
-                                <Route path="liveChat" element={<AdminLiveChat role='account'/>} />
-                            </Route>
-                            <Route
-                                path="/technical"
-                                element={
-                                    <Protected role={4}>
-                                        <RoleLayout roleType={4} roleSubtype="technical"/>
-                                    </Protected>
-                                }
-                            >
-                                <Route index element={<AdminSupportRole />} />
-                                <Route path="liveChat" element={<AdminLiveChat role='technical' />} />
-                            </Route>
-                            <Route
-                                path="/agent"
-                                element={
-                                    <Protected role={6}>
-                                        <RoleLayout roleType={6} roleSubtype="agent" />
-                                    </Protected>
-                                }
-                            >
-                                <Route index element={<AdminSupportRole />} />
-                                <Route path="liveChat" element={<AdminLiveChat role='agent' />} />
-                            </Route>
-                            
-                            <Route path="*" element={<NotFound />} />
-                        </Routes>
-                        <Toaster />
-                    </div>
-                </BrowserRouter>
-            </AuthProvider>
-        </QueryClientProvider>
-    );
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <BrowserRouter>
+          <div className="min-h-screen bg-gray-50">
+            {/* Route Restorer must be inside BrowserRouter, before Routes */}
+            <RouteRestorer />
+            {/* Route Tracker wraps the Routes to capture changes */}
+            <RouteTracker>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route
+                    path="/login"
+                    element={
+                        <AuthRedirect>
+                            <Login />
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/admin/login"
+                    element={
+                        <AuthRedirect>
+                            <AdminLogin />
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/vendor/login"
+                    element={
+                        <AuthRedirect>
+                            {/* <VendorLogin /> */}
+                            <Vendor/>
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/agent/login"
+                    element={
+                        <AuthRedirect>
+                            <RoleLogin roleType={6}/>
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/account/login"
+                    element={
+                        <AuthRedirect>
+                            <RoleLogin roleType={5}/>
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/technical/login"
+                    element={
+                        <AuthRedirect>
+                            <RoleLogin roleType={4}/>
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/register"
+                    element={
+                        <AuthRedirect>
+                            <Register />
+                        </AuthRedirect>
+                    }
+                />
+                <Route
+                    path="/debug/admin-login"
+                    element={<AdminLoginDebug />}
+                />
+                <Route
+                    path="/registration-flow"
+                    element={<RegistrationFlow />}
+                />
+                <Route
+                    path="/registration-success"
+                    element={<RegistrationSuccess />}
+                />
+                <Route
+                    path="/vendor/registration"
+                    element={
+                            // <VendorRegistration />
+                            <Vendor/>
+                    }
+                />
+                <Route
+                    path="/vendor/otp-verification"
+                    element={<VendorOTPVerification />}
+                />
+                <Route
+                    path="/vendor/kyc-onboarding"
+                    element={<KycOnboarding />}
+                />
+                <Route
+                    path="/admin"
+                    element={
+                        <Protected>
+                            <AdminLayout />
+                        </Protected>
+                    }
+                >
+                    <Route index element={<AdminDashboard />} />
+                    <Route path="users" element={<AdminUsers />} />
+                    <Route path="users/activity" element={<AdminUserActivity />} />
+                    <Route path="users/tickets" element={<AdminUserTickets />} />
+                    <Route path="users/emergency" element={<AdminUserEmergency />} />
+                    <Route path="vendors" element={<AdminVendors />} />
+                    <Route path="vendorManagement" element={<AdminVendorManagement/>} />
+                    <Route path='vendorCommission' element={<VendorCommission/>} />
+                    <Route path="complianceAnalytics" element={<AdminComplianceAnalytics/>} />
+                    <Route path="trekApprovals" element={<AdminApprovals/>} />
+                    <Route path="supportDashboard" element={<AdminSupportDashboard/>} />
+                    <Route path="contact" element={<AdminContacts/>} />
+                    <Route path="inventory" element={<AdminInventory/>} />
+                    <Route path="OmniFAQ" element={<AdminOmniFAQ/>} />
+                    <Route path="reviewsFeedback" element={<AdminReviewsFeedback/>} />
+                    <Route path="personalizedTreksAdmin" element={<AdminPersonalizedTreks/>} />
+                    <Route path="vendorPerformance" element={<AdminVendorPerformance />} />
+                    <Route path="treks" element={<AdminTreks />} />
+                    <Route path="treks/categories" element={<AdminTrekCategories />} />
+                    <Route path="treks/safety" element={<AdminTrekSafety />} />
+                    <Route path="treks/batches" element={<AdminTrekBatches />} />
+                    <Route path="bookings" element={<AdminBookings />} />
+                    <Route path="bookings/cancellations" element={<AdminBookingCancellations />} />
+                    <Route path="bookings/payment-logs" element={<AdminBookingPaymentLogs />} />
+                    <Route path="bookings/adjustments" element={<AdminBookingAdjustments />} />
+                    <Route path="bookings/reconciliation" element={<AdminBookingReconciliation />} />
+                    <Route path="coupons" element={<AdminCoupons />} />
+                    <Route path="coupons/tracking" element={<AdminCouponTracking />} />
+                    <Route path="coupons/assign" element={<AdminCouponAssign />} />
+                    <Route path="coupons/campaigns" element={<AdminCouponCampaigns />} />
+                    <Route path="communications" element={<AdminCommunications />} />
+                    <Route path="communications/templates" element={<AdminCommunicationTemplates />} />
+                    <Route path="communications/email" element={<AdminCommunicationEmail />} />
+                    <Route path="communications/push" element={<AdminCommunicationPush />} />
+                    <Route path="communications/scheduled" element={<AdminCommunicationScheduled />} />
+                    <Route path="communications/alerts" element={<AdminCommunicationAlerts />} />
+                    <Route path="support" element={<AdminSupport />} />
+                    <Route path="support/complaints" element={<AdminSupportComplaints />} />
+                    <Route path="support/vendor-issues" element={<AdminSupportVendorIssues />} />
+                    <Route path="support/disputes" element={<AdminDisputes />} />
+                    <Route path="support/refunds" element={<AdminSupportRefunds />} />
+                    <Route path="support/routing" element={<AdminSupportRouting />} />
+                    <Route path="locations" element={<AdminLocations />} />
+                    <Route path="locations/cities" element={<AdminLocationCities />} />
+                    <Route path="locations/states" element={<AdminLocationStates />} />
+                    <Route path="locations/mapping" element={<AdminLocationMapping />} />
+                    <Route path="locations/pickup" element={<AdminLocationPickup />} />
+                    <Route path="locations/weather" element={<AdminLocationWeather />} />
+                    <Route path="destinations" element={<AdminDestinations />} />
+                    <Route path="activities" element={<AdminActivities />} />
+                    <Route path="cancellation-policies" element={<AdminCancellationPolicies />} />
+                    <Route path="finance" element={<AdminFinance />} />
+                    <Route path="finance/sales" element={<AdminFinanceSales />} />
+                    <Route path="finance/settlements" element={<AdminFinanceSettlements />} />
+                    <Route path="finance/tax" element={<AdminFinanceTax />} />
+                    <Route path="finance/manual-payments" element={<AdminFinanceManualPayments />} />
+                    <Route path="liveChat" element={<AdminChat role='admin'/>} />
+                    <Route path="roles" element={<AdminRoles />} />
+                    <Route path="roles/admin" element={<AdminRolesAdmin />} />
+                    <Route path="roles/permissions" element={<AdminRolesPermissions />} />
+                    <Route path="roles/activity" element={<AdminRolesActivity />} />
+                    <Route path="roles/2fa" element={<AdminRoles2FA />} />
+                    <Route path="system" element={<AdminSystem />} />
+                    <Route path="system/api-keys" element={<AdminSystemApiKeys />} />
+                    <Route path="system/version" element={<AdminSystemVersion />} />
+                    <Route path="system/maintenance" element={<AdminSystemMaintenance />} />
+                    <Route path="system/policies" element={<AdminSystemPolicies />} />
+                    <Route path="system/health" element={<AdminSystemHealth />} />
+                    <Route path="settings" element={<AdminSettings />} />
+                    <Route path="analytics" element={<Analytics />} />
+                    <Route path="withdrawals" element={<AdminWithdrawals />} />
+                    <Route path="banners/type" element={<AdminBannerType />} />
+                    <Route path="banners/items" element={<AdminBannerItems />} />
+                    <Route path="chats" element={<AdminChats />} />
+                </Route>
+                <Route
+                    path="/vendor"
+                    element={
+                        <Protected role="vendor">
+                            <VendorLayout />
+                        </Protected>
+                    }
+                >
+                    <Route index element={<VendorDashboard />} />
+                    <Route path="treks" element={<VendorTreks />} />
+                    <Route path="create-trek" element={<CreateTrek />} />
+                    <Route path="bookings-customers" element={<BookingsCustomers />} />
+                    <Route path="bookings/batch/:batchId" element={<BookingDetails />} />
+                    <Route path="bookings/:id" element={<BookingDetails />} />
+                    <Route path="manage-locations" element={<ManageLocations />} />
+                    <Route path="payments" element={<Payments />} />
+                    <Route path="reviews" element={<Reviews />} />
+                    <Route path="messages" element={<Messages />} />
+                    <Route path="reports" element={<Reports />} />
+                    <Route path="settings" element={<VendorSettings />} />
+                    <Route path="withdrawals" element={<VendorWithdrawals />} />
+                    <Route path="wallets" element={<VendorWallets />} />
+                    <Route path="coupons" element={<VendorCoupons />} />
+                    <Route path="destinations" element={<Destinations />} />
+                    <Route path="performance" element={<Performance />} />
+                    <Route path="support" element={<Support />} />
+                    <Route path="service-locations" element={<ServiceLocations />} />
+                    <Route path="profile" element={<Profile />} />
+                    <Route path="edit-details" element={<EditDetails />} />
+                    <Route path="kyc" element={<Kyc />} />
+                    <Route path="trek-captains" element={<TrekCaptains />} />
+                    <Route path="registration" element={<Registration />} />
+                </Route>
+                <Route
+                    path="/account"
+                    element={
+                        <Protected role={5}>
+                            <RoleLayout roleType={5} roleSubtype="account" />
+                        </Protected>
+                    }
+                >
+                    <Route index element={<AdminSupportRole />} />
+                    <Route path="liveChat" element={<AdminLiveChat role='account'/>} />
+                </Route>
+                <Route
+                    path="/technical"
+                    element={
+                        <Protected role={4}>
+                            <RoleLayout roleType={4} roleSubtype="technical"/>
+                        </Protected>
+                    }
+                >
+                    <Route index element={<AdminSupportRole />} />
+                    <Route path="liveChat" element={<AdminLiveChat role='technical' />} />
+                </Route>
+                <Route
+                    path="/agent"
+                    element={
+                        <Protected role={6}>
+                            <RoleLayout roleType={6} roleSubtype="agent" />
+                        </Protected>
+                    }
+                >
+                    <Route index element={<AdminSupportRole />} />
+                    <Route path="liveChat" element={<AdminLiveChat role='agent' />} />
+                </Route>
+                
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </RouteTracker>
+            <Toaster />
+          </div>
+        </BrowserRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
 }
 
 export default App;
