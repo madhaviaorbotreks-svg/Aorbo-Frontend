@@ -149,7 +149,7 @@ const RouteTracker = ({ children }) => {
       localStorage.setItem("lastVisitedRoute", location.pathname);
       const fullPath = location.pathname + location.search + location.hash;
       localStorage.setItem("lastVisitedFullPath", fullPath);
-      console.log("✅ Route persisted:", location.pathname);
+    //   console.log("✅ Route persisted:", location.pathname);
     }
   }, [location]);
   return children;

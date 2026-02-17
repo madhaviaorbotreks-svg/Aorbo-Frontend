@@ -621,44 +621,46 @@ const AdminLayout = () => {
                 className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
                     sidebarOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
-                style={{ minWidth: '256px', maxWidth: '256px' }}
+                style={{ minWidth: "256px", maxWidth: "256px" }}
             >
-                <div className="flex h-16 items-center justify-center px-4 bg-gray-800">
+                <div className="flex h-16 items-center justify-center px-4 bg-gray-800 border-b border-gray-700">
                     <Link to="/admin" className="flex items-center gap-2">
                         <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
                             <span className="text-black font-bold text-lg">
                                 A
                             </span>
                         </div>
-                        <span className="text-xl font-bold">Aorbo Admin</span>
+                        <span className="text-lg font-bold whitespace-nowrap">Aorbo Admin</span>
                     </Link>
                 </div>
-                <nav className="mt-5 px-2 h-[calc(100vh-5rem)] overflow-y-auto">
+                <nav className="mt-2 px-2 h-[calc(100vh-5rem)] overflow-y-auto space-y-0.5">
                     {menuItems.map((item) => (
-                        <div key={item.id} className="mb-1">
+                        <div key={item.id}>
                             {item.subItems && item.subItems.length > 0 ? (
                                 <Collapsible
                                     open={expandedMenus.includes(item.id)}
                                     onOpenChange={() => toggleMenu(item.id)}
                                 >
                                     <CollapsibleTrigger
-                                        className={`w-full group flex items-center justify-between px-4 py-3 text-white hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                        className={`w-full group flex items-center justify-between px-4 py-2.5 text-white rounded-md transition-colors duration-200 ${
                                             isMenuActive(item)
-                                                ? "bg-white bg-opacity-10"
-                                                : ""
+                                                ? "bg-gray-700 text-white"
+                                                : "hover:bg-gray-800 text-gray-100"
                                         }`}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <item.icon className="mr-3 h-5 w-5 flex-shrink-0" />
-                                            <span className="text-sm">{item.title}</span>
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <item.icon className="h-5 w-5 flex-shrink-0" />
+                                            <span className="text-sm font-medium truncate">{item.title}</span>
                                         </div>
-                                        {expandedMenus.includes(item.id) ? (
-                                            <ChevronDown className="h-4 w-4 flex-shrink-0" />
-                                        ) : (
-                                            <ChevronRight className="h-4 w-4 flex-shrink-0" />
-                                        )}
+                                        <div className="flex-shrink-0 ml-2">
+                                            {expandedMenus.includes(item.id) ? (
+                                                <ChevronDown className="h-4 w-4" />
+                                            ) : (
+                                                <ChevronRight className="h-4 w-4" />
+                                            )}
+                                        </div>
                                     </CollapsibleTrigger>
-                                    <CollapsibleContent className="space-y-0.5 mt-1">
+                                    <CollapsibleContent className="space-y-0.5 mt-1 pl-2">
                                         {item.subItems.map((subItem) => (
                                             <div key={subItem.path}>
                                                 {subItem.subItems && subItem.subItems.length > 0 ? (
@@ -667,35 +669,37 @@ const AdminLayout = () => {
                                                         onOpenChange={() => toggleMenu(`${item.id}-${subItem.path}`)}
                                                     >
                                                         <CollapsibleTrigger
-                                                            className={`w-full flex items-center justify-between px-4 py-2 text-sm text-gray-300 hover:bg-white hover:bg-opacity-10 rounded-md transition-all ${
+                                                            className={`w-full flex items-center justify-between px-4 py-2 text-sm rounded-md transition-colors duration-200 ${
                                                                 isSubItemActive(subItem.path)
-                                                                    ? "bg-white bg-opacity-10 text-white"
-                                                                    : ""
+                                                                    ? "bg-gray-700 text-white"
+                                                                    : "text-gray-300 hover:bg-gray-800 hover:text-white"
                                                             }`}
                                                         >
-                                                            <div className="flex items-center gap-2">
-                                                                {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
-                                                                <span>{subItem.title}</span>
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                {subItem.icon && (<subItem.icon className="h-4 w-4 flex-shrink-0" />)}
+                                                                <span className="truncate text-xs font-medium">{subItem.title}</span>
                                                             </div>
-                                                            {expandedMenus.includes(`${item.id}-${subItem.path}`) ? (
-                                                                <ChevronDown className="h-3 w-3 flex-shrink-0" />
-                                                            ) : (
-                                                                <ChevronRight className="h-3 w-3 flex-shrink-0" />
-                                                            )}
+                                                            <div className="flex-shrink-0 ml-2">
+                                                                {expandedMenus.includes(`${item.id}-${subItem.path}`) ? (
+                                                                    <ChevronDown className="h-3 w-3" />
+                                                                ) : (
+                                                                    <ChevronRight className="h-3 w-3" />
+                                                                )}
+                                                            </div>
                                                         </CollapsibleTrigger>
-                                                        <CollapsibleContent className="space-y-0.5 ml-6 mt-1">
+                                                        <CollapsibleContent className="space-y-0.5 mt-0.5 pl-4">
                                                             {subItem.subItems.map((nestedItem) => (
                                                                 <Link
                                                                     key={nestedItem.path}
                                                                     to={nestedItem.path}
-                                                                    className={`flex items-center gap-2 px-4 py-2 text-xs rounded-md transition-all ${
+                                                                    className={`flex items-center gap-2 px-4 py-1.5 rounded-md transition-colors duration-200 text-xs font-medium ${
                                                                         isSubItemActive(nestedItem.path)
-                                                                            ? "bg-white bg-opacity-10 text-white"
-                                                                            : "text-gray-400 hover:bg-white hover:bg-opacity-10 hover:text-gray-200"
+                                                                            ? "bg-gray-700 text-white"
+                                                                            : "text-gray-400 hover:bg-gray-800 hover:text-gray-200"
                                                                     }`}
                                                                 >
-                                                                    {nestedItem.icon && <nestedItem.icon className="h-3.5 w-3.5 flex-shrink-0" />}
-                                                                    <span>{nestedItem.title}</span>
+                                                                    {nestedItem.icon && <nestedItem.icon className="h-3 w-3 flex-shrink-0" />}
+                                                                    <span className="truncate">{nestedItem.title}</span>
                                                                 </Link>
                                                             ))}
                                                         </CollapsibleContent>
@@ -703,14 +707,14 @@ const AdminLayout = () => {
                                                 ) : (
                                                     <Link
                                                         to={subItem.path}
-                                                        className={`flex items-center gap-2 px-4 py-2 text-sm rounded-md transition-all ${
+                                                        className={`flex items-center gap-2 px-4 py-2 rounded-md transition-colors duration-200 text-sm ${
                                                             isSubItemActive(subItem.path)
-                                                                ? "bg-white bg-opacity-10 text-white"
-                                                                : "text-gray-300 hover:bg-white hover:bg-opacity-10"
+                                                                ? "bg-gray-700 text-white"
+                                                                : "text-gray-300 hover:bg-gray-800 hover:text-white"
                                                         }`}
                                                     >
-                                                        {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
-                                                        <span>{subItem.title}</span>
+                                                        {subItem.icon && (<subItem.icon className="h-4 w-4 flex-shrink-0" />)}
+                                                        <span className="truncate text-xs font-medium">{subItem.title}</span>
                                                     </Link>
                                                 )}
                                             </div>
@@ -720,54 +724,57 @@ const AdminLayout = () => {
                             ) : (
                                 <Link
                                     to={item.path}
-                                    className={`flex items-center gap-3 px-4 py-3 text-white rounded-md transition-all ${
+                                    className={`flex items-center gap-3 px-4 py-2.5 rounded-md transition-colors duration-200 ${
                                         isMenuActive(item)
-                                            ? "bg-white bg-opacity-10"
-                                            : "hover:bg-white hover:bg-opacity-10"
+                                            ? "bg-gray-700 text-white"
+                                            : "text-gray-100 hover:bg-gray-800"
                                     }`}
                                 >
                                     <item.icon className="h-5 w-5 flex-shrink-0" />
-                                    <span className="text-sm">{item.title}</span>
+                                    <span className="text-sm font-medium truncate">{item.title}</span>
                                 </Link>
                             )}
                         </div>
                     ))}
-                    <button
-                        onClick={logout}
-                        className="w-full mt-6 flex items-center gap-3 px-4 py-3 text-white rounded-md hover:bg-white hover:bg-opacity-10 transition-all"
-                    >
-                        <LogOut className="h-5 w-5 flex-shrink-0" />
-                        <span className="text-sm">Logout</span>
-                    </button>
+                    <div className="border-t border-gray-700 mt-6 pt-4">
+                        <button
+                            onClick={logout}
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-gray-100 rounded-md hover:bg-gray-800 transition-colors duration-200"
+                        >
+                            <LogOut className="h-5 w-5 flex-shrink-0" />
+                            <span className="text-sm font-medium">Logout</span>
+                        </button>
+                    </div>
                 </nav>
             </aside>
-            <div className="flex-1 min-w-0">
-                <header className="bg-white border-b h-16 flex items-center justify-between px-4 lg:px-8">
+            <div className="flex-1 min-w-0 flex flex-col">
+                <header className="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-10">
                     <button
                         onClick={() => setSidebarOpen(true)}
-                        className="block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100"
+                        className="block lg:hidden p-2 rounded-md text-gray-800 hover:bg-gray-100 transition-colors"
                     >
                         <Menu className="h-6 w-6" />
                     </button>
                     <div className="lg:hidden text-center flex-1">
-                        <span className="font-semibold text-lg">
+                        <span className="font-bold text-gray-900">
                             Aorbo Admin
                         </span>
                     </div>
-                    <div className="flex items-center space-x-4">
-                        <div className="hidden md:block">
-                            <span className="text-sm font-medium">
-                                {user?.name}
-                            </span>
+                    <div className="flex items-center space-x-4 ml-auto lg:ml-0">
+                        <div className="hidden md:block text-right">
+                            <p className="text-sm font-medium text-gray-900">
+                                {user?.name || "Admin"}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                                {user?.email || "admin@aorbo.com"}
+                            </p>
                         </div>
-                        <div className="h-8 w-8 rounded-full bg-gray-900 text-white flex items-center justify-center">
-                            <span className="font-medium">
-                                {user?.name?.[0] || "A"}
-                            </span>
+                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white flex items-center justify-center flex-shrink-0 font-bold text-lg">
+                            {user?.name?.[0] || "A"}
                         </div>
                     </div>
                 </header>
-                <main className={`flex-1 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} bg-gray-50 min-h-[calc(100vh-4rem)]`}>
+                <main className={`flex-1 bg-gray-50 ${ location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} min-h-[calc(100vh-4rem)]`}>
                     <Outlet />
                 </main>
             </div>
