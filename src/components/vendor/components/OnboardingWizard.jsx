@@ -601,7 +601,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
     const getDocLabel = (key) => {
         const labels = {
-            businessLicense: 'Business License', buisness_logo: 'Business Logo', msmeCertificate: 'MSME Certificate',
+            businessLicense: 'Labour License', buisness_logo: 'Business Logo', msmeCertificate: 'MSME Certificate',
             gstinCertificate: 'GSTIN Certificate', panCard: 'PAN Card', idProof: 'ID Proof', cancelledCheque: 'Cancelled Cheque / Passbook',
             shopEstablishment: 'Shop License', insurancePolicy: 'Incorporation Cert', experienceCertificate: 'Board Resolution'
         };
