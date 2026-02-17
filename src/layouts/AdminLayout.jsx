@@ -273,34 +273,34 @@ const AdminLayout = () => {
             icon: LayoutDashboard,
             path: "/admin/supportDashboard"
         },
-        {
-            id: "treks",
-            title: "Trek Management",
-            icon: Map,
-            path: "/admin/treks",
-            subItems: [
-                {
-                    title: "All Treks",
-                    path: "/admin/treks",
-                    icon: Map,
-                },
-                {
-                    title: "Categories",
-                    path: "/admin/treks/categories",
-                    icon: Building2,
-                },
-                {
-                    title: "Safety Guidelines",
-                    path: "/admin/treks/safety",
-                    icon: Shield,
-                },
-                {
-                    title: "Batch Management",
-                    path: "/admin/treks/batches",
-                    icon: Building2,
-                },
-            ],
-        },
+        // {
+        //     id: "treks",
+        //     title: "Trek Management",
+        //     icon: Map,
+        //     path: "/admin/treks",
+        //     subItems: [
+        //         {
+        //             title: "All Treks",
+        //             path: "/admin/treks",
+        //             icon: Map,
+        //         },
+        //         {
+        //             title: "Categories",
+        //             path: "/admin/treks/categories",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Safety Guidelines",
+        //             path: "/admin/treks/safety",
+        //             icon: Shield,
+        //         },
+        //         {
+        //             title: "Batch Management",
+        //             path: "/admin/treks/batches",
+        //             icon: Building2,
+        //         },
+        //     ],
+        // },
         // {
         //     id: "bookings",
         //     title: "Booking Management",
@@ -383,91 +383,91 @@ const AdminLayout = () => {
                 },
             ],
         },
-        {
-            id: "chats",
-            title: "Customer Chats",
-            icon: MessageSquare,
-            path: "/admin/chats",
-            subItems: [],
-        },
-        {
-            id: "support",
-            title: "Support",
-            icon: Headphones,
-            path: "/admin/support",
-            subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/support",
-                    icon: LayoutDashboard,
-                },
-                {
-                    title: "Complaints",
-                    path: "/admin/support/complaints",
-                    icon: Building2,
-                },
-                {
-                    title: "Vendor Issues",
-                    path: "/admin/support/vendor-issues",
-                    icon: Building2,
-                },
-                {
-                    title: "Refunds",
-                    path: "/admin/support/refunds",
-                    icon: Building2,
-                },
-                {
-                    title: "Routing",
-                    path: "/admin/support/routing",
-                    icon: Building2,
-                },
-            ],
-        },
-        {
-            id: "locations",
-            title: "Location Management",
-            icon: MapPin,
-            path: "/admin/locations",
-            subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/locations",
-                    icon: LayoutDashboard,
-                },
-                {
-                    title: "Cities",
-                    path: "/admin/locations/cities",
-                    icon: Building2,
-                },
-                {
-                    title: "States",
-                    path: "/admin/locations/states",
-                    icon: MapPin,
-                },
-                {
-                    title: "Mapping",
-                    path: "/admin/locations/mapping",
-                    icon: Map,
-                },
-                {
-                    title: "Pickup Points",
-                    path: "/admin/locations/pickup",
-                    icon: MapPin,
-                },
-                {
-                    title: "Weather",
-                    path: "/admin/locations/weather",
-                    icon: Building2,
-                },
-            ],
-        },
-        {
-            id: "destinations",
-            title: "Destinations",
-            icon: Map,
-            path: "/admin/destinations",
-            subItems: [],
-        },
+        // {
+        //     id: "chats",
+        //     title: "Customer Chats",
+        //     icon: MessageSquare,
+        //     path: "/admin/chats",
+        //     subItems: [],
+        // },
+        // {
+        //     id: "support",
+        //     title: "Support",
+        //     icon: Headphones,
+        //     path: "/admin/support",
+        //     subItems: [
+        //         {
+        //             title: "Overview",
+        //             path: "/admin/support",
+        //             icon: LayoutDashboard,
+        //         },
+        //         {
+        //             title: "Complaints",
+        //             path: "/admin/support/complaints",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Vendor Issues",
+        //             path: "/admin/support/vendor-issues",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Refunds",
+        //             path: "/admin/support/refunds",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Routing",
+        //             path: "/admin/support/routing",
+        //             icon: Building2,
+        //         },
+        //     ],
+        // },
+        // {
+        //     id: "locations",
+        //     title: "Location Management",
+        //     icon: MapPin,
+        //     path: "/admin/locations",
+        //     subItems: [
+        //         {
+        //             title: "Overview",
+        //             path: "/admin/locations",
+        //             icon: LayoutDashboard,
+        //         },
+        //         {
+        //             title: "Cities",
+        //             path: "/admin/locations/cities",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "States",
+        //             path: "/admin/locations/states",
+        //             icon: MapPin,
+        //         },
+        //         {
+        //             title: "Mapping",
+        //             path: "/admin/locations/mapping",
+        //             icon: Map,
+        //         },
+        //         {
+        //             title: "Pickup Points",
+        //             path: "/admin/locations/pickup",
+        //             icon: MapPin,
+        //         },
+        //         {
+        //             title: "Weather",
+        //             path: "/admin/locations/weather",
+        //             icon: Building2,
+        //         },
+        //     ],
+        // },
+        // {
+        //     id: "destinations",
+        //     title: "Destinations",
+        //     icon: Map,
+        //     path: "/admin/destinations",
+        //     subItems: [],
+        // },
         {
             id: "activities",
             title: "Activities",
@@ -557,24 +557,24 @@ const AdminLayout = () => {
         //     path: "/admin/analytics",
         //     subItems: [],
         // },
-        {
-            id: "banners",
-            title: "Banner Management",
-            icon: Image,
-            path: "/admin/banners",
-            subItems: [
-                {
-                    title: "Banner Type",
-                    path: "/admin/banners/type",
-                    icon: Building2,
-                },
-                {
-                    title: "Banner Items",
-                    path: "/admin/banners/items",
-                    icon: Image,
-                },
-            ],
-        },
+        // {
+        //     id: "banners",
+        //     title: "Banner Management",
+        //     icon: Image,
+        //     path: "/admin/banners",
+        //     subItems: [
+        //         {
+        //             title: "Banner Type",
+        //             path: "/admin/banners/type",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Banner Items",
+        //             path: "/admin/banners/items",
+        //             icon: Image,
+        //         },
+        //     ],
+        // },
         // {
         //     id: "withdrawals",
         //     title: "Withdrawals",
@@ -582,13 +582,13 @@ const AdminLayout = () => {
         //     path: "/admin/withdrawals",
         //     subItems: [],
         // },
-        {
-            id: "settings",
-            title: "Settings",
-            icon: Settings,
-            path: "/admin/settings",
-            subItems: [],
-        },
+        // {
+        //     id: "settings",
+        //     title: "Settings",
+        //     icon: Settings,
+        //     path: "/admin/settings",
+        //     subItems: [],
+        // },
     ];
 
     const isMenuActive = (item) => {
