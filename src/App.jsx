@@ -132,7 +132,6 @@ const queryClient = new QueryClient();
 const RouteTracker = ({ children }) => {
   const location = useLocation();
   const EXCLUDED_ROUTES = [
-    "/",
     "/debug/admin-login",
   ];
   const shouldPersistRoute = (pathname) => {
@@ -158,27 +157,21 @@ const RouteTracker = ({ children }) => {
 
 const RouteRestorer = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   useEffect(() => {
-    if (window.location.pathname !== "/") {
+    if (window.location.pathname !== "/") return;
+    const manualNav = localStorage.getItem("manualHomeNavigation");
+    if (manualNav) {
+      localStorage.removeItem("manualHomeNavigation");
       return;
     }
     const savedRoute = localStorage.getItem("lastVisitedRoute");
     const savedFullPath = localStorage.getItem("lastVisitedFullPath");
-    if (!savedRoute) {
-      console.log("ℹ️  No saved route found");
-      return;
-    }
-    const EXCLUDED_ROUTES = [
-      "/",
-      "/debug/admin-login",
-    ];
+    if (!savedRoute) return;
+    const EXCLUDED_ROUTES = ["/debug/admin-login"];
     if (EXCLUDED_ROUTES.includes(savedRoute) || savedRoute.includes("kyc-onboarding")) {
-      console.log("⏭️  Skipping excluded route:", savedRoute);
       return;
     }
     const pathToRestore = savedFullPath || savedRoute;
-    console.log("🔄 Restoring route:", pathToRestore);
     navigate(pathToRestore, { replace: true });
   }, [navigate]);
   return null;

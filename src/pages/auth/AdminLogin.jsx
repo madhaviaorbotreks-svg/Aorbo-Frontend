@@ -85,8 +85,9 @@ const AdminLogin = () => {
                     <div className="mb-6">
                         <Link
                             to="/"
+                            onClick={() => localStorage.setItem("manualHomeNavigation", "true")}
                             className="flex items-center text-sm text-gray-400 hover:text-gray-300"
-                        >
+                            >
                             <ArrowLeft className="mr-2 h-4 w-4" />
                             Back to home
                         </Link>
