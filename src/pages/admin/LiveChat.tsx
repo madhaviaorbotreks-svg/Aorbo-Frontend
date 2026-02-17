@@ -239,7 +239,7 @@ const AdminLiveChat: React.FC = ({role}:any) => {
           {/* Admin Background Simulation */}
           <div className="w-full h-full p-8 flex flex-col">
              <div className="flex justify-between items-center mb-8 pb-4 border-b border-slate-100">
-                <h2 className="text-xl font-bold text-slate-800">Admin Dashboard</h2>
+                <h2 className="text-xl font-bold text-slate-800">Live Chat Panel</h2>
                 <div className="flex gap-2">
                    <div className="w-8 h-8 bg-slate-100 rounded-full"></div>
                    <div className="w-8 h-8 bg-slate-100 rounded-full"></div>
