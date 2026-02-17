@@ -4,7 +4,7 @@ import {
     AlertCircle, Save, Building2, User, Landmark, FileCheck,
     Edit2, Loader2, ShieldCheck, Image as ImageIcon, X, Trash2,
     XCircle, AlertTriangle, RefreshCw, ArrowRight, HelpCircle,
-    Rocket, LayoutDashboard, Eye, EyeOff
+    Rocket, LayoutDashboard, Eye, EyeOff, Search
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiVendor } from "@/lib/api";
@@ -80,77 +80,29 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [declarationChecked, setDeclarationChecked] = useState(false);
     const [showAccountNumber, setShowAccountNumber] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
+    const [bankSearchOpen, setBankSearchOpen] = useState(false);
+    const [bankSearchTerm, setBankSearchTerm] = useState('');
+    const [validationErrors, setValidationErrors] = useState({});
     const banks = [
-        "Airtel Payments Bank",
-        "Andhra Pradesh Grameena Bank",
-        "Assam Gramin Bank",
-        "AU Small Finance Bank",
-        "Axis Bank",
-        "Bandhan Bank",
-        "Bank of Baroda",
-        "Bank of India",
-        "Bank of Maharashtra",
-        "Canara Bank",
-        "Capital Small Finance Bank",
-        "Central Bank of India",
-        "City Union Bank",
-        "CSB Bank",
-        "DCB Bank",
-        "Dhanlaxmi Bank",
-        "Equitas Small Finance Bank",
-        "ESAF Small Finance Bank",
-        "Federal Bank",
-        "Fino Payments Bank",
-        "HDFC Bank",
-        "ICICI Bank",
-        "IDBI Bank (Majority owned by LIC)",
-        "IDFC FIRST Bank",
-        "India Post Payments Bank (IPPB)",
-        "Indian Bank",
-        "Indian Overseas Bank",
-        "IndusInd Bank",
-        "Jammu & Kashmir Bank",
-        "Jana Small Finance Bank",
-        "Jio Payments Bank",
-        "Karnataka Bank",
-        "Karur Vysya Bank",
-        "Kerala Grameena Bank",
-        "Kotak Mahindra Bank",
-        "Maharashtra Gramin Bank",
-        "Nainital Bank",
-        "North East Small Finance Bank",
-        "Punjab & Sind Bank",
-        "Punjab National Bank (PNB)",
-        "RBL Bank",
-        "South Indian Bank",
-        "State Bank of India (SBI)",
-        "Suryoday Small Finance Bank",
-        "Tamilnad Mercantile Bank",
-        "UCO Bank",
-        "Ujjivan Small Finance Bank",
-        "Union Bank of India",
-        "Unity Small Finance Bank",
-        "Uttar Pradesh Gramin Bank",
-        "Utkarsh Small Finance Bank",
-        "YES Bank"
+        "Airtel Payments Bank", "Andhra Pradesh Grameena Bank", "Assam Gramin Bank",
+        "AU Small Finance Bank", "Axis Bank", "Bandhan Bank", "Bank of Baroda",
+        "Bank of India", "Bank of Maharashtra", "Canara Bank", "Capital Small Finance Bank",
+        "Central Bank of India", "City Union Bank", "CSB Bank", "DCB Bank", "Dhanlaxmi Bank",
+        "Equitas Small Finance Bank", "ESAF Small Finance Bank", "Federal Bank", "Fino Payments Bank",
+        "HDFC Bank", "ICICI Bank", "IDBI Bank (Majority owned by LIC)", "IDFC FIRST Bank",
+        "India Post Payments Bank (IPPB)", "Indian Bank", "Indian Overseas Bank", "IndusInd Bank",
+        "Jammu & Kashmir Bank", "Jana Small Finance Bank", "Jio Payments Bank", "Karnataka Bank",
+        "Karur Vysya Bank", "Kerala Grameena Bank", "Kotak Mahindra Bank", "Maharashtra Gramin Bank",
+        "Nainital Bank", "North East Small Finance Bank", "Punjab & Sind Bank", "Punjab National Bank (PNB)",
+        "RBL Bank", "South Indian Bank", "State Bank of India (SBI)", "Suryoday Small Finance Bank",
+        "Tamilnad Mercantile Bank", "UCO Bank", "Ujjivan Small Finance Bank", "Union Bank of India",
+        "Unity Small Finance Bank", "Uttar Pradesh Gramin Bank", "Utkarsh Small Finance Bank", "YES Bank"
     ];
 
     const [formData, setFormData] = useState({
-        fullName: '',
-        email: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: '',
-        businessName: '',
-        businessType: '',
-        businessEntity: '',
-        gstin: '',
-        accountNumber: '',
-        ifsc: '',
-        bankName: '',
-        branchName: '',
-        accountHolderName: '',
+        fullName: '', email: '', address: '', city: '', state: '', pincode: '',
+        businessName: '', businessType: '', businessEntity: '', gstin: '',
+        accountNumber: '', ifsc: '', bankName: '', branchName: '', accountHolderName: '',
     });
 
     const [documents, setDocuments] = useState({});
@@ -158,39 +110,24 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [processingDocs, setProcessingDocs] = useState([]);
     const [isFetchingBank, setIsFetchingBank] = useState(false);
 
-    // Load data from localStorage on mount
     useEffect(() => {
         const loadFromStorage = () => {
             try {
-                // Load form data
                 const savedFormData = localStorage.getItem(STORAGE_KEYS.FORM_DATA);
-                if (savedFormData) {
-                    setFormData(JSON.parse(savedFormData));
-                }
+                if (savedFormData) setFormData(JSON.parse(savedFormData));
 
-                // Load current step
                 const savedStep = localStorage.getItem(STORAGE_KEYS.CURRENT_STEP);
-                if (savedStep) {
-                    setCurrentStep(parseInt(savedStep));
-                }
+                if (savedStep) setCurrentStep(parseInt(savedStep));
 
-                // Load status
                 const savedStatus = localStorage.getItem(STORAGE_KEYS.STATUS);
-                if (savedStatus) {
-                    setStatus(savedStatus);
-                }
+                if (savedStatus) setStatus(savedStatus);
 
-                // Load declaration
                 const savedDeclaration = localStorage.getItem(STORAGE_KEYS.DECLARATION_CHECKED);
-                if (savedDeclaration) {
-                    setDeclarationChecked(JSON.parse(savedDeclaration));
-                }
+                if (savedDeclaration) setDeclarationChecked(JSON.parse(savedDeclaration));
 
-                // Load document metadata
                 const savedDocsMeta = localStorage.getItem(STORAGE_KEYS.DOCUMENTS_META);
                 if (savedDocsMeta) {
                     const docsMeta = JSON.parse(savedDocsMeta);
-                    // Restore document metadata (not File objects - those are lost on page refresh)
                     Object.entries(docsMeta).forEach(([key, meta]) => {
                         if (meta && meta.localStorageKey) {
                             const docData = localStorage.getItem(meta.localStorageKey);
@@ -208,55 +145,38 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         }
                     });
                 }
-
                 setIsInitialized(true);
             } catch (error) {
                 console.error("Error loading from storage:", error);
                 setIsInitialized(true);
             }
         };
-
         loadFromStorage();
     }, []);
 
-    // Save form data to localStorage
     useEffect(() => {
-        if (isInitialized) {
-            localStorage.setItem(STORAGE_KEYS.FORM_DATA, JSON.stringify(formData));
-        }
+        if (isInitialized) localStorage.setItem(STORAGE_KEYS.FORM_DATA, JSON.stringify(formData));
     }, [formData, isInitialized]);
 
-    // Save current step to localStorage
     useEffect(() => {
-        if (isInitialized) {
-            localStorage.setItem(STORAGE_KEYS.CURRENT_STEP, currentStep.toString());
-        }
+        if (isInitialized) localStorage.setItem(STORAGE_KEYS.CURRENT_STEP, currentStep.toString());
     }, [currentStep, isInitialized]);
 
-    // Save declaration to localStorage
     useEffect(() => {
-        if (isInitialized) {
-            localStorage.setItem(STORAGE_KEYS.DECLARATION_CHECKED, JSON.stringify(declarationChecked));
-        }
+        if (isInitialized) localStorage.setItem(STORAGE_KEYS.DECLARATION_CHECKED, JSON.stringify(declarationChecked));
     }, [declarationChecked, isInitialized]);
 
-    // Save status to localStorage
     useEffect(() => {
-        if (isInitialized) {
-            localStorage.setItem(STORAGE_KEYS.STATUS, status);
-        }
+        if (isInitialized) localStorage.setItem(STORAGE_KEYS.STATUS, status);
     }, [status, isInitialized]);
 
-    // Save documents metadata to localStorage
     useEffect(() => {
         if (isInitialized && Object.keys(documents).length > 0) {
             const docsMeta = {};
             Object.entries(documents).forEach(([key, file]) => {
                 if (file) {
                     docsMeta[key] = {
-                        name: file.name,
-                        type: file.type,
-                        size: file.size,
+                        name: file.name, type: file.type, size: file.size,
                         localStorageKey: `doc_${key}_blob`
                     };
                 }
@@ -265,22 +185,16 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     }, [documents, isInitialized]);
 
-    const handleMobileChange = (e) => {
-        const value = e.target.value;
-        if (/^\d*$/.test(value)) {
-            setMobileNumber(value);
-        }
-    };
-
+    // IFSC auto-fetch
     useEffect(() => {
         const ifscCode = formData.ifsc.toUpperCase();
         if (ifscCode.length === 11) {
             const fetchBank = async () => {
                 setIsFetchingBank(true);
                 if (ifscCode === 'INDB0000231') {
-                    setFormData(prev => ({ ...prev, bankName: 'IndusInd Bank', branchName: 'Hyderabad' }));
+                    setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
                 } else {
-                    setFormData(prev => ({ ...prev, bankName: 'Verified Bank', branchName: 'Main Branch' }));
+                    setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
                 }
                 setIsFetchingBank(false);
             };
@@ -291,64 +205,129 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     }, [formData.ifsc]);
 
+    // Validation Functions
+    const validateCity = (value) => {
+        if (!value) return '';
+        if (!/^[a-zA-Z\s]*$/.test(value)) return 'City should contain only alphabets and spaces';
+        return '';
+    };
+
+    const validateState = (value) => {
+        if (!value) return '';
+        if (!/^[a-zA-Z\s]*$/.test(value)) return 'State should contain only alphabets and spaces';
+        return '';
+    };
+
+    const validateGSTIN = (value) => {
+        if (!value) return '';
+        if (!/^[A-Z0-9]{0,15}$/.test(value)) return 'Enter a valid GSTIN number (letters and numbers only)';
+        return '';
+    };
+
+    const validateAccountHolderName = (value) => {
+        if (!value) return '';
+        const trimmed = value.trim();
+        if (!/^[a-zA-Z\s]*$/.test(value)) return 'Account holder name should contain only alphabets and spaces';
+        if (trimmed.length < 2) return 'Account holder name must be at least 2 characters';
+        if (/\s{2,}/.test(value)) return 'Multiple consecutive spaces are not allowed';
+        return '';
+    };
+
+    const validateIFSC = (value) => {
+        if (!value) return '';
+        const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+        if (!ifscRegex.test(value)) return 'IFSC must be 11 characters: 4 letters, then 0, then 6 alphanumeric characters (e.g., HDFC0001234)';
+        return '';
+    };
+
     const handleInputChange = (e) => {
         const { name, value } = e.target;
-        
+        let newValue = value;
+        let error = '';
+
         if (name === 'fullName') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
-                setFormData(prev => ({ ...prev, [name]: value }));
+                const trimmed = value.trim();
+                newValue = value === '' ? '' : trimmed === '' ? '' : value;
+                if (trimmed === '' && value !== '') {
+                    error = 'Full Name cannot be only spaces';
+                }
+            } else return;
+        } else if (name === 'email') {
+            const trimmed = value.trim();
+            newValue = value === '' ? '' : trimmed === '' ? '' : value;
+        } else if (name === 'address') {
+            const trimmed = value.trim();
+            if (trimmed === '' && value !== '') {
+                error = 'Business Address cannot be only spaces';
             }
-            return;
-        }
-        
-        if (name === 'email') {
-            setFormData(prev => ({ ...prev, [name]: value }));
-            return;
-        }
-        
-        if (name === 'businessName') {
+            newValue = value === '' ? '' : value;
+        } else if (name === 'businessName') {
             if (value === '' || /^[a-zA-Z0-9\s]*$/.test(value)) {
-                setFormData(prev => ({ ...prev, [name]: value }));
-            }
-            return;
-        }
-        
-        if (name === 'accountHolderName') {
+                const trimmed = value.trim();
+                newValue = value === '' ? '' : trimmed === '' ? '' : value;
+                if (trimmed === '' && value !== '') {
+                    error = 'Business Name cannot be only spaces';
+                }
+            } else return;
+        } else if (name === 'city') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
-                setFormData(prev => ({ ...prev, [name]: value }));
-            }
-            return;
-        }
-        
-        if (name === 'ifsc') {
+                const trimmed = value.trim();
+                newValue = value === '' ? '' : trimmed === '' ? '' : value;
+                error = validateCity(value);
+                if (trimmed === '' && value !== '') {
+                    error = 'City cannot be only spaces';
+                }
+            } else return;
+        } else if (name === 'state') {
+            if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
+                const trimmed = value.trim();
+                newValue = value === '' ? '' : trimmed === '' ? '' : value;
+                error = validateState(value);
+                if (trimmed === '' && value !== '') {
+                    error = 'State cannot be only spaces';
+                }
+            } else return;
+        } else if (name === 'accountHolderName') {
+            if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
+                const trimmed = value.trim();
+                newValue = value === '' ? '' : trimmed === '' ? '' : value;
+                error = validateAccountHolderName(value);
+            } else return;
+        } else if (name === 'gstin') {
             const upperValue = value.toUpperCase();
+            const trimmed = upperValue.trim();
+            if (upperValue === '' || /^[A-Z0-9]*$/.test(upperValue)) {
+                newValue = upperValue === '' ? '' : trimmed === '' ? '' : upperValue;
+                error = validateGSTIN(newValue);
+            } else return;
+        } else if (name === 'ifsc') {
+            const upperValue = value.toUpperCase();
+            const trimmed = upperValue.trim();
             if (upperValue === '' || (/^[A-Z0-9]*$/.test(upperValue) && upperValue.length <= 11)) {
-                setFormData(prev => ({ ...prev, [name]: upperValue }));
-            }
-            return;
+                newValue = upperValue === '' ? '' : trimmed === '' ? '' : upperValue;
+                error = validateIFSC(newValue);
+            } else return;
+        } else if (name === 'pincode') {
+            if (value === '' || (/^\d*$/.test(value) && value.length <= 6)) newValue = value;
+            else return;
+        } else if (name === 'accountNumber') {
+            if (value === '' || (/^\d*$/.test(value) && value.length <= 16)) newValue = value;
+            else return;
         }
-        
-        if (name === 'pincode') {
-            if (value === '' || (/^\d*$/.test(value) && value.length <= 6)) {
-                setFormData(prev => ({ ...prev, [name]: value }));
-            }
-            return;
-        }
-        
-        if (name === 'accountNumber') {
-            if (value === '' || (/^\d*$/.test(value) && value.length <= 16)) {
-                setFormData(prev => ({ ...prev, [name]: value }));
-            }
-            return;
-        }
-        
-        setFormData(prev => ({ ...prev, [name]: value }));
+
+        setFormData(prev => ({ ...prev, [name]: newValue }));
+        setValidationErrors(prev => ({ ...prev, [name]: error }));
     };
 
     const handleFileChange = async (e, docId) => {
         if (e.target.files && e.target.files[0]) {
             const originalFile = e.target.files[0];
-
+            if (!originalFile.type.startsWith('image/')) {
+                toast.error("Only image files (JPG, PNG, WebP, etc.) are allowed.");
+                e.target.value = '';
+                return;
+            }
             if (originalFile.size > 5 * 1024 * 1024) {
                 toast.error("File size exceeds 5MB limit.");
                 e.target.value = '';
@@ -359,54 +338,24 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
             try {
                 let fileToUpload = originalFile;
-
-                if (originalFile.type.startsWith('image/')) {
-                    fileToUpload = await compressImage(originalFile);
-                }
+                if (originalFile.type.startsWith('image/')) fileToUpload = await compressImage(originalFile);
 
                 setDocuments(prev => ({ ...prev, [docId]: fileToUpload }));
-
-                const newFileData = {
-                    file: fileToUpload,
-                    name: fileToUpload.name,
-                    path: URL.createObjectURL(fileToUpload),
-                    verified: false,
-                };
-
-                setUploadedUrls(prev => ({
-                    ...prev,
-                    [docId]: newFileData.path
-                }));
+                const newFileData = { file: fileToUpload, name: fileToUpload.name, path: URL.createObjectURL(fileToUpload), verified: false };
+                setUploadedUrls(prev => ({ ...prev, [docId]: newFileData.path }));
 
                 const fileInfo = {
-                    filename: fileToUpload.name,
-                    originalname: fileToUpload.name,
-                    path: newFileData.path,
-                    size: fileToUpload.size,
-                    mimetype: fileToUpload.type,
-                    uploaded_at: new Date().toISOString(),
-                    verified: false,
+                    filename: fileToUpload.name, originalname: fileToUpload.name, path: newFileData.path,
+                    size: fileToUpload.size, mimetype: fileToUpload.type, uploaded_at: new Date().toISOString(), verified: false,
                 };
 
-                setFormData(prev => ({
-                    ...prev,
-                    documents: {
-                        ...prev.documents,
-                        [docId]: fileInfo
-                    }
-                }));
-
+                setFormData(prev => ({ ...prev, documents: { ...prev.documents, [docId]: fileInfo } }));
                 toast?.success?.("Document selected successfully!");
-
             } catch (error) {
                 console.error("File processing failed", error);
                 toast.error("Failed to process file.");
                 setDocuments(prev => ({ ...prev, [docId]: null }));
-                setUploadedUrls(prev => {
-                    const newState = { ...prev };
-                    delete newState[docId];
-                    return newState;
-                });
+                setUploadedUrls(prev => { const newState = { ...prev }; delete newState[docId]; return newState; });
             } finally {
                 setProcessingDocs(prev => prev.filter(id => id !== docId));
             }
@@ -416,30 +365,13 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const handleRemoveFile = (e, docId) => {
         e.preventDefault();
         e.stopPropagation();
-
         try {
             setDocuments(prev => ({ ...prev, [docId]: null }));
-            setUploadedUrls(prev => {
-                const newState = { ...prev };
-                delete newState[docId];
-                return newState;
-            });
-
-            setFormData(prev => ({
-                ...prev,
-                documents: {
-                    ...prev.documents,
-                    [docId]: null
-                }
-            }));
-
-            if (uploadedUrls[docId]) {
-                URL.revokeObjectURL(uploadedUrls[docId]);
-            }
+            setUploadedUrls(prev => { const newState = { ...prev }; delete newState[docId]; return newState; });
+            setFormData(prev => ({ ...prev, documents: { ...prev.documents, [docId]: null } }));
+            if (uploadedUrls[docId]) URL.revokeObjectURL(uploadedUrls[docId]);
             localStorage.removeItem(`doc_${docId}_blob`);
-
             toast?.success?.("Document removed successfully");
-
         } catch (error) {
             console.error("Error removing document:", error);
             toast?.error?.("Failed to remove document");
@@ -450,12 +382,12 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         const common = [
             { id: 'panCard', label: 'PAN Card', required: true },
             { id: 'idProof', label: 'ID Proof (Aadhar/Passport)', required: true },
-            { id: 'cancelledCheque', label: 'Cancelled Cheque', required: true }
+            { id: 'cancelledCheque', label: 'Cancelled Cheque / Passbook', required: true }
         ];
 
         switch (entity) {
             case 'Individual/Freelancer':
-                return [{ id: 'panCard', label: 'PAN Card', required: true }, { id: 'idProof', label: 'ID Proof', required: true }];
+                return common;
             case 'Proprietorship Firm':
                 return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
             case 'Partnership Firm':
@@ -476,77 +408,78 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const validateStep = (step) => {
         switch (step) {
             case 1:
-                if (!formData.fullName || !formData.email || !formData.businessEntity) {
+                if (!formData.fullName.trim() || !formData.email.trim() || !formData.businessEntity) {
                     toast.error("Please fill in all mandatory fields (Name, Email, Business Entity)");
                     return false;
                 }
-                if (!validateEmail(formData.email)) {
+                if (!validateEmail(formData.email.trim())) {
                     toast.error("Please enter a valid email address");
                     return false;
                 }
-                if (!formData.address) {
-                    toast.error("Address is required");
+                if (!formData.address.trim()) {
+                    toast.error("Business Address is required");
                     return false;
                 }
                 if (!formData.businessType) {
                     toast.error("Business Type is required");
                     return false;
                 }
-                if (!formData.city) {
-                    toast.error("City is required");
+                if (!formData.businessName.trim()) {
+                    toast.error("Business name is required");
                     return false;
                 }
-                if (!formData.state) {
-                    toast.error("State is required");
+                if (!formData.city.trim() || validationErrors.city) {
+                    toast.error("Please enter a valid city name (alphabets only)");
+                    return false;
+                }
+                if (!formData.state.trim() || validationErrors.state) {
+                    toast.error("Please enter a valid state name (alphabets only)");
                     return false;
                 }
                 if (!formData.pincode || formData.pincode.length !== 6) {
                     toast.error("Please enter a valid 6-digit pincode");
                     return false;
                 }
+                if (validationErrors.gstin) {
+                    toast.error("Please enter a valid GSTIN");
+                    return false;
+                }
                 return true;
             case 2:
-                if (!documents.businessLicense) {
-                    toast.error("Business License is required");
-                    return false;
-                }
-                if (!documents.buisness_logo) {
-                    toast.error("Business Logo is required");
-                    return false;
-                }
-                if (!documents.panCard) {
-                    toast.error("PAN Card is required");
-                    return false;
-                }
-                if (!documents.idProof) {
-                    toast.error("ID Proof is required");
-                    return false;
-                }
+                if (!documents.businessLicense) { toast.error("Business License is required"); return false; }
+                if (!documents.buisness_logo) { toast.error("Business Logo is required"); return false; }
+                if (!documents.panCard) { toast.error("PAN Card is required"); return false; }
+                if (!documents.idProof) { toast.error("ID Proof is required"); return false; }
+                if (!documents.cancelledCheque) { toast.error("Cancelled Cheque / Passbook is required"); return false; }
                 const entity = formData.businessEntity;
-                if (entity !== 'Individual/Freelancer' && !documents.cancelledCheque) {
-                    toast.error("Cancelled Cheque is required");
+                if ((entity === 'Proprietorship Firm' || entity === 'Partnership Firm') && !documents.shopEstablishment) {
+                    toast.error("Shop & Establishment License is required");
                     return false;
                 }
                 if ((entity === 'Private Limited Company' || entity === 'LLP') && !documents.insurancePolicy) {
                     toast.error("Certificate of Incorporation is required");
                     return false;
                 }
-                if ((entity === 'Proprietorship Firm' || entity === 'Partnership Firm') && !documents.shopEstablishment) {
-                    toast.error("Shop & Establishment License is required");
-                    return false;
-                }
                 return true;
             case 3:
-                if (!formData.accountNumber || !formData.ifsc || !formData.accountHolderName || !formData.bankName) {
+                if (!formData.accountNumber.trim() || !formData.ifsc.trim() || !formData.accountHolderName.trim() || !formData.bankName.trim()) {
                     toast.error("Please fill in all bank details");
+                    return false;
+                }
+                if (validationErrors.accountHolderName) {
+                    toast.error(validationErrors.accountHolderName);
                     return false;
                 }
                 if (formData.accountNumber.length > 16) {
                     toast.error("Account number cannot exceed 16 digits");
                     return false;
                 }
-                if (formData.ifsc.length !== 11) {
+                if (formData.ifsc.length !== 11 || validationErrors.ifsc) {
                     toast.error("Please enter a valid 11-character IFSC code");
+                    return false;
+                }
+                if (!formData.bankName.trim()) {
+                    toast.error("Please select a bank");
                     return false;
                 }
                 return true;
@@ -568,34 +501,22 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 switch (currentStep) {
                     case 1:
                         const personalData = {
-                            fullName: formData.fullName,
-                            email: formData.email,
+                            fullName: formData.fullName.trim(), email: formData.email.trim(),
                             mobile: localStorage.getItem("verifiedPhone") || "+91 98765 43210",
-                            address: formData.address,
-                            city: formData.city,
-                            state: formData.state,
-                            pincode: formData.pincode,
+                            address: formData.address.trim(), city: formData.city.trim(), state: formData.state.trim(), pincode: formData.pincode,
                         };
                         const businessData = {
-                            businessName: formData.businessName,
-                            businessType: formData.businessType,
-                            businessEntity: formData.businessEntity,
-                            buisnessAddress: formData.buisnessAddress,
-                            gstin: formData.gstin,
+                            businessName: formData.businessName.trim(), businessType: formData.businessType,
+                            businessEntity: formData.businessEntity, buisnessAddress: formData.address.trim(), gstin: formData.gstin.trim(),
                         };
-                        const response1 = await apiVendor.savePersonalBusinessStep({
-                            personal: personalData,
-                            business: businessData
-                        });
+                        const response1 = await apiVendor.savePersonalBusinessStep({ personal: personalData, business: businessData });
                         if (!response1.success) throw new Error(response1.message);
                         toast.success("Personal & Business details saved!");
                         break;
                     case 2:
                         const formDataUpload = new FormData();
                         Object.entries(documents).forEach(([field, file]) => {
-                            if (file && file instanceof File) {
-                                formDataUpload.append(field, file);
-                            }
+                            if (file && file instanceof File) formDataUpload.append(field, file);
                         });
                         const response2 = await apiVendor.testDocumentsStep(formDataUpload);
                         if (!response2.success) throw new Error(response2.message);
@@ -603,11 +524,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         break;
                     case 3:
                         const bankData = {
-                            accountHolderName: formData.accountHolderName,
-                            bankName: formData.bankName,
-                            ifscCode: formData.ifsc,
-                            accountNumber: formData.accountNumber,
-                            confirmAccountNumber: formData.accountNumber,
+                            accountHolderName: formData.accountHolderName.trim(), bankName: formData.bankName.trim(),
+                            ifscCode: formData.ifsc.trim(), accountNumber: formData.accountNumber, confirmAccountNumber: formData.accountNumber,
                         };
                         const response3 = await apiVendor.saveBankDetailsStep({ bankData });
                         if (!response3.success) throw new Error(response3.message);
@@ -631,7 +549,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     };
 
-    const renderUploadField = (id, label, required = false, accept = ".pdf,.jpg,.jpeg,.png") => {
+    const renderUploadField = (id, label, required = false) => {
         const file = documents[id];
         const isImage = file?.type.startsWith('image/');
         const isProcessing = processingDocs.includes(id);
@@ -647,15 +565,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
                 {!isProcessing && file && (
                     <>
-                        <button
-                            type="button"
-                            onClick={(e) => handleRemoveFile(e, id)}
-                            className="absolute top-2 right-2 p-1.5 bg-white text-slate-400 hover:text-red-500 rounded-full shadow-sm border border-slate-200 hover:bg-red-50 transition-colors z-30 opacity-100"
-                            title="Remove file"
-                        >
+                        <button type="button" onClick={(e) => handleRemoveFile(e, id)} className="absolute top-2 right-2 p-1.5 bg-white text-slate-400 hover:text-red-500 rounded-full shadow-sm border border-slate-200 hover:bg-red-50 transition-colors z-30 opacity-100" title="Remove file">
                             <Trash2 size={16} />
                         </button>
-
                         <div className="relative z-10 group/file pointer-events-none">
                             <div className="w-12 h-12 bg-white border border-green-200 shadow-sm rounded-full flex items-center justify-center mx-auto mb-3 text-green-600 relative">
                                 {isImage ? <ImageIcon size={24} /> : <FileText size={24} />}
@@ -663,12 +575,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                     <Check size={10} strokeWidth={4} />
                                 </div>
                             </div>
-
                             <div className="px-1">
                                 <h4 className="font-bold text-slate-800 mb-1 truncate text-sm w-full leading-tight" title={file.name}>{file.name}</h4>
-                                <div className="text-xs text-slate-500 mb-3 font-medium">
-                                    {(file.size / 1024).toFixed(1)} KB
-                                </div>
+                                <div className="text-xs text-slate-500 mb-3 font-medium">{(file.size / 1024).toFixed(1)} KB</div>
                                 <p className="text-xs text-green-600 font-bold uppercase tracking-wide">Click to Change</p>
                             </div>
                         </div>
@@ -685,34 +594,21 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     </div>
                 )}
 
-                <input
-                    type="file"
-                    accept='.pdf,.jpg,.jpeg,.png'
-                    onChange={(e) => handleFileChange(e, id)}
-                    onClick={(e) => { (e.target).value = ''; }}
-                    disabled={isProcessing}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed"
-                />
+                <input type="file" accept='image/*' onChange={(e) => handleFileChange(e, id)} onClick={(e) => { (e.target).value = ''; }} disabled={isProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed" />
             </div>
         );
     };
 
     const getDocLabel = (key) => {
-        if (key === 'businessLicense') return 'Business License';
-        if (key === 'buisness_logo') return 'Business Logo';
-        if (key === 'msmeCertificate') return 'MSME Certificate';
-        if (key === 'gstinCertificate') return 'GSTIN Certificate';
-        const allDocs = [
-            { id: 'panCard', label: 'PAN Card' },
-            { id: 'idProof', label: 'ID Proof' },
-            { id: 'cancelledCheque', label: 'Cancelled Cheque' },
-            { id: 'shopEstablishment', label: 'Shop License' },
-            { id: 'insurancePolicy', label: 'Incorporation Cert' },
-            { id: 'experienceCertificate', label: 'Board Resolution' }
-        ];
-        const found = allDocs.find(d => d.id === key);
-        return found ? found.label : key;
+        const labels = {
+            businessLicense: 'Business License', buisness_logo: 'Business Logo', msmeCertificate: 'MSME Certificate',
+            gstinCertificate: 'GSTIN Certificate', panCard: 'PAN Card', idProof: 'ID Proof', cancelledCheque: 'Cancelled Cheque / Passbook',
+            shopEstablishment: 'Shop License', insurancePolicy: 'Incorporation Cert', experienceCertificate: 'Board Resolution'
+        };
+        return labels[key] || key;
     };
+
+    const filteredBanks = banks.filter(bank => bank.toLowerCase().includes(bankSearchTerm.toLowerCase()));
 
     if (!isInitialized) {
         return (
@@ -746,9 +642,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <button onClick={() => { setStatus('onboarding'); setCurrentStep(1); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="px-8 py-3 bg-slate-900 text-white rounded-lg font-semibold hover:bg-slate-800 flex items-center justify-center gap-2">
                         <RefreshCw size={18} /> Re-apply
                     </button>
-                    <button className="px-8 py-3 bg-white border border-slate-300 text-slate-700 rounded-lg font-semibold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
-                        <HelpCircle size={18} /> Contact Support
-                    </button>
                 </div>
             </div>
         );
@@ -769,18 +662,10 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             <XCircle size={16} className="text-orange-600 mt-0.5 shrink-0" />
                             <span><strong>PAN Card:</strong> The uploaded image is blurry and text is not readable. Please upload a clear copy.</span>
                         </li>
-                        <li className="flex gap-2 items-start">
-                            <XCircle size={16} className="text-orange-600 mt-0.5 shrink-0" />
-                            <span><strong>Cancelled Cheque:</strong> Account holder name is missing on the cheque leaf.</span>
-                        </li>
                     </ul>
                 </div>
                 <button
-                    onClick={() => {
-                        setStatus('onboarding');
-                        setCurrentStep(2);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onClick={() => { setStatus('onboarding'); setCurrentStep(2); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className="w-full sm:w-auto px-10 py-3 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 shadow-lg shadow-orange-200 transition-colors flex items-center justify-center gap-2 mx-auto"
                 >
                     Update Application <ArrowRight size={18} />
@@ -805,7 +690,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <h2 className="text-4xl font-extrabold text-slate-900 mb-4 tracking-tight">Welcome Aboard!</h2>
                     <p className="text-lg text-slate-600 mb-8 max-w-lg mx-auto">
                         Your application has been verified and <span className="text-green-600 font-bold">Approved</span>.
-                        You now have full access to list treks, manage bookings, and grow your business.
                     </p>
                     <button
                         onClick={() => window.location.reload()}
@@ -814,9 +698,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         <LayoutDashboard size={24} />
                         Enter Dashboard
                     </button>
-                    <p className="mt-6 text-sm text-slate-400">
-                        Redirecting to Partner Dashboard in 30s...
-                    </p>
                 </div>
             </div>
         );
@@ -871,7 +752,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 return (
                     <div className="space-y-8">
                         <div>
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Personal Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Full Name <span className="text-red-500">*</span></label>
@@ -888,16 +768,20 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                     <p className="text-xs text-slate-500 mt-1">Valid email format required</p>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Address <span className="text-red-500">*</span></label>
-                                    <input type="text" name="address" value={formData.address} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Street Address" />
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">Business Address <span className="text-red-500">*</span></label>
+                                    <input type="text" name="address" value={formData.address} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Business Address" />
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">City <span className="text-red-500">*</span></label>
-                                    <input type="text" name="city" value={formData.city} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="City Name" />
+                                    <input type="text" name="city" value={formData.city} onChange={handleInputChange} className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none ${validationErrors.city ? 'border-red-500' : 'border-slate-300'}`} placeholder="City Name" />
+                                    {validationErrors.city && <p className="text-xs text-red-500 mt-1">{validationErrors.city}</p>}
+                                    <p className="text-xs text-slate-500 mt-1">Only letters and spaces allowed</p>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">State <span className="text-red-500">*</span></label>
-                                    <input type="text" name="state" value={formData.state} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="State Name" />
+                                    <input type="text" name="state" value={formData.state} onChange={handleInputChange} className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none ${validationErrors.state ? 'border-red-500' : 'border-slate-300'}`} placeholder="State Name" />
+                                    {validationErrors.state && <p className="text-xs text-red-500 mt-1">{validationErrors.state}</p>}
+                                    <p className="text-xs text-slate-500 mt-1">Only letters and spaces allowed</p>
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Pincode <span className="text-red-500">*</span></label>
@@ -908,10 +792,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         </div>
 
                         <div>
-                            <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Business Information</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Business Name</label>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">Business Name <span className="text-red-500">*</span></label>
                                     <input type="text" name="businessName" value={formData.businessName} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Summit Treks" />
                                     <p className="text-xs text-slate-500 mt-1">No special characters allowed</p>
                                 </div>
@@ -938,7 +821,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">GSTIN (Optional)</label>
-                                    <input type="text" name="gstin" value={formData.gstin} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="22AAAAA0000A1Z5" />
+                                    <input type="text" name="gstin" value={formData.gstin} onChange={handleInputChange} className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none ${validationErrors.gstin ? 'border-red-500' : 'border-slate-300'}`} placeholder="22AAAAA0000A1Z5" />
+                                    {validationErrors.gstin && <p className="text-xs text-red-500 mt-1">{validationErrors.gstin}</p>}
                                 </div>
                             </div>
                         </div>
@@ -949,7 +833,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <div className="space-y-6">
                         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
                             <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
-                            <p className="text-sm text-blue-700">Please upload valid documents in JPG, PNG, or PDF format (Max 5MB each). Files are securely compressed and encrypted.</p>
+                            <p className="text-sm text-blue-700">Please upload valid image files in JPG, PNG, or WebP format (Max 5MB each). Files are securely compressed and encrypted.</p>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -970,10 +854,11 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Account Holder Name <span className="text-red-500">*</span></label>
                                     <div className="relative">
-                                        <input type="text" name="accountHolderName" value={formData.accountHolderName} onChange={handleInputChange} className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="Name as per Bank Records" />
+                                        <input type="text" name="accountHolderName" value={formData.accountHolderName} onChange={handleInputChange} className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none ${validationErrors.accountHolderName ? 'border-red-500' : 'border-slate-300'}`} placeholder="Name as per Bank Records" />
                                         <User className="absolute left-3 top-3.5 text-slate-400" size={18} />
                                     </div>
-                                    <p className="text-xs text-slate-500 mt-1">Only letters allowed</p>
+                                    {validationErrors.accountHolderName && <p className="text-xs text-red-500 mt-1">{validationErrors.accountHolderName}</p>}
+                                    <p className="text-xs text-slate-500 mt-1">Only letters and single spaces allowed</p>
                                 </div>
 
                                 <div>
@@ -991,15 +876,37 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 mb-1">IFSC Code <span className="text-red-500">*</span></label>
-                                        <input type="text" name="ifsc" value={formData.ifsc} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none uppercase" placeholder="HDFC0001234" maxLength={11} />
-                                        <p className="text-xs text-slate-500 mt-1">Uppercase alphanumeric, 11 characters</p>
+                                        <input type="text" name="ifsc" value={formData.ifsc} onChange={handleInputChange} className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none uppercase ${validationErrors.ifsc ? 'border-red-500' : 'border-slate-300'}`} placeholder="HDFC0001234" maxLength={11} />
+                                        {validationErrors.ifsc && <p className="text-xs text-red-500 mt-1">{validationErrors.ifsc}</p>}
+                                        <p className="text-xs text-slate-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., HDFC0001234)</p>
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-slate-700 mb-1">Bank Name <span className="text-red-500">*</span></label>
-                                        <select name="bankName" value={formData.bankName} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
-                                            <option value="">Select Bank</option>
-                                            {banks.map((bank) => (<option key={bank} value={bank}>{bank}</option>))}
-                                        </select>
+                                        <div className="relative">
+                                            <button type="button" onClick={() => setBankSearchOpen(!bankSearchOpen)} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none text-left flex items-center justify-between bg-white hover:bg-slate-50">
+                                                <span className={formData.bankName ? 'text-slate-900' : 'text-slate-500'}>{formData.bankName || 'Select Bank'}</span>
+                                                <ChevronRight size={18} className="text-slate-400" />
+                                            </button>
+                                            {bankSearchOpen && (
+                                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg z-10 max-h-64 overflow-hidden flex flex-col">
+                                                    <div className="p-2 border-b border-slate-200">
+                                                        <div className="relative">
+                                                            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+                                                            <input type="text" placeholder="Search bank..." value={bankSearchTerm} onChange={(e) => setBankSearchTerm(e.target.value)} className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-md outline-none focus:ring-2 focus:ring-green-500 text-sm" autoFocus />
+                                                        </div>
+                                                    </div>
+                                                    <div className="overflow-y-auto">
+                                                        {filteredBanks.length > 0 ? filteredBanks.map((bank) => (
+                                                            <button key={bank} type="button" onClick={() => { setFormData(prev => ({ ...prev, bankName: bank })); setBankSearchOpen(false); setBankSearchTerm(''); }} className="w-full text-left px-4 py-2 hover:bg-green-50 text-sm text-slate-700 border-b border-slate-100 last:border-0 transition-colors">
+                                                                {bank}
+                                                            </button>
+                                                        )) : (
+                                                            <div className="px-4 py-6 text-center text-sm text-slate-500">No banks found</div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

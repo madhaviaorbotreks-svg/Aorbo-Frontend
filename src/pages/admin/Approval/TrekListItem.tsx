@@ -1,6 +1,7 @@
 import React from 'react';
 import { Star, MapPin, Crown } from 'lucide-react';
 import { Trek } from '../../../../types';
+import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
 interface TrekListItemProps {
   trek: Trek;
@@ -8,7 +9,7 @@ interface TrekListItemProps {
 }
 
 export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => {
-  const vendor = trek.vendor?.user || { name: 'Unknown', id: 0 };
+  const vendor = trek.vendor || { name: 'Unknown', id: 0 };
   const vendorInfo = trek.vendor?.company_info ? JSON.parse(trek.vendor.company_info) : {};
 
   // Time calculations
@@ -46,13 +47,14 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       <div className="col-span-2 flex items-center space-x-3">
         <div className="relative flex-shrink-0">
           {/* You can add vendor image if available */}
-          <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold">
-            {vendor.name[0] || 'V'}
+          <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold overflow-hidden">
+            {vendor?.business_logo ? ( <img src={normalizeImagePath(vendor.business_logo)} alt={vendor?.business_name || "Vendor"} className="w-full h-full object-cover" /> )
+            : ( vendor?.business_name?.charAt(0)?.toUpperCase() || "V" )}
           </div>
         </div>
         <div className="min-w-0">
           <h4 className="font-bold text-slate-800 truncate text-sm group-hover:text-indigo-700 transition-colors">
-            {vendor.name}
+            {vendor?.business_name}
           </h4>
           <span className="text-[10px] text-slate-400 font-mono">({vendor.id})</span>
         </div>
