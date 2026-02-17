@@ -200,6 +200,16 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         handleDirectRegistration();
         return;
       }
+      if (result?.flow === "VENDOR_PENDING") {
+        toast.success("OTP verified! Your application is under review.");
+        sessionStorage.removeItem("otp_flow");
+        localStorage.setItem(
+          "flow",
+          JSON.stringify({ mob: mobile, flow: "submitted" })
+        );
+        handleDirectRegistration();
+        return;
+      }
     } catch (error) {
       const newRetryCount = retryCount + 1;
       setRetryCount(newRetryCount);

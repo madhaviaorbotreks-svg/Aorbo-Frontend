@@ -91,6 +91,15 @@ export const AuthProvider = ({ children }) => {
                         message: data.message || "OTP verified. Please complete registration."
                     };
                 }
+            }else if(data.flow=="VENDOR_PENDING"){
+                return {
+                    success: true,
+                    user: null,
+                    token: null,
+                    flow: "VENDOR_PENDING",
+                    isNewUser: true,
+                    message: data.message || "OTP verified."
+                };
             }
             throw new Error(data.message || "Invalid OTP response");
         } catch (err) {

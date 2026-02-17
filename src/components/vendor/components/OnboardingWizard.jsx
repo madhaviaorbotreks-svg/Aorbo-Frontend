@@ -17,6 +17,19 @@ const STORAGE_KEYS = {
     DECLARATION_CHECKED: 'onboarding_declaration_checked'
 };
 
+const ALLOWED_FILE_TYPES = {
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
+    'application/pdf': ['.pdf']
+};
+
+const IMAGE_ONLY_FILE_TYPES = {
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp']
+};
+
 const compressImage = (file) => {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -73,8 +86,17 @@ const compressImage = (file) => {
     });
 };
 
+const isFileTypeAllowed = (file, isImageOnly = false) => {
+    const allowedTypes = isImageOnly ? IMAGE_ONLY_FILE_TYPES : ALLOWED_FILE_TYPES;
+    return Object.keys(allowedTypes).includes(file.type);
+};
+
 const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
-    const [status, setStatus] = useState('onboarding');
+    const [status, setStatus] = useState("onboarding");
+    useEffect(() => {
+        const data = JSON.parse(localStorage.getItem("flow") || "null");
+        setStatus(data?.mob === mobileNumber ? data.flow : "onboarding");
+    }, [mobileNumber]);
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
     const [declarationChecked, setDeclarationChecked] = useState(false);
@@ -185,7 +207,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     }, [documents, isInitialized]);
 
-    // IFSC auto-fetch
     useEffect(() => {
         const ifscCode = formData.ifsc.toUpperCase();
         if (ifscCode.length === 11) {
@@ -205,7 +226,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     }, [formData.ifsc]);
 
-    // Validation Functions
     const validateCity = (value) => {
         if (!value) return '';
         if (!/^[a-zA-Z\s]*$/.test(value)) return 'City should contain only alphabets and spaces';
@@ -323,8 +343,13 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const handleFileChange = async (e, docId) => {
         if (e.target.files && e.target.files[0]) {
             const originalFile = e.target.files[0];
-            if (!originalFile.type.startsWith('image/')) {
-                toast.error("Only image files (JPG, PNG, WebP, etc.) are allowed.");
+            const isImageOnly = docId === 'buisness_logo';
+            if (!isFileTypeAllowed(originalFile, isImageOnly)) {
+                if (isImageOnly) {
+                    toast.error("Only JPEG, JPG, PNG and WebP image formats are allowed for logo");
+                } else {
+                    toast.error("Only JPEG, JPG, PNG, WEBP and PDF formats are allowed");
+                }
                 e.target.value = '';
                 return;
             }
@@ -338,7 +363,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
             try {
                 let fileToUpload = originalFile;
-                if (originalFile.type.startsWith('image/')) fileToUpload = await compressImage(originalFile);
+                if (originalFile.type.startsWith('image/')) {
+                    fileToUpload = await compressImage(originalFile);
+                }
 
                 setDocuments(prev => ({ ...prev, [docId]: fileToUpload }));
                 const newFileData = { file: fileToUpload, name: fileToUpload.name, path: URL.createObjectURL(fileToUpload), verified: false };
@@ -553,6 +580,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         const file = documents[id];
         const isImage = file?.type.startsWith('image/');
         const isProcessing = processingDocs.includes(id);
+        const isBusinessLogo = id === 'buisness_logo';
+        const acceptFormats = isBusinessLogo ? ".jpg,.jpeg,.png,.webp" : ".jpg,.jpeg,.png,.webp,.pdf";
+        const supportedFormats = isBusinessLogo ? "JPEG, JPG, PNG, WebP" : "JPEG, JPG, PNG, WebP, PDF";
 
         return (
             <div key={id} className={`relative border-2 rounded-xl p-6 text-center transition-all group hover:bg-slate-50 overflow-hidden ${file ? 'border-dashed border-green-500 bg-white' : 'border-dashed border-slate-300 bg-slate-50/50'}`}>
@@ -591,10 +621,11 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         </div>
                         <h4 className="font-semibold text-slate-700 mb-1 text-sm">{label} {required && <span className="text-red-500">*</span>}</h4>
                         <p className="text-xs text-slate-400">Click to upload or drag & drop</p>
+                        <p className="text-xs text-slate-400 mt-2">Supported: {supportedFormats} (Max 5MB)</p>
                     </div>
                 )}
 
-                <input type="file" accept='image/*' onChange={(e) => handleFileChange(e, id)} onClick={(e) => { (e.target).value = ''; }} disabled={isProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed" />
+                <input type="file" accept={acceptFormats} onChange={(e) => handleFileChange(e, id)} onClick={(e) => { (e.target).value = ''; }} disabled={isProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed" />
             </div>
         );
     };
@@ -719,6 +750,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         <li className="flex gap-2"><Check size={16} className="text-green-500 mt-0.5" />Dashboard access will be unlocked immediately after approval.</li>
                     </ul>
                 </div>
+                {false && (
                 <div className="border-t border-slate-200 pt-6">
                     <p className="text-xs text-slate-400 uppercase tracking-widest font-bold mb-4">— Demo Controls (For Testing) —</p>
                     <div className="flex flex-wrap justify-center gap-3">
@@ -742,6 +774,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         </button>
                     </div>
                 </div>
+                )}
             </div>
         );
     }
@@ -833,7 +866,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <div className="space-y-6">
                         <div className="bg-blue-50 border border-blue-100 rounded-lg p-4 flex items-start gap-3">
                             <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
-                            <p className="text-sm text-blue-700">Please upload valid image files in JPG, PNG, or WebP format (Max 5MB each). Files are securely compressed and encrypted.</p>
+                            <p className="text-sm text-blue-700">Please upload valid image or document files. Business logo requires image formats only. Max 5MB per file.</p>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
