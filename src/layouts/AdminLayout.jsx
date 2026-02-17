@@ -150,14 +150,20 @@ const AdminLayout = () => {
                     icon: Wallet,
                 },
                 {
-                    title: "Customer Management",
-                    path: "/admin/users",
-                    icon: Users,
-                },
-                {
+                    id: "coupons",
                     title: "Coupon Management",
-                    path: "/admin/users",
+                    path: "/admin/coupons",
                     icon: Percent,
+                    subItems: [
+                        { title: "Dashboard", path: "/admin/coupons?id=dashboard", icon: LayoutDashboard },
+                        { title: "Platform Coupons", path: "/admin/coupons?id=platform", icon: Percent },
+                        { title: "Partner Coupons", path: "/admin/coupons?id=normal", icon: Percent },
+                        { title: "Special Deals", path: "/admin/coupons?id=special", icon: Percent },
+                        { title: "Premium Elite", path: "/admin/coupons?id=premium", icon: Percent },
+                        { title: "Influencers", path: "/admin/coupons?id=influencer", icon: Users },
+                        { title: "Audit Logs", path: "/admin/coupons?id=audit", icon: FileClock },
+                        { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
+                    ],
                 },
                 {
                     title: "Customer Refund",
@@ -329,22 +335,22 @@ const AdminLayout = () => {
         //         },
         //     ],
         // },
-        {
-            id: "coupons",
-            title: "Coupon Management",
-            icon: Percent,
-            path: "/admin/coupons",
-            subItems: [
-                { title: "Dashboard", path: "/admin/coupons?id=dashboard", icon: LayoutDashboard },
-                { title: "Platform Coupons", path: "/admin/coupons?id=platform", icon: Percent },
-                { title: "Partner Coupons", path: "/admin/coupons?id=normal", icon: Percent },
-                { title: "Special Deals", path: "/admin/coupons?id=special", icon: Percent },
-                { title: "Premium Elite", path: "/admin/coupons?id=premium", icon: Percent },
-                { title: "Influencers", path: "/admin/coupons?id=influencer", icon: Users },
-                { title: "Audit Logs", path: "/admin/coupons?id=audit", icon: FileClock },
-                { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
-            ],
-        },
+        // {
+        //     id: "coupons",
+        //     title: "Coupon Management",
+        //     icon: Percent,
+        //     path: "/admin/coupons",
+        //     subItems: [
+        //         { title: "Dashboard", path: "/admin/coupons?id=dashboard", icon: LayoutDashboard },
+        //         { title: "Platform Coupons", path: "/admin/coupons?id=platform", icon: Percent },
+        //         { title: "Partner Coupons", path: "/admin/coupons?id=normal", icon: Percent },
+        //         { title: "Special Deals", path: "/admin/coupons?id=special", icon: Percent },
+        //         { title: "Premium Elite", path: "/admin/coupons?id=premium", icon: Percent },
+        //         { title: "Influencers", path: "/admin/coupons?id=influencer", icon: Users },
+        //         { title: "Audit Logs", path: "/admin/coupons?id=audit", icon: FileClock },
+        //         { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
+        //     ],
+        // },
         {
             id: "communications",
             title: "Communications",
@@ -508,10 +514,11 @@ const AdminLayout = () => {
                     path: "/admin/roles/permissions",
                     icon: Shield,
                 },
-                // {
-                //     title: "Activity Logs",
-                //     path: "/admin/roles/activity",
-                // },
+                {
+                    title: "Assigned Permissions",
+                    path: "/admin/roles/activity",
+                    icon: Shield,
+                },
                 // {
                 //     title: "2FA Settings",
                 //     path: "/admin/roles/2fa",

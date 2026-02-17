@@ -7,7 +7,14 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { Badge } from "../../../components/ui/badge";
-import { Loader2, Edit2, Trash2, Plus } from "lucide-react";
+import { Loader2, Edit2, Trash2, Plus, ChevronDown, Check } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../components/ui/select";
 
 const AdminRolesPermissions = () => {
   const [permissions, setPermissions] = useState([]);
@@ -20,7 +27,31 @@ const AdminRolesPermissions = () => {
     name: "",
     description: [],
   });
-  const availableActions = ["add", "view", "edit", "delete", "export", "import"];
+  const availableActions = ["add", "view", "edit", "delete"];
+  const sidebarItems = [
+    "Dashboard",
+    "User Management",
+    "Vendor Management",
+    "Vendor Approval",
+    "Vendor Performance",
+    "Trek Listing",
+    "Trek Inventory",
+    "Finance",
+    "Tax & Compliance",
+    "Payout Management",
+    "Coupon Management",
+    "Customer Refund",
+    "Omani FAQ Management",
+    "Commission Manager",
+    "Unified Support",
+    "Reviews and Feedback",
+    "Personalized Treks Admin",
+    "Live Chat",
+    "Support Dashboard",
+    "Communications",
+    "Activities",
+    "Cancellation Policies",
+  ];
 
   useEffect(() => {
     fetchPermissions();
@@ -79,10 +110,10 @@ const AdminRolesPermissions = () => {
     }
   };
 
-  const handleNameChange = (e) => {
+  const handleNameChange = (value) => {
     setFormData({
       ...formData,
-      name: e.target.value,
+      name: value,
     });
   };
 
@@ -198,7 +229,7 @@ const AdminRolesPermissions = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Permissions</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage system permissions and their associated actions
+            Manage system permissions and their associated actions for sidebar menu items
           </p>
         </div>
         <Button
@@ -215,7 +246,7 @@ const AdminRolesPermissions = () => {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left">
             <tr>
-              <th className="px-4 py-3 font-semibold text-gray-700">Name</th>
+              <th className="px-4 py-3 font-semibold text-gray-700">Menu Item</th>
               <th className="px-4 py-3 font-semibold text-gray-700">Actions</th>
               <th className="px-4 py-3 font-semibold text-gray-700">
                 Created At
@@ -254,7 +285,7 @@ const AdminRolesPermissions = () => {
                   className="border-t border-gray-100 hover:bg-gray-50 transition-colors"
                 >
                   <td className="px-4 py-3">
-                    <span className="font-medium text-gray-800">
+                    <span className="font-medium text-gray-800 bg-blue-50 px-3 py-1.5 rounded-md text-xs inline-block">
                       {permission.name}
                     </span>
                   </td>
@@ -265,7 +296,7 @@ const AdminRolesPermissions = () => {
                           <Badge
                             key={action}
                             variant="secondary"
-                            className="text-xs"
+                            className="text-xs bg-green-100 text-green-800 hover:bg-green-100"
                           >
                             {action}
                           </Badge>
@@ -314,24 +345,34 @@ const AdminRolesPermissions = () => {
             </DialogTitle>
             <DialogDescription>
               {editingId
-                ? "Update the permission name and actions"
-                : "Create a new permission by setting a name and selecting actions"}
+                ? "Update the menu item and actions"
+                : "Create a new permission by selecting a sidebar menu item and choosing actions"}
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Permission Name */}
+            {/* Permission Name Dropdown */}
             <div className="space-y-2">
-              <Label htmlFor="name">Permission Name *</Label>
-              <Input
-                id="name"
-                placeholder="e.g., User Management, Content Management"
-                value={formData.name}
-                onChange={handleNameChange}
-                disabled={isSubmitting}
-              />
+              <Label htmlFor="name">Sidebar Menu Item *</Label>
+              <Select value={formData.name} onValueChange={handleNameChange} disabled={isSubmitting}>
+                <SelectTrigger id="name" className="w-full">
+                  <SelectValue placeholder="Select a menu item..." />
+                </SelectTrigger>
+                <SelectContent className="max-h-48">
+                  {sidebarItems.map((item) => (
+                    <SelectItem key={item} value={item} className="cursor-pointer">
+                      <div className="flex items-center gap-2">
+                        <span>{item}</span>
+                        {formData.name === item && (
+                          <Check className="h-4 w-4 text-green-600" />
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <p className="text-xs text-gray-500">
-                Enter a descriptive name for this permission
+                Select the sidebar menu item for which you want to manage permissions
               </p>
             </div>
 
@@ -340,38 +381,48 @@ const AdminRolesPermissions = () => {
               <Label>Select Actions *</Label>
               <div className="bg-gray-50 p-4 rounded-lg space-y-2">
                 {availableActions.map((action) => (
-                  <div key={action} className="flex items-center space-x-2">
+                  <div key={action} className="flex items-center space-x-3">
                     <Checkbox
                       id={`action-${action}`}
                       checked={formData.description.includes(action)}
                       onCheckedChange={() => handleActionToggle(action)}
                       disabled={isSubmitting}
+                      className="h-4 w-4"
                     />
                     <Label
                       htmlFor={`action-${action}`}
-                      className="text-sm cursor-pointer flex-1 capitalize"
+                      className="text-sm cursor-pointer flex-1 capitalize font-medium"
                     >
                       {action}
                     </Label>
                   </div>
                 ))}
               </div>
+              
               {formData.description.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {formData.description.map((action) => (
-                    <Badge key={action} variant="default" className="text-xs">
-                      {action}
-                    </Badge>
-                  ))}
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-gray-600">Selected Actions:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {formData.description.map((action) => (
+                      <Badge 
+                        key={action} 
+                        variant="default" 
+                        className="text-xs bg-green-600 hover:bg-green-700"
+                      >
+                        {action}
+                      </Badge>
+                    ))}
+                  </div>
                 </div>
               )}
+              
               <p className="text-xs text-gray-500">
-                Select at least one action for this permission
+                Select at least one action to grant permission for this menu item
               </p>
             </div>
 
             {/* Dialog Footer */}
-            <DialogFooter className="gap-2 mt-6">
+            <DialogFooter className="gap-2 mt-6 pt-4 border-t">
               <Button
                 type="button"
                 variant="outline"
@@ -385,7 +436,7 @@ const AdminRolesPermissions = () => {
               </Button>
               <Button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !formData.name}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 {isSubmitting ? (
