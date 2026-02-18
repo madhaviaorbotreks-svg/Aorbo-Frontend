@@ -177,12 +177,12 @@ const AdminLayout = () => {
                 }
              ]
         },
-        {
-            id: "vendorCommission",
-            title: "Commission Manager",
-            icon: Building2,
-            path: "/admin/vendorCommission",
-        },
+        // {
+        //     id: "vendorCommission",
+        //     title: "Commission Manager",
+        //     icon: Building2,
+        //     path: "/admin/vendorCommission",
+        // },
         {
             id: "contacts",
             title: "Unified Support",
