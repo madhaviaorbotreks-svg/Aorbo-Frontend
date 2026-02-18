@@ -78,9 +78,9 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
 
       {/* Col 6: Destination */}
       <div className="col-span-1">
-        <div className="flex items-start text-slate-600 truncate" title={destinationData.name}>
+        <div className="flex items-start text-slate-600 truncate" title={destinationData?.name}>
           <MapPin size={14} className="mr-1.5 text-slate-400 flex-shrink-0 mt-0.5" />
-          <span className="truncate text-xs font-medium">{destinationData.name}</span>
+          <span className="truncate text-xs font-medium">{destinationData?.name}</span>
         </div>
       </div>
 
@@ -116,8 +116,8 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
       {/* Col 12: Captain */}
       <div className="col-span-1 text-right">
         <div className="flex flex-col items-end">
-          <span className="text-xs font-bold text-slate-800 truncate max-w-full">{captain.name}</span>
-          <span className="text-[10px] text-slate-400 font-mono mb-0.5">({captain.id})</span>
+          <span className="text-xs font-bold text-slate-800 truncate max-w-full">{captain?.name}</span>
+          <span className="text-[10px] text-slate-400 font-mono mb-0.5">({captain?.id})</span>
         </div>
       </div>
     </div>

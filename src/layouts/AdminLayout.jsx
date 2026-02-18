@@ -467,13 +467,13 @@ const AdminLayout = () => {
         //         },
         //     ],
         // },
-        // {
-        //     id: "destinations",
-        //     title: "Destinations",
-        //     icon: Map,
-        //     path: "/admin/destinations",
-        //     subItems: [],
-        // },
+        {
+            id: "destinations",
+            title: "Destinations",
+            icon: Map,
+            path: "/admin/destinations",
+            subItems: [],
+        },
         {
             id: "activities",
             title: "Activities",

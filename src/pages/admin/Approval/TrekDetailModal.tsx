@@ -56,6 +56,16 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
   const [error, setError] = useState<string | null>(null);
   const galleryRef = useRef<HTMLDivElement>(null);
 
+  const parseDateTimeString = (dt: string): string => {
+    if (!dt || dt.includes('T')) return dt || new Date().toISOString();
+    try {
+        const [datePart, timePart, meridiem] = dt.trim().split(' ');
+        let [hours, minutes] = timePart.split(':').map(Number);
+        if (meridiem?.toUpperCase() === 'PM' && hours !== 12) hours += 12;
+        if (meridiem?.toUpperCase() === 'AM' && hours === 12) hours = 0;
+        return new Date(`${datePart}T${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:00`).toISOString();
+    } catch { return new Date().toISOString(); }
+  };
   // Helper to map API response to Trek type
   const mapApiToTrek = (apiData: any): Trek => {
     // Group trek stages by batch_id
@@ -73,7 +83,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
           type: stage.stage_name === 'boarding' ? 'boarding' : 
                 stage.stage_name === 'return' ? 'return' : 'trek_point',
           location: stage.destination,
-          time: new Date(stage.date_time).toISOString(),
+          time: parseDateTimeString(stage.date_time),
           dayOffset: 0,
           meansOfTransport: stage.means_of_transport,
           city: stage.city?.cityName
@@ -94,9 +104,15 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
     }));
 
     // Map accommodations
-    const accommodations = (apiData.accommodations || []).map((acc: any) => 
-      `${acc.type} (Night ${acc.details.night}, ${acc.details.location})`
-    );
+    const seen = new Set<string>();
+    const accommodations: string[] = [];
+    (apiData.accommodations ?? []).forEach((acc: any) => {
+        const key = `${acc.details?.night}-${acc.details?.location}-${acc.type}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            accommodations.push(`${acc.type} (Night ${acc.details?.night}, ${acc.details?.location})`);
+        }
+    });
 
     // Parse vendor company info
     let vendorInfo = {
@@ -108,8 +124,8 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
     };
     
     try {
-      if (apiData.vendor?.company_info) {
-        vendorInfo = JSON.parse(apiData.vendor.company_info);
+      if (apiData.vendor?.company_info && typeof apiData.vendor.company_info === 'string') {
+        try { vendorInfo = JSON.parse(apiData.vendor.company_info); } catch {}
       }
     } catch (e) {
       console.error('Error parsing company info:', e);
@@ -205,16 +221,13 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
       ].filter(Boolean),
       
       // Itinerary - create from duration
-      detailedItinerary: Array.from({ length: apiData.duration_days || 3 }, (_, i) => ({
+      detailedItinerary: (apiData.itinerary_items ?? []).map((item: any, i: number) => ({
         day: i + 1,
-        title: `Day ${i + 1}: ${i === 0 ? 'Arrival & Orientation' : i === (apiData.duration_days - 1) ? 'Departure' : 'Full Day Adventure'}`,
-        description: [
-          'Morning briefing and orientation',
-          'Group activities and team building',
-          'Local exploration and sightseeing',
-          'Evening campfire and discussions'
-        ]
-      })),
+        title: `Day ${i + 1}`,
+        description: Array.isArray(item.activities)
+            ? item.activities.map((a: string) => a.trim()).filter(Boolean)
+            : [],
+        })),
       
       // History/audit log
       history: [{
