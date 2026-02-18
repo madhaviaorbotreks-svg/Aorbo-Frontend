@@ -54,7 +54,7 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
             >
               {vendorInfo.company_name || 'Unknown Vendor'}
             </h4>
-            <span className="text-[10px] text-slate-400 font-mono">({vendor.id})</span>
+            <span className="text-[10px] text-slate-400 font-mono">({vendor.vin_id})</span>
           </div>
         </div>
       </div>

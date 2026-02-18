@@ -56,7 +56,7 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
           <h4 className="font-bold text-slate-800 truncate text-sm group-hover:text-indigo-700 transition-colors">
             {vendor?.business_name}
           </h4>
-          <span className="text-[10px] text-slate-400 font-mono">({vendor.id})</span>
+          <span className="text-[10px] text-slate-400 font-mono">({vendor.vin_id})</span>
         </div>
       </div>
 

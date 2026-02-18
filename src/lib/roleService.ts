@@ -99,4 +99,31 @@ export const apiRole = {
             method: "DELETE"
         });
     },
+
+    getUserPermission: (id:string) =>{
+        return apiCall(`/api/admin/role-permission/user/${id}`);
+    },
+    getAllUSer: () =>{
+        return apiCall(`/api/admin/permission/all/all-user-permissions`);
+    },
+    assignPermission: (data={}) =>{
+        return apiCall('/api/admin/permission/assign', {
+            method: "POST", body: JSON.stringify(data),
+        });
+    },
+    updateAssignPermission: (data={}) =>{
+        return apiCall('/api/admin/permission/per/updatedata', {
+            method: "PUT", body: JSON.stringify(data),
+        });
+    },
+    removePermission: (id:string, userID:string) => {
+        return apiCall(`/api/admin/permission/remove/${id}/${userID}`,{
+            method: "DELETE"
+        });
+    },
+    removeAllPermission: (id:string) => {
+        return apiCall(`/api/admin/role-permission/remove-all/${id}`,{
+            method: "DELETE"
+        });
+    }
 };
