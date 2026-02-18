@@ -267,12 +267,12 @@ const AdminLayout = () => {
             icon: Map,
             path: "/admin/personalizedTreksAdmin"
         },
-        {
-            id: "liveChat",
-            title: "Live Chat",
-            icon: MessageSquare,
-            path: "/admin/liveChat"
-        },
+        // {
+        //     id: "liveChat",
+        //     title: "Live Chat",
+        //     icon: MessageSquare,
+        //     path: "/admin/liveChat"
+        // },
         {
             id: "supportDashboard",
             title: "Support Dashboard",
@@ -351,44 +351,44 @@ const AdminLayout = () => {
         //         { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
         //     ],
         // },
-        {
-            id: "communications",
-            title: "Communications",
-            icon: MessageSquare,
-            path: "/admin/communications",
-            subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/communications",
-                    icon: LayoutDashboard,
-                },
-                {
-                    title: "Templates",
-                    path: "/admin/communications/templates",
-                    icon: Building2,
-                },
-                {
-                    title: "Email Campaigns",
-                    path: "/admin/communications/email",
-                    icon: MessageSquare,
-                },
-                {
-                    title: "Push Notifications",
-                    path: "/admin/communications/push",
-                    icon: Building2,
-                },
-                {
-                    title: "Scheduled Messages",
-                    path: "/admin/communications/scheduled",
-                    icon: Calendar,
-                },
-                {
-                    title: "Alerts",
-                    path: "/admin/communications/alerts",
-                    icon: Building2,
-                },
-            ],
-        },
+        // {
+        //     id: "communications",
+        //     title: "Communications",
+        //     icon: MessageSquare,
+        //     path: "/admin/communications",
+        //     subItems: [
+        //         {
+        //             title: "Overview",
+        //             path: "/admin/communications",
+        //             icon: LayoutDashboard,
+        //         },
+        //         {
+        //             title: "Templates",
+        //             path: "/admin/communications/templates",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Email Campaigns",
+        //             path: "/admin/communications/email",
+        //             icon: MessageSquare,
+        //         },
+        //         {
+        //             title: "Push Notifications",
+        //             path: "/admin/communications/push",
+        //             icon: Building2,
+        //         },
+        //         {
+        //             title: "Scheduled Messages",
+        //             path: "/admin/communications/scheduled",
+        //             icon: Calendar,
+        //         },
+        //         {
+        //             title: "Alerts",
+        //             path: "/admin/communications/alerts",
+        //             icon: Building2,
+        //         },
+        //     ],
+        // },
         // {
         //     id: "chats",
         //     title: "Customer Chats",

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Users, Shield, Activity, Plus, Edit2, Trash2, Eye, EyeOff,
-  Loader2, Check, X, AlertCircle, Download, Filter, Search,
-  ChevronDown, Clock, User, Lock, Unlock, RefreshCw, ChevronRight
+  Users, Shield, Plus, Edit2, Trash2,
+  Loader2, Check, X,
+  ChevronDown, Lock, RefreshCw
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from 'sonner';
@@ -10,7 +10,7 @@ import { apiRole } from '../../../lib/roleService';
 
 const AdminRolesActivity = () => {
   const [state, setState] = useState({
-    users: [],
+    roles: [],
     permissions: [],
     userPermissions: [],
     isLoading: true,
@@ -18,8 +18,10 @@ const AdminRolesActivity = () => {
     filters: { searchTerm: '' },
     // Modal state
     showModal: false,
-    selectedUser: null,
+    isEditMode: false,
+    selectedRole: null,
     selectedPermissions: [],
+    selectedPrefix: '',
     isDropdownOpen: false,
   });
 
@@ -32,20 +34,13 @@ const AdminRolesActivity = () => {
     try {
       setState(prev => ({ ...prev, isLoading: true }));
 
-      // Fetch users
-      const usersRes = await apiRole.userList({});
-      // Fetch permissions
+      const rolesRes = await apiRole.roleList({});
       const permissionsRes = await apiRole.getPermission({});
-      // Fetch user permissions
       const userPermissionsRes = await apiRole.getAllUSer();
-
-      console.log("Users:", usersRes);
-      console.log("Permissions:", permissionsRes);
-      console.log("User Permissions:", userPermissionsRes);
 
       setState(prev => ({
         ...prev,
-        users: usersRes?.success ? usersRes?.data || [] : [],
+        roles: rolesRes?.success ? rolesRes?.data || [] : [],
         permissions: permissionsRes?.success ? permissionsRes?.data || [] : [],
         userPermissions: userPermissionsRes?.success ? userPermissionsRes?.data || [] : [],
       }));
@@ -62,11 +57,10 @@ const AdminRolesActivity = () => {
   // ========== FILTERING ==========
   const filteredUserPermissions = useCallback(() => {
     if (!state.filters.searchTerm) return state.userPermissions;
-    
     const searchLower = state.filters.searchTerm.toLowerCase();
     return state.userPermissions.filter(up =>
-      up.user_id.toString().includes(searchLower) ||
-      up.role.name.toLowerCase().includes(searchLower)
+      up.user_id?.toString().includes(searchLower) ||
+      up.role?.name?.toLowerCase().includes(searchLower)
     );
   }, [state.userPermissions, state.filters.searchTerm]);
 
@@ -75,8 +69,23 @@ const AdminRolesActivity = () => {
     setState(prev => ({
       ...prev,
       showModal: true,
-      selectedUser: null,
+      isEditMode: false,
+      selectedRole: null,
       selectedPermissions: [],
+      selectedPrefix: '',
+      isDropdownOpen: false,
+    }));
+  };
+
+  const handleOpenEditModal = (role, existingPermissions = []) => {
+    setState(prev => ({
+      ...prev,
+      showModal: true,
+      isEditMode: true,
+      selectedRole: role,
+      selectedPermissions: existingPermissions,
+      selectedPrefix: role?.prefix?.[0] || '',
+      isDropdownOpen: false,
     }));
   };
 
@@ -84,19 +93,22 @@ const AdminRolesActivity = () => {
     setState(prev => ({
       ...prev,
       showModal: false,
-      selectedUser: null,
+      isEditMode: false,
+      selectedRole: null,
       selectedPermissions: [],
+      selectedPrefix: '',
       isDropdownOpen: false,
     }));
   };
 
-  // ========== USER SELECTION ==========
-  const handleSelectUser = (user) => {
+  // ========== ROLE SELECTION ==========
+  const handleSelectRole = (role) => {
     setState(prev => ({
       ...prev,
-      selectedUser: user,
+      selectedRole: role,
       isDropdownOpen: false,
       selectedPermissions: [],
+      selectedPrefix: role?.prefix?.length > 0 ? role.prefix[0] : '',
     }));
   };
 
@@ -110,39 +122,68 @@ const AdminRolesActivity = () => {
     }));
   };
 
-  // ========== ASSIGN PERMISSIONS ==========
-  const handleAssignPermissions = async () => {
-    if (!state.selectedUser || state.selectedPermissions.length === 0) {
-      toast.error('Please select user and at least one permission');
+  // ========== SELECT ALL PERMISSIONS ==========
+  const handleSelectAllPermissions = () => {
+    const allIds = state.permissions.map(p => p.id);
+    const allSelected = allIds.every(id => state.selectedPermissions.includes(id));
+    setState(prev => ({
+      ...prev,
+      selectedPermissions: allSelected ? [] : allIds,
+    }));
+  };
+
+  // ========== ASSIGN / UPDATE PERMISSIONS ==========
+  const handleSubmitPermissions = async () => {
+    if (!state.selectedRole || state.selectedPermissions.length === 0) {
+      toast.error('Please select a role and at least one permission');
       return;
     }
 
     setState(prev => ({ ...prev, isSubmitting: true }));
     try {
       const payload = {
-        user_id: state.selectedUser.id,
-        role_id: state.selectedUser.roleId,
-        permission_id: state.selectedPermissions,
+        role_id: state.selectedRole.id,
+        permission_id: JSON.stringify(
+          Array.isArray(state.selectedPermissions)
+            ? state.selectedPermissions
+            : [state.selectedPermissions]
+        ),
+        pre_fix: state.selectedPrefix,
       };
 
-      console.log("Assigning permissions:", payload);
-
-      const response = await apiRole.assignPermission(payload);
+      const response = state.isEditMode
+        ? await apiRole.updateAssignPermission(payload)
+        : await apiRole.assignPermission(payload);
 
       if (response?.success) {
-        toast.success(response?.message || 'Permissions assigned successfully');
-        
-        // Reload data
+        toast.success(response?.message || `Permissions ${state.isEditMode ? 'updated' : 'assigned'} successfully`);
         await fetchAllData();
-        
-        // Close modal
         handleCloseModal();
       } else {
-        toast.error(response?.message || 'Failed to assign permissions');
+        toast.error(response?.message || `Failed to ${state.isEditMode ? 'update' : 'assign'} permissions`);
       }
     } catch (error) {
-      console.error('Error assigning permissions:', error);
-      toast.error(error?.message || 'Failed to assign permissions');
+      toast.error(error?.message || 'Something went wrong');
+    } finally {
+      setState(prev => ({ ...prev, isSubmitting: false }));
+    }
+  };
+
+  // ========== REMOVE ALL PERMISSIONS ==========
+  const handleRemoveAllPermissions = async (roleId) => {
+    if (!window.confirm('Are you sure you want to remove all permissions for this role?')) return;
+
+    setState(prev => ({ ...prev, isSubmitting: true }));
+    try {
+      const response = await apiRole.removeAllPermission(String(roleId));
+      if (response?.success) {
+        toast.success(response?.message || 'All permissions removed successfully');
+        await fetchAllData();
+      } else {
+        toast.error(response?.message || 'Failed to remove permissions');
+      }
+    } catch (error) {
+      toast.error(error?.message || 'Something went wrong');
     } finally {
       setState(prev => ({ ...prev, isSubmitting: false }));
     }
@@ -161,6 +202,9 @@ const AdminRolesActivity = () => {
   }
 
   const filteredUserPermissionsList = filteredUserPermissions();
+  const allPermissionsSelected =
+    state.permissions.length > 0 &&
+    state.permissions.every(p => state.selectedPermissions.includes(p.id));
 
   return (
     <div className="space-y-6 p-6 bg-slate-50 min-h-screen">
@@ -168,7 +212,7 @@ const AdminRolesActivity = () => {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-slate-900">Role & Permission Management</h1>
-          <p className="text-slate-600 mt-1">Manage user permissions and role assignments</p>
+          <p className="text-slate-600 mt-1">Manage role permissions and assignments</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -189,51 +233,12 @@ const AdminRolesActivity = () => {
         </div>
       </div>
 
-      {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <Users className="text-blue-600" size={32} />
-              <div>
-                <p className="text-sm text-slate-600">Total Users</p>
-                <p className="text-2xl font-bold">{state.users.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <Lock className="text-green-600" size={32} />
-              <div>
-                <p className="text-sm text-slate-600">Total Permissions</p>
-                <p className="text-2xl font-bold">{state.permissions.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <Shield className="text-purple-600" size={32} />
-              <div>
-                <p className="text-sm text-slate-600">Users with Permissions</p>
-                <p className="text-2xl font-bold">{state.userPermissions.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* User Permissions Table */}
+      {/* Permission Assignments Table */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users size={20} />
-            User Permissions ({filteredUserPermissionsList.length})
+            Permission Assignments ({filteredUserPermissionsList.length})
           </CardTitle>
           <div className="mt-4">
             <input
@@ -253,7 +258,6 @@ const AdminRolesActivity = () => {
             <table className="w-full text-sm">
               <thead className="bg-slate-100 border-b border-slate-300">
                 <tr>
-                  <th className="text-left px-4 py-3 font-semibold">User ID</th>
                   <th className="text-left px-4 py-3 font-semibold">Role</th>
                   <th className="text-left px-4 py-3 font-semibold">Permissions</th>
                   <th className="text-center px-4 py-3 font-semibold">Count</th>
@@ -264,20 +268,19 @@ const AdminRolesActivity = () => {
                 {filteredUserPermissionsList.length > 0 ? (
                   filteredUserPermissionsList.map((up, idx) => (
                     <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-blue-600">#{up.user_id}</td>
                       <td className="px-4 py-3">
                         <span className="px-3 py-1 bg-blue-100 text-blue-900 text-xs rounded-full font-medium">
-                          {up.role.name}
+                          {up.role?.name}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
-                          {up.permissions.slice(0, 3).map(p => (
+                          {up.permissions?.slice(0, 3).map(p => (
                             <span key={p.id} className="px-2 py-1 bg-green-100 text-green-900 text-xs rounded">
                               {p.name}
                             </span>
                           ))}
-                          {up.permissions.length > 3 && (
+                          {up.permissions?.length > 3 && (
                             <span className="px-2 py-1 bg-gray-100 text-gray-900 text-xs rounded">
                               +{up.permissions.length - 3} more
                             </span>
@@ -285,33 +288,38 @@ const AdminRolesActivity = () => {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <span className="font-bold text-purple-600">{up.permissions.length}</span>
+                        <span className="font-bold text-purple-600">{up.permissions?.length ?? 0}</span>
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <button
-                          onClick={() => {
-                            const user = state.users.find(u => u.id === up.user_id);
-                            if (user) {
-                              setState(prev => ({
-                                ...prev,
-                                showModal: true,
-                                selectedUser: user,
-                                selectedPermissions: up.permissions.map(p => p.id),
-                              }));
-                            }
-                          }}
-                          className="px-3 py-1 bg-slate-200 hover:bg-slate-300 rounded text-xs font-semibold transition-colors flex items-center gap-1 justify-center"
-                        >
-                          <Edit2 size={14} />
-                          Edit
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => {
+                              const role = state.roles.find(r => r.id === up.role?.id);
+                              if (role) {
+                                handleOpenEditModal(role, up.permissions?.map(p => p.id) || []);
+                              }
+                            }}
+                            className="px-3 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-xs font-semibold transition-colors flex items-center gap-1"
+                          >
+                            <Edit2 size={14} />
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => handleRemoveAllPermissions(up.role?.id)}
+                            disabled={state.isSubmitting}
+                            className="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 size={14} />
+                            Remove All
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
                     <td colSpan="5" className="text-center px-4 py-6 text-slate-500">
-                      No user permissions found
+                      No permission assignments found
                     </td>
                   </tr>
                 )}
@@ -321,110 +329,159 @@ const AdminRolesActivity = () => {
         </CardContent>
       </Card>
 
-      {/* Permission Assignment Modal */}
+      {/* Permission Assignment / Edit Modal */}
       {state.showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 border-b sticky top-0 bg-white">
+            <CardHeader className="flex flex-row items-center justify-between pb-4 border-b sticky top-0 bg-white z-10">
               <CardTitle className="flex items-center gap-2">
                 <Lock size={20} />
-                Assign Permissions
+                {state.isEditMode ? 'Edit Role Permissions' : 'Assign Permissions to Role'}
               </CardTitle>
-              <button
-                onClick={handleCloseModal}
-                className="p-1 hover:bg-slate-100 rounded"
-              >
+              <button onClick={handleCloseModal} className="p-1 hover:bg-slate-100 rounded">
                 <X size={20} />
               </button>
             </CardHeader>
 
             <CardContent className="pt-6 space-y-4">
-              {/* User Selection Dropdown */}
+              {/* Role Selection — locked in edit mode */}
               <div className="relative">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Select User <span className="text-red-500">*</span>
+                  Role <span className="text-red-500">*</span>
                 </label>
-                <div className="relative">
-                  <button
-                    onClick={() => setState(prev => ({
-                      ...prev,
-                      isDropdownOpen: !prev.isDropdownOpen
-                    }))}
-                    className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-white text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <span className={state.selectedUser ? 'text-slate-900' : 'text-slate-500'}>
-                      {state.selectedUser 
-                        ? `${state.selectedUser.name} (#${state.selectedUser.id})` 
-                        : 'Choose a user...'}
-                    </span>
-                    <ChevronDown size={18} className={`transition-transform ${state.isDropdownOpen ? 'rotate-180' : ''}`} />
-                  </button>
 
-                  {/* Dropdown Options */}
-                  {state.isDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg z-10 max-h-64 overflow-y-auto">
-                      {state.users.length > 0 ? (
-                        state.users.map(user => (
-                          <button
-                            key={user.id}
-                            onClick={() => handleSelectUser(user)}
-                            className="w-full text-left px-4 py-2 hover:bg-blue-50 border-b border-slate-200 last:border-0 transition-colors"
-                          >
-                            <div className="font-semibold text-slate-900">{user.name}</div>
-                            <div className="text-xs text-slate-600">
-                              #{user.id} • {user.role.name} • {user.email}
-                            </div>
-                          </button>
+                {state.isEditMode ? (
+                  <div className="w-full px-4 py-2 border border-slate-200 rounded-lg bg-slate-50 flex items-center justify-between cursor-not-allowed">
+                    <span className="text-slate-700 font-medium capitalize">
+                      {state.selectedRole?.name} (#{state.selectedRole?.id})
+                    </span>
+                    <Lock size={16} className="text-slate-400" />
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <button
+                      onClick={() => setState(prev => ({ ...prev, isDropdownOpen: !prev.isDropdownOpen }))}
+                      className="w-full px-4 py-2 border border-slate-300 rounded-lg bg-white text-left flex items-center justify-between focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <span className={state.selectedRole ? 'text-slate-900' : 'text-slate-500'}>
+                        {state.selectedRole
+                          ? `${state.selectedRole.name} (#${state.selectedRole.id})`
+                          : 'Choose a role...'}
+                      </span>
+                      <ChevronDown
+                        size={18}
+                        className={`transition-transform ${state.isDropdownOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+
+                    {state.isDropdownOpen && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-300 rounded-lg shadow-lg z-20 max-h-64 overflow-y-auto">
+                        {state.roles.length > 0 ? (
+                          state.roles.map(role => (
+                            <button
+                              key={role.id}
+                              onClick={() => handleSelectRole(role)}
+                              className="w-full text-left px-4 py-2 hover:bg-blue-50 border-b border-slate-200 last:border-0 transition-colors"
+                            >
+                              <div className="font-semibold text-slate-900 capitalize">{role.name}</div>
+                              <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                                <span>#{role.id}</span>
+                                {role.description && <span>• {role.description}</span>}
+                                {role.prefix?.length > 0 && (
+                                  <span className="flex gap-1">
+                                    {role.prefix.map((p, i) => (
+                                      <span key={i} className="px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-xs">
+                                        {p}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          ))
+                        ) : (
+                          <div className="px-4 py-3 text-slate-500 text-sm">No roles available</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {state.selectedRole && (
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    Prefix
+                  </label>
+                  {state.isEditMode ? (
+                    <div className="w-full px-4 py-2 border border-slate-200 rounded-lg bg-slate-50 min-h-[42px] flex items-center cursor-not-allowed">
+                      {state.selectedPrefix ? (
+                        <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-xs rounded-full">
+                          {state.selectedPrefix}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 text-sm">No prefix assigned</span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 p-3 border border-slate-300 rounded-lg bg-white min-h-[42px]">
+                      {state.selectedRole?.prefix?.length > 0 ? (
+                        state.selectedRole.prefix.map((p, i) => (
+                          <label key={i} className="flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="rolePrefix"
+                              value={p}
+                              checked={state.selectedPrefix === p}
+                              onChange={() =>
+                                setState(prev => ({
+                                  ...prev,
+                                  selectedPrefix: p,   // plain string
+                                }))
+                              }
+                              className="cursor-pointer w-4 h-4"
+                            />
+                            <span className={`px-2 py-0.5 text-xs rounded-full font-medium transition-colors
+                              ${state.selectedPrefix === p
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-blue-100 text-blue-800'
+                              }`}>
+                              {p}
+                            </span>
+                          </label>
                         ))
                       ) : (
-                        <div className="px-4 py-3 text-slate-500 text-sm">No users available</div>
+                        <span className="text-slate-400 text-sm">No prefixes available for this role</span>
                       )}
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* User Info (when selected) */}
-              {state.selectedUser && (
-                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-blue-600 font-semibold">User ID</p>
-                      <p className="text-blue-900">#{state.selectedUser.id}</p>
-                    </div>
-                    <div>
-                      <p className="text-blue-600 font-semibold">Name</p>
-                      <p className="text-blue-900">{state.selectedUser.name}</p>
-                    </div>
-                    <div>
-                      <p className="text-blue-600 font-semibold">Role</p>
-                      <p className="text-blue-900">{state.selectedUser.role.name}</p>
-                    </div>
-                    <div>
-                      <p className="text-blue-600 font-semibold">Email</p>
-                      <p className="text-blue-900 text-xs truncate">{state.selectedUser.email}</p>
-                    </div>
-                  </div>
-                </div>
               )}
-
               {/* Permissions Multi-Select */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Select Permissions <span className="text-red-500">*</span>
-                </label>
-                <div className="space-y-2 max-h-64 overflow-y-auto border border-slate-300 rounded-lg p-4 bg-white">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm font-semibold text-slate-700">
+                    Select Permissions <span className="text-red-500">*</span>
+                  </label>
+                  <button
+                    onClick={handleSelectAllPermissions}
+                    className="text-xs text-blue-600 hover:text-blue-800 font-medium underline"
+                  >
+                    {allPermissionsSelected ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+                <div className="space-y-1 max-h-64 overflow-y-auto border border-slate-300 rounded-lg p-3 bg-white">
                   {state.permissions.length > 0 ? (
                     state.permissions.map(permission => (
                       <label
                         key={permission.id}
-                        className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-2 rounded transition-colors"
+                        className="flex items-start gap-2 cursor-pointer hover:bg-slate-50 p-2 rounded transition-colors"
                       >
                         <input
                           type="checkbox"
                           checked={state.selectedPermissions.includes(permission.id)}
                           onChange={() => handleTogglePermission(permission.id)}
-                          className="rounded cursor-pointer w-4 h-4"
+                          className="rounded cursor-pointer w-4 h-4 mt-0.5"
                         />
                         <div className="flex-1">
                           <span className="text-sm font-medium text-slate-900">{permission.name}</span>
@@ -439,7 +496,7 @@ const AdminRolesActivity = () => {
                       </label>
                     ))
                   ) : (
-                    <p className="text-slate-500 text-sm py-4">No permissions available</p>
+                    <p className="text-slate-500 text-sm py-4 text-center">No permissions available</p>
                   )}
                 </div>
               </div>
@@ -454,8 +511,14 @@ const AdminRolesActivity = () => {
                     {state.permissions
                       .filter(p => state.selectedPermissions.includes(p.id))
                       .map(p => (
-                        <span key={p.id} className="px-2 py-1 bg-green-200 text-green-900 text-xs rounded">
+                        <span key={p.id} className="px-2 py-1 bg-green-200 text-green-900 text-xs rounded flex items-center gap-1">
                           {p.name}
+                          <button
+                            onClick={() => handleTogglePermission(p.id)}
+                            className="hover:text-red-600 transition-colors"
+                          >
+                            <X size={10} />
+                          </button>
                         </span>
                       ))}
                   </div>
@@ -463,27 +526,31 @@ const AdminRolesActivity = () => {
               )}
 
               {/* Action Buttons */}
-              <div className="flex gap-2 pt-4 border-t sticky bottom-0 bg-white">
+              <div className="flex gap-2 pt-4 border-t sticky bottom-0 bg-white pb-1">
                 <button
                   onClick={handleCloseModal}
-                  className="flex-1 px-4 py-2 bg-slate-300 text-slate-900 rounded-lg hover:bg-slate-400 font-semibold transition-colors"
+                  className="flex-1 px-4 py-2 bg-slate-200 text-slate-900 rounded-lg hover:bg-slate-300 font-semibold transition-colors"
                 >
                   Cancel
                 </button>
                 <button
-                  onClick={handleAssignPermissions}
-                  disabled={state.isSubmitting || !state.selectedUser || state.selectedPermissions.length === 0}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-semibold flex items-center justify-center gap-2 transition-colors"
+                  onClick={handleSubmitPermissions}
+                  disabled={state.isSubmitting || !state.selectedRole || state.selectedPermissions.length === 0}
+                  className={`flex-1 px-4 py-2 text-white rounded-lg font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed
+                    ${state.isEditMode
+                      ? 'bg-amber-500 hover:bg-amber-600'
+                      : 'bg-blue-600 hover:bg-blue-700'
+                    }`}
                 >
                   {state.isSubmitting ? (
                     <>
                       <Loader2 size={16} className="animate-spin" />
-                      Assigning...
+                      {state.isEditMode ? 'Updating...' : 'Assigning...'}
                     </>
                   ) : (
                     <>
                       <Check size={16} />
-                      Assign Permissions
+                      {state.isEditMode ? 'Update Permissions' : 'Assign Permissions'}
                     </>
                   )}
                 </button>

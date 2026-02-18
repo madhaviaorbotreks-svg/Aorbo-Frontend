@@ -10,6 +10,7 @@ import { TicketStatus, LogAction, Priority, AgentStatus, Tab, VendorTicket, User
 import { UI } from './Contact/UniversalStyles';
 import { Download, Lock, ShieldCheck } from 'lucide-react';
 import { apiUnifiedSupport } from '../../lib/unifiedSupport';
+import AdminChatPannel from './AdminChatPannel';
 
 /**
  * Headless Business Logic Hook
@@ -152,7 +153,7 @@ const AdminContacts = () => {
   vendorAgents: [] as any[], 
   customerAgents: [] as any[] 
 });
-
+  const [chatTicket, setChatTicket] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('vendor');
   const [loading, setLoading] = useState(true);
   const [viewingAgentId, setViewingAgentId] = useState<string | null>(null);
@@ -271,6 +272,7 @@ const agents = (currentStats || []).map((agent: any) => ({
               revealPII={revealPII}
               title="Merchant Support Feed"
               subtitle="Critical logistics & payment triage"
+              setChatTicket={setChatTicket}
             />
             <PerformanceTable
               title="Vendor Ops Efficiency"
@@ -310,6 +312,7 @@ const agents = (currentStats || []).map((agent: any) => ({
         revealPII={revealPII}
         onClose={() => setViewingAgentId(null)}
       />
+      <AdminChatPannel data={chatTicket} onClose={() => setChatTicket(null)} />
     </div>
   );
 }

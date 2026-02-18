@@ -12,11 +12,12 @@ interface TicketTableProps {
   revealPII: boolean;
   title: string;
   subtitle: string;
+  setChatTicket: any;
 }
 
 const PAGE_SIZE = 12;
 
-export const TicketTable: React.FC<TicketTableProps> = ({ data, type, revealPII, title, subtitle }) => {
+export const TicketTable: React.FC<TicketTableProps> = ({ data, type, revealPII, title, subtitle, setChatTicket }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState({
     query: '',
@@ -125,7 +126,7 @@ export const TicketTable: React.FC<TicketTableProps> = ({ data, type, revealPII,
               const entityId = type === 'vendor' ? (ticket as VendorTicket).vendor_id : (ticket as UserTicket).user_id;
 
               return (
-                <tr key={ticket.ticket_id} className="hover:bg-slate-50/50 transition-colors group">
+                <tr key={ticket.ticket_id} className="hover:bg-slate-50/50 transition-colors group" onClick={()=>setChatTicket(ticket)}>
                   <td className={UI.td}>
                     <div className={`font-black ${type === 'vendor' ? 'text-indigo-600' : 'text-emerald-600'}`}>{ticket.ticket_id}</div>
                     <div className="text-[9px] text-slate-400 uppercase font-bold">{formatDate(ticket.created_at)}</div>

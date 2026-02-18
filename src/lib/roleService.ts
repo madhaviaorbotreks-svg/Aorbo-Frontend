@@ -116,13 +116,13 @@ export const apiRole = {
             method: "PUT", body: JSON.stringify(data),
         });
     },
-    removePermission: (id:string, userID:string) => {
-        return apiCall(`/api/admin/permission/remove/${id}/${userID}`,{
-            method: "DELETE"
-        });
-    },
+    // removePermission: (id:string, userID:string) => {
+    //     return apiCall(`/api/admin/permission/remove/${id}/${userID}`,{
+    //         method: "DELETE"
+    //     });
+    // },
     removeAllPermission: (id:string) => {
-        return apiCall(`/api/admin/role-permission/remove-all/${id}`,{
+        return apiCall(`/api/admin/permission/remove-all/${id}`,{
             method: "DELETE"
         });
     }
