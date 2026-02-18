@@ -19,7 +19,8 @@ interface ChatTicketData {
   vendor_name: string;
   vendor_phone: string;
   vendor_email: string;
-  vendor_id: string;
+  vendor_id?: string;
+  user_id?: string;
 }
 
 interface AdminChatPannelProps {
@@ -34,7 +35,7 @@ const AdminChatPannel: React.FC<AdminChatPannelProps> = ({ data, onClose }) => {
 
   useEffect(() => {
     if (!data) return;
-    fetchMessages(data.vendor_id, data.assigned_agent_id, 1);
+    fetchMessages(data.vendor_id || data.user_id, data.assigned_agent_id, 1);
   }, [data?.ticket_id]);
 
   const fetchMessages = async (vendorId: string, agentId: string, page: number) => {
@@ -133,7 +134,7 @@ const AdminChatPannel: React.FC<AdminChatPannelProps> = ({ data, onClose }) => {
               </div>
             ) : (
               messages.map((message) => {
-                const isVendor = String(message.sender_id) === String(data.vendor_id);
+                const isVendor = String(message.sender_id) === String(data.vendor_id || data.user_id);
                 return (
                   <div key={message.id} className={`flex ${isVendor ? 'justify-start' : 'justify-end'}`}>
                     <div className={`max-w-[72%] rounded-2xl px-4 py-3 shadow-sm ${
@@ -195,7 +196,7 @@ const AdminChatPannel: React.FC<AdminChatPannelProps> = ({ data, onClose }) => {
           {pagination.totalPages > 1 && (
             <div className="flex-shrink-0 flex items-center justify-center gap-3 px-6 py-4 border-t border-slate-100 bg-white">
               <button
-                onClick={() => fetchMessages(data.vendor_id, data.assigned_agent_id, pagination.currentPage - 1)}
+                onClick={() => fetchMessages(data.vendor_id || data?.user_id, data.assigned_agent_id, pagination.currentPage - 1)}
                 disabled={pagination.currentPage === 1}
                 className="px-4 py-2 bg-blue-500 text-white text-sm rounded-lg disabled:bg-slate-200 disabled:text-slate-400 hover:bg-blue-600 transition-colors"
               >
@@ -205,7 +206,7 @@ const AdminChatPannel: React.FC<AdminChatPannelProps> = ({ data, onClose }) => {
                 Page {pagination.currentPage} of {pagination.totalPages}
               </span>
               <button
-                onClick={() => fetchMessages(data.vendor_id, data.assigned_agent_id, pagination.currentPage + 1)}
+                onClick={() => fetchMessages(data.vendor_id || data.user_id, data.assigned_agent_id, pagination.currentPage + 1)}
                 disabled={pagination.currentPage === pagination.totalPages}
                 className="px-4 py-2 bg-blue-500 text-white text-sm rounded-lg disabled:bg-slate-200 disabled:text-slate-400 hover:bg-blue-600 transition-colors"
               >

@@ -290,6 +290,7 @@ const agents = (currentStats || []).map((agent: any) => ({
               revealPII={revealPII}
               title="Customer Assistance Stream"
               subtitle="Direct traveler & trekker support"
+              setChatTicket={setChatTicket}
             />
             <PerformanceTable
               title="Customer Care Metrics"
