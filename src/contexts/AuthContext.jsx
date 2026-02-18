@@ -171,6 +171,12 @@ export const AuthProvider = ({ children }) => {
                 name: user.name,
                 role: user?.role_id,
                 status: user.status,
+                createdAt: user.createdAt,
+                permissions: user.permissions,
+                phone: user.phone,
+                prefix: user.prefix,
+                roleId: user.roleId,
+                updatedAt: user.updatedAt,
             };
             setUser(userData);
             if (userData && token) {

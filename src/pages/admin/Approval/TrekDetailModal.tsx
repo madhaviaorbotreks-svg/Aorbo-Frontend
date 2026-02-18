@@ -832,7 +832,16 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                         )}
                                     </div>
                                 </div>
-                            ) : renderStageList(formData.stages, null)}
+                            ) : renderStageList(formData?.stages, null)}
+                        </div>
+
+                        <div>
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center">
+                                    <MapPin size={14} className="mr-2 text-indigo-500" />Trek Stages
+                                </h3>
+                            </div>
+                            {formData?.stages && renderStageList(formData?.stages, null)}
                         </div>
 
                         {/* Detailed Itinerary */}
