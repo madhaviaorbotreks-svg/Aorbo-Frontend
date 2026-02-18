@@ -94,8 +94,9 @@ const isFileTypeAllowed = (file, isImageOnly = false) => {
 const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [status, setStatus] = useState("onboarding");
     useEffect(() => {
-        const data = JSON.parse(localStorage.getItem("flow") || "null");
-        setStatus(data?.mob === mobileNumber ? data.flow : "onboarding");
+        const flow = localStorage.getItem("flow");
+        const verifiedPhone = localStorage.getItem("verifiedPhone");
+        setStatus(verifiedPhone == mobileNumber ? flow : "onboarding");
     }, [mobileNumber]);
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);

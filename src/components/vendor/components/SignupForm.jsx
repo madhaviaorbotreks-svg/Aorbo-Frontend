@@ -203,10 +203,8 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       if (result?.flow === "VENDOR_PENDING") {
         toast.success("OTP verified! Your application is under review.");
         sessionStorage.removeItem("otp_flow");
-        localStorage.setItem(
-          "flow",
-          JSON.stringify({ mob: mobile, flow: "submitted" })
-        );
+        localStorage.setItem("verifiedPhone", mobile);
+        localStorage.setItem("flow","submitted");
         handleDirectRegistration();
         return;
       }
