@@ -28,8 +28,6 @@ interface AdminChatPannelProps {
 }
 
 const AdminChatPannel: React.FC<AdminChatPannelProps> = ({ data, onClose }) => {
-  console.log(data,'___________________________');
-  
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1 });
