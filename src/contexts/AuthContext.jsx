@@ -39,6 +39,26 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    // Resend OTP to mobile
+    const resendOtp = async (mobile, loginType = "vendor") => {
+        setOtpLoading(true);
+        try {
+            let data;
+            if (loginType === "vendor") {
+                data = await apiVendor.resendOtp(mobile);
+            } else if (loginType === "admin") {
+                throw new Error("Admin OTP not implemented");
+            } else {
+                throw new Error("Invalid login type for OTP");
+            }
+            return data;
+        } catch (err) {
+            throw err;
+        } finally {
+            setOtpLoading(false);
+        }
+    };
+
     // Verify OTP
     const verifyOtp = async (mobile, otp, loginType = "vendor") => {
         setIsLoading(true);
@@ -252,6 +272,7 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         otpLoading,
         sendOtp,
+        resendOtp,
         verifyOtp,
         roleLogin,
         login,

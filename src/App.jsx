@@ -48,6 +48,7 @@ import Performance from "@/pages/vendor/Performance";
 import Support from "@/pages/vendor/Support";
 import ServiceLocations from "@/pages/vendor/ServiceLocations";
 import Profile from "@/pages/vendor/Profile";
+import ProfileKYC from "@/pages/vendor/ProfileKYC";
 import EditDetails from "@/pages/vendor/EditDetails";
 import Kyc from "@/pages/vendor/Kyc";
 import TrekCaptains from "@/pages/vendor/TrekCaptains";
@@ -383,7 +384,7 @@ function App() {
                     <Route path="performance" element={<Performance />} />
                     <Route path="support" element={<Support />} />
                     <Route path="service-locations" element={<ServiceLocations />} />
-                    <Route path="profile" element={<Profile />} />
+                    <Route path="profile" element={<ProfileKYC />} />
                     <Route path="edit-details" element={<EditDetails />} />
                     <Route path="kyc" element={<Kyc />} />
                     <Route path="trek-captains" element={<TrekCaptains />} />

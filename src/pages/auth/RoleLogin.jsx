@@ -30,7 +30,7 @@ const RoleLogin = ({roleType}) => {
     useEffect(() => {
         if (!isLoading && user) {
             const redirectPath = getRedirectPath(user.roleId);
-            navigate(redirectPath, { replace: true });
+            navigate("/role", { replace: true });
         }
     }, [user, isLoading, navigate]);
 
@@ -83,7 +83,7 @@ const RoleLogin = ({roleType}) => {
             if (storedUser) {
                 const user = JSON.parse(storedUser);
                 const redirectPath = getRedirectPath(finalRoleId);
-                navigate(redirectPath);
+                navigate("/role");
             } else {
                 navigate("/");
             }

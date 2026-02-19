@@ -142,7 +142,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
     }
     try {
       setIsLoading(true);
-      const response = await apiVendor.sendOtp(mobile);
+      const response = await apiVendor.resendOtp(mobile);
       if (response.status === false) {
         if (response.message?.toLowerCase().includes('not registered')) {
           toast.info("OTP resent successfully!");

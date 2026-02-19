@@ -429,7 +429,12 @@ export const apiVendor = {
             method: "POST",
             body: JSON.stringify({ mobile }),
         }),
-
+        
+    resendOtp: (mobile) =>
+        apiCall("/api/vendor/auth/resendOtp", {
+            method: "POST",
+            body: JSON.stringify({ mobile }),
+        }),
     verifyOtp: (mobile, otp) =>
         apiCall("/api/vendor/auth/verifyOtp", {
             method: "POST",
