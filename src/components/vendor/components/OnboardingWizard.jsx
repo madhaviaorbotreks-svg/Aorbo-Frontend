@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
     Check, ChevronRight, ChevronLeft, UploadCloud, FileText,
     AlertCircle, Save, Building2, User, Landmark, FileCheck,
@@ -28,6 +28,12 @@ const IMAGE_ONLY_FILE_TYPES = {
     'image/jpeg': ['.jpg', '.jpeg'],
     'image/png': ['.png'],
     'image/webp': ['.webp']
+};
+
+// ✅ Email validation helper
+const validateEmail = (email) => {
+    const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    return emailRegex.test(email);
 };
 
 const compressImage = (file) => {
@@ -91,6 +97,12 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [bankSearchOpen, setBankSearchOpen] = useState(false);
     const [bankSearchTerm, setBankSearchTerm] = useState('');
     const [validationErrors, setValidationErrors] = useState({});
+    const [emailValidationState, setEmailValidationState] = useState({
+        isChecking: false,
+        isAvailable: null,
+        message: ''
+    });
+    const emailCheckTimerRef = useRef(null);
     const banks = [
         "Airtel Payments Bank", "Andhra Pradesh Grameena Bank", "Assam Gramin Bank",
         "AU Small Finance Bank", "Axis Bank", "Bandhan Bank", "Bank of Baroda",
@@ -117,6 +129,52 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [uploadedUrls, setUploadedUrls] = useState({});
     const [processingDocs, setProcessingDocs] = useState([]);
     const [isFetchingBank, setIsFetchingBank] = useState(false);
+    // ✅ EMAIL AVAILABILITY CHECK FUNCTION
+    const checkEmailAvailability = async (email) => {
+        if (!email || !validateEmail(email)) {
+            setEmailValidationState({ isChecking: false, isAvailable: null, message: '' });
+            return;
+        }
+        setEmailValidationState(prev => ({ ...prev, isChecking: true }));
+        console.log('🔍 Checking email availability for:', email);
+        try {
+            // ✅ Call API with email data
+            const response = await apiVendor.checkEmail({ email: email.trim() });
+            console.log('📧 API Response:', response);
+            // ✅ Handle success - email is available (doesn't exist)
+            if (response.success || (response.data && response.data.available === true)) {
+                setEmailValidationState({
+                    isChecking: false,
+                    isAvailable: true,
+                    message: '✓ Email is available'
+                });
+                console.log('✅ Email is available');
+            } 
+            // ✅ Handle error - email already exists
+            else {
+                setEmailValidationState({
+                    isChecking: false,
+                    isAvailable: false,
+                    message: response.message || '✗ Email already registered'
+                });
+                console.log('❌ Email already registered');
+            }
+        } catch (error) {
+            console.error('❌ Email check error:', error);
+            setEmailValidationState({
+                isChecking: false,
+                isAvailable: false,
+                message: error.message || 'Failed to verify email'
+            });
+        }
+    };
+    useEffect(() => {
+        return () => {
+            if (emailCheckTimerRef.current) {
+                clearTimeout(emailCheckTimerRef.current);
+            }
+        };
+    }, []);
 
     useEffect(() => {
         const loadFromStorage = () => {
@@ -256,7 +314,19 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         } else if (name === 'email') {
             const trimmed = value.trim();
             newValue = value === '' ? '' : trimmed === '' ? '' : value;
-        } else if (name === 'address') {
+            if (!newValue) {
+                setEmailValidationState({ isChecking: false, isAvailable: null, message: '' });
+            } else {
+                if (emailCheckTimerRef.current) {
+                    clearTimeout(emailCheckTimerRef.current);
+                }
+                emailCheckTimerRef.current = setTimeout(() => {
+                    console.log('⏱️ Debounce timer fired, checking email:', newValue);
+                    checkEmailAvailability(newValue);
+                }, 800);
+            }
+        } 
+        else if (name === 'address') {
             const trimmed = value.trim();
             if (trimmed === '' && value !== '') error = 'Business Address cannot be only spaces';
             newValue = value === '' ? '' : value;
@@ -389,11 +459,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         }
     };
 
-    const validateEmail = (email) => {
-        const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-        return emailRegex.test(email);
-    };
-
     const validateStep = (step) => {
         switch (step) {
             case 1:
@@ -401,7 +466,19 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     toast.error("Please fill in all mandatory fields (Name, Email, Business Entity)");
                     return false;
                 }
-                if (!validateEmail(formData.email.trim())) { toast.error("Please enter a valid email address"); return false; }
+                if (!validateEmail(formData.email.trim())) { 
+                    toast.error("Please enter a valid email address"); 
+                    return false; 
+                }
+                // ✅ CHECK EMAIL AVAILABILITY
+                if (emailValidationState.isAvailable === false) {
+                    toast.error("This email is already registered. Please use a different email.");
+                    return false;
+                }
+                if (emailValidationState.isChecking) {
+                    toast.error("Please wait while we verify your email...");
+                    return false;
+                }
                 if (!formData.address.trim()) { toast.error("Business Address is required"); return false; }
                 if (!formData.businessType) { toast.error("Business Type is required"); return false; }
                 if (!formData.businessName.trim()) { toast.error("Business name is required"); return false; }
@@ -710,8 +787,55 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                     <input type="text" readOnly placeholder="Mobile Number" value={mobileNumber} className="w-full p-3 border border-slate-300 text-slate-500 rounded-lg bg-slate-50" />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Email Address <span className="text-red-500">*</span></label>
-                                    <input type="email" name="email" value={formData.email} onChange={handleInputChange} className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none" placeholder="john@example.com" />
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                                        Email Address <span className="text-red-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <input type="email" 
+                                            name="email" 
+                                            value={formData.email} 
+                                            onChange={handleInputChange}
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-green-500 outline-none pr-10 transition-all ${
+                                                emailValidationState.isAvailable === true 
+                                                    ? 'border-green-500 bg-green-50' 
+                                                    : emailValidationState.isAvailable === false 
+                                                    ? 'border-red-500 bg-red-50' 
+                                                    : 'border-slate-300'
+                                            }`}
+                                            placeholder="john@example.com"
+                                            disabled={emailValidationState.isChecking}
+                                        />
+                                        
+                                        <div className="absolute right-3 top-3.5">
+                                            {emailValidationState.isChecking ? (
+                                                <div className="animate-spin">
+                                                    <Loader2 size={18} className="text-blue-500" />
+                                                </div>
+                                            ) : emailValidationState.isAvailable === true ? (
+                                                <Check size={18} className="text-green-500" strokeWidth={3} />
+                                            ) : emailValidationState.isAvailable === false ? (
+                                                <XCircle size={18} className="text-red-500" />
+                                            ) : null}
+                                        </div>
+                                    </div>
+
+                                    {emailValidationState.message && (
+                                        <p className={`text-xs mt-2 font-semibold flex items-center gap-1 ${
+                                            emailValidationState.isAvailable === true 
+                                                ? 'text-green-600' 
+                                                : 'text-red-600'
+                                        }`}>
+                                            {emailValidationState.isChecking ? (
+                                                <>
+                                                    <Loader2 size={12} className="animate-spin" />
+                                                    Verifying email...
+                                                </>
+                                            ) : (
+                                                emailValidationState.message
+                                            )}
+                                        </p>
+                                    )}
+                                    
                                     <p className="text-xs text-slate-500 mt-1">Valid email format required</p>
                                 </div>
                                 <div>
@@ -906,7 +1030,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             </div>
                         </div>
 
-                        {/* Business Details */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                                 <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><Building2 size={16} /> Business Details</h4>
@@ -934,7 +1057,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             </div>
                         </div>
 
-                        {/* Bank Details */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                                 <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><Landmark size={16} /> Bank Details</h4>

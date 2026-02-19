@@ -1339,6 +1339,12 @@ export const apiVendor = {
             return data;
         });
     },
+    checkEmail: (data) =>{
+        return apiCall("/api/vendor/auth/check-email", {
+            method: "POST",
+            body: JSON.stringify(data),
+        })
+    },
     submitKYC: () =>
         apiCall("/api/vendor/kyc/submit", {
             method: "POST",
