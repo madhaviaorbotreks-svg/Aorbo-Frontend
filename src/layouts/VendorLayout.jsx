@@ -265,6 +265,7 @@ const VendorLayout = () => {
                                     <User className="mr-3 h-4 w-4" />
                                     <span>Profile</span>
                                 </Link>
+                                {/* 
                                 <Link
                                     to="/vendor/edit-details"
                                     className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
@@ -287,6 +288,7 @@ const VendorLayout = () => {
                                     <Shield className="mr-3 h-4 w-4" />
                                     <span>Update (KYC)</span>
                                 </Link>
+                                 */}
                                 { user?.application_status !== "REVERIFY" && user?.application_status !== "KYC_UPDATE_PENDING" && <>
                                 <Link
                                     to="/vendor/coupons"

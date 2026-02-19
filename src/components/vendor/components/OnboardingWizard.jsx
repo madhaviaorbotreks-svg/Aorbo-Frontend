@@ -44,15 +44,9 @@ const compressImage = (file) => {
 
                 const MAX_DIM = 1200;
                 if (width > height) {
-                    if (width > MAX_DIM) {
-                        height *= MAX_DIM / width;
-                        width = MAX_DIM;
-                    }
+                    if (width > MAX_DIM) { height *= MAX_DIM / width; width = MAX_DIM; }
                 } else {
-                    if (height > MAX_DIM) {
-                        width *= MAX_DIM / height;
-                        height = MAX_DIM;
-                    }
+                    if (height > MAX_DIM) { width *= MAX_DIM / height; height = MAX_DIM; }
                 }
 
                 canvas.width = width;
@@ -61,19 +55,10 @@ const compressImage = (file) => {
                 ctx?.drawImage(img, 0, 0, width, height);
 
                 const mimeType = file.type || 'image/png';
-
                 canvas.toBlob(
                     (blob) => {
                         if (!blob) return reject(new Error("Compression failed"));
-
-                        const newFile = new File(
-                            [blob],
-                            file.name,
-                            {
-                                type: mimeType,
-                                lastModified: Date.now(),
-                            }
-                        );
+                        const newFile = new File([blob], file.name, { type: mimeType, lastModified: Date.now() });
                         resolve(newFile);
                     },
                     mimeType,
@@ -213,11 +198,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         if (ifscCode.length === 11) {
             const fetchBank = async () => {
                 setIsFetchingBank(true);
-                if (ifscCode === 'INDB0000231') {
-                    setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
-                } else {
-                    setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
-                }
+                setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
                 setIsFetchingBank(false);
             };
             const timer = setTimeout(fetchBank, 500);
@@ -270,44 +251,34 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
                 const trimmed = value.trim();
                 newValue = value === '' ? '' : trimmed === '' ? '' : value;
-                if (trimmed === '' && value !== '') {
-                    error = 'Full Name cannot be only spaces';
-                }
+                if (trimmed === '' && value !== '') error = 'Full Name cannot be only spaces';
             } else return;
         } else if (name === 'email') {
             const trimmed = value.trim();
             newValue = value === '' ? '' : trimmed === '' ? '' : value;
         } else if (name === 'address') {
             const trimmed = value.trim();
-            if (trimmed === '' && value !== '') {
-                error = 'Business Address cannot be only spaces';
-            }
+            if (trimmed === '' && value !== '') error = 'Business Address cannot be only spaces';
             newValue = value === '' ? '' : value;
         } else if (name === 'businessName') {
             if (value === '' || /^[a-zA-Z0-9\s]*$/.test(value)) {
                 const trimmed = value.trim();
                 newValue = value === '' ? '' : trimmed === '' ? '' : value;
-                if (trimmed === '' && value !== '') {
-                    error = 'Business Name cannot be only spaces';
-                }
+                if (trimmed === '' && value !== '') error = 'Business Name cannot be only spaces';
             } else return;
         } else if (name === 'city') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
                 const trimmed = value.trim();
                 newValue = value === '' ? '' : trimmed === '' ? '' : value;
                 error = validateCity(value);
-                if (trimmed === '' && value !== '') {
-                    error = 'City cannot be only spaces';
-                }
+                if (trimmed === '' && value !== '') error = 'City cannot be only spaces';
             } else return;
         } else if (name === 'state') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
                 const trimmed = value.trim();
                 newValue = value === '' ? '' : trimmed === '' ? '' : value;
                 error = validateState(value);
-                if (trimmed === '' && value !== '') {
-                    error = 'State cannot be only spaces';
-                }
+                if (trimmed === '' && value !== '') error = 'State cannot be only spaces';
             } else return;
         } else if (name === 'accountHolderName') {
             if (value === '' || /^[a-zA-Z\s]*$/.test(value)) {
@@ -361,22 +332,18 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             }
 
             setProcessingDocs(prev => [...prev, docId]);
-
             try {
                 let fileToUpload = originalFile;
                 if (originalFile.type.startsWith('image/')) {
                     fileToUpload = await compressImage(originalFile);
                 }
-
                 setDocuments(prev => ({ ...prev, [docId]: fileToUpload }));
-                const newFileData = { file: fileToUpload, name: fileToUpload.name, path: URL.createObjectURL(fileToUpload), verified: false };
-                setUploadedUrls(prev => ({ ...prev, [docId]: newFileData.path }));
-
+                const previewUrl = URL.createObjectURL(fileToUpload);
+                setUploadedUrls(prev => ({ ...prev, [docId]: previewUrl }));
                 const fileInfo = {
-                    filename: fileToUpload.name, originalname: fileToUpload.name, path: newFileData.path,
+                    filename: fileToUpload.name, originalname: fileToUpload.name, path: previewUrl,
                     size: fileToUpload.size, mimetype: fileToUpload.type, uploaded_at: new Date().toISOString(), verified: false,
                 };
-
                 setFormData(prev => ({ ...prev, documents: { ...prev.documents, [docId]: fileInfo } }));
                 toast?.success?.("Document selected successfully!");
             } catch (error) {
@@ -412,19 +379,13 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             { id: 'idProof', label: 'ID Proof (Aadhar/Passport)', required: true },
             { id: 'cancelledCheque', label: 'Cancelled Cheque / Passbook', required: true }
         ];
-
         switch (entity) {
-            case 'Individual/Freelancer':
-                return common;
-            case 'Proprietorship Firm':
-                return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
-            case 'Partnership Firm':
-                return [...common, { id: 'shopEstablishment', label: 'Shop License', required: true }];
+            case 'Individual/Freelancer': return common;
+            case 'Proprietorship Firm': return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
+            case 'Partnership Firm': return [...common, { id: 'shopEstablishment', label: 'Shop License', required: true }];
             case 'Private Limited Company':
-            case 'LLP':
-                return [...common, { id: 'insurancePolicy', label: 'Cert. of Incorporation', required: true }, { id: 'experienceCertificate', label: 'Board Resolution (Optional)', required: false }];
-            default:
-                return common;
+            case 'LLP': return [...common, { id: 'insurancePolicy', label: 'Cert. of Incorporation', required: true }, { id: 'experienceCertificate', label: 'Board Resolution (Optional)', required: false }];
+            default: return common;
         }
     };
 
@@ -440,38 +401,14 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     toast.error("Please fill in all mandatory fields (Name, Email, Business Entity)");
                     return false;
                 }
-                if (!validateEmail(formData.email.trim())) {
-                    toast.error("Please enter a valid email address");
-                    return false;
-                }
-                if (!formData.address.trim()) {
-                    toast.error("Business Address is required");
-                    return false;
-                }
-                if (!formData.businessType) {
-                    toast.error("Business Type is required");
-                    return false;
-                }
-                if (!formData.businessName.trim()) {
-                    toast.error("Business name is required");
-                    return false;
-                }
-                if (!formData.city.trim() || validationErrors.city) {
-                    toast.error("Please enter a valid city name (alphabets only)");
-                    return false;
-                }
-                if (!formData.state.trim() || validationErrors.state) {
-                    toast.error("Please enter a valid state name (alphabets only)");
-                    return false;
-                }
-                if (!formData.pincode || formData.pincode.length !== 6) {
-                    toast.error("Please enter a valid 6-digit pincode");
-                    return false;
-                }
-                if (validationErrors.gstin) {
-                    toast.error("Please enter a valid GSTIN");
-                    return false;
-                }
+                if (!validateEmail(formData.email.trim())) { toast.error("Please enter a valid email address"); return false; }
+                if (!formData.address.trim()) { toast.error("Business Address is required"); return false; }
+                if (!formData.businessType) { toast.error("Business Type is required"); return false; }
+                if (!formData.businessName.trim()) { toast.error("Business name is required"); return false; }
+                if (!formData.city.trim() || validationErrors.city) { toast.error("Please enter a valid city name (alphabets only)"); return false; }
+                if (!formData.state.trim() || validationErrors.state) { toast.error("Please enter a valid state name (alphabets only)"); return false; }
+                if (!formData.pincode || formData.pincode.length !== 6) { toast.error("Please enter a valid 6-digit pincode"); return false; }
+                if (validationErrors.gstin) { toast.error("Please enter a valid GSTIN"); return false; }
                 return true;
             case 2:
                 if (!documents.businessLicense) { toast.error("Business License is required"); return false; }
@@ -481,41 +418,23 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 if (!documents.cancelledCheque) { toast.error("Cancelled Cheque / Passbook is required"); return false; }
                 const entity = formData.businessEntity;
                 if ((entity === 'Proprietorship Firm' || entity === 'Partnership Firm') && !documents.shopEstablishment) {
-                    toast.error("Shop & Establishment License is required");
-                    return false;
+                    toast.error("Shop & Establishment License is required"); return false;
                 }
                 if ((entity === 'Private Limited Company' || entity === 'LLP') && !documents.insurancePolicy) {
-                    toast.error("Certificate of Incorporation is required");
-                    return false;
+                    toast.error("Certificate of Incorporation is required"); return false;
                 }
                 return true;
             case 3:
                 if (!formData.accountNumber.trim() || !formData.ifsc.trim() || !formData.accountHolderName.trim() || !formData.bankName.trim()) {
-                    toast.error("Please fill in all bank details");
-                    return false;
+                    toast.error("Please fill in all bank details"); return false;
                 }
-                if (validationErrors.accountHolderName) {
-                    toast.error(validationErrors.accountHolderName);
-                    return false;
-                }
-                if (formData.accountNumber.length > 16) {
-                    toast.error("Account number cannot exceed 16 digits");
-                    return false;
-                }
-                if (formData.ifsc.length !== 11 || validationErrors.ifsc) {
-                    toast.error("Please enter a valid 11-character IFSC code");
-                    return false;
-                }
-                if (!formData.bankName.trim()) {
-                    toast.error("Please select a bank");
-                    return false;
-                }
+                if (validationErrors.accountHolderName) { toast.error(validationErrors.accountHolderName); return false; }
+                if (formData.accountNumber.length > 16) { toast.error("Account number cannot exceed 16 digits"); return false; }
+                if (formData.ifsc.length !== 11 || validationErrors.ifsc) { toast.error("Please enter a valid 11-character IFSC code"); return false; }
+                if (!formData.bankName.trim()) { toast.error("Please select a bank"); return false; }
                 return true;
             case 4:
-                if (!declarationChecked) {
-                    toast.error("Please accept the declaration to proceed.");
-                    return false;
-                }
+                if (!declarationChecked) { toast.error("Please accept the declaration to proceed."); return false; }
                 return true;
             default:
                 return true;
@@ -523,57 +442,51 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     };
 
     const handleNext = async () => {
-        if (validateStep(currentStep)) {
-            setIsLoading(true);
-            try {
-                switch (currentStep) {
-                    case 1:
-                        const personalData = {
-                            fullName: formData.fullName.trim(), email: formData.email.trim(),
-                            mobile: localStorage.getItem("verifiedPhone") || "+91 98765 43210",
-                            address: formData.address.trim(), city: formData.city.trim(), state: formData.state.trim(), pincode: formData.pincode,
-                        };
-                        const businessData = {
-                            businessName: formData.businessName.trim(), businessType: formData.businessType,
-                            businessEntity: formData.businessEntity, buisnessAddress: formData.address.trim(), gstin: formData.gstin.trim(),
-                        };
-                        const response1 = await apiVendor.savePersonalBusinessStep({ personal: personalData, business: businessData });
-                        if (!response1.success) throw new Error(response1.message);
-                        toast.success("Personal & Business details saved!");
-                        break;
-                    case 2:
-                        const formDataUpload = new FormData();
-                        Object.entries(documents).forEach(([field, file]) => {
-                            if (file && file instanceof File) formDataUpload.append(field, file);
-                        });
-                        const response2 = await apiVendor.testDocumentsStep(formDataUpload);
-                        if (!response2.success) throw new Error(response2.message);
-                        toast.success("Documents step completed successfully!");
-                        break;
-                    case 3:
-                        const bankData = {
-                            accountHolderName: formData.accountHolderName.trim(), bankName: formData.bankName.trim(),
-                            ifscCode: formData.ifsc.trim(), accountNumber: formData.accountNumber, confirmAccountNumber: formData.accountNumber,
-                        };
-                        const response3 = await apiVendor.saveBankDetailsStep({ bankData });
-                        if (!response3.success) throw new Error(response3.message);
-                        toast.success("Bank details saved!");
-                        break;
-                    case 4:
-                        const response4 = await apiVendor.submitKYC();
-                        if (!response4.success) throw new Error(response4.message);
-                        toast.success("KYC submission completed!");
-                        setStatus('submitted');
-                        Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
-                        return;
-                }
-                setCurrentStep(prev => prev + 1);
-            } catch (error) {
-                console.error("Step save failed:", error);
-                toast.error(error.message || "Failed to save step. Please try again.");
-            } finally {
-                setIsLoading(false);
-            }
+        if (!validateStep(currentStep)) return;
+        if (currentStep < 4) {
+            setCurrentStep(prev => prev + 1);
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const personalData = {
+                fullName: formData.fullName.trim(), email: formData.email.trim(),
+                mobile: localStorage.getItem("verifiedPhone") || "+91 98765 43210",
+                address: formData.address.trim(), city: formData.city.trim(), state: formData.state.trim(), pincode: formData.pincode,
+            };
+            const businessData = {
+                businessName: formData.businessName.trim(), businessType: formData.businessType,
+                businessEntity: formData.businessEntity, buisnessAddress: formData.address.trim(), gstin: formData.gstin.trim(),
+            };
+            const formDataUpload = new FormData();
+            Object.entries(documents).forEach(([field, file]) => {
+                if (file && file instanceof File) formDataUpload.append(field, file);
+            });
+            const bankData = {
+                accountHolderName: formData.accountHolderName.trim(), bankName: formData.bankName.trim(),
+                ifscCode: formData.ifsc.trim(), accountNumber: formData.accountNumber, confirmAccountNumber: formData.accountNumber,
+            };
+            const [r1, r2, r3] = await Promise.all([
+                apiVendor.savePersonalBusinessStep({ personal: personalData, business: businessData }),
+                apiVendor.testDocumentsStep(formDataUpload),
+                apiVendor.saveBankDetailsStep({ bankData }),
+            ]);
+
+            if (!r1.success) throw new Error(r1.message);
+            if (!r2.success) throw new Error(r2.message);
+            if (!r3.success) throw new Error(r3.message);
+
+            const response4 = await apiVendor.submitKYC();
+            if (!response4.success) throw new Error(response4.message);
+
+            toast.success("Application submitted successfully!");
+            setStatus('submitted');
+            Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
+        } catch (error) {
+            console.error("Submission failed:", error);
+            toast.error(error.message || "Submission failed. Please try again.");
+        } finally {
+            setIsLoading(false);
         }
     };
 
@@ -626,7 +539,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     </div>
                 )}
 
-                <input type="file" accept={acceptFormats} onChange={(e) => handleFileChange(e, id)} onClick={(e) => { (e.target).value = ''; }} disabled={isProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed" />
+                <input type="file" accept={acceptFormats} onChange={(e) => handleFileChange(e, id)} onClick={(e) => { e.target.value = ''; }} disabled={isProcessing} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20 disabled:cursor-not-allowed" />
             </div>
         );
     };
@@ -869,7 +782,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             <AlertCircle className="text-blue-600 flex-shrink-0 mt-0.5" size={20} />
                             <p className="text-sm text-blue-700">Please upload valid image or document files. Business logo requires image formats only. Max 5MB per file.</p>
                         </div>
-
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {renderUploadField('businessLicense', 'Business License', true)}
                             {renderUploadField('buisness_logo', 'Business Logo', true)}
@@ -955,7 +867,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             <p className="text-sm text-blue-700">Please review your details carefully. You can edit any section before final submission.</p>
                         </div>
 
-                        {/* Review Section 1: Details */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                                 <h4 className="font-semibold text-slate-700 text-sm">Personal & Business Details</h4>
@@ -983,7 +894,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             </div>
                         </div>
 
-                        {/* Review Section 2: Bank */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                                 <h4 className="font-semibold text-slate-700 text-sm">Bank Details</h4>
@@ -1011,7 +921,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             </div>
                         </div>
 
-                        {/* Review Section 3: Documents */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
                                 <h4 className="font-semibold text-slate-700 text-sm">Uploaded Documents</h4>
@@ -1023,20 +932,16 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {Object.entries(documents).map(([key, file]) => {
                                         if (!file) return null;
-                                        const uploadedFile = file;
-
                                         return (
                                             <div key={key} className="flex items-center gap-3 p-3 border border-slate-200 rounded-lg bg-slate-50/50 hover:bg-slate-50 transition-colors">
                                                 <div className="w-10 h-10 bg-white rounded-lg border border-slate-200 flex items-center justify-center text-green-600 shadow-sm shrink-0">
-                                                    {uploadedFile.type.startsWith('image/') ? <ImageIcon size={20} /> : <FileText size={20} />}
+                                                    {file.type.startsWith('image/') ? <ImageIcon size={20} /> : <FileText size={20} />}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
                                                     <p className="font-semibold text-sm text-slate-700 truncate" title={getDocLabel(key)}>{getDocLabel(key)}</p>
-                                                    <p className="text-xs text-slate-400 truncate" title={uploadedFile.name}>{uploadedFile.name}</p>
+                                                    <p className="text-xs text-slate-400 truncate" title={file.name}>{file.name}</p>
                                                 </div>
-                                                <div className="text-green-500">
-                                                    <Check size={16} />
-                                                </div>
+                                                <div className="text-green-500"><Check size={16} /></div>
                                             </div>
                                         );
                                     })}
@@ -1049,7 +954,6 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             </div>
                         </div>
 
-                        {/* Declaration */}
                         <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
                             <label className="flex items-start gap-3 cursor-pointer">
                                 <input type="checkbox" className="mt-1 w-4 h-4 text-green-600 rounded border-slate-300 focus:ring-green-500" checked={declarationChecked} onChange={(e) => setDeclarationChecked(e.target.checked)} />

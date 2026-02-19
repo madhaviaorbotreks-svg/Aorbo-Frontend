@@ -29,20 +29,28 @@ import {
     Building,
     CreditCard,
     Phone,
+    Search,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiVendor } from "@/lib/api";
 import { normalizeImagePath } from "../../lib/mappers/operatorMapper";
 import { toast } from "sonner";
-// const fieldMapping = {
-//     panCard: 'pan_card',
-//     idProof: 'id_proof',
-//     gstinCertificate: 'gstin_certificate',
-//     cancelledCheque: 'cancelled_cheque',
-//     shopEstablishment: 'shop_establishment',
-//     msmeCertificate: 'msme_certificate'
-// };
-// const apiFieldName = fieldMapping[documentType];
+const BANKS = [
+    "Airtel Payments Bank", "Andhra Pradesh Grameena Bank", "Assam Gramin Bank",
+    "AU Small Finance Bank", "Axis Bank", "Bandhan Bank", "Bank of Baroda",
+    "Bank of India", "Bank of Maharashtra", "Canara Bank", "Capital Small Finance Bank",
+    "Central Bank of India", "City Union Bank", "CSB Bank", "DCB Bank", "Dhanlaxmi Bank",
+    "Equitas Small Finance Bank", "ESAF Small Finance Bank", "Federal Bank", "Fino Payments Bank",
+    "HDFC Bank", "ICICI Bank", "IDBI Bank", "IDFC FIRST Bank",
+    "India Post Payments Bank", "Indian Bank", "Indian Overseas Bank", "IndusInd Bank",
+    "Jammu & Kashmir Bank", "Jana Small Finance Bank", "Jio Payments Bank", "Karnataka Bank",
+    "Karur Vysya Bank", "Kerala Grameena Bank", "Kotak Mahindra Bank", "Maharashtra Gramin Bank",
+    "Nainital Bank", "North East Small Finance Bank", "Punjab & Sind Bank", "Punjab National Bank",
+    "RBL Bank", "South Indian Bank", "State Bank of India", "Suryoday Small Finance Bank",
+    "Tamilnad Mercantile Bank", "UCO Bank", "Ujjivan Small Finance Bank", "Union Bank of India",
+    "Unity Small Finance Bank", "Uttar Pradesh Gramin Bank", "Utkarsh Small Finance Bank", "YES Bank"
+];
+const SORTED_BANKS = [...BANKS].sort();
 const compressImage = (file) => {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -91,6 +99,8 @@ const Kyc = () => {
     const [isEditing, setIsEditing] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [saveStatus, setSaveStatus] = useState(null);
+    const [bankSearch, setBankSearch] = useState("");
+    const [showBankDropdown, setShowBankDropdown] = useState(false);
     const [kycData, setKycData] = useState({
         // Personal Information
         aadharNumber: "",
@@ -136,6 +146,9 @@ const Kyc = () => {
         submittedDate: "",
         lastUpdated: "",
     });
+    const filteredBanks = SORTED_BANKS.filter(bank =>
+        bank.toLowerCase().includes(bankSearch.toLowerCase())
+    );
 
     useEffect(() => {
         loadKycData();
@@ -165,9 +178,9 @@ const Kyc = () => {
                 businessType: vendor.business_type || "",
                 gstNumber: vendor.gstin || "",
                 business_address: vendor.business_address || vendor.address || "",
-                businessCity: "",
-                businessState: "",
-                businessPincode: "",
+                businessCity: vendor?.city || "",
+                businessState: vendor?.state || "",
+                businessPincode: vendor?.pincode || "",
 
                 // Bank Information
                 bank_name: vendor.bank_name || "",
@@ -255,23 +268,22 @@ const Kyc = () => {
     };
 
     const handleFileChange = async (e, docId) => {
-        const file = e.target.files?.[0];  // ✅ Bug 1: fdoc.file → file
+        const file = e.target.files?.[0];
         if (!file) return;
 
         if (file.size > 5 * 1024 * 1024) {
             toast.error("File size exceeds 5MB.");
-            e.target.value = '';  // Clear input
+            e.target.value = '';
             return;
         }
 
         try {
-            let finalFile = file;  // ✅ Use 'file', not undefined 'fdoc.file'
+            let finalFile = file;
 
             if (file.type.startsWith("image/")) {
                 finalFile = await compressImage(file);
             }
 
-            // ✅ Store file.name instead of blob URL for backend
             setKycData((prev) => ({
                 ...prev,
                 documents: {
@@ -281,7 +293,7 @@ const Kyc = () => {
                         file: finalFile,
                         uploaded: true,
                         verified: "pending",
-                        path: finalFile.name,  // ✅ File name for handleSubmitKyc
+                        path: finalFile.name,
                     },
                 },
             }));
@@ -292,7 +304,6 @@ const Kyc = () => {
             e.target.value = '';
         }
     };
-
 
     const handleSubmitKyc = async () => {
         try {
@@ -312,14 +323,15 @@ const Kyc = () => {
             formData.append('account_number', kycData.account_number || '');
 
             Object.entries(kycData.documents).forEach(([key, doc]) => {
-
                 if (doc?.file instanceof File) {
                     formData.append(key, doc.file);
                 }
             });
 
             const response = await apiVendor.editProfile(formData);
-
+            toast.success("KYC submitted successfully!");
+            setIsEditing(false);
+            loadKycData();
         } catch (error) {
             toast.error(error.message);
         } finally {
@@ -441,6 +453,86 @@ const Kyc = () => {
             const fullUrl = normalizeImagePath(path);
             window.open(fullUrl, '_blank');
         }
+    };
+
+    // Bank Dropdown Component
+    const BankSelect = ({ value, onChange, disabled }) => {
+        const [isOpen, setIsOpen] = useState(false);
+        const [searchTerm, setSearchTerm] = useState("");
+
+        const filteredBanks = SORTED_BANKS.filter(bank =>
+            bank.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+
+        const handleSelect = (bank) => {
+            onChange(bank);
+            setIsOpen(false);
+            setSearchTerm("");
+        };
+
+        return (
+            <div className="relative">
+                <div
+                    className={`mt-1 block w-full rounded-md border border-gray-300 shadow-sm focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 ${disabled ? 'bg-gray-100 cursor-not-allowed' : 'bg-white cursor-pointer'}`}
+                    onClick={() => !disabled && setIsOpen(!isOpen)}
+                >
+                    <div className="flex items-center justify-between px-3 py-2">
+                        <span className={`block truncate ${!value ? 'text-gray-500' : 'text-gray-900'}`}>
+                            {value || "Select a bank"}
+                        </span>
+                        <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+                        </svg>
+                    </div>
+                </div>
+
+                {isOpen && !disabled && (
+                    <>
+                        <div
+                            className="fixed inset-0 z-10"
+                            onClick={() => setIsOpen(false)}
+                        />
+                        <div className="absolute z-20 mt-1 w-full bg-white shadow-lg max-h-60 rounded-md py-1 text-base ring-1 ring-black ring-opacity-5 overflow-auto focus:outline-none sm:text-sm">
+                            <div className="sticky top-0 bg-white p-2 border-b">
+                                <div className="relative">
+                                    <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+                                    <input
+                                        type="text"
+                                        className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                        placeholder="Search banks..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        onClick={(e) => e.stopPropagation()}
+                                    />
+                                </div>
+                            </div>
+                            {filteredBanks.length > 0 ? (
+                                filteredBanks.map((bank) => (
+                                    <div
+                                        key={bank}
+                                        className={`cursor-pointer select-none relative py-2 pl-3 pr-9 hover:bg-blue-100 ${value === bank ? 'bg-blue-50' : ''}`}
+                                        onClick={() => handleSelect(bank)}
+                                    >
+                                        <span className={`block truncate ${value === bank ? 'font-semibold' : 'font-normal'}`}>
+                                            {bank}
+                                        </span>
+                                        {value === bank && (
+                                            <span className="absolute inset-y-0 right-0 flex items-center pr-4 text-blue-600">
+                                                <CheckCircle className="h-4 w-4" />
+                                            </span>
+                                        )}
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="px-3 py-2 text-gray-500">
+                                    No banks found
+                                </div>
+                            )}
+                        </div>
+                    </>
+                )}
+            </div>
+        );
     };
 
     if (isLoading && !kycData.business_name) {
@@ -813,18 +905,20 @@ const Kyc = () => {
                     <CardContent className="space-y-4">
                         <div>
                             <Label htmlFor="bankName">Bank Name</Label>
-                            <Input
-                                id="bankName"
-                                value={kycData.bank_name}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        "bank_name",
-                                        e.target.value
-                                    )
-                                }
-                                disabled={!isEditing}
-                                className="mt-1"
-                            />
+                            {isEditing ? (
+                                <BankSelect
+                                    value={kycData.bank_name}
+                                    onChange={(value) => handleInputChange("bank_name", value)}
+                                    disabled={!isEditing}
+                                />
+                            ) : (
+                                <Input
+                                    id="bankName"
+                                    value={kycData.bank_name}
+                                    disabled={true}
+                                    className="mt-1 bg-gray-50"
+                                />
+                            )}
                         </div>
 
                         <div>
