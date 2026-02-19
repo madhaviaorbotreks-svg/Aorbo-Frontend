@@ -47,6 +47,9 @@ export interface Operator {
   businessName: string;
   email: string;
   phone: string;
+  state: string;
+  pincode: string;
+  city: string;
   personalAddress: string;
   businessAddress: string;
   businessType : string;

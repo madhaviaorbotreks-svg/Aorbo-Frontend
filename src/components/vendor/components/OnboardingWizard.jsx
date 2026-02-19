@@ -869,7 +869,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                                <h4 className="font-semibold text-slate-700 text-sm">Personal & Business Details</h4>
+                                <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><User size={16} /> Personal Details</h4>
                                 <button onClick={() => setCurrentStep(1)} className="text-green-600 hover:text-green-700 text-xs font-bold flex items-center gap-1">
                                     <Edit2 size={12} /> EDIT
                                 </button>
@@ -877,53 +877,100 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm">
                                 <div>
                                     <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Full Name</span>
-                                    <span className="font-medium text-slate-800">{formData.fullName}</span>
+                                    <span className="font-medium text-slate-800">{formData.fullName || '-'}</span>
                                 </div>
                                 <div>
-                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Email</span>
-                                    <span className="font-medium text-slate-800">{formData.email}</span>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Mobile Number</span>
+                                    <span className="font-medium text-slate-800">{mobileNumber || '-'}</span>
                                 </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Email Address</span>
+                                    <span className="font-medium text-slate-800">{formData.email || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Business Address</span>
+                                    <span className="font-medium text-slate-800">{formData.address || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">City</span>
+                                    <span className="font-medium text-slate-800">{formData.city || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">State</span>
+                                    <span className="font-medium text-slate-800">{formData.state || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Pincode</span>
+                                    <span className="font-medium text-slate-800">{formData.pincode || '-'}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Business Details */}
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                            <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                                <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><Building2 size={16} /> Business Details</h4>
+                                <button onClick={() => setCurrentStep(1)} className="text-green-600 hover:text-green-700 text-xs font-bold flex items-center gap-1">
+                                    <Edit2 size={12} /> EDIT
+                                </button>
+                            </div>
+                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm">
                                 <div>
                                     <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Business Name</span>
                                     <span className="font-medium text-slate-800">{formData.businessName || '-'}</span>
                                 </div>
                                 <div>
-                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Entity Type</span>
-                                    <span className="font-medium text-slate-800">{formData.businessEntity}</span>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Business Type</span>
+                                    <span className="font-medium text-slate-800">{formData.businessType || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Business Entity</span>
+                                    <span className="font-medium text-slate-800">{formData.businessEntity || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">GSTIN</span>
+                                    <span className="font-medium text-slate-800">{formData.gstin || <span className="text-slate-400 italic">Not provided</span>}</span>
                                 </div>
                             </div>
                         </div>
 
+                        {/* Bank Details */}
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                                <h4 className="font-semibold text-slate-700 text-sm">Bank Details</h4>
+                                <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><Landmark size={16} /> Bank Details</h4>
                                 <button onClick={() => setCurrentStep(3)} className="text-green-600 hover:text-green-700 text-xs font-bold flex items-center gap-1">
                                     <Edit2 size={12} /> EDIT
                                 </button>
                             </div>
                             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-y-4 gap-x-8 text-sm">
                                 <div>
-                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Account Holder</span>
-                                    <span className="font-medium text-slate-800">{formData.accountHolderName}</span>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Account Holder Name</span>
+                                    <span className="font-medium text-slate-800">{formData.accountHolderName || '-'}</span>
                                 </div>
                                 <div>
-                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Bank</span>
-                                    <span className="font-medium text-slate-800">{formData.bankName}</span>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Bank Name</span>
+                                    <span className="font-medium text-slate-800">{formData.bankName || '-'}</span>
                                 </div>
                                 <div>
                                     <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Account Number</span>
-                                    <span className="font-medium text-slate-800 tracking-widest">••••{formData.accountNumber.slice(-4)}</span>
+                                    <span className="font-medium text-slate-800 tracking-widest">
+                                    {'•'.repeat(Math.max(0, formData.accountNumber.length - 4))}{formData.accountNumber.slice(-4) || '-'}
+                                    </span>
                                 </div>
                                 <div>
-                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">IFSC</span>
-                                    <span className="font-medium text-slate-800">{formData.ifsc}</span>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">IFSC Code</span>
+                                    <span className="font-medium text-slate-800">{formData.ifsc || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-slate-400 text-xs uppercase tracking-wider mb-1">Branch Name</span>
+                                    <span className="font-medium text-slate-800">{formData.branchName || <span className="text-slate-400 italic">Auto-fetched via IFSC</span>}</span>
                                 </div>
                             </div>
                         </div>
 
                         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                             <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-                                <h4 className="font-semibold text-slate-700 text-sm">Uploaded Documents</h4>
+                                <h4 className="font-semibold text-slate-700 text-sm flex items-center gap-2"><FileText size={16} /> Uploaded Documents</h4>
                                 <button onClick={() => setCurrentStep(2)} className="text-green-600 hover:text-green-700 text-xs font-bold flex items-center gap-1">
                                     <Edit2 size={12} /> EDIT
                                 </button>
@@ -938,17 +985,16 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                                                     {file.type.startsWith('image/') ? <ImageIcon size={20} /> : <FileText size={20} />}
                                                 </div>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="font-semibold text-sm text-slate-700 truncate" title={getDocLabel(key)}>{getDocLabel(key)}</p>
-                                                    <p className="text-xs text-slate-400 truncate" title={file.name}>{file.name}</p>
+                                                    <p className="font-semibold text-sm text-slate-700 truncate">{getDocLabel(key)}</p>
+                                                    <p className="text-xs text-slate-400 truncate">{file.name}</p>
+                                                    <p className="text-xs text-slate-400">{(file.size / 1024).toFixed(1)} KB</p>
                                                 </div>
-                                                <div className="text-green-500"><Check size={16} /></div>
+                                                <div className="text-green-500 shrink-0"><Check size={16} /></div>
                                             </div>
                                         );
                                     })}
-                                    {Object.keys(documents).length === 0 && (
-                                        <div className="col-span-full text-center py-4 text-slate-400 text-sm italic">
-                                            No documents uploaded yet.
-                                        </div>
+                                    {Object.values(documents).every(f => !f) && (
+                                        <div className="col-span-full text-center py-4 text-slate-400 text-sm italic">No documents uploaded yet.</div>
                                     )}
                                 </div>
                             </div>

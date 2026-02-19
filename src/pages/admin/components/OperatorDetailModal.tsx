@@ -210,8 +210,13 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                   <InfoField label="Full Name" value={operator.operatorName} fieldKey="operatorName" />
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <InfoField label="Phone Number" value={operator.phone} fieldKey="phone" />
-                    <InfoField label="Email Address" value={operator.email} fieldKey="email" />
+                    <InfoField label="City" value={operator.city} fieldKey="city" />
                   </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <InfoField label="State" value={operator.state} fieldKey="state" />
+                    <InfoField label="Pin code" value={operator?.pincode} fieldKey="pincode" />
+                  </div>
+                  <InfoField label="Email Address" value={operator.email} fieldKey="email" />
                   <InfoField label="Personal Address" value={operator.personalAddress} fieldKey="personalAddress" />
                 </div>
               </div>

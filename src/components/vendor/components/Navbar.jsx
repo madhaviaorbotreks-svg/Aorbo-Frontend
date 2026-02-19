@@ -31,13 +31,13 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
             Login
           </a>
             */}
-          <button  onClick={()=>{
+          {/* <button  onClick={()=>{
             localStorage.clear();
             sessionStorage.clear();
             onPartnerSignupClick();
           }} className="bg-slate-900 text-white px-5 py-2.5 rounded-full hover:bg-slate-800 transition-all font-semibold text-sm">
             Partner Signup
-          </button>
+          </button> */}
         </nav>
 
         <button className="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-md">
