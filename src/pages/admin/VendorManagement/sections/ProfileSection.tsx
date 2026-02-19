@@ -254,7 +254,7 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
                             <DetailItem label="Full Name" value={vendor?.OperatorDetails?.operatorName} />
                             <DetailItem label="Contact Phone" value={vendor?.OperatorDetails?.operatorMobile} />
                             <DetailItem label="Contact Email" value={vendor?.OperatorDetails?.operatorEmail} />
-                            <DetailItem label="Personal Address" value={vendor?.address} />
+                            {/* <DetailItem label="Personal Address" value={vendor?.address} /> */}
                         </dl>
                     </CardContent>
                 </Card>
@@ -266,7 +266,7 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
                             <DetailItem label="Business Name" value={vendor?.business_name} />
                             <DetailItem label="Business Type" value={vendor?.business_type} />
                             <DetailItem label="Business Entity" value={vendor?.business_entity} />
-                            <DetailItem label="Business Address" value={vendor?.business_address} />
+                            <DetailItem label="Business Address" value={vendor?.address} />
                             <DetailItem label="GSTIN Number" value={vendor?.gstin || <span className="text-slate-400">Not Provided / ---</span>} />
                         </dl>
                     </CardContent>

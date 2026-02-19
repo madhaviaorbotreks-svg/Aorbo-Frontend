@@ -391,37 +391,32 @@ function App() {
                     <Route path="registration" element={<Registration />} />
                 </Route>
                 <Route
-                    path="/account"
+                    path="/role"
                     element={
-                        <Protected role={5}>
-                            <RoleLayout roleType={5} roleSubtype="account" />
-                        </Protected>
-                    }
-                >
-                    <Route index element={<AdminSupportRole />} />
-                    <Route path="liveChat" element={<AdminLiveChat role='account'/>} />
-                </Route>
-                <Route
-                    path="/technical"
-                    element={
-                        <Protected role={4}>
-                            <RoleLayout roleType={4} roleSubtype="technical"/>
+                        <Protected>
+                            <RoleLayout/>
                         </Protected>
                     }
                 >
                     <Route index element={<AdminSupportRole />} />
                     <Route path="liveChat" element={<AdminLiveChat role='technical' />} />
-                </Route>
-                <Route
-                    path="/agent"
-                    element={
-                        <Protected role={6}>
-                            <RoleLayout roleType={6} roleSubtype="agent" />
-                        </Protected>
-                    }
-                >
-                    <Route index element={<AdminSupportRole />} />
-                    <Route path="liveChat" element={<AdminLiveChat role='agent' />} />
+
+                    <Route path="dashboard" element={<AdminDashboard />} />
+                    <Route path="users" element={<AdminUsers />} />
+                    <Route path="vendorManagement" element={<AdminVendorManagement/>} />
+                    <Route path="vendors" element={<AdminVendors />} />
+                    <Route path="vendorPerformance" element={<AdminVendorPerformance />} />
+                    <Route path="trekApprovals" element={<AdminApprovals/>} />
+                    <Route path='vendorCommission' element={<VendorCommission/>} />
+                    <Route path="inventory" element={<AdminInventory/>} />
+                    <Route path="finance" element={<AdminFinance />} />
+                    <Route path="complianceAnalytics" element={<AdminComplianceAnalytics/>} />
+                    <Route path="coupons" element={<AdminCoupons />} />
+                    <Route path="OmniFAQ" element={<AdminOmniFAQ/>} />
+                    <Route path="contact" element={<AdminContacts/>} />
+                    <Route path="reviewsFeedback" element={<AdminReviewsFeedback/>} />
+                    <Route path="personalizedTreksAdmin" element={<AdminPersonalizedTreks/>} />
+                    <Route path="supportDashboard" element={<AdminSupportDashboard/>} />
                 </Route>
                 
                 <Route path="*" element={<NotFound />} />

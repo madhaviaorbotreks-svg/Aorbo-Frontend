@@ -217,7 +217,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                     <InfoField label="Pin code" value={operator?.pincode} fieldKey="pincode" />
                   </div>
                   <InfoField label="Email Address" value={operator.email} fieldKey="email" />
-                  <InfoField label="Personal Address" value={operator.personalAddress} fieldKey="personalAddress" />
+                  {/* <InfoField label="Personal Address" value={operator.personalAddress} fieldKey="personalAddress" /> */}
                 </div>
               </div>
 
