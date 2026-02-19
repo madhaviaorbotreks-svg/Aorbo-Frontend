@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { exportToCsv, calculateActiveBookingValues } from '../Compliance/utils';
 // ✅ Types
 import { ChartDataPoint } from '../Compliance/DataChart';
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "http://72.61.239.111:3003/api/admin";
 const AUTH_HEADER = { Authorization: "Bearer staff-secret-key" };
 
 interface DateRange {

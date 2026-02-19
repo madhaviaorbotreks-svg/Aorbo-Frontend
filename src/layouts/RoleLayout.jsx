@@ -43,46 +43,46 @@ const PERMISSION_MENU_MAP = {
   dashboard: "Dashboard",
   liveChat: "Live Chat",
   adminDashboard: "Admin Dashboard",
-  users: "User Management",
+  // users: "User Management",
   userList: "User Management",
-  vendorManagement: "Vendor Management",
+  // vendorManagement: "Vendor Management",
   vendorList: "Vendor Management",
   vendorApproval: "Vendor Approval",
   vendorPerformance: "Vendor Performance",
   trekListing: "Trek Listing",
-  trekDashboard: "Trek Dashboard",
-  trekApprovals: "Approvals",
-  trekAuditLogs: "Audit Logs",
-  account: "Accounts",
+  // trekDashboard: "Trek Dashboard",
+  // trekApprovals: "Approvals",
+  // trekAuditLogs: "Audit Logs",
+  // account: "Accounts",
   inventory: "Trek Inventory",
   finance: "Finance",
   taxCompliance: "Tax & Compliance",
   payouts: "Payout Management",
   coupons: "Coupon Management",
-  couponDashboard: "Coupon Dashboard",
-  platformCoupons: "Platform Coupons",
-  partnerCoupons: "Partner Coupons",
-  specialDeals: "Special Deals",
-  premiumElite: "Premium Elite",
-  influencers: "Influencers",
-  couponAuditLogs: "Audit Logs",
-  globalSettings: "Global Settings",
+  // couponDashboard: "Coupon Dashboard",
+  // platformCoupons: "Platform Coupons",
+  // partnerCoupons: "Partner Coupons",
+  // specialDeals: "Special Deals",
+  // premiumElite: "Premium Elite",
+  // influencers: "Influencers",
+  // couponAuditLogs: "Audit Logs",
+  // globalSettings: "Global Settings",
   refunds: "Customer Refund",
   omniFAQ: "Omani FAQ Management",
   contacts: "Unified Support",
   reviewsFeedback: "Reviews and Feedback",
-  reviewsOverview: "Reviews Overview",
-  reviewsList: "Reviews",
-  reviewsVendors: "Vendors",
-  reviewsAuditTrail: "Audit Trail",
-  personalizedTrek: "Personalized Treks",
+  // reviewsOverview: "Reviews Overview",
+  // reviewsList: "Reviews",
+  // reviewsVendors: "Vendors",
+  // reviewsAuditTrail: "Audit Trail",
+  personalizedTrek: "Personalized Treks Admin",
   destinations: "Destinations",
   activities: "Activities",
   "cancellation-policies": "Cancellation Policies",
-  roles: "Roles & Permissions",
-  rolesOverview: "Roles Overview",
-  permissions: "Permissions",
-  assignedPerms: "Assigned Permissions",
+  // roles: "Roles & Permissions",
+  // rolesOverview: "Roles Overview",
+  // permissions: "Permissions",
+  // assignedPerms: "Assigned Permissions",
 };
 
 const baseMenuItems = [
@@ -295,7 +295,7 @@ const RoleLayout = () => {
               </span>
             </div>
             <div className="flex flex-col">
-              <span className="text-xs text-gray-400">Agent</span>
+              <span className="text-xs text-gray-400">{user?.role?.name || "Agent"}</span>
               <span className="text-sm font-bold truncate max-w-[140px]">
                 {user?.name || "User"}
               </span>
@@ -375,7 +375,7 @@ const RoleLayout = () => {
           >
             <Menu className="h-6 w-6" />
           </button>
-          <span className="lg:hidden font-semibold text-gray-800">Agent</span>
+          <span className="lg:hidden font-semibold text-gray-800">{user?.role?.name || "Agent"}</span>
           <div className="hidden lg:flex items-center gap-4 ml-auto">
             <div className="text-right">
               <div className="text-sm font-medium text-gray-700">{user?.name}</div>

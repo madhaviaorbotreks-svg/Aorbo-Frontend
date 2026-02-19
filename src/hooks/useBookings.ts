@@ -114,7 +114,7 @@ export const useBookings = () => {
 
     // Fetch from API
     useEffect(() => {
-        fetch('http://localhost:5000/api/treks')
+        fetch('http://72.61.239.111:3003/api/v1/treks')
             .then(res => res.json())
             .then(data => {
                 if (Array.isArray(data)) {

@@ -1,4 +1,4 @@
-const BASE_URL = 'http://localhost:5000/api';
+const BASE_URL = 'http://72.61.239.111:3003/api/admin';
 
 export class ApiError extends Error {
     constructor(public status: number, message: string) {

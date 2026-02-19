@@ -29,7 +29,7 @@ const AdminRolesPermissions = () => {
   });
   const availableActions = ["add", "view", "edit", "delete"];
   const sidebarItems = [
-    "Dashboard",
+    "Admin Dashboard",
     "User Management",
     "Vendor Management",
     "Vendor Approval",
@@ -42,12 +42,9 @@ const AdminRolesPermissions = () => {
     "Coupon Management",
     "Customer Refund",
     "Omani FAQ Management",
-    "Commission Manager",
     "Unified Support",
     "Reviews and Feedback",
     "Personalized Treks Admin",
-    "Live Chat",
-    "Support Dashboard",
     "Communications",
     "Activities",
     "Cancellation Policies",

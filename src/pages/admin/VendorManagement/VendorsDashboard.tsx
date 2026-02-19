@@ -1,4 +1,3 @@
-// VendorsDashboard.tsx - Complete Fixed Version
 import type { Vendor } from '../../../Type/vendorManagementTypes';
 import { VendorStatus, PremiumTier } from '../../../Type/vendorManagementTypes';
 import { useState, useMemo } from 'react';
@@ -57,14 +56,14 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
   // Search & Main Filter State
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedVendorIds, setSelectedVendorIds] = useState<Set<string>>(new Set());
-  const [statusFilter, setStatusFilter] = useState<VendorStatus | 'All'>('All');
+  const [statusFilter, setStatusFilter] = useState<string | 'All'>('All');
 
   // Detailed Filter State
   const [businessEntityFilter, setBusinessEntityFilter] = useState<string>('All');
   const [ratingFilter, setRatingFilter] = useState<string>('All');
   const [locationFilter, setLocationFilter] = useState<string>('All');
+  const [businessTypeFilter, setBusinessTypeFilter] = useState<string>('All');
   const [sortOption, setSortOption] = useState<string>('');
-  const [premiumFilter, setPremiumFilter] = useState<boolean>(false);
   
   // Modal State
   const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false);
@@ -74,78 +73,83 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
   // Advanced Dashboard Analytics
   const insights = useMemo(() => {
    const totalRev = vendors.reduce((sum, v) => sum + (v?.wallet?.totalEarnings ?? 0), 0);
-    const avgScore = vendors.length ? (vendors.reduce((sum, v) => sum + v.credibilityScore, 0) / vendors.length) : 0;
-    const activeCount = vendors.filter(v => v.status === VendorStatus.Active).length;
-    const suspendedCount = vendors.filter(v => v.status === VendorStatus.Suspended).length;
-    const bannedCount = vendors.filter(v => v.status === VendorStatus.Banned).length;
-   const pendingDisputes = vendors.reduce(
-  (sum, v) => sum + (v.disputes?.filter(d => d.status === 'Pending').length ?? 0), 
-  0
-);
-   const totalTreks = vendors.reduce(
-  (sum, v) => sum + (v.trekManagement?.length ?? 0), 
-  0
-);
+   const avgScore = vendors.length ? (vendors.reduce((sum, v) => sum + (v.credibilityScore ?? 0), 0) / vendors.length) : 0;
+   const activeCount = vendors.filter(v => v.status === 'active').length;
+   const inactiveCount = vendors.filter(v => v.status === 'inactive').length;
+   const totalTreks = vendors.reduce((sum, v) => sum + (v.trekManagement?.length ?? 0), 0);
     const totalVendors = vendors.length;
+    const approvedCount = vendors.filter(v => v.application_status === 'APPROVED').length;
+    const reverifyCount = vendors.filter(v => v.application_status === 'REVERIFY').length;
+    const rejectedCount = vendors.filter(v => v.application_status === 'REJECTED').length;
 
     return { 
         totalRev, 
         avgScore, 
         activeCount, 
-        suspendedCount, 
-        bannedCount, 
-        pendingDisputes, 
+        inactiveCount,
         totalTreks, 
-        totalVendors 
+        totalVendors,
+        approvedCount,
+        reverifyCount,
+        rejectedCount,
     };
   }, [vendors]);
 
   // Extract unique business entities for the dropdown
   const uniqueBusinessEntities = useMemo(() => {
-      const entities = new Set(vendors.map(v => v.businessEntity));
+      const entities = new Set(vendors.map(v => v.business_entity).filter(Boolean));
       return Array.from(entities).sort();
   }, [vendors]);
 
   // Extract unique locations for the dropdown
   const uniqueLocations = useMemo(() => {
-      const locs = new Set(vendors.map(v => v.location));
+      const locs = new Set(vendors.map(v => v.city).filter(Boolean));
       return Array.from(locs).sort();
+  }, [vendors]);
+
+  // Extract unique business types
+  const uniqueBusinessTypes = useMemo(() => {
+      const types = new Set(vendors.map(v => v.business_type).filter(Boolean));
+      return Array.from(types).sort();
   }, [vendors]);
   
   const filteredVendors = useMemo(() => {
     let result = vendors.filter(vendor => {
         // 1. Status Filter
-        if (statusFilter !== 'All' && vendor.status !== statusFilter) return false;
+        if (statusFilter !== 'All') {
+            const vendorStatus = vendor.status === 'active' ? 'Active' : 'Inactive';
+            if (vendorStatus !== statusFilter) return false;
+        }
 
         // 2. Search Filter
         if (searchTerm.trim()) {
             const lowercasedFilter = searchTerm.toLowerCase();
-            const companyName = vendor.companyName?.toLowerCase() || '';
-            const id = vendor.id?.toLowerCase() || '';
-            const ownerName = vendor.ownerName?.toLowerCase() || '';
+            const businessName = vendor.business_name?.toLowerCase() || '';
+            const id = vendor.id?.toString().toLowerCase() || '';
+            const operatorName = vendor.OperatorDetails?.operatorName?.toLowerCase() || '';
             
             const matchesSearch = 
-                companyName.includes(lowercasedFilter) ||
+                businessName.includes(lowercasedFilter) ||
                 id.includes(lowercasedFilter) ||
-                ownerName.includes(lowercasedFilter);
+                operatorName.includes(lowercasedFilter);
             if (!matchesSearch) return false;
         }
 
         // 3. Business Entity Filter
-        if (businessEntityFilter !== 'All' && vendor.businessEntity !== businessEntityFilter) return false;
+        if (businessEntityFilter !== 'All' && vendor.business_entity !== businessEntityFilter) return false;
 
         // 4. Location Filter
-        if (locationFilter !== 'All' && vendor.location !== locationFilter) return false;
+        if (locationFilter !== 'All' && vendor.city !== locationFilter) return false;
 
-        // 5. Credibility Score Filter
+        // 5. Business Type Filter
+        if (businessTypeFilter !== 'All' && vendor.business_type !== businessTypeFilter) return false;
+
+        // 6. Credibility Score Filter
         if (ratingFilter !== 'All') {
             if (ratingFilter === 'Excellent' && vendor.credibilityScore < 4.0) return false;
             if (ratingFilter === 'Medium' && (vendor.credibilityScore < 2.5 || vendor.credibilityScore >= 4.0)) return false;
             if (ratingFilter === 'Low' && vendor.credibilityScore >= 2.5) return false;
         }
-
-        // 6. Premium Filter
-        if (premiumFilter && vendor.premiumTier === PremiumTier.None) return false;
 
         return true;
     });
@@ -154,17 +158,17 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
     if (sortOption) {
         result = result.sort((a, b) => {
             switch (sortOption) {
-                case 'yoe_asc': return a.yoe - b.yoe;
-                case 'yoe_desc': return b.yoe - a.yoe;
-                case 'score_asc': return a.credibilityScore - b.credibilityScore;
-                case 'score_desc': return b.credibilityScore - a.credibilityScore;
+                case 'score_asc': return (a.credibilityScore ?? 0) - (b.credibilityScore ?? 0);
+                case 'score_desc': return (b.credibilityScore ?? 0) - (a.credibilityScore ?? 0);
+                case 'name_asc': return (a.business_name || '').localeCompare(b.business_name || '');
+                case 'name_desc': return (b.business_name || '').localeCompare(a.business_name || '');
                 default: return 0;
             }
         });
     }
 
     return result;
-  }, [vendors, searchTerm, statusFilter, businessEntityFilter, locationFilter, ratingFilter, premiumFilter, sortOption]);
+  }, [vendors, searchTerm, statusFilter, businessEntityFilter, locationFilter, businessTypeFilter, ratingFilter, sortOption]);
 
   const handleSelectOne = (vendorId: string) => {
     const newSelection = new Set(selectedVendorIds);
@@ -178,7 +182,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
-      const allVendorIds = new Set(filteredVendors.map(v => v.id));
+      const allVendorIds = new Set(filteredVendors.map(v => v.id.toString()));
       setSelectedVendorIds(allVendorIds);
     } else {
       setSelectedVendorIds(new Set());
@@ -216,14 +220,13 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
   const handleReactivate = () => {
     if (selectedVendorIds.size > 0) {
       if (window.confirm(`Are you sure you want to reactivate ${selectedVendorIds.size} vendor(s)? Their status will be set to 'Active'.`)) {
-        const idsToActivate = Array.from(selectedVendorIds);
-        onActivate(idsToActivate);
+        onActivate(Array.from(selectedVendorIds));
         setSelectedVendorIds(new Set());
       }
     }
   };
   
-  const handleStatusFilterChange = (filter: VendorStatus | 'All') => {
+  const handleStatusFilterChange = (filter: string | 'All') => {
     setStatusFilter(filter);
     setSelectedVendorIds(new Set());
   };
@@ -233,14 +236,14 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
       setStatusFilter('All');
       setBusinessEntityFilter('All');
       setLocationFilter('All');
+      setBusinessTypeFilter('All');
       setRatingFilter('All');
       setSortOption('');
-      setPremiumFilter(false);
   };
 
   const selectedVendorsStatus = useMemo(() => {
     if (selectedVendorIds.size === 0) return null;
-    const selected = vendors.filter(v => selectedVendorIds.has(v.id));
+    const selected = vendors.filter(v => selectedVendorIds.has(v.id.toString()));
     if (selected.length === 0) return null;
     const firstStatus = selected[0]?.status;
     if (selected.every(v => v.status === firstStatus)) {
@@ -251,24 +254,18 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
   const renderActionButtons = () => {
     switch (selectedVendorsStatus) {
-        case VendorStatus.Active:
+        case 'active':
             return (
                 <div className="space-x-2">
                     <button onClick={handleOpenSuspendModal} className="px-4 py-2 text-sm font-medium text-white bg-amber-500 rounded-lg hover:bg-amber-600 shadow-sm transition-all">Suspend</button>
                     <button onClick={handleBan} className="px-4 py-2 text-sm font-medium text-white bg-rose-600 rounded-lg hover:bg-rose-700 shadow-sm transition-all">Ban</button>
                 </div>
             );
-        case VendorStatus.Suspended:
+        case 'inactive':
              return (
                 <div className="space-x-2">
                     <button onClick={handleReactivate} className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm transition-all">Reactivate</button>
                     <button onClick={handleBan} className="px-4 py-2 text-sm font-medium text-white bg-rose-600 rounded-lg hover:bg-rose-700 shadow-sm transition-all">Ban</button>
-                </div>
-            );
-        case VendorStatus.Banned:
-            return (
-                <div className="space-x-2">
-                    <button onClick={handleReactivate} className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 shadow-sm transition-all">Reactivate</button>
                 </div>
             );
         case 'mixed':
@@ -336,24 +333,24 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-                <div className="p-2 bg-amber-100 rounded-lg text-amber-600"><PauseIcon className="h-5 w-5" /></div>
+                <div className="p-2 bg-slate-100 rounded-lg text-slate-600"><PauseIcon className="h-5 w-5" /></div>
                 <div>
                     <p className="text-xs text-slate-500 font-bold uppercase">Suspended</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.suspendedCount}</p>
+                    <p className="text-lg font-bold text-slate-800">{insights.inactiveCount}</p>
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
-                <div className="p-2 bg-rose-100 rounded-lg text-rose-600"><BanIcon className="h-5 w-5" /></div>
+                <div className="p-2 bg-blue-100 rounded-lg text-blue-600"><CheckCircleIcon className="h-5 w-5" /></div>
                 <div>
-                    <p className="text-xs text-slate-500 font-bold uppercase">Banned</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.bannedCount}</p>
+                    <p className="text-xs text-slate-500 font-bold uppercase">Approved</p>
+                    <p className="text-lg font-bold text-slate-800">{insights.approvedCount}</p>
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
                 <div className="p-2 bg-orange-100 rounded-lg text-orange-600"><AlertTriangleIcon className="h-5 w-5" /></div>
                 <div>
-                    <p className="text-xs text-slate-500 font-bold uppercase">Open Disputes</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.pendingDisputes}</p>
+                    <p className="text-xs text-slate-500 font-bold uppercase">Review Needed</p>
+                    <p className="text-lg font-bold text-slate-800">{insights.reverifyCount}</p>
                 </div>
            </div>
       </div>
@@ -377,7 +374,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
                 {/* Status Filter Bar */}
                 <div className="flex items-center space-x-1 bg-slate-50 p-1.5 rounded-xl border border-slate-200 w-full md:w-fit overflow-x-auto scrollbar-hide">
-                    {(['All', ...Object.values(VendorStatus)] as (VendorStatus | 'All')[]).map((filterValue) => (
+                    {['All', 'Active', 'Inactive', 'Banned'].map((filterValue) => (
                     <button
                         key={filterValue}
                         onClick={() => handleStatusFilterChange(filterValue)}
@@ -387,7 +384,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
                             : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                         }`}
                     >
-                        {filterValue}
+                        {"Inactive"== filterValue ? "Suspended" : filterValue}
                     </button>
                     ))}
                 </div>
@@ -403,17 +400,31 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
           </div>
           
           {/* Bottom Row: Detailed Filters */}
-          <div className="pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5 items-end">
+          <div className="pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5 items-end">
               <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 ml-0.5">Location</label>
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 ml-0.5">City</label>
                   <select 
                     value={locationFilter} 
                     onChange={(e) => setLocationFilter(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg text-sm py-2.5 px-3 bg-slate-50 hover:bg-white focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors cursor-pointer"
                   >
-                      <option value="All">All Locations</option>
+                      <option value="All">All Cities</option>
                       {uniqueLocations.map(loc => (
                           <option key={loc} value={loc}>{loc}</option>
+                      ))}
+                  </select>
+              </div>
+
+              <div>
+                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 ml-0.5">Business Type</label>
+                  <select 
+                    value={businessTypeFilter} 
+                    onChange={(e) => setBusinessTypeFilter(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg text-sm py-2.5 px-3 bg-slate-50 hover:bg-white focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors cursor-pointer"
+                  >
+                      <option value="All">All Types</option>
+                      {uniqueBusinessTypes.map(type => (
+                          <option key={type} value={type}>{type}</option>
                       ))}
                   </select>
               </div>
@@ -454,14 +465,14 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
                     className="w-full border border-slate-300 rounded-lg text-sm py-2.5 px-3 bg-slate-50 hover:bg-white focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors cursor-pointer"
                   >
                       <option value="">Default</option>
-                      <option value="yoe_desc">Exp: High to Low</option>
-                      <option value="yoe_asc">Exp: Low to High</option>
+                      <option value="name_asc">Name: A to Z</option>
+                      <option value="name_desc">Name: Z to A</option>
                       <option value="score_desc">Score: High to Low</option>
                       <option value="score_asc">Score: Low to High</option>
                   </select>
               </div>
 
-              <div className="flex items-center h-full pb-3">
+              {/* <div className="flex items-center h-full pb-3">
                    <label className="inline-flex items-center cursor-pointer group select-none">
                         <div className="relative">
                              <input 
@@ -476,9 +487,9 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
                             Premium Only <StarIcon className="h-3.5 w-3.5 ml-1.5 text-amber-400 fill-current" />
                         </span>
                     </label>
-              </div>
+              </div> */}
 
-              <div className="flex justify-end pb-1">
+              <div className="flex justify-end pb-1 xl:col-span-5">
                    <button 
                     onClick={clearAllFilters}
                     className="text-sm text-slate-500 hover:text-indigo-600 font-semibold underline decoration-slate-300 hover:decoration-indigo-600 underline-offset-4 transition-all"
