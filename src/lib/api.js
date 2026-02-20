@@ -440,7 +440,11 @@ export const apiVendor = {
             method: "POST",
             body: JSON.stringify({ mobile, otp }),
         }),
-
+    insertionAccess: (action, vendor_id) =>
+        apiCall("/api/vendor/trekdetails/access/insertion-access", {
+            method: "POST",
+            body: JSON.stringify({ action, vendor_id }),
+        }),
     logout: () =>
         apiCall("/api/vendor/auth/logout", {
             method: "POST",
