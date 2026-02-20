@@ -27,9 +27,15 @@ const DatesPricingSection = () => {
     const [duplicateWarning, setDuplicateWarning] = useState(null);
     const [duplicateChecking, setDuplicateChecking] = useState(false);
     const [isManuallyUpdating, setIsManuallyUpdating] = useState(false);
-    const [hasManualOverrides, setHasManualOverrides] = useState(false);
+    const [hasManualOverrides, setHasManualOverrides] = useState(
+        () => formData.selectedServiceDates && formData.selectedServiceDates.length > 0
+    );
     const [discountError, setDiscountError] = useState(null);
-
+    useEffect(() => {
+        if (formData.selectedServiceDates && formData.selectedServiceDates.length > 0) {
+            setHasManualOverrides(true);
+        }
+    }, [formData.selectedServiceDates]);
     // Fetch badges on mount
     useEffect(() => {
         const fetchBadges = async () => {
@@ -144,6 +150,9 @@ const DatesPricingSection = () => {
     const generateDatesMemo = useCallback(() => {
         // Skip if user is manually updating dates in calendar
         if (isManuallyUpdating) {
+            return null;
+        }
+        if (hasManualOverrides && !formData.autoSelectWeekendsEnabled) {
             return null;
         }
 
