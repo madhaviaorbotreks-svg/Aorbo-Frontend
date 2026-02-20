@@ -41,7 +41,7 @@ const ActiveBookingsTable: React.FC<ActiveBookingsTableProps> = ({ bookings }) =
 
             return (
               <tr
-                key={booking.tbrId}
+                key={booking.id}
                 className={`transition-colors group ${isCancelled
                     ? "hover:bg-red-500/[0.03] bg-red-500/[0.01]"
                     : "hover:bg-cyan-500/[0.03]"

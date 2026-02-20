@@ -4,21 +4,13 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { exportToCsv, calculateActiveBookingValues } from '../Compliance/utils';
 // ✅ Types
 import { ChartDataPoint } from '../Compliance/DataChart';
+import { SummaryStats } from "../../../Type/ComplianceTypes";
 const API_BASE_URL = "http://72.61.239.111:3003/api/admin";
 const AUTH_HEADER = { Authorization: "Bearer staff-secret-key" };
 
 interface DateRange {
   start: Date;
   end: Date;
-}
-
-export interface SummaryStats {
-  totalGst: number;
-  totalPlatformFeeGst: number;
-  totalCommissionGst: number;
-  totalTcs: number;
-  totalTds: number;
-  totalLiability: number;
 }
 
 export const useComplianceData = (dateRange: DateRange) => {
