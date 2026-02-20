@@ -90,13 +90,13 @@ const AdminComplianceAnalytics = () => {
 
           {/* Chart */}
           {chartData.length > 0 && (
-            <section className="bg-gradient-to-b from-gray-800/20 to-transparent rounded-[3rem] p-1 border border-gray-800/30">
               <DataChart
                 title="Liability Distribution Heatmap"
                 data={chartData}
                 colorTheme="cyan"
               />
-            </section>
+            // <section className="bg-gradient-to-b from-gray-800/20 to-transparent rounded-[3rem] p-1 border border-gray-800/30">
+            // </section>
           )}
 
           {/* Table */}

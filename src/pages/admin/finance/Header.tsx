@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { Search } from 'lucide-react';
+import { useAuth } from '../../../contexts/AuthContext';
 
 interface HeaderProps {
     searchQuery: string;
@@ -8,6 +9,8 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ searchQuery, setSearchQuery }) => {
+    const auth: any = useAuth();
+    const { user } = auth;
     return (
         <header className="sticky top-6 mx-6 lg:mx-8 z-50 rounded-3xl bg-white/80 backdrop-blur-2xl border border-white/50 shadow-[0_8px_40px_rgb(0,0,0,0.06)] transition-all duration-300">
             <div className="max-w-[1920px] mx-auto px-8 h-24 flex items-center justify-between">
@@ -42,14 +45,14 @@ const Header: React.FC<HeaderProps> = ({ searchQuery, setSearchQuery }) => {
                 <div className="flex items-center gap-8">
                     <div className="hidden lg:flex items-center gap-5 px-5 py-2.5 bg-slate-50 rounded-2xl border border-slate-200/60 hover:bg-white hover:shadow-md transition-all cursor-pointer group">
                         <div className="flex flex-col items-end">
-                            <span className="text-sm font-black text-slate-900 uppercase tracking-tight group-hover:text-blue-600 transition-colors">Punati Naga Praveen</span>
+                            <span className="text-sm font-black text-slate-900 uppercase tracking-tight group-hover:text-blue-600 transition-colors">{user?.name || "NA"}</span>
                             <div className="flex items-center gap-1.5">
                                 <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shadow-sm shadow-emerald-500/50"></span>
-                                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Admin Node</span>
+                                <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">{user?.email}</span>
                             </div>
                         </div>
-                        <div className="w-11 h-11 rounded-xl border-2 border-white shadow-md overflow-hidden bg-slate-200">
-                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Praveen" alt="User" className="w-full h-full object-cover" />
+                        <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
+                            <span className="text-black font-bold text-lg">A</span>
                         </div>
                     </div>
                 </div>

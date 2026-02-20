@@ -15,12 +15,16 @@ export const useBookings = () => {
     // Dates
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');
-    const [quickRange, setQuickRange] = useState<QuickRange>('This Month');
+    const [quickRange, setQuickRange] = useState<QuickRange>('All Time');//'This Month'
 
     // Sorting & Pagination
     const [sortBy, setSortBy] = useState<SortField>('arrival');
     const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
     const [currentPage, setCurrentPage] = useState(1);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, statusFilter, policyFilter, destinationFilter, operatorFilter, fromDate, toDate]);
 
     const applyQuickRange = (range: QuickRange) => {
         const now = new Date();
@@ -106,7 +110,7 @@ export const useBookings = () => {
 
     // Set default "This Month" (Full Month) on load
     useEffect(() => {
-        applyQuickRange('This Month');
+        applyQuickRange('All Time');// 'This Month'
     }, []);
 
     const [treks, setTreks] = useState<any[]>([]);
@@ -178,8 +182,8 @@ export const useBookings = () => {
             const matchesOperator = operatorFilter === 'All' || t.vendor?.name === operatorFilter;
 
             const arrivalDate = new Date(t.arrival);
-            const matchesFrom = !fromDate || arrivalDate >= new Date(fromDate);
-            const matchesTo = !toDate || arrivalDate <= new Date(toDate);
+            const matchesFrom = !fromDate || arrivalDate >= new Date(fromDate + "T00:00:00");
+            const matchesTo = !toDate || arrivalDate <= new Date(toDate + "T23:59:59");
 
             return matchesSearch && matchesStatus && matchesPolicy && matchesDest && matchesOperator && matchesFrom && matchesTo;
         });
@@ -228,7 +232,7 @@ export const useBookings = () => {
         setDestinationFilter('All');
         setOperatorFilter('All');
         setMonthFilter('All');
-        applyQuickRange('This Month');
+        applyQuickRange('All Time');// 'This Month'
         setSortBy('arrival');
         setSortOrder('desc');
         setCurrentPage(1);
