@@ -1,4 +1,4 @@
-import type { Vendor } from '../../../Type/vendorManagementTypes';
+import type { Vendor, Pagination } from '../../../Type/vendorManagementTypes';
 import { VendorStatus, PremiumTier } from '../../../Type/vendorManagementTypes';
 import { useState, useMemo } from 'react';
 import { VendorTable } from './VendorTable';
@@ -17,6 +17,8 @@ import {
 
 interface VendorsDashboardProps {
   vendors: Vendor[];
+  pagination: Pagination;
+  onPageChange: (page: number) => void;
   onSelectVendor: (vendor: Vendor) => void;
   onSuspend: (vendorIds: string[], reason: string, days: number) => void;
   onBan: (vendorIds: string[]) => void;
@@ -48,6 +50,8 @@ const StatCard: React.FC<{
 
 export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({ 
   vendors, 
+  pagination,
+  onPageChange,
   onSelectVendor, 
   onSuspend, 
   onBan, 
@@ -182,7 +186,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
-      const allVendorIds = new Set(filteredVendors.map(v => v.id.toString()));
+      const allVendorIds = new Set(filteredVendors.map(v => v.id));
       setSelectedVendorIds(allVendorIds);
     } else {
       setSelectedVendorIds(new Set());
@@ -502,6 +506,8 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
       <VendorTable 
         vendors={filteredVendors} 
+        pagination={pagination}
+        onPageChange={onPageChange}
         onSelectVendor={onSelectVendor} 
         selectedVendorIds={selectedVendorIds}
         onSelectOne={handleSelectOne}

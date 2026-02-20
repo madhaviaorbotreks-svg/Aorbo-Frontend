@@ -5,10 +5,9 @@ import { VendorProfile } from './VendorManagement/VendorProfile';
 import { Header } from './VendorManagement/Header';
 import { Toast, ToastType } from './VendorManagement/ui/Toast';
 import { calculateCredibilityScore } from './VendorManagement/utils';
-
-import { vendors as initialVendors } from './VendorManagement/mockData';
-import { Vendor, VendorStatus } from '../../Type/vendorManagementTypes';
-import { fetchVendors } from './VendorManagement/mockData';
+import { Vendor, VendorStatus, Pagination } from '../../Type/vendorManagementTypes';
+import { apiVendorManagement } from '../../lib/vendorManaService';
+// import { fetchVendors } from './VendorManagement/mockData';
 
 // 🔒 BACKEND SERVICE (COMMENTED FOR NOW)
 // import { VendorService } from '@/services/vendor.service';
@@ -18,19 +17,41 @@ const AdminVendorManagement = () => {
 
   // ✅ MOCK MODE (ACTIVE)
  const [vendors, setVendors] = useState<Vendor[]>([]);
-
-useEffect(() => {
-  fetchVendors().then(fetchedVendors => {
-    setVendors(fetchedVendors.map(v => ({
-      ...v,
-      credibilityScore: calculateCredibilityScore(v),
-    })));
+  const [pagination, setPagination] = useState<Pagination>({
+    totalRecords: 0,
+    currentPage: 1,
+    totalPages: 0,
+    pageSize: 20,
   });
+useEffect(() => {
+  fetchVendors();
 }, []);
 
   // 🔒 BACKEND MODE (UNCOMMENT WHEN READY)
   // const [vendors, setVendors] = useState<Vendor[]>([]);
 
+  const fetchVendors = async (page: number = 1) => {
+    try {
+      const response = await apiVendorManagement.getVendorManagementList({
+        page,
+        limit: pagination.pageSize,
+      });
+      const vendorList = response?.data || response || [];
+      const updatedVendors = vendorList.map((v:any) => ({
+        ...v,
+        credibilityScore: calculateCredibilityScore(v),
+      }));
+      setVendors(updatedVendors);
+      setPagination(response?.pagination || {});
+    } catch (error) {
+      console.error('API fetch failed');
+      setVendors([]);
+    }
+  };
+
+  const handlePageChange = (page: number) => {
+    fetchVendors(page);
+  };
   const [toast, setToast] = useState<{
     message: string;
     type: ToastType;
@@ -177,6 +198,8 @@ useEffect(() => {
         ) : (
           <VendorsDashboard
             vendors={vendors}
+            pagination={pagination}
+            onPageChange={handlePageChange}
             onSelectVendor={handleSelectVendor}
             onSuspend={handleSuspendVendors}
             onBan={handleBanVendors}

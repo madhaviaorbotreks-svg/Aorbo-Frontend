@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 
 // Fix: Import PremiumTier and VendorStatus as values, not just types
-import type { Vendor } from '../../../Type/vendorManagementTypes';
+import type { Vendor, Pagination } from '../../../Type/vendorManagementTypes';
 import { VendorStatus, PremiumTier } from '../../../Type/vendorManagementTypes';
 
 import { Badge } from './ui/Badge';
@@ -9,6 +9,8 @@ import { StarIcon, ChevronRightIcon } from './icons';
 
 interface VendorTableProps {
   vendors: Vendor[];
+  pagination: Pagination;
+  onPageChange: (page: number) => void;
   onSelectVendor: (vendor: Vendor) => void;
   selectedVendorIds: Set<string>;
   onSelectOne: (vendorId: string) => void;
@@ -17,6 +19,8 @@ interface VendorTableProps {
 
 export const VendorTable: React.FC<VendorTableProps> = ({ 
   vendors, 
+  pagination,
+  onPageChange,
   onSelectVendor, 
   selectedVendorIds, 
   onSelectOne, 
@@ -196,42 +200,46 @@ export const VendorTable: React.FC<VendorTableProps> = ({
       </div>
       
       {/* Pagination UI */}
-      <div className="px-6 py-4 flex items-center justify-between border-t border-slate-200 bg-slate-50/50">
-        <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm text-slate-500">
-              Showing <span className="font-medium text-slate-900">1</span> to{' '}
-              <span className="font-medium text-slate-900">{vendors.length}</span> of{' '}
-              <span className="font-medium text-slate-900">{vendors.length}</span> results
-            </p>
-          </div>
-          <div>
-            <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-              <a 
-                href="#" 
-                className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50"
+      <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/50">
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-slate-500">
+            Showing{' '}<span className="font-medium text-slate-900">{(pagination.currentPage - 1) * pagination.pageSize + 1}</span>{' '}to{' '}
+            <span className="font-medium text-slate-900">{Math.min(pagination.currentPage * pagination.pageSize, pagination.totalRecords)}</span>{' '}of{' '}
+            <span className="font-medium text-slate-900">{pagination.totalRecords}</span> results
+          </p>
+          <nav className="inline-flex rounded-md shadow-sm -space-x-px">
+            <button
+              onClick={() => onPageChange(pagination.currentPage - 1)}
+              disabled={pagination.currentPage <= 1}
+              className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span className="sr-only">Previous</span>
+              <div className="h-5 w-5 flex items-center justify-center transform rotate-180">
+                <ChevronRightIcon className="h-4 w-4" />
+              </div>
+            </button>
+            {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map(page => (
+              <button
+                key={page}
+                onClick={() => onPageChange(page)}
+                className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium transition-colors ${
+                  page === pagination.currentPage
+                    ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
+                    : 'bg-white border-slate-300 text-slate-500 hover:bg-slate-50'
+                }`}
               >
-                <span className="sr-only">Previous</span>
-                <div className="h-5 w-5 flex items-center justify-center transform rotate-180">
-                  <ChevronRightIcon className="h-4 w-4" />
-                </div>
-              </a>
-              <a 
-                href="#" 
-                aria-current="page" 
-                className="z-10 bg-indigo-50 border-indigo-500 text-indigo-600 relative inline-flex items-center px-4 py-2 border text-sm font-medium"
-              >
-                1
-              </a>
-              <a 
-                href="#" 
-                className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50"
-              >
-                <span className="sr-only">Next</span>
-                <ChevronRightIcon className="h-5 w-5" />
-              </a>
-            </nav>
-          </div>
+                {page}
+              </button>
+            ))}
+            <button
+              onClick={() => onPageChange(pagination.currentPage + 1)}
+              disabled={pagination.currentPage >= pagination.totalPages}
+              className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span className="sr-only">Next</span>
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
+          </nav>
         </div>
       </div>
     </div>

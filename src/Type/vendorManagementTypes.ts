@@ -20,6 +20,12 @@ export enum TrekStatus {
   Cancelled = 'Cancelled',
 }
 
+export interface Pagination {
+  totalRecords:number;
+  currentPage:number;
+  totalPages:number;
+  pageSize:number;
+ }
 export interface Vendor {
   id: string;
   user_id:number;
