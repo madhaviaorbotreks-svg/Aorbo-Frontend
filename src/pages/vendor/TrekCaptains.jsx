@@ -385,7 +385,7 @@ const TreksCaptains = () => {
                                         </TableCell>
                                         <TableCell>
                                             <div className="text-sm text-muted-foreground">
-                                                {new Date(captain.created_at).toLocaleDateString()}
+                                                {new Date(captain.createdAt).toLocaleDateString()}
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-right">

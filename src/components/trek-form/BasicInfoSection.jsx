@@ -22,7 +22,7 @@ import {
     Search,
     ChevronDown,
     X,
-    Plus,
+    Plus, AlertCircle, Check
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTrekForm } from "@/contexts/TrekFormContext";
@@ -842,12 +842,13 @@ const BasicInfoSection = () => {
                                 <div className="flex items-center gap-2">
                                     <UserCheck className="h-5 w-5 text-blue-600" />
                                     <div>
-                                        <CardTitle className="text-lg">
+                                        <CardTitle className="text-lg flex items-center gap-2">
                                             Assign Trek Captain
+                                            <span className="text-red-500 font-bold text-lg">*</span>
                                         </CardTitle>
                                         <p className="text-sm text-gray-600 mt-1">
-                                            Select an experienced trek leader for this
-                                            adventure. You can change this anytime.
+                                            Select an experienced trek leader for this adventure.
+                                            <span className="font-semibold"> This is required</span> before you can create the trek.
                                         </p>
                                     </div>
                                 </div>
@@ -865,54 +866,94 @@ const BasicInfoSection = () => {
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div>
-                                <Label className="text-sm font-semibold text-gray-700">
+                                <Label className="text-sm font-semibold text-gray-700 flex items-center gap-1">
                                     Select Trek Captain
+                                    <span className="text-red-500 text-lg">*</span>
                                 </Label>
                                 <Select
-                                    value={formData.captain_id || "none"}
+                                    value={formData.captain_id || ""}
                                     onValueChange={(value) =>
-                                        updateField(
-                                            "captain_id",
-                                            value === "none" ? "" : value
-                                        )
+                                        updateField("captain_id", value)
                                     }
                                 >
-                                    <SelectTrigger className="mt-2 h-12 border-2 focus:border-blue-500">
-                                        <SelectValue placeholder="Choose a trek captain" />
+                                    <SelectTrigger className={`mt-2 h-12 border-2 transition-colors ${
+                                        validationErrors.captain_id 
+                                            ? "border-red-500 bg-red-50" 
+                                            : formData.captain_id 
+                                            ? "border-green-500 bg-green-50" 
+                                            : "border-gray-300 focus:border-blue-500"
+                                    }`}>
+                                        <SelectValue 
+                                            placeholder={
+                                                validationErrors.captain_id 
+                                                    ? "🔴 Captain is required" 
+                                                    : "🔍 Choose a trek captain"
+                                            } 
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="none">
-                                            No Captain Assigned
-                                        </SelectItem>
-                                        {captains.map((captain) => (
-                                            <SelectItem
-                                                key={captain.id}
-                                                value={captain.id.toString()}
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    <User className="h-4 w-4" />
-                                                    <span>{captain.name}</span>
-                                                    <Badge
-                                                        variant="outline"
-                                                        className="text-xs"
-                                                    >
-                                                        {captain.email}
-                                                    </Badge>
+                                        {captains.length > 0 ? (
+                                            captains.map((captain) => (
+                                                <SelectItem
+                                                    key={captain.id}
+                                                    value={captain.id.toString()}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <User className="h-4 w-4" />
+                                                        <span className="font-medium">{captain.name}</span>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="text-xs ml-2"
+                                                        >
+                                                            {captain.email}
+                                                        </Badge>
+                                                    </div>
+                                                </SelectItem>
+                                            ))
+                                        ) : (
+                                            <SelectItem value="no-captains" disabled>
+                                                <div className="flex items-center gap-2 text-amber-700">
+                                                    <AlertCircle className="h-4 w-4" />
+                                                    <span>No captains available - Please create one first</span>
                                                 </div>
                                             </SelectItem>
-                                        ))}
+                                        )}
                                     </SelectContent>
                                 </Select>
                                 {validationErrors.captain_id && (
-                                    <p className="text-red-500 text-xs mt-2">
-                                        {validationErrors.captain_id}
-                                    </p>
+                                    <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
+                                        <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="text-red-700 font-semibold text-sm">
+                                                Trek Captain Required
+                                            </p>
+                                            <p className="text-red-600 text-xs mt-1">
+                                                {validationErrors.captain_id}
+                                            </p>
+                                        </div>
+                                    </div>
                                 )}
-                                <p className="text-xs text-gray-500 mt-2">
-                                    Assign a trek captain to lead this
-                                    expedition. Only active captains are shown. Click "Add Captain" to
-                                    create a new one.
-                                </p>
+                                {formData.captain_id && !validationErrors.captain_id && (
+                                    <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
+                                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                                        <div>
+                                            <p className="text-green-700 font-semibold text-sm">
+                                                Captain Selected
+                                            </p>
+                                            <p className="text-green-600 text-xs mt-1">
+                                                {captains.find(c => c.id.toString() === formData.captain_id)?.name}
+                                                {" • "}
+                                                {captains.find(c => c.id.toString() === formData.captain_id)?.email}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+                                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
+                                    <p className="text-xs">
+                                        <span className="font-semibold">💡 Tip:</span> Only active captains are shown. 
+                                        Click "Add Captain" to create a new one if needed.
+                                    </p>
+                                </div>
                             </div>
                         </CardContent>
                     </Card>

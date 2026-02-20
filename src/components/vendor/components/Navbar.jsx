@@ -18,7 +18,11 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
         </div>
 
         <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-600">
-          <a href="#how-it-works" className="hover:text-brand-600 transition-colors">
+          <a  onClick={()=>{
+            localStorage.clear();
+            sessionStorage.clear();
+            onPartnerSignupClick();
+          }}  href="#how-it-works" className="hover:text-brand-600 transition-colors">
             How it Works
           </a>
           {/* <a href="#" className="hover:text-brand-600 transition-colors">

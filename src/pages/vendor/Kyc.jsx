@@ -93,7 +93,41 @@ const compressImage = (file) => {
         reader.onerror = reject;
     });
 };
-
+const validateAadhar = (value) => {
+    if (!value) return "";
+    const cleaned = value.replace(/\D/g, '');
+    return /^\d{12}$/.test(cleaned) ? "" : "Aadhar must be 12 digits (XXXX-XXXX-XXXX)";
+};
+const validatePAN = (value) => {
+    if (!value) return "";
+    return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(value.toUpperCase()) ? "" : "PAN format: ABCDE1234F";
+};
+const formatAadhar = (value) => {
+    const cleaned = value.replace(/\D/g, '').substring(0, 12);
+    if (cleaned.length <= 4) return cleaned;
+    if (cleaned.length <= 8) return cleaned.slice(0, 4) + '-' + cleaned.slice(4);
+    return cleaned.slice(0, 4) + '-' + cleaned.slice(4, 8) + '-' + cleaned.slice(8);
+};
+const validateDOB = (value) => {
+    if (!value) return "";
+    const birthDate = new Date(value);
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    const dayDiff = today.getDate() - birthDate.getDate();
+    if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+        age--;
+    }
+    if (age < 15) {
+        return "Must be at least 15 years old";
+    }
+    return "";
+};
+const getMaxDOB = () => {
+    const today = new Date();
+    const maxDate = new Date(today.getFullYear() - 15, today.getMonth(), today.getDate());
+    return maxDate.toISOString().split('T')[0];
+};
 const Kyc = () => {
     const { user } = useAuth();
     const [isEditing, setIsEditing] = useState(false);
@@ -168,10 +202,10 @@ const Kyc = () => {
             const mappedData = {
                 // Personal Information
                 user_id: user.id,
-                aadharNumber: "",
-                panNumber: "",
-                dateOfBirth: "",
-                gender: "",
+                aadharNumber: vendor?.adhar_no || "",
+                panNumber: vendor?.pan_no || "",
+                dateOfBirth: vendor?.dob || "",
+                gender: vendor?.gender || "",
 
                 // Business Information
                 business_name: vendor.business_name || "",
@@ -321,7 +355,10 @@ const Kyc = () => {
             formData.append('bank_name', kycData.bank_name || '');
             formData.append('ifsc_code', kycData.ifsc_code || '');
             formData.append('account_number', kycData.account_number || '');
-
+            formData.append('adhar_no', kycData.aadharNumber || '');
+            formData.append('pan_no', kycData.panNumber || '');
+            formData.append('dob', kycData.dateOfBirth || '');
+            formData.append('gender', kycData.gender || '');
             Object.entries(kycData.documents).forEach(([key, doc]) => {
                 if (doc?.file instanceof File) {
                     formData.append(key, doc.file);
@@ -455,6 +492,15 @@ const Kyc = () => {
         }
     };
 
+    const handlePersonalInfoChange = (field, value) => {
+        if (field === "aadharNumber") {
+            value = formatAadhar(value);
+        } else if (field === "panNumber") {
+            value = value.toUpperCase();
+        }
+        
+        handleInputChange(field, value);
+    };
     // Bank Dropdown Component
     const BankSelect = ({ value, onChange, disabled }) => {
         const [isOpen, setIsOpen] = useState(false);
@@ -679,15 +725,16 @@ const Kyc = () => {
                                 id="aadharNumber"
                                 value={kycData.aadharNumber}
                                 onChange={(e) =>
-                                    handleInputChange(
-                                        "aadharNumber",
-                                        e.target.value
-                                    )
+                                    handlePersonalInfoChange("aadharNumber", e.target.value)
                                 }
                                 disabled={!isEditing}
-                                className="mt-1"
+                                className={kycData.aadharNumber && validateAadhar(kycData.aadharNumber) ? 'border-red-500' : ''}
                                 placeholder="XXXX-XXXX-XXXX"
+                                maxLength={14}
                             />
+                            {isEditing && kycData.aadharNumber && validateAadhar(kycData.aadharNumber) && (
+                                <p className="text-red-500 text-xs mt-1">{validateAadhar(kycData.aadharNumber)}</p>
+                            )}
                         </div>
 
                         <div>
@@ -696,15 +743,16 @@ const Kyc = () => {
                                 id="panNumber"
                                 value={kycData.panNumber}
                                 onChange={(e) =>
-                                    handleInputChange(
-                                        "panNumber",
-                                        e.target.value
-                                    )
+                                    handlePersonalInfoChange("panNumber", e.target.value)
                                 }
                                 disabled={!isEditing}
-                                className="mt-1"
+                                className={kycData.panNumber && validatePAN(kycData.panNumber) ? 'border-red-500' : ''}
                                 placeholder="ABCDE1234F"
+                                maxLength={10}
                             />
+                            {isEditing && kycData.panNumber && validatePAN(kycData.panNumber) && (
+                                <p className="text-red-500 text-xs mt-1">{validatePAN(kycData.panNumber)}</p>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -717,14 +765,26 @@ const Kyc = () => {
                                     type="date"
                                     value={kycData.dateOfBirth}
                                     onChange={(e) =>
-                                        handleInputChange(
-                                            "dateOfBirth",
-                                            e.target.value
-                                        )
+                                        handlePersonalInfoChange("dateOfBirth", e.target.value)
                                     }
                                     disabled={!isEditing}
-                                    className="mt-1"
+                                    max={getMaxDOB()}
+                                    className={`mt-1 ${
+                                        isEditing && kycData.dateOfBirth && validateDOB(kycData.dateOfBirth)
+                                            ? 'border-red-500'
+                                            : ''
+                                    }`}
                                 />
+                                {isEditing && kycData.dateOfBirth && validateDOB(kycData.dateOfBirth) && (
+                                    <p className="text-red-500 text-xs mt-1">
+                                        {validateDOB(kycData.dateOfBirth)}
+                                    </p>
+                                )}
+                                {isEditing && !kycData.dateOfBirth && (
+                                    <p className="text-gray-500 text-xs mt-1">
+                                        Must be at least 15 years old
+                                    </p>
+                                )}
                             </div>
                             <div>
                                 <Label htmlFor="gender">Gender</Label>
@@ -979,7 +1039,7 @@ const Kyc = () => {
                 </Card>
 
                 {/* Emergency Contact */}
-                <Card>
+                {/* <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Phone className="w-5 h-5" />
@@ -1050,7 +1110,7 @@ const Kyc = () => {
                             </div>
                         </div>
                     </CardContent>
-                </Card>
+                </Card> */}
             </div>
 
             {/* Document Upload */}
