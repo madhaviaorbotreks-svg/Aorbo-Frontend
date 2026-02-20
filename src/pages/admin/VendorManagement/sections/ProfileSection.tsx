@@ -6,6 +6,7 @@ import { Badge } from '../ui/Badge';
 import { EditIcon, BanIcon, PauseIcon, CheckCircleIcon, XCircleIcon, FileIcon, DownloadIcon } from '../icons';
 import { ToastType } from '../ui/Toast';
 import { getCredibilityBreakdown } from '../utils';
+import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface ProfileSectionProps {
   vendor: Vendor;
@@ -17,11 +18,37 @@ interface ProfileSectionProps {
   showToast: (message: string, type?: ToastType) => void;
 }
 
-const LoginHistoryModal: React.FC<{ logs: AuditLog[], onClose: () => void }> = ({ logs, onClose }) => {
-    const loginHistory = logs?.length > 0 && logs?.filter(log => log.action === 'Login').slice(0, 10);
+interface LoginHistoryModalProps {
+  vendorId: number; onClose: () => void;
+}
+const LoginHistoryModal: React.FC<LoginHistoryModalProps> = ({ vendorId, onClose }) => {
+    const [logList, setLogList] = useState<AuditLog[]>([]);
+    const [loading, setLoading] = useState<boolean>(false);
+    useEffect(() => {
+        if (vendorId) {
+            fetchLogs();
+        }
+    }, [vendorId]);
+    const fetchLogs = async () => {
+        try {
+            setLoading(true);
+            const response = await apiVendorManagement.auditList( vendorId, {});
+            if (response?.success) {
+                setLogList(response.data || []);
+            }
+        } catch (error) {
+            console.error("Error fetching audit logs:", error);
+        } finally {
+            setLoading(false);
+        }
+    };
+    const formatDateTime = (dateString: string) => {
+        if (!dateString) return "N/A";
+        return new Date(dateString).toLocaleString();
+    };
     return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex justify-center items-center p-4">
-            <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-slate-200">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-slate-200">
                 <div className="p-6 sticky top-0 bg-white border-b border-slate-100 rounded-t-xl">
                     <div className="flex justify-between items-center">
                         <h2 className="text-xl font-bold text-slate-900">Recent Login History</h2>
@@ -29,27 +56,52 @@ const LoginHistoryModal: React.FC<{ logs: AuditLog[], onClose: () => void }> = (
                     </div>
                 </div>
                 <div className="p-6 overflow-y-auto">
-                    <table className="min-w-full divide-y divide-slate-200">
-                        <thead className="bg-slate-50">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Timestamp</th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">IP Address</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-slate-100">
-                            {loginHistory?.length > 0 ? loginHistory.map(log => (
-                                <tr key={log.id}>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{log.timestamp}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-slate-600">{typeof log.details === 'string' && log.details.includes('IP') ? log.details.split('IP ')[1] : 'N/A'}</td>
+                    {loading ? (
+                        <div className="text-center text-slate-500 py-10">
+                            Loading login history...
+                        </div>
+                    ) : (
+                        <table className="min-w-full divide-y divide-slate-200">
+                            <thead className="bg-slate-50">
+                                <tr>
+                                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">
+                                        Date & Time
+                                    </th>
+                                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase">
+                                        IP Address
+                                    </th>
                                 </tr>
-                            )) : <tr><td colSpan={2} className="px-6 py-8 text-center text-slate-400 text-sm">No login history available.</td></tr>}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-slate-100">
+                                {logList?.length > 0 ? (
+                                    logList.map((log) => (
+                                        <tr key={log.id}>
+                                            <td className="px-6 py-4 text-sm text-slate-600">
+                                                {formatDateTime(log.created_at)}
+                                            </td>
+                                            <td className="px-6 py-4 text-sm font-mono text-slate-600">
+                                                {log.last_ip || "N/A"}
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td
+                                            colSpan={4}
+                                            className="px-6 py-8 text-center text-slate-400 text-sm"
+                                        >
+                                            No login history available.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    )}
                 </div>
             </div>
         </div>
     );
-}
+};
 
 const DetailItem: React.FC<{ label: string; value: React.ReactNode; }> = ({ label, value }) => (
     <div className="grid grid-cols-2 gap-4 py-3 border-b border-slate-100 last:border-0">
@@ -369,7 +421,7 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
           </div>
         </div>
       )}
-      {isLoginHistoryOpen && <LoginHistoryModal logs={vendor?.auditTrail} onClose={() => setIsLoginHistoryOpen(false)} />}
+      {isLoginHistoryOpen && <LoginHistoryModal vendorId={vendor?.user_id} onClose={() => setIsLoginHistoryOpen(false)} />}
     </>
   );
 };
