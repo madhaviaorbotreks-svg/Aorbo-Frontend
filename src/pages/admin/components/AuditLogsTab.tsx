@@ -8,10 +8,11 @@ interface AuditLogsTabProps {
   logFilters: { action: string; admin: string; date: string };
   setLogFilters: (filters: any) => void;
   uniqueAdmins: string[];
+  searchTerm: string;
 }
 
 const AuditLogsTab: React.FC<AuditLogsTabProps> = ({ 
-  stats, groupedLogs: allGroupedLogs, logFilters, setLogFilters, uniqueAdmins 
+  stats, groupedLogs: allGroupedLogs, logFilters, setLogFilters, uniqueAdmins, searchTerm
 }) => {
   
   // Apply filters to the grouped logs
@@ -45,6 +46,16 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
             return false;
           }
         }
+        if (searchTerm.trim()) {
+          const term = searchTerm.toLowerCase();
+          return (
+            log.adminName?.toLowerCase().includes(term) ||
+            log.user?.name?.toLowerCase().includes(term) ||
+            log.vin_id?.toLowerCase().includes(term) ||
+            log.status_reason?.toLowerCase().includes(term) ||
+            log.application_status?.toLowerCase().includes(term)
+          );
+        }
         return true;
       });
       if (filteredLogs.length > 0) {
@@ -53,7 +64,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
     });
     
     return result;
-  }, [allGroupedLogs, logFilters]);
+  }, [allGroupedLogs, logFilters, searchTerm]);
 
   const formatOnlyTime = (dateStr: string) => {
     const date = new Date(dateStr);

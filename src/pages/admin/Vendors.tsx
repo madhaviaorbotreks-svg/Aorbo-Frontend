@@ -20,6 +20,7 @@ const AdminVendors = () => {
   } = useDashboardLogic();
 
   // Local Modal State
+  const [localSearch, setLocalSearch] = useState('');
   const [selectedOperator, setSelectedOperator] = useState<Operator | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [actionModal, setActionModal] = useState<{
@@ -102,8 +103,8 @@ const AdminVendors = () => {
                    type="text"
                    placeholder={activeTab === 'AUDIT_LOGS' ? "Search activity..." : "Search operators..."}
                    className="block w-full md:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
-                   value={searchTerm}
-                   onChange={(e) => setSearchTerm(e.target.value)}
+                   value={localSearch}
+                   onChange={(e) => setLocalSearch(e.target.value)}
                  />
                </div>
            </div>
@@ -133,6 +134,7 @@ const AdminVendors = () => {
                     logFilters={logFilters} 
                     setLogFilters={setLogFilters} 
                     uniqueAdmins={uniqueAdmins} 
+                    searchTerm={localSearch}
                   />
                 )}
                 
@@ -156,7 +158,19 @@ const AdminVendors = () => {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 bg-white">
-                          {filteredOperators.map((op) => (
+                          {filteredOperators
+                            .filter((op) => {
+                              if (!localSearch.trim()) return true;
+                              const term = localSearch.toLowerCase();
+                              return (
+                                op.operatorName?.toLowerCase().includes(term) ||
+                                op.businessName?.toLowerCase().includes(term) ||
+                                op.email?.toLowerCase().includes(term) ||
+                                op.phone?.toLowerCase().includes(term) ||
+                                op.businessType?.toLowerCase().includes(term)
+                              );
+                            })
+                            .map((op) => (
                             <tr key={op.id} className="hover:bg-gray-50 transition-colors">
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">

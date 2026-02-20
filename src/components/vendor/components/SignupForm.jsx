@@ -351,6 +351,10 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
                       value={mobile}
                       onChange={(e) => {
                         let val = e.target.value.replace(/\D/g, '');
+                        if (val === '') {
+                          setMobile('');
+                          return;
+                        }
                         if (val.length === 1 && !/^[9876]$/.test(val)) {
                           return;
                         }

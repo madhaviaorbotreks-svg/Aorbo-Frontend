@@ -91,7 +91,7 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       {/* Col 7: Duration */}
       <div className="col-span-1">
         <span className="text-xs font-bold text-slate-700 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100 group-hover:bg-white group-hover:border-indigo-100 transition-colors">
-          {calculateDuration(departureDate, returnDate)}
+          {`${trek?.duration_days ?? "-"}D / ${trek?.duration_nights ?? "-"}N`}
         </span>
       </div>
 

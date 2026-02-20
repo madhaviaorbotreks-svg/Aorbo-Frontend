@@ -1631,7 +1631,7 @@ const Treks = () => {
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <Calendar className="h-4 w-4" />
-                                            {selectedTrek.duration} days
+                                            {selectedTrek.duration}
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <span className="text-lg font-semibold">₹</span>
