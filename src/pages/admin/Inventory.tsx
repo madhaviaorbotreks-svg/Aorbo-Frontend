@@ -57,17 +57,18 @@ const AdminInventory = () => {
       try {
         setLoading(true);
 
-        const [
-          fetchedTbrs,
-          fetchedRequests,
-          fetchedLogs,
-          fetchedOperators
-        ] = await Promise.all([
+        const results = await Promise.allSettled([
           tbrService.getTbrs(),
           vendorRequestService.getVendorRequests(),
           auditService.getAuditLogs(),
           operatorService.getOperators()
         ]);
+        const [
+          fetchedTbrs,
+          fetchedRequests,
+          fetchedLogs,
+          fetchedOperators
+        ] = results.map(r => r.status === "fulfilled" ? r.value : null);
 
         setTbrs(Array.isArray(fetchedTbrs) ? fetchedTbrs : []);
         setPendingRequests(fetchedRequests || []);
@@ -334,13 +335,28 @@ const AdminInventory = () => {
                     }}
                     onViewDetails={async () => {
                       try {
+                        console.log('🔍 Fetching TBR details for:', tbr.tbrId);
                         const res = await tbrService.getTbrById(tbr.tbrId);
+                        console.log('✅ Received TBR response:', res);
+                        console.log('📋 Bookings in response:', res?.bookings);
+                        console.log('📋 Bookings length:', res?.bookings?.length);
+                        console.log('📋 Bookings type:', typeof res?.bookings, Array.isArray(res?.bookings));
+                        
                         if (res) {
-                          setTbrs(prev => prev.map(t => t.tbrId === tbr.tbrId ? res : t));
+                          setTbrs(prev => {
+                            const updated = prev.map(t => {
+                              if (t.tbrId === tbr.tbrId) {
+                                console.log('🔄 Updating TBR in state with bookings:', res.bookings?.length);
+                                return res;
+                              }
+                              return t;
+                            });
+                            return updated;
+                          });
                           setDetailTbrId(tbr.tbrId);
                         }
                       } catch (err) {
-                        console.error("Failed to fetch detailed TBR:", err);
+                        console.error("❌ Failed to fetch detailed TBR:", err);
                         // Fallback to existing data if fetch fails
                         setDetailTbrId(tbr.tbrId);
                       }

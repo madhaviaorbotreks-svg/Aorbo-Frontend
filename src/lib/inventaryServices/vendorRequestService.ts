@@ -10,7 +10,8 @@ export const vendorRequestService = {
     approveRequest: async (id: string) => {
         return api.post<any>(`/vendor-requests/${id}/approve`, {
             performerId: 'ADM-0012',
-            performerName: 'Sarah Connor'
+            performerName: 'Sarah Connor',
+            processedBy: 'Sarah Connor (ADM-0012)' // Match backend expectation
         });
     },
 
@@ -18,7 +19,8 @@ export const vendorRequestService = {
         return api.post<any>(`/vendor-requests/${id}/reject`, {
             reason,
             performerId: 'ADM-0012',
-            performerName: 'Sarah Connor'
+            performerName: 'Sarah Connor',
+            processedBy: 'Sarah Connor (ADM-0012)' // Match backend expectation
         });
     }
 };

@@ -3,12 +3,32 @@ import { AuditEntry } from '../../Type/inventoryTypes';
 
 export const auditService = {
     /**
-     * Get audit logs
+     * Get audit logs for VENDOR OPERATIONS only
      * Backend returns: { logs: [...], pagination: {...} }
      */
     getAuditLogs: async () => {
-        const response = await api.get<{ logs: AuditEntry[]; pagination: any }>('/audit-logs');
-        return response.logs || [];
+        // Filter by vendor-related modules only (exclude COUPON and BADGE)
+        const response = await api.get<{ logs: any[]; pagination: any }>(
+            '/audit-logs?module=VENDOR,BATCH,BOOKING,CANCELLATION'
+        );
+        
+        // Transform backend format to frontend format
+        const transformedLogs: AuditEntry[] = (response.logs || []).map((log: any) => ({
+            id: log.id,
+            actionTime: log.timestamp,
+            performer: {
+                id: log.performer_id || 'SYSTEM',
+                name: log.performer_name || 'System'
+            },
+            tbr: {
+                id: log.entity_id || 'N/A',
+                name: log.entity_name || 'Unknown'
+            },
+            action: log.action,
+            reason: log.details || ''
+        }));
+        
+        return transformedLogs;
     },
 
     /**

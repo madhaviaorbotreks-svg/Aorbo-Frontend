@@ -22,11 +22,13 @@ const AuditLog: React.FC<AuditLogProps> = ({ logs }) => {
         String(log.performer.id).toLowerCase().includes(filters.searchAgent.toLowerCase());
 
       const dateObj = new Date(log.actionTime);
-      const dateStr = dateObj.toLocaleDateString('en-IN');
-      const isoDate = dateObj.toISOString().split('T')[0];
+      const isValidDate = !isNaN(dateObj.getTime());
 
-      const matchFrom = filters.fromDate ? isoDate >= filters.fromDate : true;
-      const matchTo = filters.toDate ? isoDate <= filters.toDate : true;
+      const dateStr = isValidDate ? dateObj.toLocaleDateString('en-IN') : 'Unknown';
+      const isoDate = isValidDate ? dateObj.toISOString().split('T')[0] : '';
+
+      const matchFrom = filters.fromDate ? (isoDate && isoDate >= filters.fromDate) : true;
+      const matchTo = filters.toDate ? (isoDate && isoDate <= filters.toDate) : true;
 
       return matchTbr && matchAgent && matchFrom && matchTo;
     });

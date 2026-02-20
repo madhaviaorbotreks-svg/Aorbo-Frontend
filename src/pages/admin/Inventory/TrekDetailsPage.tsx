@@ -111,6 +111,10 @@ export default function TrekDetailWindow({
 
   // Sync state with prop updates (e.g., when full details are fetched)
   useEffect(() => {
+    console.log('🔄 TrekDetailsPage: tbr prop changed');
+    console.log('📋 TrekDetailsPage: tbr.bookings:', tbr?.bookings);
+    console.log('📋 TrekDetailsPage: bookings length:', tbr?.bookings?.length);
+    console.log('📋 TrekDetailsPage: bookings type:', typeof tbr?.bookings, Array.isArray(tbr?.bookings));
     setEditData(JSON.parse(JSON.stringify(tbr)));
   }, [tbr]);
 
@@ -227,7 +231,7 @@ export default function TrekDetailWindow({
                   <img src={galleryDisplayItems[0]} className="w-full h-full object-cover" alt="Feature" />
                 )}
               </div>
-              {galleryDisplayItems.slice(1).map((img: string | undefined, idx: React.Key | null | undefined) => (
+              {galleryDisplayItems.slice(1).map((img, idx) => (
                 <div key={idx} className="relative rounded-2xl overflow-hidden bg-slate-100 shadow-inner"><img src={img} className="w-full h-full object-cover" alt={`Gallery ${idx}`} /></div>
               ))}
             </div>
@@ -400,6 +404,38 @@ export default function TrekDetailWindow({
 
           {/* 8. LINKED TREKS */}
           <section className="pt-12 border-t border-slate-100 space-y-8">
+            <h3 className="text-slate-900 text-xl font-black flex items-center"><RefreshCw size={20} className="mr-3 text-blue-500" />Bookings for this Trek</h3>
+            {editData.bookings && editData.bookings.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4">
+                {editData.bookings.map((booking: any) => (
+                  <div key={booking.id} className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:border-blue-300 transition-all">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-tighter mb-1">Booking #{booking.bookingId || booking.booking_id || booking.id}</div>
+                        <div className="text-sm font-black text-slate-800">{booking.customerName || booking.customer_name || 'Customer'}</div>
+                        <div className="text-xs text-slate-500 mt-1">{booking.customerEmail || booking.customer_email || ''}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-black text-emerald-600">₹{(booking.finalAmount || booking.final_amount || 0).toLocaleString()}</div>
+                        <div className={`text-[9px] font-black uppercase px-2 py-0.5 rounded mt-1 inline-block ${
+                          booking.status === 'confirmed' ? 'bg-emerald-50 text-emerald-600' : 
+                          booking.status === 'cancelled' ? 'bg-rose-50 text-rose-600' : 
+                          'bg-slate-50 text-slate-600'
+                        }`}>
+                          {booking.status}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-slate-400 text-sm font-bold bg-slate-50 p-8 rounded-3xl border border-dashed text-center">No bookings yet</div>
+            )}
+          </section>
+
+          {/* 9. OTHER RECURRING BATCHES */}
+          <section className="pt-12 border-t border-slate-100 space-y-8">
             <h3 className="text-slate-900 text-xl font-black flex items-center"><RefreshCw size={20} className="mr-3 text-blue-500" />Other Recurring Batches</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {[
@@ -453,14 +489,27 @@ export default function TrekDetailWindow({
                   <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-2">Departure</label>
                   <div className="flex items-center gap-2 text-slate-800">
                     <Calendar size={14} className="text-indigo-500" />
-                    <p className="text-sm font-black">{formatAuditDate(editData.departureTime)}</p>
+                    <p className="text-sm font-black">{editData.departureTime ? formatAuditDate(editData.departureTime) : '—'}</p>
                   </div>
                 </div>
                 <div>
                   <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-2">Arrival</label>
                   <div className="flex items-center gap-2 text-slate-800">
                     <Calendar size={14} className="text-indigo-500" />
-                    <p className="text-sm font-black">{formatAuditDate(editData.arrivalTime)}</p>
+                    <p className="text-sm font-black">{editData.arrivalTime ? formatAuditDate(editData.arrivalTime) : '—'}</p>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-2">Duration</label>
+                  <div className="flex items-center gap-2 text-slate-800">
+                    <p className="text-sm font-black">{editData.durationDays || editData.duration_days || 0}D / {editData.durationNights || editData.duration_nights || 0}N</p>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-2">Cancellation Policy</label>
+                  <div className="flex items-center gap-2">
+                    <Shield size={14} className="text-indigo-500" />
+                    <p className="text-sm font-black text-indigo-600 uppercase">{editData.cancellationPolicy || editData.cancellation_policy_type || 'STANDARD'}</p>
                   </div>
                 </div>
               </div>
@@ -475,7 +524,17 @@ export default function TrekDetailWindow({
               <div className="pt-6 border-t border-slate-100">
                 <div className="bg-slate-50/50 rounded-3xl p-6 border border-slate-100 shadow-inner">
                   <p className="text-[10px] font-black text-emerald-600 uppercase mb-4">Pricing</p>
-                  <p className="text-3xl font-black text-slate-900 leading-none">₹{editData.discountedPrice.toLocaleString()}</p>
+                  <div className="space-y-2">
+                    <p className="text-3xl font-black text-slate-900 leading-none">₹{(editData.discountedPrice || editData.basePrice || editData.base_price || 0).toLocaleString()}</p>
+                    {editData.hasDiscount && editData.basePrice && editData.basePrice !== editData.discountedPrice && (
+                      <p className="text-sm font-bold text-slate-400 line-through">₹{(editData.basePrice || editData.base_price || 0).toLocaleString()}</p>
+                    )}
+                    {editData.hasDiscount && editData.discountValue && (
+                      <p className="text-xs font-black text-emerald-600 uppercase">
+                        {editData.discountType === 'percentage' ? `${editData.discountValue}% OFF` : `₹${editData.discountValue} OFF`}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -490,10 +549,10 @@ export default function TrekDetailWindow({
           <div className="bg-white border border-slate-100 rounded-[2rem] p-8 shadow-sm">
             <h3 className="font-black text-[11px] text-slate-800 uppercase tracking-widest mb-8">Operator Profile</h3>
             <div className="flex items-center space-x-4 mb-6">
-              <img src={editData.operator.logo} className="w-14 h-14 rounded-2xl object-cover border shadow-sm" alt="Logo" />
+              <img src={(editData.operator && editData.operator.logo) || '/placeholder-logo.png'} className="w-14 h-14 rounded-2xl object-cover border shadow-sm" alt="Logo" onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=100&h=100&fit=crop'; }} />
               <div>
-                <h4 className="font-black text-base text-slate-800 leading-tight">{editData.operator.name}</h4>
-                <div className="flex items-center gap-1 text-amber-500 mt-1"><Star size={12} fill="currentColor" /><span className="text-xs font-black">{editData.operator.credibilityScore} Score</span></div>
+                <h4 className="font-black text-base text-slate-800 leading-tight">{(editData.operator && editData.operator.name) || editData.vendorName || 'N/A'}</h4>
+                <div className="flex items-center gap-1 text-amber-500 mt-1"><Star size={12} fill="currentColor" /><span className="text-xs font-black">{(editData.operator && editData.operator.credibilityScore) || 0} Score</span></div>
               </div>
             </div>
             <div className="space-y-4 pt-4 border-t border-slate-100">

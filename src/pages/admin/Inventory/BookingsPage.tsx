@@ -720,7 +720,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
             </thead>
             <tbody className="divide-y divide-rose-50 text-sm">
               {cancelledBookings.map(b => (
-                <tr key={b.id} className="hover:bg-rose-50/10 transition-colors group text-[11px] font-bold">
+                <tr key={b.cxlId || `cancelled-${b.id}`} className="hover:bg-rose-50/10 transition-colors group text-[11px] font-bold">
                   <td className="px-5 py-6 sticky left-0 z-10 bg-white border-r border-rose-100 group-hover:bg-rose-50/20 text-rose-700 font-black min-w-[180px]">
                     <div className="text-sm">{b.cxlId}</div>
                     <div className="text-[10px] text-slate-400 font-medium mt-1 leading-tight">{b.date}</div>
