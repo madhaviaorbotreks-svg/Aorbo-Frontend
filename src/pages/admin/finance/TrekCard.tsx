@@ -89,7 +89,11 @@ const TrekCard: React.FC<TrekCardProps> = ({ trek }) => {
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 block">Vendor Info</span>
                     <div className="flex items-start gap-4">
                         <div className="relative shrink-0">
-                            <img src={trek.vendor.logo} className="w-12 h-12 rounded-2xl border border-slate-200 bg-slate-50 p-0.5" alt="Vendor" />
+                            <img 
+                                src={trek.vendor.logo || undefined} 
+                                className="w-12 h-12 rounded-2xl border border-slate-200 bg-slate-50 p-0.5" 
+                                alt="Vendor" 
+                            />
                             {isNewVendor() && (
                                 <span className="absolute -top-1.5 -right-2 bg-emerald-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full border-2 border-white shadow-sm">NEW</span>
                             )}
@@ -146,7 +150,10 @@ const TrekCard: React.FC<TrekCardProps> = ({ trek }) => {
                                     <span className="text-2xl font-black text-slate-900 tracking-tight">₹{trek.financials.totalPlatformShare.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                                 </div>
                                 <button
-                                    onClick={() => window.open(`http://localhost:3000/?tbrId=${trek.id}`, '_blank')}
+                                    onClick={() => {
+                                        const tbrId = trek.tbrId || trek.id;
+                                        window.open(`/?tbrId=${tbrId}`, '_blank');
+                                    }}
                                     className="group/btn flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold uppercase hover:bg-blue-600 transition-all shadow-lg shadow-slate-200"
                                 >
                                     Details <ExternalLink size={12} className="group-hover/btn:translate-x-0.5 transition-transform" />

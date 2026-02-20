@@ -18,6 +18,8 @@ const AdminFinance = () => {
         quickRange, setQuickRange, applyQuickRange,
         sortBy, toggleSort, sortOrder,
         currentPage, setCurrentPage,
+        loading,
+        error,
         paginatedTreks,
         filteredTreks,
         totalPages,
@@ -27,6 +29,39 @@ const AdminFinance = () => {
         months,
         resetAllFilters
     } = useBookings();
+
+    // Show loading state
+    if (loading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-[#F0F4F8]">
+                <div className="text-center">
+                    <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-slate-600 font-bold text-lg">Loading trek bookings...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // Show error state
+    if (error) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-[#F0F4F8]">
+                <div className="text-center max-w-md">
+                    <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <LayoutDashboard className="text-red-600" size={32} />
+                    </div>
+                    <h2 className="text-2xl font-black text-slate-900 mb-2">Connection Error</h2>
+                    <p className="text-slate-600 mb-4">{error}</p>
+                    <button
+                        onClick={() => window.location.reload()}
+                        className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 transition-colors"
+                    >
+                        Retry
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-[#F0F4F8] text-slate-900 pb-20 relative overflow-x-hidden selection:bg-blue-500/30 font-medium">

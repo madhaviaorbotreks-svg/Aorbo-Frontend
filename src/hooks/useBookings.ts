@@ -111,25 +111,43 @@ export const useBookings = () => {
 
     const [treks, setTreks] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     // Fetch from API
     useEffect(() => {
-        fetch('http://72.61.239.111:3003/api/v1/treks')
-            .then(res => res.json())
-            .then(data => {
-                if (Array.isArray(data)) {
-                    setTreks(data);
+        const fetchTreks = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+                
+                const response = await fetch('http://72.61.239.111:3003/api/admin/bookings/financial-summary');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                // Handle response format: { success: true, data: [...] }
+                const treksData = data.success ? data.data : (Array.isArray(data) ? data : []);
+                
+                if (Array.isArray(treksData)) {
+                    setTreks(treksData);
+                    console.log('✅ Trek bookings loaded from backend:', treksData.length);
                 } else {
                     console.error("Expected array from API but got:", data);
                     setTreks([]);
                 }
-                setLoading(false);
-            })
-            .catch(err => {
-                console.error("Failed to fetch treks:", err);
+            } catch (err: any) {
+                console.error("❌ Failed to fetch treks:", err);
+                setError(err.message || 'Failed to load trek bookings');
                 setTreks([]);
+            } finally {
                 setLoading(false);
-            });
+            }
+        };
+        
+        fetchTreks();
     }, []);
 
     const destinations = useMemo(() => {
@@ -229,6 +247,10 @@ export const useBookings = () => {
         quickRange, setQuickRange, applyQuickRange,
         sortBy, toggleSort, sortOrder,
         currentPage, setCurrentPage,
+
+        // Loading & Error
+        loading,
+        error,
 
         // Derived
         filteredTreks,
