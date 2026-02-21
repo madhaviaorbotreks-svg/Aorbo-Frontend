@@ -1,8 +1,9 @@
 
 export enum VendorStatus {
-  Active = 'Active',
-  Suspended = 'Suspended',
-  Banned = 'Banned',
+  Active = 'active',
+  Inactive = 'inactive',
+  Suspended = 'suspended',
+  Banned = 'banned',
 }
 
 export enum PremiumTier {

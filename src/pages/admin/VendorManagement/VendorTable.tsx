@@ -33,6 +33,8 @@ export const VendorTable: React.FC<VendorTableProps> = ({
         return 'bg-emerald-100 text-emerald-800 border border-emerald-200';
       case VendorStatus.Suspended:
         return 'bg-amber-100 text-amber-800 border border-amber-200';
+      case VendorStatus.Inactive:
+        return 'bg-amber-100 text-amber-800 border border-amber-200';
       case VendorStatus.Banned:
         return 'bg-rose-100 text-rose-800 border border-rose-200';
     }
