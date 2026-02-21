@@ -128,6 +128,7 @@ import AdminLiveChat from "./pages/admin/LiveChat.tsx";
 import AdminChat from "./pages/admin/AdminChat.tsx";
 import RoleLogin from "./pages/auth/RoleLogin";
 import RoleLayout from "./layouts/RoleLayout.jsx";
+import AdminPayout from "./pages/admin/Payout.tsx";
 
 const queryClient = new QueryClient();
 const RouteTracker = ({ children }) => {
@@ -319,6 +320,7 @@ function App() {
                     <Route path="communications/scheduled" element={<AdminCommunicationScheduled />} />
                     <Route path="communications/alerts" element={<AdminCommunicationAlerts />} />
                     <Route path="support" element={<AdminSupport />} />
+                    <Route path="payout" element={<AdminPayout/>} />
                     <Route path="support/complaints" element={<AdminSupportComplaints />} />
                     <Route path="support/vendor-issues" element={<AdminSupportVendorIssues />} />
                     <Route path="support/disputes" element={<AdminDisputes />} />

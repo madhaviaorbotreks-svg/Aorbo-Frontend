@@ -27,6 +27,7 @@ import {
     Activity,
     FileX,
     Image,
+    Vault
 } from "lucide-react";
 import {
     Collapsible,
@@ -146,8 +147,14 @@ const AdminLayout = () => {
                 },
                 {
                     title: "Payout Management",
-                    path: "/admin/users",
+                    path: "/admin/payout",
                     icon: Wallet,
+                    subItems: [
+                        { title: "Payout Control", path: "/admin/payout?id=payout-panel", icon: Vault },
+                        { title: "Manual Requests", path: "/admin/payout?id=manual", icon: LayoutDashboard },
+                        { title: "Support Tickets", path: "/admin/payout?id=disputes", icon: LayoutDashboard },
+                        { title: "Audit Trail (TBRs)", path: "/admin/payout?id=tbrs", icon: LayoutDashboard },
+                    ]
                 },
                 {
                     id: "coupons",
