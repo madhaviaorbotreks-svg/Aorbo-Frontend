@@ -1,10 +1,5 @@
 import { apiCall } from "./api";
 export const apiVendorManagement = {
-    // completeKYC: (tempToken:any) =>
-    //     apiCall("/api/vendor/registration/complete-kyc", {
-    //         method: "POST",
-    //         body: JSON.stringify({ tempToken }),
-    // }),
     getVendorManagementList: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
@@ -84,5 +79,15 @@ export const apiVendorManagement = {
     auditList: (vendorId: number | string, params = {}) => {
       const queryString = new URLSearchParams(params).toString();
       return apiCall(`/api/vendor/trekdetails/access-logs?vendor_id=${vendorId}${queryString ? `&${queryString}` : ""}`);
+    },
+    auditLogsList: (vendorId: number | string, params = {}) => {
+      const queryString = new URLSearchParams(params).toString();
+      return apiCall(`/api/vendor/auth/vendor-activity-log/${vendorId}${queryString ? `&${queryString}` : ""}`);
+    },
+    saveNotes: (data:any) => {
+        return apiCall("/api/vendor/auth/update-notes", {
+            method: "POST",
+            body: JSON.stringify(data),
+        });
     },
   };

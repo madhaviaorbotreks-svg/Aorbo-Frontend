@@ -66,9 +66,14 @@ export const AuthProvider = ({ children }) => {
             let data;
             if (loginType === "vendor") {
                 data = await apiVendor.verifyOtp(mobile, otp);
-                // if(data?.vendor?.id){
-                    // await apiVendor.insertionAccess('login', data?.vendor?.id);
-                // };
+                if (data?.vendor?.id) {
+                    setTimeout(async () => {
+                        await apiVendor.insertionAccess({
+                            action: "login",
+                            vendor_id: data?.vendor?.id,
+                        });
+                    }, 3000);
+                }
             } else if (loginType === "admin") {
                 throw new Error("Admin OTP verification not implemented");
             } else {
@@ -268,7 +273,6 @@ export const AuthProvider = ({ children }) => {
         sessionStorage.clear();
         safeStorage.clearAuth();
         safeStorage.removeItem("verifiedPhone");
-        //user?.role=="vendor" &&  await apiVendor.insertionAccess({'logout', user?.vendorId, user?.id});
     };
 
     const value = {

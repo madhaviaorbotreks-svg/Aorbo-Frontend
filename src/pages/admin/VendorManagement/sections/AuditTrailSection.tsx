@@ -5,7 +5,7 @@ import { XCircleIcon, SearchIcon, CalendarIcon } from '../icons';
 import { Badge } from '../ui/Badge';
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
-const DiffModal: React.FC<{ vendorId:string, details: { field: string; oldValue: string; newValue: string; }, onClose: () => void }> = ({ vendorId, details, onClose }) => {
+const DiffModal: React.FC<{ details: { field: string; oldValue: string; newValue: string; }, onClose: () => void }> = ({ details, onClose }) => {
     return (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex justify-center items-center p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-md border border-slate-200">
@@ -34,16 +34,13 @@ const DiffModal: React.FC<{ vendorId:string, details: { field: string; oldValue:
     );
 };
 
-export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendorId }) => {
+export const AuditTrailSection: React.FC<{ vendorId: string | number }> = ({ vendorId }) => {
     const [actionFilter, setActionFilter] = useState('all');
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');
-    const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
+    const [selectedLog, setSelectedLog] = useState<any | null>(null);
     const [auditList, setAuditList] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
-    useEffect(() => {
-        fetchAuditList();
-    }, [vendorId, actionFilter, fromDate, toDate]);
 
     const fetchAuditList = useCallback(async () => {
         if (!vendorId) return;
@@ -53,7 +50,7 @@ export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendo
             if (actionFilter && actionFilter !== 'all') { queryParams.action = actionFilter;}
             if (fromDate) { queryParams.fromDate = fromDate;}
             if (toDate) { queryParams.toDate = toDate;}
-            const response = await apiVendorManagement.auditList(vendorId, queryParams);
+            const response = await apiVendorManagement.auditLogsList(vendorId, queryParams);
             if(response?.success){
                 setAuditList(response?.data || []);
             }
@@ -64,14 +61,23 @@ export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendo
         }
     }, [vendorId, actionFilter, fromDate, toDate]);
 
-    const handleResetFilters = () => {
-        setFromDate(''); setToDate(''); setActionFilter('all');
-    };
+    useEffect(() => {
+        fetchAuditList();
+    }, [fetchAuditList]);
 
     const uniqueActions = useMemo(() => {
-        const actions = auditList?.map(log => log.status).filter(Boolean) || [];
+        const actions = auditList.map(log => log.action).filter(Boolean);
         return ['all', ...Array.from(new Set(actions))];
     }, [auditList]);
+
+    const formatDateTime = (iso: string) => {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        return d.toLocaleString('en-IN', {
+            day: '2-digit', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: true,
+        });
+    };
 
     return (
         <div className="space-y-6">
@@ -79,29 +85,35 @@ export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendo
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                     <div>
                         <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">From Date</label>
-                        <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}
+                            className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <div>
                         <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">To Date</label>
-                        <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                        <input type="date" value={toDate} onChange={e => setToDate(e.target.value)}
+                            className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Status Type</label>
-                        <select value={actionFilter} onChange={e => setActionFilter(e.target.value)} className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
-                            {uniqueActions.map(action => (<option key={action} value={action}>{action === 'all' ? 'All Statuses' : action.toUpperCase()}</option>))}
+                        <label className="block text-[10px] font-black text-slate-400 uppercase mb-1 ml-1">Action Type</label>
+                        <select value={actionFilter} onChange={e => setActionFilter(e.target.value)}
+                            className="px-4 py-2 w-full border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                            {uniqueActions.map(action => (
+                                <option key={action} value={action}>
+                                    {action === 'all' ? 'All Actions' : action}
+                                </option>
+                            ))}
                         </select>
                     </div>
-                    <div className="flex justify-end items-center space-x-3">
-                        {loading && (<div className="text-xs text-slate-400">Loading...</div>)}
-                        <button onClick={handleResetFilters}
-                            className="text-xs font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest transition-colors"
-                        >
+                    <div className="flex justify-end">
+                        <button onClick={() => { setFromDate(''); setToDate(''); setActionFilter('all'); }}
+                            className="text-xs font-black text-slate-400 hover:text-indigo-600 uppercase tracking-widest transition-colors">
                             Reset Filters
                         </button>
                     </div>
                 </div>
             </Card>
 
+            {/* Table */}
             <Card className="overflow-hidden">
                 <CardHeader>
                     <CardTitle className="text-sm font-black uppercase tracking-wider text-slate-800">Operational Log Trail</CardTitle>
@@ -112,42 +124,68 @@ export const AuditTrailSection: React.FC<{ vendorId: string|number }> = ({ vendo
                         <table className="min-w-full divide-y divide-slate-100">
                             <thead className="bg-slate-50/50">
                                 <tr>
-                                    {['Date', 'Time', 'Action', 'Message', 'Status'].map(h => (
+                                    {['Performed Date & Time', 'Performed By', 'Action', 'Reason', 'Details', 'Status'].map(h => (
                                         <th key={h} className="px-6 py-4 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">{h}</th>
                                     ))}
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-slate-50">
-                                {auditList?.map((log) => (
-                                    <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">{log?.created_date}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">{log?.access_time}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
-                                            <Badge className="bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase">{log.vendor_id ? `Vendor ${log.vendor_id}` : 'System'}</Badge>
+                                {loading ? (
+                                    <tr>
+                                        <td colSpan={6} className="px-6 py-16 text-center text-xs text-slate-400 font-bold uppercase tracking-widest">
+                                            Loading...
                                         </td>
-                                        <td className="px-6 py-4 text-xs text-slate-500 max-w-xs italic leading-snug">{log.message}</td>
+                                    </tr>
+                                ) : auditList.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={6} className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
+                                            No activity logs found for current filter
+                                        </td>
+                                    </tr>
+                                ) : auditList.map((log) => (
+                                    <tr key={log.id} className="hover:bg-slate-50/30 transition-colors">
+                                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">
+                                            {formatDateTime(log.performed_datetime)}
+                                        </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <Badge className={`${log.status === 'success' ? 'bg-emerald-50 text-emerald-700' : log.status === 'error' ? 'bg-rose-50 text-rose-700' :
-                                                'bg-amber-50 text-amber-700'} text-[10px] font-black uppercase`}
-                                            >{log.status}</Badge>
+                                            <div className="text-xs font-bold text-slate-800">{log.performed_by}</div>
+                                            <div className="text-[10px] text-slate-400 font-mono">Vendor ID: {log.vendor_id}</div>
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap">
+                                            <Badge className="bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase">
+                                                {log.action}
+                                            </Badge>
+                                        </td>
+                                        <td className="px-6 py-4 text-xs text-slate-500 max-w-xs italic leading-snug">
+                                            {log.reason || '—'}
+                                        </td>
+                                        <td className="px-6 py-4 text-xs text-slate-500 font-medium">
+                                            {typeof log.details === 'object' && log.details !== null ? (
+                                                <button onClick={() => setSelectedLog(log)}
+                                                    className="text-indigo-600 font-black hover:underline tracking-tighter uppercase text-[10px]">
+                                                    Compare Diff
+                                                </button>
+                                            ) : (
+                                                <span>{log.details || '—'}</span>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap">
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                                log.status ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                                            }`}>
+                                                {log.status ? 'Active' : 'Inactive'}
+                                            </span>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
-                        {loading ? (
-                            <div className="py-20 text-center text-slate-400 font-bold text-xs">Loading audit logs...</div>
-                        ) : auditList?.length === 0 ? (
-                             <div className="py-20 text-center text-slate-300 font-black uppercase tracking-widest text-xs">
-                                No activity logs found for current filter
-                            </div>
-                        ) : null}
                     </div>
                 </CardContent>
             </Card>
-            {/* {selectedLog && (
-                <DiffModal vendorId={vendorId} details={selectedLog} onClose={() => setSelectedLog(null)} />
-            )} */}
+            {selectedLog && typeof selectedLog.details === 'object' && (
+                <DiffModal details={selectedLog.details} onClose={() => setSelectedLog(null)} />
+            )}
         </div>
     );
 };

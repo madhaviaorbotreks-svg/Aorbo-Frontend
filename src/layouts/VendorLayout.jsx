@@ -24,6 +24,7 @@ import {
     TrendingUp,
     FileText,
 } from "lucide-react";
+import apiVendor from "../lib/api";
 
 const VendorLayout = () => {
     const { user, logout } = useAuth();
@@ -32,11 +33,23 @@ const VendorLayout = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const handleLogout = () => {
-        localStorage.clear();
-        sessionStorage.clear();
-        logout();
-        navigate("/vendor/login");
+    const handleLogout = async () => {
+        try{
+            if (user?.role === "vendor") {
+                await apiVendor.insertionAccess({
+                    action: "logout",
+                    vendor_id: user.vendorId,
+                    id: user.id
+                });
+            }
+        }catch{
+            console.log("error");
+        }finally{
+            localStorage.clear();
+            sessionStorage.clear();
+            logout();
+            navigate("/vendor/login");
+        }
     };
 
     const isActive = (path) => {

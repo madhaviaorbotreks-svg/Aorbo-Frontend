@@ -166,9 +166,13 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
         setIsEditing(false);
     };
     
-    const handleSaveNotes = () => {
-        onUpdate({ ...vendor, adminNotes });
-        showToast('Admin notes saved successfully.', 'success');
+    const handleSaveNotes = async () => {
+        const result = await apiVendorManagement.saveNotes({ "vendor_id":vendor.user_id, "notes":adminNotes });
+        if(result?.success){
+            onUpdate({ ...vendor, adminNotes });
+            showToast('Admin notes saved successfully.', 'success');
+            setAdminNotes("");
+        }       
     };
 
     const handleBan = () => {
