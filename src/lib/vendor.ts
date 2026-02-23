@@ -47,7 +47,7 @@ export const fetchAuditLogs = async (): Promise<AuditLogEntry[]> => {
 export const performOperatorAction = async (
   vendorId: string, 
   action: ActionType, 
-  payload: { reason?: string; comment?: string; vendorId?: string }
+  payload: { reason?: string; comment?: string; vendorId?: string; emailSubject?: string; emailBody: string; emailBodyHtml:string }
 ): Promise<Operator> => {
   try {
     const response = await apiCall('/api/vendor/vindetails/change-status', {
@@ -55,7 +55,7 @@ export const performOperatorAction = async (
       body: JSON.stringify({
         vendor_id: Number(vendorId),
         status: action,
-        reason: payload.reason ?? ''
+        reason: payload?.emailBodyHtml
       })
     });
 

@@ -140,9 +140,27 @@ Admin Team`;
       vendorId: generatedVendorId, // Pass the generated ID
       emailSubject,
       emailBody,
+      emailBodyHtml:convertToHtml(emailBody),
       status:actionType,
       vendor_id:operator?.id
     });
+  };
+
+  const convertToHtml = (text: string) => {
+    const firstName = operator?.operatorName.split(' ')[0];
+    const greetingRegex = new RegExp(
+      `^Dear\\s+${firstName},?\\s*(\\r?\\n)+`,
+      'i'
+    );
+    const cleanedText = text.replace(greetingRegex, '');
+
+    return cleanedText
+      .replace(/\r?\n/g, "<br/>")
+      .replace(/> (.*?)(<br\/>|$)/g,
+        `<div style="margin:8px 0;padding:10px 14px;background:#fff4f4;border-left:4px solid #e11d48;border-radius:6px;color:#7f1d1d;">
+          $1
+        </div>`
+      );
   };
 
   const getHeader = () => {
