@@ -143,8 +143,6 @@ export const VendorDetailModal: React.FC<VendorDetailModalProps> = ({ vendor, is
         try {
             setLoading(true);
             const response = await apiVendorPerformance.getOverview(vendor?.id);
-console.log(response?.vendor);
-
             if (response?.data) {
                 setVendorDetail(response.data);
                 setUserDetail(response?.vendor);

@@ -15,6 +15,7 @@ import { AuditTrailSection } from './sections/AuditTrailSection';
 
 import { HomeIcon, ChevronRightIcon } from './icons';
 import { ToastType } from './ui/Toast';
+import { useAuth } from '../../../contexts/AuthContext';
 
 
 interface VendorProfileProps {
@@ -27,12 +28,14 @@ interface VendorProfileProps {
   showToast: (message: string, type?: ToastType) => void;
 }
 
-const SECTIONS = [
-  'Vendor Profile', 'Trek Routes', 'Trek Management', 'Cancellations', 'Support & Disputes',
-  'Wallet', 'Coupons', 'Reviews & Feedback', 'Notification', 'Audit Trial'
-];
-
 export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, onSuspend, onBan, onActivate, onUpdate, showToast }) => {
+  const auth: any = useAuth();
+  const { user } = auth;
+  const SECTIONS = [
+    'Vendor Profile', 'Trek Routes', 'Trek Management', 'Cancellations', 'Support & Disputes', ...(user?.role === "admin" ? ['Wallet', 'Coupons'] : []),
+    'Reviews & Feedback', 'Notification', 'Audit Trial'
+  ];
+  
   const [activeSection, setActiveSection] = useState(SECTIONS[0]);
   const handleNavigateToTrek = (tbrId: string) => {
     setActiveSection('Trek Management');
