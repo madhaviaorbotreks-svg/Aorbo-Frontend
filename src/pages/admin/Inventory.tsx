@@ -241,6 +241,44 @@ const AdminInventory = () => {
    * -------------------------------------------------- */
   const filteredTbrs = useMemo(() => {
     return tbrs.filter(t => {
+      // // 1️⃣ SEARCH FILTER - TBR ID or Trek Name
+      // if (filters.tbrIdSearch) {
+      //   const searchTerm = filters.tbrIdSearch.toLowerCase();
+      //   const matchesId = t.tbrId?.toLowerCase().includes(searchTerm);
+      //   const matchesName = t.trekName?.toLowerCase().includes(searchTerm);
+      //   if (!matchesId && !matchesName) {
+      //     return false;
+      //   }
+      // }
+
+      // // 2️⃣ OPERATOR FILTER
+      // if (filters.operatorId) {
+      //   if (t.operator?.id !== filters.operatorId && t.vendor_id !== filters.operatorId) {
+      //     return false;
+      //   }
+      // }
+
+      // // 3️⃣ STATUS FILTER
+      // if (statusFilter !== 'ALL') {
+      //   const status = deriveStatus(t);
+      //   if (status !== statusFilter) {
+      //     return false;
+      //   }
+      // }
+
+      // // 4️⃣ DATE RANGE FILTER
+      // if (filters.startDate || filters.endDate) {
+      //   const departureDate = new Date(t.departureTime);
+      //   const departureTime = departureDate.getTime();
+
+      //   const startDate = filters.startDate ? new Date(filters.startDate).getTime() : 0;
+      //   const endDate = filters.endDate ? new Date(filters.endDate).getTime() : Infinity;
+
+      //   if (departureTime < startDate || departureTime > endDate) {
+      //     return false;
+      //   }
+      // }
+
       // 0. Timeline Filter (Week Cycle: Arrival Time within [Anchor, Anchor + 7 days))
       if (t.arrivalTime) {
         const arrival = new Date(t.arrivalTime).getTime();

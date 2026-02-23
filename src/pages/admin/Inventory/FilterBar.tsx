@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   InventoryFilters,
-  CancellationRequestStatus,
   AppView
 } from '../../../Type/inventoryTypes';
 
@@ -32,6 +31,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
 
   const clearFilters = () => {
     onFilterChange({});
+    onStatusFilterChange('ALL');
   };
 
   return (
@@ -81,6 +81,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
         {activeView === 'inventory' && (
           <div className="flex flex-wrap gap-4 items-end animate-in fade-in slide-in-from-top-1 duration-300">
 
+            {/* Search Filter */}
             <div className="flex-1 min-w-[150px]">
               <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
                 Search ID
@@ -96,6 +97,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
               />
             </div>
 
+            {/* Operator Filter */}
             <div className="flex-1 min-w-[180px]">
               <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
                 Operator
@@ -116,6 +118,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
               </select>
             </div>
 
+            {/* Status Filter */}
             <div className="w-[160px]">
               <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
                 Status
@@ -133,6 +136,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
               </select>
             </div>
 
+            {/* Date Range Filter */}
             <div className="flex gap-2 items-center min-w-[280px]">
               <div className="flex-1">
                 <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
@@ -163,6 +167,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
               </div>
             </div>
 
+            {/* Clear Button */}
             <button
               onClick={clearFilters}
               className="px-4 py-2 text-indigo-700 hover:bg-indigo-50 text-xs font-black uppercase rounded-lg border border-transparent hover:border-indigo-100 transition-all"

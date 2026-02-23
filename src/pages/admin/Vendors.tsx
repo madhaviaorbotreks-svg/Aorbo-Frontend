@@ -6,7 +6,7 @@ import Avatar from './components/Avatar';
 import SkeletonLoader from './components/SkeletonLoader';
 import AuditLogsTab from './components/AuditLogsTab';
 import { useDashboardLogic } from './hooks/useDashboardLogic';
-import { LayoutDashboard, Users, Eye, Search, RefreshCw, XCircle, UserCheck, WifiOff, Wifi, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Users, Eye, Search, RefreshCw, XCircle, UserCheck, WifiOff, Wifi, ClipboardList, Verified } from 'lucide-react';
 
 const AdminVendors = () => {
   // Use Custom Hook for all Logic
@@ -119,7 +119,7 @@ const AdminVendors = () => {
              <TabButton id="KYC_UPDATES" label="KYC Updates" icon={UserCheck} activeColorClass="text-teal-600 border-teal-600" count={0} />
              <TabButton id="REJECTIONS" label="Rejections" icon={XCircle} activeColorClass="text-red-600 border-red-600" count={0} />
              <TabButton id="AUDIT_LOGS" label="Audit Logs" icon={ClipboardList} activeColorClass="text-indigo-600 border-indigo-600" count={0} />
-             <TabButton id="VERIFICATION" label="Verification" icon={RefreshCw} activeColorClass="text-amber-600 border-amber-600" count={0} />
+             <TabButton id="VERIFICATION" label="Verification" icon={Verified} activeColorClass="text-amber-600 border-amber-600" count={0} />
            </div>
         </div>
 
