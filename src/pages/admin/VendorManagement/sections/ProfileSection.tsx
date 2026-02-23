@@ -19,7 +19,7 @@ interface ProfileSectionProps {
 }
 
 interface LoginHistoryModalProps {
-  vendorId: number; onClose: () => void;
+  vendorId: number|string; onClose: () => void;
 }
 const LoginHistoryModal: React.FC<LoginHistoryModalProps> = ({ vendorId, onClose }) => {
     const [logList, setLogList] = useState<AuditLog[]>([]);
@@ -175,20 +175,26 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
         }       
     };
 
-    const handleBan = () => {
+    const handleBan = async () => {
         if (window.confirm(`Are you sure you want to permanently ban ${vendor.companyName}? This action cannot be undone.`)) {
+            const result = await apiVendorManagement?.statusChange({
+                "user_id":vendor.user_id, "status": "banned", "suspended_reason":"", "suspended_time":""
+            });
+            showToast(result?.message || `Successfully banned vendor.`, 'error');
             onBan([vendor.id]);
             onBack();
         }
     }
     
-    const handleReactivate = () => {
+    const handleReactivate = async () => {
+        const result = await apiVendorManagement.statusChange({"user_id":vendor.user_id, "status": "active", "suspended_reason":"", "suspended_time":''});
         onActivate([vendor.id]);
     }
 
-    const handleConfirmSuspend = () => {
+    const handleConfirmSuspend = async () => {
         const days = parseInt(suspensionDays, 10);
         if (suspensionReason && !isNaN(days) && days > 0) {
+            const result = await apiVendorManagement.statusChange({"user_id":vendor.user_id, "status": "suspended", "suspended_reason":suspensionReason, "suspended_time":days});
             onSuspend([vendor.id], suspensionReason, days);
             setIsSuspendModalOpen(false);
             setSuspensionReason('');
@@ -425,7 +431,7 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
           </div>
         </div>
       )}
-      {isLoginHistoryOpen && <LoginHistoryModal vendorId={vendor?.user_id} onClose={() => setIsLoginHistoryOpen(false)} />}
+      {isLoginHistoryOpen && <LoginHistoryModal vendorId={vendor?.id} onClose={() => setIsLoginHistoryOpen(false)} />}
     </>
   );
 };

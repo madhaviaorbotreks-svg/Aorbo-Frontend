@@ -41,12 +41,16 @@ const AdminVendors = () => {
   };
 
   const onConfirmAction = async (payload: any): Promise<void> => {
-    if (actionModal.operator && actionModal.type) {
-      const success = await handleAction(actionModal.operator.userId, actionModal.type, payload);
-      setActionModal({ isOpen: false, type: null, operator: null });
-    }
+    if (!actionModal.operator || !actionModal.type) return;
+    const success = await handleAction(actionModal.operator.userId, actionModal.type, payload);
+    setActionModal({ isOpen: false, type: null, operator: null });
+    if (success) { await refetch();}
   };
 
+  const closeActionModal = async () => {
+    setActionModal({ isOpen: false, type: null, operator: null });
+    await refetch();
+  };
   // UI Components helpers
   const renderContactInfo = (op: Operator) => (
     <div className="max-w-[180px]">
@@ -233,7 +237,7 @@ const AdminVendors = () => {
 
       <ActionModal
         isOpen={actionModal.isOpen}
-        onClose={() => setActionModal({ ...actionModal, isOpen: false })}
+        onClose={closeActionModal}
         actionType={actionModal.type}
         operator={actionModal.operator}
         onConfirm={onConfirmAction}

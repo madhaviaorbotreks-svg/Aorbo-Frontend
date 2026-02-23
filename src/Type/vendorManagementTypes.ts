@@ -35,6 +35,8 @@ export interface Vendor {
   business_type:string;
   business_entity:string;
   business_address:string;
+  createdAt:Date;
+  vin_id: string,
   gstin:string;
   id_proof_path:string,
   pan_card_path:string,
@@ -366,7 +368,7 @@ export interface Dispute {
   amount_per_person: number;
   total_travelers: number;
   reason: string;
-  status: string;// "open" | "in_progress" | "resolved" | "closed";
+  status: "open" | "in_progress" | "resolved" | "closed";
   issue_type: string;
   issue_category: string;
   priority: "low" | "medium" | "high" | "urgent";

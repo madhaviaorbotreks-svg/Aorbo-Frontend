@@ -119,7 +119,7 @@ useEffect(() => {
       );
     }
 
-    showToast(`Successfully banned ${vendorIds.length} vendor(s).`, 'error');
+    // showToast(`Successfully banned ${vendorIds.length} vendor(s).`, 'error');
   };
 
   const handleActivateVendors = (vendorIds: string[]) => {

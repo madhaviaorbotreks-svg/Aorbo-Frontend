@@ -90,4 +90,10 @@ export const apiVendorManagement = {
             body: JSON.stringify(data),
         });
     },
+    statusChange: ( data = {}) => {
+      return apiCall(`/api/vendor/auth/vendor_status_change`, {
+        method: "POST",
+        body: JSON.stringify(data)
+      });
+    },
   };

@@ -119,7 +119,7 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                 Location
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                Years
+                Created At
               </th>
               <th scope="col" className="px-6 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Action
@@ -179,13 +179,13 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm">
-                  <Badge className={getStatusColor(vendor.status)}>{vendor?.status}</Badge>
+                  <Badge className={getStatusColor(vendor.status)}>{vendor?.status?.charAt(0).toUpperCase() + vendor?.status?.slice(1).toLowerCase()}</Badge>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                    {vendor?.address}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                  {vendor.yoe} Years
+                  {new Date(vendor.createdAt).toLocaleString()}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-right" onClick={(e) => e.stopPropagation()}>
                   <button
