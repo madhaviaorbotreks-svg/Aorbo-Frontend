@@ -119,6 +119,7 @@ const AdminVendors = () => {
              <TabButton id="KYC_UPDATES" label="KYC Updates" icon={UserCheck} activeColorClass="text-teal-600 border-teal-600" count={0} />
              <TabButton id="REJECTIONS" label="Rejections" icon={XCircle} activeColorClass="text-red-600 border-red-600" count={0} />
              <TabButton id="AUDIT_LOGS" label="Audit Logs" icon={ClipboardList} activeColorClass="text-indigo-600 border-indigo-600" count={0} />
+             <TabButton id="VERIFICATION" label="Verification" icon={RefreshCw} activeColorClass="text-amber-600 border-amber-600" count={0} />
            </div>
         </div>
 
@@ -158,7 +159,9 @@ const AdminVendors = () => {
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Business</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Details</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Status Info</th>
+                            {activeTab != 'VERIFICATION' && 
                             <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
+                            }
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-200 bg-white">
@@ -205,14 +208,18 @@ const AdminVendors = () => {
                                  {activeTab === 'KYC_UPDATES' && (
                                     <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
                                  )}
+                                 {activeTab === 'VERIFICATION' && (
+                                    <span className="text-amber-600 font-bold">Updated: {op.updatedAt}</span>
+                                 )}
                               </td>
+                              {activeTab != 'VERIFICATION' &&
                               <td className="px-6 py-4 whitespace-nowrap text-right">
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (
                                    <button className="text-blue-500 text-[10px] font-bold hover:underline">[Simulate Update]</button>
                                 ) : (
                                    <ActionButton onClick={() => handleOpenDetail(op)} />
                                 )}
-                              </td>
+                              </td>}
                             </tr>
                           ))}
                           {filteredOperators.length === 0 && (

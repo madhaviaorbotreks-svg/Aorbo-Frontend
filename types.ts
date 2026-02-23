@@ -54,6 +54,7 @@ export interface Operator {
   businessAddress: string;
   businessType : string;
   businessLogo : string,
+  updatedAt : string;
   // businessEntity: string;
   // Dates
   submissionDate: string; // KYC Submitted

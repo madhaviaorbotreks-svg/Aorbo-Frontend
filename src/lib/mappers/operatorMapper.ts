@@ -75,6 +75,7 @@ export const mapVendorToOperator = (item: any): Operator => {
     state: item?.state || "",
     pincode: item?.pincode || "",
     businessAddress: item.business_address || item.address || company.address || "",
+    updatedAt: item?.updatedAt || "",
     submissionDate: item.createdAt,
     status: item.application_status ?? ApplicationStatus.NEW,
 // fieldChanges:

@@ -8,6 +8,7 @@ export type Tab =
   | 'REVERIFICATION'
   | 'REJECTIONS'
   | 'KYC_UPDATES'
+  | 'VERIFICATION'
   | 'AUDIT_LOGS';
 
 /* ---------------- Helpers ---------------- */
@@ -15,6 +16,7 @@ export type Tab =
 const statusByTab: Record<Tab, string | null> = {
   NEW: ApplicationStatus.NEW,
   REVERIFICATION: 'REVERIFY',
+  VERIFICATION: 'APPROVED',
   REJECTIONS: ApplicationStatus.REJECTED,
   KYC_UPDATES: ApplicationStatus.KYC_UPDATE_PENDING,
   AUDIT_LOGS: null
