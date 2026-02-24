@@ -37,10 +37,11 @@ const AdminRolesActivity = () => {
       const rolesRes = await apiRole.roleList({});
       const permissionsRes = await apiRole.getPermission({});
       const userPermissionsRes = await apiRole.getAllUSer();
+      const updateRole = rolesRes?.success ? rolesRes.data?.filter(role => ![1, 2].includes(role.id)) || [] : [];
 
       setState(prev => ({
         ...prev,
-        roles: rolesRes?.success ? rolesRes?.data || [] : [],
+        roles: updateRole,
         permissions: permissionsRes?.success ? permissionsRes?.data || [] : [],
         userPermissions: userPermissionsRes?.success ? userPermissionsRes?.data || [] : [],
       }));

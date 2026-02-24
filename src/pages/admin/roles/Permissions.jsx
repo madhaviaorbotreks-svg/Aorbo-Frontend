@@ -27,7 +27,7 @@ const AdminRolesPermissions = () => {
     name: "",
     description: [],
   });
-  const availableActions = ["add", "view", "edit", "delete"];
+  const availableActions = [ "view", "edit" ];
   const sidebarItems = [
     "Admin Dashboard",
     "User Management",

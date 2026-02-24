@@ -70,11 +70,12 @@ const AdminRoles = () => {
     try {
       const response = await apiRole.roleList();
       if (response?.success) {
-        setRoles(response?.data?.map((role: any) => ({
+        const updateRole = response?.success ? response.data?.filter((userRole:any) => ![1, 2].includes(userRole.id)) || [] : [];
+        setRoles(updateRole.map((role: any) => ({
           id: role.id,
           name: role.name,
           prefix: role.prefix || []
-        })) || []);
+        })));
       }
     } catch (error) {
       toast({ title: "Error", description: error || "Error fetching roles:", variant: "destructive",});
@@ -203,6 +204,14 @@ const AdminRoles = () => {
     return selectedRole?.prefix || [];
   };
 
+  const isDisabled = Boolean(
+    !form.name ||
+    !form.email ||
+    (!isEdit && !form.password) ||
+    form.roleId === 0 ||
+    !form.prefix ||
+    (form.phone && form.phone.length !== 10)
+  );
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
@@ -275,7 +284,7 @@ const AdminRoles = () => {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
-                <input name="phone" type="tel" value={form.phone} onChange={handleChange} placeholder="10 digits only" className="w-full border border-gray-300 px-3 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+                <input name="phone" type="tel" value={form.phone || 0} onChange={handleChange} placeholder="10 digits only" className="w-full border border-gray-300 px-3 py-2 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
                 {form.phone && form.phone.length !== 10 && (
                   <p className="text-xs text-red-500 mt-1">Phone must be exactly 10 digits</p>
                 )}
@@ -308,7 +317,7 @@ const AdminRoles = () => {
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button onClick={() => setOpen(false)} className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors">Cancel</button>
-              <button onClick={handleSubmit} disabled={!form.name || !form.email || (!isEdit && !form.password) || form.roleId === 0 || !form.prefix || (form.phone && form.phone.length !== 10)} className={`px-4 py-2 text-sm rounded-md transition-colors ${!form.name || !form.email || (!isEdit && !form.password) || form.roleId === 0 || !form.prefix || (form.phone && form.phone.length !== 10) ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
+              <button onClick={handleSubmit} disabled={isDisabled} className={`px-4 py-2 text-sm rounded-md transition-colors ${ isDisabled ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
                 {isEdit ? "Update User" : "Create User"}
               </button>
             </div>
