@@ -804,17 +804,17 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                                     <div>
                                                         <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Departure</label>
                                                         {isEditing ? (
-                                                            <input type="date" value={batch.endDate} onChange={(e) => updateBatchField(idx, 'endDate', e.target.value)} className="w-full text-xs border border-slate-300 rounded px-2 py-1.5 bg-white" />
+                                                            <input type="date" value={batch.startDate} onChange={(e) => updateBatchField(idx, 'startDate', e.target.value)} className="w-full text-xs border border-slate-300 rounded px-2 py-1.5 bg-white" />
                                                         ) : (
-                                                            <div className="text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded px-2 py-1.5 flex items-center"><Calendar size={12} className="mr-1.5 text-slate-400"/>{batch.endDate}</div>
+                                                            <div className="text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded px-2 py-1.5 flex items-center"><Calendar size={12} className="mr-1.5 text-slate-400"/>{batch.startDate}</div>
                                                         )}
                                                     </div>
                                                     <div>
                                                         <label className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Arrival</label>
                                                         {isEditing ? (
-                                                            <input type="date" value={batch.startDate} onChange={(e) => updateBatchField(idx, 'startDate', e.target.value)} className="w-full text-xs border border-slate-300 rounded px-2 py-1.5 bg-white" />
+                                                            <input type="date" value={batch.endDate} onChange={(e) => updateBatchField(idx, 'endDate', e.target.value)} className="w-full text-xs border border-slate-300 rounded px-2 py-1.5 bg-white" />
                                                         ) : (
-                                                            <div className="text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded px-2 py-1.5 flex items-center"><Calendar size={12} className="mr-1.5 text-slate-400"/>{batch.startDate}</div>
+                                                            <div className="text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded px-2 py-1.5 flex items-center"><Calendar size={12} className="mr-1.5 text-slate-400"/>{batch.endDate}</div>
                                                         )}
                                                     </div>
                                                 </div>

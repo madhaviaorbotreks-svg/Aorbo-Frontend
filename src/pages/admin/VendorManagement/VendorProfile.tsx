@@ -78,7 +78,7 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
         <div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">{vendor.companyName}</h1>
             <p className="text-sm text-slate-500 mt-1 flex items-center">
-                Vendor ID: <span className="font-mono font-semibold text-slate-700 ml-1 bg-slate-100 px-2 py-0.5 rounded">{vendor.id}</span>
+                Vendor ID: <span className="font-mono font-semibold text-slate-700 ml-1 bg-slate-100 px-2 py-0.5 rounded">{vendor?.vin_id || ('VID-'+vendor?.id)}</span>
             </p>
         </div>
       </div>
