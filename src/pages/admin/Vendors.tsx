@@ -191,25 +191,27 @@ const AdminVendors = () => {
                               </td>
                               <td className="px-6 py-4 text-sm text-gray-700 font-medium hidden md:table-cell whitespace-normal break-words max-w-[200px]">{op.businessName}</td>
                               <td className="px-6 py-4 whitespace-nowrap hidden md:table-cell">
-                                {activeTab === 'KYC_UPDATES' ? `Req: ${op.submissionDate}` : renderContactInfo(op)}
+                                {activeTab === 'KYC_UPDATES' ? `Req: ${new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}` : renderContactInfo(op)}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden md:table-cell">
                                  {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING && (
                                     <span className="text-gray-400 italic">Pending User Action</span>
                                  )}
                                  {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_UPDATED && (
-                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
+                                    <span className="text-amber-600 font-bold">Updated:{new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</span>
                                  )}
                                  {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION && (
-                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
+                                    <span className="text-amber-600 font-bold">Updated:{new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</span>
                                  )}
-                                 {activeTab === 'NEW' && op.submissionDate}
-                                 {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{op.submissionDate}</span>}
+                                 {activeTab === 'NEW' && new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                                 {activeTab === 'REJECTIONS' && <span className="text-red-600 font-medium">{new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</span>}
                                  {activeTab === 'KYC_UPDATES' && (
-                                    <span className="text-amber-600 font-bold">Updated: {op.submissionDate}</span>
+                                    <span className="text-amber-600 font-bold">Updated:{new Date(op.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}</span>
                                  )}
-                                 {activeTab === 'VERIFICATION' && (
-                                    <span className="text-amber-600 font-bold">Updated: {op.updatedAt}</span>
+                                {activeTab === 'VERIFICATION' && (
+                                  <span className="text-amber-600 font-bold">
+                                    Updated: {new Date(op.updatedAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                                  </span>
                                  )}
                               </td>
                               {activeTab != 'VERIFICATION' &&

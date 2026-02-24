@@ -136,7 +136,11 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
               onChange={(e) => setLogFilters({...logFilters, admin: e.target.value})}
             >
                <option value="ALL">Performed By (All)</option>
+               <option value="Super Admin">Super Admin</option>
+               <option value="AGENT">Agent</option>
+               {/*
                {uniqueAdmins.map(admin => <option key={admin} value={admin}>{admin}</option>)}
+               */}
             </select>
              <User className="absolute right-2 top-3 w-4 h-4 text-gray-500 pointer-events-none" />
          </div>

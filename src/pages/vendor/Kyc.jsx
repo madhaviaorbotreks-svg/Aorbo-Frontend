@@ -901,6 +901,7 @@ const Kyc = () => {
                             />
                         </div>
 
+                        {/* 
                         <div className="grid grid-cols-3 gap-4">
                             <div>
                                 <Label htmlFor="businessCity">City</Label>
@@ -948,6 +949,7 @@ const Kyc = () => {
                                 />
                             </div>
                         </div>
+                         */}
                     </CardContent>
                 </Card>
 

@@ -14,6 +14,7 @@ import {
   Star,
   Check
 } from 'lucide-react';
+import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
 /* -------------------------------------------------- */
 /* STATUS HELPERS */
@@ -73,8 +74,6 @@ const TBRCard: React.FC<TBRCardProps> = ({
   onViewRequest,
   onCancelBatch
 }) => {
-  console.log('TBRCard Rendering:', { tbrId: tbr.tbrId, hasCancelFn: typeof onCancelBatch === 'function' });
-
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -334,12 +333,23 @@ const TBRCard: React.FC<TBRCardProps> = ({
             <div className="mt-6 flex items-center space-x-3">
               {/* Trek Thumbnail / Operator Logo Area - Using Trek Image as primary visual */}
               <div className="w-10 h-10 rounded-lg bg-slate-200 overflow-hidden shrink-0">
+                {tbr?.operator?.logo ? (
                 <img
-                  src={tbr?.trekImage || 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=100&h=100&fit=crop'}
+                  src={normalizeImagePath(tbr?.operator?.logo)}
                   className="w-full h-full object-cover"
-                  alt="Trek Thumbnail"
-                  onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=100&h=100&fit=crop'; }}
+                  alt="Operator Logo"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
                 />
+              ) : null}
+              <div className="w-10 h-10 rounded-lg bg-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                {!tbr?.operator?.logo && (
+                  <span className="text-sm font-bold text-slate-600">
+                    {(tbr?.operator?.name || 'Unknown Operator').charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
               </div>
               <div>
                 <p className="text-[10px] font-black uppercase text-slate-900">{tbr?.operator?.name || 'Unknown Operator'}</p>
