@@ -143,7 +143,7 @@ const AdminBadge: React.FC = () => {
     <div className="min-h-screen flex bg-slate-50">
       {/* Main Content */}
       <main className={`flex-1 transition-all duration-300`}>
-        <div className="p-10 max-w-screen-2xl mx-auto pt-16">
+        <div className="max-w-screen-2xl mx-auto">
           {activeTab === 'DASHBOARD' && (
             <Dashboard
               badges={badges}

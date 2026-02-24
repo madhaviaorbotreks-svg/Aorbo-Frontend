@@ -1,38 +1,14 @@
-import { useState } from "react";
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-    Menu,
-    Home,
-    Users,
-    Map,
-    Calendar,
-    BarChart,
-    Settings,
-    LogOut,
-    Wallet,
-    Percent,
-    Building2,
-    MapPin,
-    CreditCard,
-    MessageSquare,
-    Headphones,
-    Shield,
-    Server,
-    ChevronDown,
-    LayoutDashboard,
-    CheckSquare,
-    FileClock,
-    ChevronRight,
-    Activity,
-    FileX,
-    Image,
-    Vault, BarChart3, ShieldAlert,
+    Menu, Home, Users, Map, Calendar, BarChart, Settings, LogOut, Wallet,
+    Percent, Building2, MapPin, CreditCard, MessageSquare, Headphones, Shield,
+    Server, ChevronDown, LayoutDashboard, CheckSquare, FileClock, ChevronRight,
+    Activity, FileX, Image, Vault, BarChart3, ShieldAlert,
 } from "lucide-react";
 import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
+    Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 
 const AdminLayout = () => {
@@ -40,14 +16,7 @@ const AdminLayout = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [expandedMenus, setExpandedMenus] = useState([]);
     const location = useLocation();
-
-    const toggleMenu = (menuId) => {
-        setExpandedMenus((prev) =>
-            prev.includes(menuId)
-                ? prev.filter((id) => id !== menuId)
-                : [...prev, menuId]
-        );
-    };
+    const navigate = useNavigate();
 
     const menuItems = [
         {
@@ -63,11 +32,7 @@ const AdminLayout = () => {
             icon: Users,
             path: "/admin/users",
             subItems: [
-                {
-                    title: "User Management",
-                    path: "/admin/users",
-                    icon: Users,
-                },
+                { title: "User Management", path: "/admin/users", icon: Users },
             ],
         },
         // {
@@ -82,41 +47,17 @@ const AdminLayout = () => {
             icon: Building2,
             path: "/admin/vendorManagement",
             subItems: [
-                {
-                    title: "Vendor Management",
-                    path: "/admin/vendorManagement",
-                    icon: Building2,
-                },
-                {
-                    title: "Vendor approval",
-                    path: "/admin/vendors",
-                    icon: Shield,
-                },
-                {
-                    title: "Vendor performance",
-                    path: "/admin/vendorPerformance",
-                    icon: BarChart,
-                },
+                { title: "Vendor Management", path: "/admin/vendorManagement", icon: Building2 },
+                { title: "Vendor approval", path: "/admin/vendors", icon: Shield },
+                { title: "Vendor performance", path: "/admin/vendorPerformance", icon: BarChart },
                 {
                     title: "Trek Listing",
                     icon: Map,
                     path: "/admin/trekApprovals",
                     subItems: [
-                        {
-                            title: "Dashboard",
-                            path: "/admin/trekApprovals?id=dashboard",
-                            icon: LayoutDashboard,
-                        },
-                        {
-                            title: "Approvals",
-                            path: "/admin/trekApprovals?id=approvals",
-                            icon: CheckSquare,
-                        },
-                        {
-                            title: "Audit Logs",
-                            path: "/admin/trekApprovals?id=audit",
-                            icon: FileClock,
-                        },
+                        { title: "Dashboard", path: "/admin/trekApprovals?id=dashboard", icon: LayoutDashboard },
+                        { title: "Approvals", path: "/admin/trekApprovals?id=approvals", icon: CheckSquare },
+                        { title: "Audit Logs", path: "/admin/trekApprovals?id=audit", icon: FileClock },
                     ]
                 }
             ]
@@ -127,24 +68,9 @@ const AdminLayout = () => {
             icon: Building2,
             path: "/admin/vendorCommission",
             subItems: [
-                {
-                    id: "inventory",
-                    title: "Trek Inventory",
-                    icon: Map,
-                    path: "/admin/inventory",
-                },
-                {
-                    id: "finance",
-                    title: "Finance",
-                    icon: CreditCard,
-                    path: "/admin/finance",
-                },
-                {      
-                    id: "complianceAnalytics",
-                    title: "Tax & Compliance",
-                    icon: Building2,
-                    path: "/admin/complianceAnalytics",
-                },
+                { id: "inventory", title: "Trek Inventory", icon: Map, path: "/admin/inventory" },
+                { id: "finance", title: "Finance", icon: CreditCard, path: "/admin/finance" },
+                { id: "complianceAnalytics", title: "Tax & Compliance", icon: Building2, path: "/admin/complianceAnalytics" },
                 {
                     title: "Payout Management",
                     path: "/admin/payout",
@@ -172,17 +98,9 @@ const AdminLayout = () => {
                         { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
                     ],
                 },
-                {
-                    title: "Customer Refund",
-                    path: "/admin/users",
-                    icon: Building2,
-                },
-                {
-                    title: "Omani faq Management",
-                    path: "/admin/OmniFAQ",
-                    icon: Building2,
-                }
-             ]
+                { title: "Customer Refund", path: "/admin/users", icon: Building2 },
+                { title: "Omani faq Management", path: "/admin/OmniFAQ", icon: Building2 }
+            ]
         },
         // {
         //     id: "vendorCommission",
@@ -190,12 +108,7 @@ const AdminLayout = () => {
         //     icon: Building2,
         //     path: "/admin/vendorCommission",
         // },
-        {
-            id: "contacts",
-            title: "Unified Support",
-            icon: Building2,
-            path: "/admin/contact",
-        },
+        { id: "contacts", title: "Unified Support", icon: Building2, path: "/admin/contact" },
         // {
         //     id: "complianceAnalytics",
         //     title: "Compliance Analytics",
@@ -245,47 +158,21 @@ const AdminLayout = () => {
             title: "Reviews and Feedback",
             icon: MessageSquare,
             path: "/admin/reviewsFeedback",
-            subItems:[
-                {
-                    title: "Overview",
-                    path: "/admin/reviewsFeedback?id=overview",
-                    icon: LayoutDashboard,
-                },
-                {
-                    title: "Reviews",
-                    path: "/admin/reviewsFeedback?id=reviews",
-                    icon: MessageSquare,
-                },
-                {
-                    title: "Vendors",
-                    path: "/admin/reviewsFeedback?id=vendors",
-                    icon: Building2,
-                },
-                {
-                    title: "Audit Trail",
-                    path: "/admin/reviewsFeedback?id=audit-logs",
-                    icon: FileClock,
-                }
+            subItems: [
+                { title: "Overview", path: "/admin/reviewsFeedback?id=overview", icon: LayoutDashboard },
+                { title: "Reviews", path: "/admin/reviewsFeedback?id=reviews", icon: MessageSquare },
+                { title: "Vendors", path: "/admin/reviewsFeedback?id=vendors", icon: Building2 },
+                { title: "Audit Trail", path: "/admin/reviewsFeedback?id=audit-logs", icon: FileClock }
             ]
         },
-        {
-            id: "personalizedTrek",
-            title: "Personalized Treks Admin",
-            icon: Map,
-            path: "/admin/personalizedTreksAdmin"
-        },
+        { id: "personalizedTrek", title: "Personalized Treks Admin", icon: Map, path: "/admin/personalizedTreksAdmin" },
         // {
         //     id: "liveChat",
         //     title: "Live Chat",
         //     icon: MessageSquare,
         //     path: "/admin/liveChat"
         // },
-        {
-            id: "supportDashboard",
-            title: "Support Dashboard",
-            icon: LayoutDashboard,
-            path: "/admin/supportDashboard"
-        },
+        { id: "supportDashboard", title: "Support Dashboard", icon: LayoutDashboard, path: "/admin/supportDashboard" },
         // {
         //     id: "treks",
         //     title: "Trek Management",
@@ -474,27 +361,9 @@ const AdminLayout = () => {
         //         },
         //     ],
         // },
-        {
-            id: "destinations",
-            title: "Destinations",
-            icon: Map,
-            path: "/admin/destinations",
-            subItems: [],
-        },
-        {
-            id: "activities",
-            title: "Activities",
-            icon: Activity,
-            path: "/admin/activities",
-            subItems: [],
-        },
-        {
-            id: "cancellation-policies",
-            title: "Cancellation Policies",
-            icon: FileX,
-            path: "/admin/cancellation-policies",
-            subItems: [],
-        },
+        { id: "destinations", title: "Destinations", icon: Map, path: "/admin/destinations", subItems: [] },
+        { id: "activities", title: "Activities", icon: Activity, path: "/admin/activities", subItems: [] },
+        { id: "cancellation-policies", title: "Cancellation Policies", icon: FileX, path: "/admin/cancellation-policies", subItems: [] },
         {
             id: "badgeAdmin",
             title: "Badge Admin",
@@ -502,9 +371,9 @@ const AdminLayout = () => {
             path: "/admin/badge?id=DASHBOARD",
             subItems: [
                 { title: 'DASHBOARD', path: '/admin/badge?id=DASHBOARD', icon: LayoutDashboard },
-                { title: 'BADGE_MASTER',  path: '/admin/badge?id=BADGE_MASTER', icon: Settings },
-                { title: 'USAGE',  path: '/admin/badge?id=USAGE', icon: BarChart3 },
-                { title: 'AUDIT',  path: '/admin/badge?id=AUDIT', icon: ShieldAlert },
+                { title: 'BADGE_MASTER', path: '/admin/badge?id=BADGE_MASTER', icon: Settings },
+                { title: 'USAGE', path: '/admin/badge?id=USAGE', icon: BarChart3 },
+                { title: 'AUDIT', path: '/admin/badge?id=AUDIT', icon: ShieldAlert },
             ]
         },
         {
@@ -513,29 +382,9 @@ const AdminLayout = () => {
             icon: Shield,
             path: "/admin/roles",
             subItems: [
-                {
-                    title: "Overview",
-                    path: "/admin/roles",
-                    icon: LayoutDashboard,
-                },
-                // {
-                //     title: "Admin Roles",
-                //     path: "/admin/roles/admin",
-                // },
-                {
-                    title: "Permissions",
-                    path: "/admin/roles/permissions",
-                    icon: Shield,
-                },
-                {
-                    title: "Assigned Permissions",
-                    path: "/admin/roles/activity",
-                    icon: Shield,
-                },
-                // {
-                //     title: "2FA Settings",
-                //     path: "/admin/roles/2fa",
-                // },
+                { title: "Overview", path: "/admin/roles", icon: LayoutDashboard },
+                { title: "Permissions", path: "/admin/roles/permissions", icon: Shield },
+                { title: "Assigned Permissions", path: "/admin/roles/activity", icon: Shield },
             ],
         },
         // {
@@ -611,21 +460,117 @@ const AdminLayout = () => {
         // },
     ];
 
-    const isMenuActive = (item) => {
-        if (item.path) {
-            if (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)) {
-                return true;
+    // ─── Helper: get all menu IDs whose paths match the current route ───────────
+    const getActiveMenuIds = (items, parentId = null) => {
+        const currentFull = location.pathname + location.search;
+        const activeIds = [];
+
+        for (const item of items) {
+            const hasSubItems = item.subItems && item.subItems.length > 0;
+            const id = item.id || item.path;
+
+            if (hasSubItems) {
+                // Check if any child (or grandchild) matches
+                const childMatch = item.subItems.some(sub => {
+                    if (sub.subItems?.length) {
+                        return sub.subItems.some(nested =>
+                            currentFull === nested.path || location.pathname === nested.path
+                        );
+                    }
+                    return currentFull === sub.path || location.pathname === sub.path;
+                });
+
+                if (childMatch) {
+                    if (item.id) activeIds.push(item.id);
+                    // Also expand nested sub-group if needed
+                    for (const sub of item.subItems) {
+                        if (sub.subItems?.length) {
+                            const nestedMatch = sub.subItems.some(n =>
+                                currentFull === n.path || location.pathname === n.path
+                            );
+                            if (nestedMatch) {
+                                activeIds.push(`${item.id}-${sub.path}`);
+                            }
+                        }
+                    }
+                }
             }
         }
-        if (item.id === "dashboard") {
-            return location.pathname === "/admin";
+        return activeIds;
+    };
+
+    // ─── Auto-expand menus on route change ──────────────────────────────────────
+    useEffect(() => {
+        const activeIds = getActiveMenuIds(menuItems);
+        setExpandedMenus(prev => {
+            const merged = Array.from(new Set([...prev, ...activeIds]));
+            return merged;
+        });
+    }, [location.pathname, location.search]);
+
+    // ─── Toggle a menu open/closed ───────────────────────────────────────────────
+    const toggleMenu = (menuId) => {
+        setExpandedMenus(prev =>
+            prev.includes(menuId)
+                ? prev.filter(id => id !== menuId)
+                : [...prev, menuId]
+        );
+    };
+
+    // ─── Click handler: expand menu AND navigate to first sub-item ───────────────
+    const handleParentClick = (item) => {
+        const hasSubItems = item.subItems && item.subItems.length > 0;
+        if (!hasSubItems) return;
+
+        // Toggle expand state
+        toggleMenu(item.id);
+
+        // Navigate to first sub-item if not already on a child route
+        const firstSub = item.subItems[0];
+        if (firstSub) {
+            const isAlreadyOnChild = item.subItems.some(sub => {
+                if (sub.subItems?.length) {
+                    return sub.subItems.some(n =>
+                        (location.pathname + location.search) === n.path || location.pathname === n.path
+                    );
+                }
+                return (location.pathname + location.search) === sub.path || location.pathname === sub.path;
+            });
+
+            if (!isAlreadyOnChild) {
+                navigate(firstSub.path);
+            }
         }
-        
+    };
+
+    // ─── Same for sub-items that have nested children ────────────────────────────
+    const handleSubItemClick = (parentId, subItem) => {
+        const hasNested = subItem.subItems && subItem.subItems.length > 0;
+        if (!hasNested) return;
+
+        toggleMenu(`${parentId}-${subItem.path}`);
+
+        const firstNested = subItem.subItems[0];
+        if (firstNested) {
+            const isAlreadyOnNested = subItem.subItems.some(n =>
+                (location.pathname + location.search) === n.path || location.pathname === n.path
+            );
+            if (!isAlreadyOnNested) {
+                navigate(firstNested.path);
+            }
+        }
+    };
+
+    const isMenuActive = (item) => {
+        if (item.id === "dashboard") return location.pathname === "/admin";
+        if (item.path) {
+            return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
+        }
         return false;
     };
 
     const isSubItemActive = (path) => {
-        return location.pathname === path || location?.pathname+location?.search === path;
+        return location.pathname === path || (location?.pathname + location?.search) === path;
     };
 
     return (
@@ -633,22 +578,16 @@ const AdminLayout = () => {
             <div
                 className="fixed inset-0 z-20 bg-black/50 lg:hidden"
                 onClick={() => setSidebarOpen(false)}
-                style={{
-                    display: sidebarOpen ? "block" : "none",
-                }}
+                style={{ display: sidebarOpen ? "block" : "none" }}
             />
             <aside
-                className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${
-                    sidebarOpen ? "translate-x-0" : "-translate-x-full"
-                }`}
+                className={`fixed inset-y-0 left-0 z-30 w-64 flex-shrink-0 transform bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-auto ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
                 style={{ minWidth: "256px", maxWidth: "256px" }}
             >
                 <div className="flex h-16 items-center justify-center px-4 bg-gray-800 border-b border-gray-700">
                     <Link to="/admin" className="flex items-center gap-2">
                         <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
-                            <span className="text-black font-bold text-lg">
-                                A
-                            </span>
+                            <span className="text-black font-bold text-lg">A</span>
                         </div>
                         <span className="text-lg font-bold whitespace-nowrap">Aorbo Admin</span>
                     </Link>
@@ -659,13 +598,11 @@ const AdminLayout = () => {
                             {item.subItems && item.subItems.length > 0 ? (
                                 <Collapsible
                                     open={expandedMenus.includes(item.id)}
-                                    onOpenChange={() => toggleMenu(item.id)}
+                                    onOpenChange={() => handleParentClick(item)}
                                 >
                                     <CollapsibleTrigger
                                         className={`w-full group flex items-center justify-between px-4 py-2.5 text-white rounded-md transition-colors duration-200 ${
-                                            isMenuActive(item)
-                                                ? "bg-gray-700 text-white"
-                                                : "hover:bg-gray-800 text-gray-100"
+                                            isMenuActive(item) ? "bg-gray-700 text-white" : "hover:bg-gray-800 text-gray-100"
                                         }`}
                                     >
                                         <div className="flex items-center gap-3 min-w-0">
@@ -673,11 +610,10 @@ const AdminLayout = () => {
                                             <span className="text-sm font-medium truncate">{item.title}</span>
                                         </div>
                                         <div className="flex-shrink-0 ml-2">
-                                            {expandedMenus.includes(item.id) ? (
-                                                <ChevronDown className="h-4 w-4" />
-                                            ) : (
-                                                <ChevronRight className="h-4 w-4" />
-                                            )}
+                                            {expandedMenus.includes(item.id)
+                                                ? <ChevronDown className="h-4 w-4" />
+                                                : <ChevronRight className="h-4 w-4" />
+                                            }
                                         </div>
                                     </CollapsibleTrigger>
                                     <CollapsibleContent className="space-y-0.5 mt-1 pl-2">
@@ -686,7 +622,7 @@ const AdminLayout = () => {
                                                 {subItem.subItems && subItem.subItems.length > 0 ? (
                                                     <Collapsible
                                                         open={expandedMenus.includes(`${item.id}-${subItem.path}`)}
-                                                        onOpenChange={() => toggleMenu(`${item.id}-${subItem.path}`)}
+                                                        onOpenChange={() => handleSubItemClick(item.id, subItem)}
                                                     >
                                                         <CollapsibleTrigger
                                                             className={`w-full flex items-center justify-between px-4 py-2 text-sm rounded-md transition-colors duration-200 ${
@@ -696,15 +632,14 @@ const AdminLayout = () => {
                                                             }`}
                                                         >
                                                             <div className="flex items-center gap-2 min-w-0">
-                                                                {subItem.icon && (<subItem.icon className="h-4 w-4 flex-shrink-0" />)}
+                                                                {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
                                                                 <span className="truncate text-xs font-medium">{subItem.title}</span>
                                                             </div>
                                                             <div className="flex-shrink-0 ml-2">
-                                                                {expandedMenus.includes(`${item.id}-${subItem.path}`) ? (
-                                                                    <ChevronDown className="h-3 w-3" />
-                                                                ) : (
-                                                                    <ChevronRight className="h-3 w-3" />
-                                                                )}
+                                                                {expandedMenus.includes(`${item.id}-${subItem.path}`)
+                                                                    ? <ChevronDown className="h-3 w-3" />
+                                                                    : <ChevronRight className="h-3 w-3" />
+                                                                }
                                                             </div>
                                                         </CollapsibleTrigger>
                                                         <CollapsibleContent className="space-y-0.5 mt-0.5 pl-4">
@@ -733,7 +668,7 @@ const AdminLayout = () => {
                                                                 : "text-gray-300 hover:bg-gray-800 hover:text-white"
                                                         }`}
                                                     >
-                                                        {subItem.icon && (<subItem.icon className="h-4 w-4 flex-shrink-0" />)}
+                                                        {subItem.icon && <subItem.icon className="h-4 w-4 flex-shrink-0" />}
                                                         <span className="truncate text-xs font-medium">{subItem.title}</span>
                                                     </Link>
                                                 )}
@@ -745,9 +680,7 @@ const AdminLayout = () => {
                                 <Link
                                     to={item.path}
                                     className={`flex items-center gap-3 px-4 py-2.5 rounded-md transition-colors duration-200 ${
-                                        isMenuActive(item)
-                                            ? "bg-gray-700 text-white"
-                                            : "text-gray-100 hover:bg-gray-800"
+                                        isMenuActive(item) ? "bg-gray-700 text-white" : "text-gray-100 hover:bg-gray-800"
                                     }`}
                                 >
                                     <item.icon className="h-5 w-5 flex-shrink-0" />
@@ -776,25 +709,19 @@ const AdminLayout = () => {
                         <Menu className="h-6 w-6" />
                     </button>
                     <div className="lg:hidden text-center flex-1">
-                        <span className="font-bold text-gray-900">
-                            Aorbo Admin
-                        </span>
+                        <span className="font-bold text-gray-900">Aorbo Admin</span>
                     </div>
                     <div className="flex items-center space-x-4 ml-auto lg:ml-0">
                         <div className="hidden md:block text-right">
-                            <p className="text-sm font-medium text-gray-900">
-                                {user?.name || "Admin"}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                                {user?.email || "admin@aorbo.com"}
-                            </p>
+                            <p className="text-sm font-medium text-gray-900">{user?.name || "Admin"}</p>
+                            <p className="text-xs text-gray-500">{user?.email || "admin@aorbo.com"}</p>
                         </div>
                         <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white flex items-center justify-center flex-shrink-0 font-bold text-lg">
                             {user?.name?.[0] || "A"}
                         </div>
                     </div>
                 </header>
-                <main className={`flex-1 bg-gray-50 ${ location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} min-h-[calc(100vh-4rem)]`}>
+                <main className={`flex-1 bg-gray-50 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} min-h-[calc(100vh-4rem)]`}>
                     <Outlet />
                 </main>
             </div>
