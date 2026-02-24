@@ -96,4 +96,7 @@ export const apiVendorManagement = {
         body: JSON.stringify(data)
       });
     },
+    getVendorDashboard:()=> {
+        return apiCall(`/api/vendor/vindetails/dashboard/maindashboard`);
+    },
   };

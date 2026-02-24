@@ -1,6 +1,5 @@
 import type { Vendor, Pagination } from '../../../Type/vendorManagementTypes';
-import { VendorStatus, PremiumTier } from '../../../Type/vendorManagementTypes';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { VendorTable } from './VendorTable';
 import { Card, CardContent } from './ui/Card';
 import {
@@ -14,6 +13,7 @@ import {
   WalletIcon,
   MountainIcon,
 } from './icons';
+import { apiVendorManagement } from '../../../lib/vendorManaService';
 
 interface VendorsDashboardProps {
   vendors: Vendor[];
@@ -73,6 +73,26 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
   const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false);
   const [suspensionReason, setSuspensionReason] = useState('');
   const [suspensionDays, setSuspensionDays] = useState('');
+  const [dashBoard, setDashboard] = useState({
+        total_revenue: 0, total_treks: 0, quality_score: 0, total_vendors: 0,
+        active_vendors: 0, suspended_vendors: 0, banned_vendors: 0, disputes: 0
+    });
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await apiVendorManagement.getVendorDashboard();
+        setDashboard(res.data);
+      } catch (error) {
+        setDashboard({
+          total_revenue: 0, total_treks: 0, quality_score: 0, total_vendors: 0,
+          active_vendors: 0, suspended_vendors: 0, banned_vendors: 0, disputes: 0
+        });
+        console.log("Error", error);
+      }
+    };
+
+    fetchData();
+  }, []);
 
   // Advanced Dashboard Analytics
   const insights = useMemo(() => {
@@ -295,7 +315,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard 
             title="Total Revenue" 
-            value={`₹${(insights.totalRev / 100000).toFixed(1)}L`}
+            value={`₹${(dashBoard?.total_revenue / 100000).toFixed(1)}L`}
             subtext="Lifetime platform earnings"
             icon={<WalletIcon className="h-6 w-6" />} 
             colorClass="text-indigo-600" 
@@ -303,7 +323,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
         />
         <StatCard 
             title="Treks Managed" 
-            value={insights.totalTreks}
+            value={dashBoard?.total_treks}
             subtext="Total active & past treks"
             icon={<MountainIcon className="h-6 w-6" />} 
             colorClass="text-teal-600" 
@@ -311,7 +331,7 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
         />
         <StatCard 
             title="Avg. Quality Score" 
-            value={`${insights.avgScore.toFixed(2)} / 5.0`}
+            value={`${(dashBoard?.quality_score||0).toFixed(2)} / 5.0`}
             subtext="Based on credibility metrics"
             icon={<StarIcon className="h-6 w-6" />} 
             colorClass="text-amber-500" 
@@ -319,8 +339,8 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
         />
          <StatCard 
             title="Total Vendors" 
-            value={insights.totalVendors}
-            subtext={`${insights.activeCount} Active Now`}
+            value={dashBoard?.total_vendors || 0}
+            subtext={`${dashBoard?.total_vendors} Active Now`}
             icon={<UsersIcon className="h-6 w-6" />} 
             colorClass="text-slate-600" 
             bgClass="bg-slate-100"
@@ -333,28 +353,28 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
                 <div className="p-2 bg-emerald-100 rounded-lg text-emerald-600"><CheckCircleIcon className="h-5 w-5" /></div>
                 <div>
                     <p className="text-xs text-slate-500 font-bold uppercase">Active</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.activeCount}</p>
+                    <p className="text-lg font-bold text-slate-800">{dashBoard?.active_vendors || 0}</p>
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
                 <div className="p-2 bg-slate-100 rounded-lg text-slate-600"><PauseIcon className="h-5 w-5" /></div>
                 <div>
                     <p className="text-xs text-slate-500 font-bold uppercase">Suspended</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.inactiveCount}</p>
+                    <p className="text-lg font-bold text-slate-800">{dashBoard?.suspended_vendors || 0}</p>
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
                 <div className="p-2 bg-blue-100 rounded-lg text-blue-600"><CheckCircleIcon className="h-5 w-5" /></div>
                 <div>
-                    <p className="text-xs text-slate-500 font-bold uppercase">Approved</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.approvedCount}</p>
+                    <p className="text-xs text-slate-500 font-bold uppercase">Banned</p>
+                    <p className="text-lg font-bold text-slate-800">{dashBoard?.banned_vendors || 0}</p>
                 </div>
            </div>
            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center space-x-4">
                 <div className="p-2 bg-orange-100 rounded-lg text-orange-600"><AlertTriangleIcon className="h-5 w-5" /></div>
                 <div>
-                    <p className="text-xs text-slate-500 font-bold uppercase">Review Needed</p>
-                    <p className="text-lg font-bold text-slate-800">{insights.reverifyCount}</p>
+                    <p className="text-xs text-slate-500 font-bold uppercase">Open Disputes</p>
+                    <p className="text-lg font-bold text-slate-800">{dashBoard?.disputes || 0}</p>
                 </div>
            </div>
       </div>
