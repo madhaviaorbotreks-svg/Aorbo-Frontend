@@ -27,7 +27,7 @@ import {
     Activity,
     FileX,
     Image,
-    Vault
+    Vault, BarChart3, ShieldAlert,
 } from "lucide-react";
 import {
     Collapsible,
@@ -495,12 +495,18 @@ const AdminLayout = () => {
             path: "/admin/cancellation-policies",
             subItems: [],
         },
-        // {
-        //     id: "finance",
-        //     title: "Finance",
-        //     icon: CreditCard,
-        //     path: "/admin/finance",
-        // },
+        {
+            id: "badgeAdmin",
+            title: "Badge Admin",
+            icon: CreditCard,
+            path: "/admin/badge?id=DASHBOARD",
+            subItems: [
+                { title: 'DASHBOARD', path: '/admin/badge?id=DASHBOARD', icon: LayoutDashboard },
+                { title: 'BADGE_MASTER',  path: '/admin/badge?id=BADGE_MASTER', icon: Settings },
+                { title: 'USAGE',  path: '/admin/badge?id=USAGE', icon: BarChart3 },
+                { title: 'AUDIT',  path: '/admin/badge?id=AUDIT', icon: ShieldAlert },
+            ]
+        },
         {
             id: "roles",
             title: "Roles & Permissions",

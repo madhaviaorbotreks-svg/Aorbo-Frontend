@@ -141,7 +141,6 @@ const generateInitialRedemptions = (): Redemption[] => {
 const AdminCoupons: React.FC = () => {
   const [searchParams] = useSearchParams();
   const currentId = searchParams.get('id');
-  console.log(currentId);
   const [currentView, setCurrentView] = useState('OVERVIEW');
   const [coupons, setCoupons] = useState<Coupon[]>(MOCK_COUPONS);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(MOCK_LOGS);

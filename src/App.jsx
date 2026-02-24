@@ -129,6 +129,7 @@ import AdminChat from "./pages/admin/AdminChat.tsx";
 import RoleLogin from "./pages/auth/RoleLogin";
 import RoleLayout from "./layouts/RoleLayout.jsx";
 import AdminPayout from "./pages/admin/Payout.tsx";
+import AdminBadge from "./pages/admin/Badge.tsx";
 
 const queryClient = new QueryClient();
 const RouteTracker = ({ children }) => {
@@ -321,6 +322,7 @@ function App() {
                     <Route path="communications/alerts" element={<AdminCommunicationAlerts />} />
                     <Route path="support" element={<AdminSupport />} />
                     <Route path="payout" element={<AdminPayout/>} />
+                    <Route path="badge" element={<AdminBadge/>} />
                     <Route path="support/complaints" element={<AdminSupportComplaints />} />
                     <Route path="support/vendor-issues" element={<AdminSupportVendorIssues />} />
                     <Route path="support/disputes" element={<AdminDisputes />} />
