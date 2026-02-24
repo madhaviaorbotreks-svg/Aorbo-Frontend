@@ -98,14 +98,14 @@ export const VendorTable: React.FC<VendorTableProps> = ({
         <table className="min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">
             <tr>
-              <th scope="col" className="px-6 py-4 text-left w-4">
+              {/* <th scope="col" className="px-6 py-4 text-left w-4">
                 <input
                   type="checkbox"
                   ref={headerCheckboxRef}
                   onChange={onSelectAll}
                   className="h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
                 />
-              </th>
+              </th> */}
               <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 Vendor Profile
               </th>
@@ -135,14 +135,14 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                 }`}
                 onClick={() => onSelectVendor(vendor)}
               >
-                <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                {/* <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                   <input 
                     type="checkbox" 
                     checked={selectedVendorIds.has(vendor.id)}
                     onChange={() => onSelectOne(vendor.id)}
                     className="h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
                   />
-                </td>
+                </td> */}
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex flex-col">
                     <div className="flex items-center">
@@ -156,16 +156,16 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                         {vendor?.vin_id || ('VID-'+vendor?.id)}
                       </span>
                       <span className="text-slate-300">|</span>
-                      <span className="flex items-center" title={`Credibility Score: ${vendor.credibilityScore}`}>
+                      <span className="flex items-center" title={`Credibility Score: ${vendor?.creditScore}`}>
                         Score: 
                         <span className={`ml-1 font-medium ${
-                          vendor.credibilityScore >= 4.0 
+                          vendor?.creditScore >= 4.0 
                             ? 'text-emerald-600' 
-                            : vendor.credibilityScore >= 2.5 
+                            : vendor?.creditScore >= 2.5 
                             ? 'text-amber-600' 
                             : 'text-rose-600'
                         }`}>
-                          {vendor.credibilityScore.toFixed(2)}
+                          {(vendor.creditScore || 0).toFixed(2)}
                         </span>
                         <span className="text-slate-400 text-[10px] ml-0.5">/5.0</span>
                       </span>
@@ -182,7 +182,7 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                   <Badge className={getStatusColor(vendor.status)}>{vendor?.status?.charAt(0).toUpperCase() + vendor?.status?.slice(1).toLowerCase()}</Badge>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                   {vendor?.address}
+                   {vendor?.address?.length > 20 ? vendor.address.slice(0, 20) + "..." : vendor?.address}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
                   {new Date(vendor.createdAt).toLocaleString()}

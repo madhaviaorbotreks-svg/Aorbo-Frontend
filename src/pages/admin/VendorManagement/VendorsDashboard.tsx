@@ -94,31 +94,6 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
     fetchData();
   }, []);
 
-  // Advanced Dashboard Analytics
-  const insights = useMemo(() => {
-   const totalRev = vendors.reduce((sum, v) => sum + (v?.wallet?.totalEarnings ?? 0), 0);
-   const avgScore = vendors.length ? (vendors.reduce((sum, v) => sum + (v.credibilityScore ?? 0), 0) / vendors.length) : 0;
-   const activeCount = vendors.filter(v => v.status === 'active').length;
-   const inactiveCount = vendors.filter(v => v.status === 'inactive').length;
-   const totalTreks = vendors.reduce((sum, v) => sum + (v.trekManagement?.length ?? 0), 0);
-    const totalVendors = vendors.length;
-    const approvedCount = vendors.filter(v => v.application_status === 'APPROVED').length;
-    const reverifyCount = vendors.filter(v => v.application_status === 'REVERIFY').length;
-    const rejectedCount = vendors.filter(v => v.application_status === 'REJECTED').length;
-
-    return { 
-        totalRev, 
-        avgScore, 
-        activeCount, 
-        inactiveCount,
-        totalTreks, 
-        totalVendors,
-        approvedCount,
-        reverifyCount,
-        rejectedCount,
-    };
-  }, [vendors]);
-
   // Extract unique business entities for the dropdown
   const uniqueBusinessEntities = useMemo(() => {
       const entities = new Set(vendors.map(v => v.business_entity).filter(Boolean));
@@ -170,9 +145,9 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
         // 6. Credibility Score Filter
         if (ratingFilter !== 'All') {
-            if (ratingFilter === 'Excellent' && vendor.credibilityScore < 4.0) return false;
-            if (ratingFilter === 'Medium' && (vendor.credibilityScore < 2.5 || vendor.credibilityScore >= 4.0)) return false;
-            if (ratingFilter === 'Low' && vendor.credibilityScore >= 2.5) return false;
+            if (ratingFilter === 'Excellent' && vendor.creditScore < 4.0) return false;
+            if (ratingFilter === 'Medium' && (vendor.creditScore < 2.5 || vendor.creditScore >= 4.0)) return false;
+            if (ratingFilter === 'Low' && vendor.creditScore >= 2.5) return false;
         }
 
         return true;
@@ -182,8 +157,8 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
     if (sortOption) {
         result = result.sort((a, b) => {
             switch (sortOption) {
-                case 'score_asc': return (a.credibilityScore ?? 0) - (b.credibilityScore ?? 0);
-                case 'score_desc': return (b.credibilityScore ?? 0) - (a.credibilityScore ?? 0);
+                case 'score_asc': return (a.creditScore ?? 0) - (b.creditScore ?? 0);
+                case 'score_desc': return (b.creditScore ?? 0) - (a.creditScore ?? 0);
                 case 'name_asc': return (a.business_name || '').localeCompare(b.business_name || '');
                 case 'name_desc': return (b.business_name || '').localeCompare(a.business_name || '');
                 default: return 0;

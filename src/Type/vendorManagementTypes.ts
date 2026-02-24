@@ -37,6 +37,8 @@ export interface Vendor {
   business_address:string;
   createdAt:Date;
   vin_id: string,
+  city: string,
+  creditScore : number;
   gstin:string;
   id_proof_path:string,
   pan_card_path:string,

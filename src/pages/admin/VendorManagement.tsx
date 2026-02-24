@@ -41,7 +41,7 @@ useEffect(() => {
         ...v,
         credibilityScore: calculateCredibilityScore(v),
       }));
-      setVendors(updatedVendors);
+      setVendors(vendorList);
       setPagination(response?.pagination || {});
     } catch (error) {
       console.error('API fetch failed');
