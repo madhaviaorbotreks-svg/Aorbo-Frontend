@@ -855,7 +855,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                         <div key={dayIdx} className="relative pl-8">
                                             <span className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-white border-4 border-indigo-500 shadow-sm"></span>
                                             <div>
-                                                <span className="text-xs font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded uppercase mb-1 inline-block">Day {item.day}</span>
+                                                {/* <span className="text-xs font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded uppercase mb-1 inline-block">Day {item.day}</span> */}
                                                 {isEditing ? (
                                                     <input value={item.title} onChange={(e) => updateItineraryTitle(dayIdx, e.target.value)} className="block w-full text-sm font-bold text-slate-900 mb-2 border border-slate-300 rounded px-2 py-1 bg-white" />
                                                 ) : (

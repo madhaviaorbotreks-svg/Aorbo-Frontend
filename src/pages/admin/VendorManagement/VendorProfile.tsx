@@ -69,7 +69,7 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
               Vendors
           </button>
           <ChevronRightIcon className="h-3 w-3 text-slate-300" />
-          <span className="font-semibold text-slate-800">{vendor.companyName}</span>
+          <span className="font-semibold text-slate-800">{vendor?.business_name}</span>
           <ChevronRightIcon className="h-3 w-3 text-slate-300" />
           <span className="text-indigo-600 font-medium">{activeSection}</span>
       </nav>

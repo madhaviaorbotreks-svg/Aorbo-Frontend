@@ -141,6 +141,10 @@ export interface Trek {
   sourceCity: string;
   destination: string;
   departure: string; 
+  totalSlots: number;
+  Start_date: string;
+  end_date: string;
+  bookedSlots: number;
   arrival: string;   
   approvedAt: string;
   date:string;
