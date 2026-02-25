@@ -364,7 +364,7 @@ const Profile = () => {
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm">
-                                        Business License
+                                        Labour License
                                     </span>
                                     <Badge
                                         variant="outline"

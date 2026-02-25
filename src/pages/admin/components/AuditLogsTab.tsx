@@ -208,7 +208,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                                 {log.application_status === 'REVERIFY' && <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">Re-verify</span>}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap max-w-[180px]">
-                                <div className="text-sm font-bold text-gray-900 truncate" title={log?.user?.name}>{log?.user?.name}</div>
+                                <div className="text-sm font-bold text-gray-900 truncate" title={log?.business_name}>{log?.business_name}</div>
                                 <div className="text-xs text-gray-400 font-mono">{log.vin_id}</div>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">

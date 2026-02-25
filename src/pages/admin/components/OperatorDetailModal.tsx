@@ -55,7 +55,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
       case BusinessEntity.PARTNERSHIP: return 'Partnership Deed';
       case BusinessEntity.PRIVATE_LIMITED: return 'Incorporation Certificate';
       case BusinessEntity.LLP: return 'Incorporation Certificate';
-      default: return 'Business License Document';
+      default: return 'Labour License Document';
     }
   };
 
@@ -162,8 +162,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
         <div className="px-6 py-5 bg-white border-b border-gray-200 flex justify-between items-center sticky top-0 z-10 shadow-sm">
           <div className="flex items-center gap-8">
             {/* Using New Avatar Component */}
-            <Avatar name={operator.businessName} src={operator.logoUrl} size="lg" className="shadow-md flex-shrink-0" />
-            
+            <Avatar name={operator.operatorName} src={operator.businessLogo} size="md" className="mr-3 flex-shrink-0" />
             <div className="flex-1">
               <div className="flex items-center gap-3">
                  <h2 className="text-2xl font-bold text-gray-900">{operator.operatorName}</h2>

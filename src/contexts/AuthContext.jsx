@@ -120,6 +120,7 @@ export const AuthProvider = ({ children }) => {
                     };
                 }
             }else if(data.flow=="VENDOR_PENDING"){
+                localStorage.setItem("vendor", JSON.stringify({ vendor: data?.vendor, user: data?.user }));
                 return {
                     success: true,
                     user: null,

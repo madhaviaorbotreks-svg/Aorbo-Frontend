@@ -97,6 +97,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const [bankSearchOpen, setBankSearchOpen] = useState(false);
     const [bankSearchTerm, setBankSearchTerm] = useState('');
     const [validationErrors, setValidationErrors] = useState({});
+    const vendor= JSON.parse(localStorage.getItem("vendor"))
     const [emailValidationState, setEmailValidationState] = useState({
         isChecking: false,
         isAvailable: null,
@@ -488,7 +489,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 if (validationErrors.gstin) { toast.error("Please enter a valid GSTIN"); return false; }
                 return true;
             case 2:
-                if (!documents.businessLicense) { toast.error("Business License is required"); return false; }
+                if (!documents.businessLicense) { toast.error("Labour License is required"); return false; }
                 if (!documents.buisness_logo) { toast.error("Business Logo is required"); return false; }
                 if (!documents.panCard) { toast.error("PAN Card is required"); return false; }
                 if (!documents.idProof) { toast.error("ID Proof is required"); return false; }
@@ -732,7 +733,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                     <ShieldCheck size={48} strokeWidth={3} />
                 </div>
                 <h2 className="text-3xl font-bold text-slate-900 mb-2">Application Under Review</h2>
-                <p className="text-slate-500 mb-6 font-medium">Reference ID: #TRK-{Math.floor(Math.random() * 10000)}</p>
+                <p className="text-slate-500 mb-6 font-medium">Reference ID: {vendor?.vendor?.id || Math.floor(Math.random() * 10000)}</p>
                 <div className="bg-slate-50 rounded-xl p-6 mb-8 text-left">
                     <h4 className="font-semibold text-slate-900 mb-2">What happens next?</h4>
                     <ul className="space-y-3 text-sm text-slate-600">
@@ -907,7 +908,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                             <p className="text-sm text-blue-700">Please upload valid image or document files. Business logo requires image formats only. Max 5MB per file.</p>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {renderUploadField('businessLicense', 'Business License', true)}
+                            {renderUploadField('businessLicense', 'Labour License', true)}
                             {renderUploadField('buisness_logo', 'Business Logo', true)}
                             {getRequiredDocs(formData.businessEntity).map((doc) => renderUploadField(doc.id, doc.label, doc.required))}
                             {renderUploadField('msmeCertificate', 'MSME Certificate (Optional)', false)}

@@ -74,34 +74,34 @@ const AdminCancellationPolicies = () => {
         sort_order: 0,
     });
     const [formErrors, setFormErrors] = useState({});
+    const [pagination, setPagination] = useState({
+        currentPage: 1,
+        totalPages: 1,
+        totalCount: 0,
+    });
+    const [currentPage, setCurrentPage] = useState(1);
     const { toast } = useToast();
 
     useEffect(() => {
-        fetchPolicies();
-    }, []);
+        fetchPolicies(currentPage);
+    }, [currentPage]);
 
-    const fetchPolicies = async () => {
+    const fetchPolicies = async (page = 1) => {
         try {
             setLoading(true);
             const response = await apiAdmin.get(
-                "/api/admin/cancellation-policies"
+                `/api/admin/cancellation-policies?page=${page}&limit=10`
             );
             if (response.success) {
                 setPolicies(response.data || []);
+                if (response.pagination) {
+                    setPagination(response.pagination);
+                }
             } else {
-                toast({
-                    title: "Error",
-                    description: "Failed to fetch cancellation policies",
-                    variant: "destructive",
-                });
+                toast({ title: "Error", description: "Failed to fetch cancellation policies", variant: "destructive" });
             }
         } catch (error) {
-            console.error("Error fetching policies:", error);
-            toast({
-                title: "Error",
-                description: "Failed to fetch cancellation policies",
-                variant: "destructive",
-            });
+            toast({ title: "Error", description: "Failed to fetch cancellation policies", variant: "destructive" });
         } finally {
             setLoading(false);
         }
@@ -129,7 +129,8 @@ const AdminCancellationPolicies = () => {
                 });
                 setIsCreateOpen(false);
                 resetForm();
-                fetchPolicies();
+                setCurrentPage(1);
+                fetchPolicies(1);
             } else {
                 toast({
                     title: "Error",
@@ -205,7 +206,8 @@ const AdminCancellationPolicies = () => {
                     title: "Success",
                     description: "Cancellation policy deleted successfully",
                 });
-                fetchPolicies();
+                setCurrentPage(1);
+                fetchPolicies(1)
             } else {
                 toast({
                     title: "Error",
@@ -932,6 +934,23 @@ const AdminCancellationPolicies = () => {
                     </div>
                 </CardContent>
             </Card>
+
+            {pagination.totalPages > 1 && (
+                <div className="flex items-center justify-between mt-4 px-2">
+                    <p className="text-sm text-gray-500">
+                        Showing page <span className="font-medium">{pagination.currentPage}</span> of{' '}
+                        <span className="font-medium">{pagination.totalPages}</span>{' '}
+                        ({pagination.totalCount} total)
+                    </p>
+                    <div className="flex items-center gap-1">
+                        <Button variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setCurrentPage(p => p - 1)}> Previous </Button>
+                        {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map(page => (
+                            <Button key={page} variant={currentPage === page ? "default" : "outline"} size="sm" className="w-9" onClick={() => setCurrentPage(page)}> {page} </Button>
+                        ))}
+                        <Button variant="outline" size="sm" disabled={currentPage >= pagination.totalPages} onClick={() => setCurrentPage(p => p + 1)} > Next </Button>
+                    </div>
+                </div>
+            )}
 
             {/* Edit Dialog */}
             <Dialog

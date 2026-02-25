@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Vendor } from '../../../Type/performanceTypes';
 import { TrendingUpIcon, TrendingDownIcon } from './icons/Icons';
+import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
 interface PerformanceTileProps {
     vendor: Vendor;
@@ -33,7 +34,7 @@ const PerformanceTile: React.FC<PerformanceTileProps> = ({ vendor, metric, metri
             className={`p-3 rounded-xl flex items-center space-x-3 cursor-pointer transition-all border shadow-sm hover:shadow-md ${bgClasses[colorTheme]}`}
             onClick={() => onVendorClick(vendor)}
         >
-            <img src={vendor?.business_logo || "https://picsum.photos/seed/low/100/100"} alt="" className="h-10 w-10 rounded-full shadow-sm ring-2 ring-white border border-slate-100" />
+            <img src={normalizeImagePath(vendor?.business_logo || 'NA')} alt={vendor?.business_name || "NA" } className="h-10 w-10 rounded-full shadow-sm ring-2 ring-white border border-slate-100" />
             <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">{vendor?.business_name || "NA"}</p>
                 <p className="opacity-70 text-[11px] font-bold uppercase tracking-tight">{metricLabel}: {displayValue}</p>

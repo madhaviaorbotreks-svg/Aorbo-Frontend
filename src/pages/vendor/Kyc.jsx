@@ -818,7 +818,7 @@ const Kyc = () => {
                             Business Information
                         </CardTitle>
                         <CardDescription>
-                            Your business license details
+                            Your Labour licensee details
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
