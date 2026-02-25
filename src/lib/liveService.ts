@@ -43,4 +43,7 @@ export const liveService = {
             `/api/admin/unified_support_dashboard/get_ticket/${id}${queryString ? `?${queryString}` : ""}`
         );
     },
+    getLiveDashboardData: (id='' ) => {
+        return apiCall(`/api/admin/assign_task/count_task/${id}`)
+    }
 };

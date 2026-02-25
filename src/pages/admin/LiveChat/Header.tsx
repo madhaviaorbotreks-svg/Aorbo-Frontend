@@ -3,6 +3,10 @@ import { AgentProfile } from '../../../Type/LiveChatTypes';
 
 import { format } from 'date-fns';
 import { Settings, LogOut, User, History, ChevronsRight, Minus } from 'lucide-react';
+import { liveService } from '../../../lib/liveService';
+import { useAuth } from "../../../contexts/AuthContext";
+
+
 
 interface HeaderProps {
   agent: AgentProfile;
@@ -25,6 +29,20 @@ const Header: React.FC<HeaderProps> = ({
   onDockChat,
   showDockButton
 }) => {
+   const auth: any = useAuth();
+   const { user } = auth;
+   const [dashboard, setDashboard]= useState({"total": 0, "assigned": 0, "active": 0, "closed": 0})
+   useEffect(()=>{ fetchData()},[]);
+   const fetchData=async()=>{
+      try {
+         const result = await liveService?.getLiveDashboardData(user?.id);
+         if(result?.success){
+            setDashboard(result?.data);
+         };
+      } catch (error) {
+         console.log(error,'error');
+      }
+   }
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -53,17 +71,17 @@ const Header: React.FC<HeaderProps> = ({
       <div className="hidden lg:flex items-center gap-8 bg-slate-800/50 px-6 py-1.5 rounded-full border border-white/5">
          <div className="flex flex-col items-center">
             <span className="text-[9px] text-slate-400 uppercase font-bold tracking-wider">Assigned</span>
-            <span className="text-base font-bold leading-none text-slate-200">{agent.totalAssigns}</span>
+            <span className="text-base font-bold leading-none text-slate-200">{dashboard?.assigned || 0}</span>
          </div>
          <div className="w-[1px] h-6 bg-slate-700"></div>
          <div className="flex flex-col items-center text-green-400">
             <span className="text-[9px] text-green-500/70 uppercase font-bold tracking-wider">Active</span>
-            <span className="text-base font-bold leading-none">{openCount}</span>
+            <span className="text-base font-bold leading-none">{dashboard?.active || 0}</span>
          </div>
          <div className="w-[1px] h-6 bg-slate-700"></div>
          <div className="flex flex-col items-center">
             <span className="text-[9px] text-slate-400 uppercase font-bold tracking-wider">Closed</span>
-            <span className="text-base font-bold leading-none text-slate-200">{closedCount}</span>
+            <span className="text-base font-bold leading-none text-slate-200">{dashboard?.closed || 0}</span>
          </div>
       </div>
 
