@@ -181,7 +181,8 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 {operator.operatorId && <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-gray-700 text-xs border border-gray-300">ID: {operator.operatorId}</span>}
                 <span className="text-blue-700 font-semibold">{operator.businessName}</span>
                 <span className="text-gray-300">|</span>
-                <span>Submitted: {operator.submissionDate}</span>
+                <span>Submitted: { new Date(operator.submissionDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                </span>
               </div>
             </div>
           </div>

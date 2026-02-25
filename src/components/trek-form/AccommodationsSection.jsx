@@ -256,7 +256,7 @@ const AccommodationsSection = () => {
                     )}
 
                     {/* Manual Add Accommodation Button */}
-                    <Card className="border-2 border-dashed border-teal-300 bg-teal-50/30">
+                    {/* <Card className="border-2 border-dashed border-teal-300 bg-teal-50/30">
                         <CardContent className="p-6 text-center">
                             <Button
                                 type="button"
@@ -272,7 +272,7 @@ const AccommodationsSection = () => {
                                 your trek duration
                             </p>
                         </CardContent>
-                    </Card>
+                    </Card> */}
                 </div>
             )}
 

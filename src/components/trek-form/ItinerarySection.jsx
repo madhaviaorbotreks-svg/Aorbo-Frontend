@@ -239,7 +239,7 @@ const ItinerarySection = () => {
             </div>
 
             {/* Add Extra Day Button - Match original styling */}
-            <Card className="border-2 border-indigo-200 bg-gradient-to-br from-white to-indigo-50">
+            {/* <Card className="border-2 border-indigo-200 bg-gradient-to-br from-white to-indigo-50">
                 <CardContent className="p-6 text-center">
                     <div className="flex flex-col gap-3">
                         <Button
@@ -266,7 +266,7 @@ const ItinerarySection = () => {
                         duration
                     </p>
                 </CardContent>
-            </Card>
+            </Card> */}
 
             {/* Validation Errors */}
             {(validationErrors.itinerary || validationErrors.itineraryDays) && (
