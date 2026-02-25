@@ -536,33 +536,56 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 businessName: formData.businessName.trim(), businessType: formData.businessType,
                 businessEntity: formData.businessEntity, buisnessAddress: formData.address.trim(), gstin: formData.gstin.trim(),
             };
+
+            const bankData = {
+                accountHolderName: formData.accountHolderName.trim(),
+                bankName: formData.bankName.trim(),
+                ifscCode: formData.ifsc.trim(),
+                accountNumber: formData.accountNumber,
+                confirmAccountNumber: formData.accountNumber,
+            };
+
             const formDataUpload = new FormData();
             Object.entries(documents).forEach(([field, file]) => {
-                if (file && file instanceof File) formDataUpload.append(field, file);
+                if (file && file instanceof File) {
+                    formDataUpload.append(field, file);
+                }
             });
-            const bankData = {
-                accountHolderName: formData.accountHolderName.trim(), bankName: formData.bankName.trim(),
-                ifscCode: formData.ifsc.trim(), accountNumber: formData.accountNumber, confirmAccountNumber: formData.accountNumber,
-            };
-            const [r1, r2, r3] = await Promise.all([
-                apiVendor.savePersonalBusinessStep({ personal: personalData, business: businessData }),
-                apiVendor.testDocumentsStep(formDataUpload),
-                apiVendor.saveBankDetailsStep({ bankData }),
-            ]);
 
-            if (!r1.success) throw new Error(r1.message);
-            if (!r2.success) throw new Error(r2.message);
-            if (!r3.success) throw new Error(r3.message);
+            // ========== API CALL 1: Save Personal & Business Step ==========
+            console.log('📝 Calling savePersonalBusinessStep...');
+            const response1 = await apiVendor.savePersonalBusinessStep({
+                personal: personalData,
+                business: businessData,
+                bankData: bankData
+            });
 
-            const response4 = await apiVendor.submitKYC();
-            if (!response4.success) throw new Error(response4.message);
+            if (!response1.success) {
+                throw new Error(response1.message || 'Failed to save personal and business data');
+            }
+            console.log('✅ Personal & Business data saved successfully');
+            toast.success('Personal and business data saved');
 
-            toast.success("Application submitted successfully!");
+            // ========== API CALL 2: Upload Documents ==========
+            console.log('📤 Calling testDocumentsStep...');
+            const response2 = await apiVendor.testDocumentsStep(formDataUpload);
+
+            if (!response2.success) {
+                throw new Error(response2.message || 'Failed to upload documents');
+            }
+            console.log('✅ Documents uploaded successfully');
+            toast.success('Documents uploaded successfully');
+
+            // ========== API CALL 3: Submit KYC ==========
+            console.log('🔐 Calling submitKYC...');
+            const response3 = await apiVendor.submitKYC();
+            if (!response3.success) { throw new Error(response3.message || 'Failed to submit KYC'); }
+            toast.success('Application submitted successfully!');
             setStatus('submitted');
             Object.values(STORAGE_KEYS).forEach(key => localStorage.removeItem(key));
         } catch (error) {
-            console.error("Submission failed:", error);
-            toast.error(error.message || "Submission failed. Please try again.");
+            console.error('❌ Submission failed:', error);
+            toast.error(error.message || 'Submission failed. Please try again.');
         } finally {
             setIsLoading(false);
         }

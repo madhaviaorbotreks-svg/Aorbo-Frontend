@@ -36,7 +36,7 @@ export const mapVendorToOperator = (item: any): Operator => {
       item.cancelled_cheque_verified
     ),
     buildDocument(
-      "GST Certificate",
+      "GSTIN Certificate",
       item.gstin_certificate_path,
       item.gstin_certificate_verified
     ),
@@ -46,7 +46,7 @@ export const mapVendorToOperator = (item: any): Operator => {
       item.msme_certificate_verified
     ),
     buildDocument(
-      "Shop Establishment",
+      "Shop License",
       item.shop_establishment_path,
       item.shop_establishment_verified
     ),
@@ -55,6 +55,21 @@ export const mapVendorToOperator = (item: any): Operator => {
       item.business_logo,
       item.business_logo_verified ||true
     ),
+    buildDocument(
+      "Labour License",
+      item.business_license_path,
+      item.business_license_path ||true
+    ),
+    buildDocument(
+      "Board Resolution",
+      item.experience_certificate_path,
+      item.experience_certificate_path ||true
+    ),
+    buildDocument(
+      "Cert. of Incorporation",
+      item.insurance_policy_path,
+      item.insurance_policy_path ||true
+    )
   ];
 
   return {

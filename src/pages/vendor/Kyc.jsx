@@ -137,10 +137,10 @@ const Kyc = () => {
     const [showBankDropdown, setShowBankDropdown] = useState(false);
     const [kycData, setKycData] = useState({
         // Personal Information
-        aadharNumber: "",
-        panNumber: "",
-        dateOfBirth: "",
-        gender: "",
+        // aadharNumber: "",
+        // panNumber: "",
+        // dateOfBirth: "",
+        // gender: "",
 
         // Business Information
         business_name: "",
@@ -202,10 +202,10 @@ const Kyc = () => {
             const mappedData = {
                 // Personal Information
                 user_id: user.id,
-                aadharNumber: vendor?.adhar_no || "",
-                panNumber: vendor?.pan_no || "",
-                dateOfBirth: vendor?.dob || "",
-                gender: vendor?.gender || "",
+                // aadharNumber: vendor?.adhar_no || "",
+                // panNumber: vendor?.pan_no || "",
+                // dateOfBirth: vendor?.dob || "",
+                // gender: vendor?.gender || "",
 
                 // Business Information
                 business_name: vendor.business_name || "",
@@ -355,10 +355,10 @@ const Kyc = () => {
             formData.append('bank_name', kycData.bank_name || '');
             formData.append('ifsc_code', kycData.ifsc_code || '');
             formData.append('account_number', kycData.account_number || '');
-            formData.append('adhar_no', kycData.aadharNumber || '');
-            formData.append('pan_no', kycData.panNumber || '');
-            formData.append('dob', kycData.dateOfBirth || '');
-            formData.append('gender', kycData.gender || '');
+            // formData.append('adhar_no', kycData.aadharNumber || '');
+            // formData.append('pan_no', kycData.panNumber || '');
+            // formData.append('dob', kycData.dateOfBirth || '');
+            // formData.append('gender', kycData.gender || '');
             Object.entries(kycData.documents).forEach(([key, doc]) => {
                 if (doc?.file instanceof File) {
                     formData.append(key, doc.file);
@@ -697,9 +697,9 @@ const Kyc = () => {
                             <p className={`text-sm mt-1 border rounded px-2 py-1 ${kycData?.application_status ? "border-red-500" : "border-gray-200 text-gray-600"}`}>
                                 Application Status: {kycData?.application_status?.toUpperCase() || "-"}
                             </p>
-                            <p className={`text-sm mt-1 px-2 py-1`}>
+                            {/* <p className={`text-sm mt-1 px-2 py-1`}>
                                 Status Reason: {kycData?.status_reason?.toUpperCase() || "-"}
-                            </p>
+                            </p> */}
                         </div>
                         {getOverallStatusBadge()}
                     </div>
@@ -708,7 +708,7 @@ const Kyc = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Personal Information */}
-                <Card>
+                {/* <Card>
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <User className="w-5 h-5" />
@@ -808,7 +808,7 @@ const Kyc = () => {
                             </div>
                         </div>
                     </CardContent>
-                </Card>
+                </Card> */}
 
                 {/* Business Information */}
                 <Card>
@@ -853,8 +853,7 @@ const Kyc = () => {
                                         )
                                     }
                                     disabled={!isEditing}
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                                >
+                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 appearance-none bg-none">
                                     <option value="">Select Type</option>
                                     <option value="Adventure Company">Adventure Company</option>
                                     <option value="Travel Agency">Travel Agency</option>

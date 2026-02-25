@@ -215,14 +215,6 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                     <InfoField label="State" value={operator.state} fieldKey="state" />
                     <InfoField label="Pin code" value={operator?.pincode} fieldKey="pincode" />
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <InfoField label="Adhar Number" value={operator.adhar_no} fieldKey="adhar_no" />
-                    <InfoField label="Gender" value={operator.gender} fieldKey="gender" />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <InfoField label="PAN Numbero" value={operator.pan_no} fieldKey="pan_no" />
-                    <InfoField label="Date of Birth" value={operator.dob} fieldKey="dob" />
-                  </div>
                   <InfoField label="Email Address" value={operator.email} fieldKey="email" />
                   {/* <InfoField label="Personal Address" value={operator.personalAddress} fieldKey="personalAddress" /> */}
                 </div>
@@ -274,6 +266,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {/* {renderDocumentCard(entityDocName, true)} */}
                       {renderDocumentCard('Business Logo', true)}
+                      {renderDocumentCard('Labour License', true)}
                    </div>
                 </div>
 
@@ -281,8 +274,11 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Optional Certifications</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {renderDocumentCard('GST Certificate', false)}
+                      {renderDocumentCard('GSTIN Certificate', false)}
                       {renderDocumentCard('MSME Certificate', false)}
+                      {renderDocumentCard('Shop License', false)}
+                      {renderDocumentCard('Cert. of Incorporation', false)}
+                      {renderDocumentCard('Board Resolution', false)}
                    </div>
                 </div>
               </div>

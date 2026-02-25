@@ -58,9 +58,8 @@ import * as z from "zod";
 const captainSchema = z.object({
     name: z.string().min(2, "Name must be at least 2 characters"),
     email: z.string().email("Please enter a valid email"),
-    phone: z.string().min(10, "Phone number must be at least 10 digits"),
+    phone: z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
 });
-
 const TreksCaptains = () => {
     const [captains, setCaptains] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -466,7 +465,28 @@ const TreksCaptains = () => {
                                     <FormItem>
                                         <FormLabel>Phone</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="Enter phone number" {...field} />
+                                            <Input
+                                                type="tel"
+                                                placeholder="Enter phone number"
+                                                className="w-full  pr-4 py-3 bg-white border border-slate-200 
+                                                            rounded-lg focus:ring-2 focus:ring-green-500 
+                                                            focus:border-transparent outline-none transition-all 
+                                                            font-medium text-slate-900 placeholder:text-slate-400"
+                                                {...field}
+                                                onChange={(e) => {
+                                                    let val = e.target.value.replace(/\D/g, "");
+                                                    if (val === "") {
+                                                    field.onChange("");
+                                                    return;
+                                                    }
+                                                    if (val.length === 1 && !/^[6-9]$/.test(val)) {
+                                                    return;
+                                                    }
+                                                    if (/^[6-9]/.test(val) && val.length <= 10) {
+                                                    field.onChange(val);
+                                                    }
+                                                }}
+                                            />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
