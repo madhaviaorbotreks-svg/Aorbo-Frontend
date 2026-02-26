@@ -159,6 +159,8 @@ const AdminVendors = () => {
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Business</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Details</th>
                             <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Status Info</th>
+                            {activeTab == 'REVERIFICATION' &&
+                            <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider hidden md:table-cell">Reason</th>}
                             {activeTab != 'VERIFICATION' && 
                             <th className="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Action</th>
                             }
@@ -214,6 +216,7 @@ const AdminVendors = () => {
                                   </span>
                                  )}
                               </td>
+                              {activeTab === 'REVERIFICATION' && <td><span className="text-gray-400 italic">{op?.status_reason || "NA"}</span></td>}
                               {activeTab != 'VERIFICATION' &&
                               <td className="px-6 py-4 whitespace-nowrap text-right">
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (

@@ -93,6 +93,7 @@ export const mapVendorToOperator = (item: any): Operator => {
     updatedAt: item?.updatedAt || "",
     submissionDate: item.createdAt,
     status: item.application_status ?? ApplicationStatus.NEW,
+    status_reason: item.status_reason || "",
 // fieldChanges:
     bankName: item.bank_name || company.bank_name || "",
     accountNumber: item.account_number || company.account_number || "",

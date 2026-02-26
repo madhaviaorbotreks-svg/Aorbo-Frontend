@@ -128,6 +128,28 @@ const getMaxDOB = () => {
     const maxDate = new Date(today.getFullYear() - 15, today.getMonth(), today.getDate());
     return maxDate.toISOString().split('T')[0];
 };
+
+const getRequiredDocs = (entity) => {
+    const common = [
+        { id: 'panCard', label: 'PAN Card', required: true },
+        { id: 'idProof', label: 'ID Proof (Aadhar/Passport)', required: true },
+        { id: 'cancelledCheque', label: 'Cancelled Cheque / Passbook', required: true }
+    ];
+    switch (entity) {
+        case 'Individual/Freelancer': 
+            return common;
+        case 'Proprietorship Firm': 
+            return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
+        case 'Partnership Firm': 
+            return [...common, { id: 'shopEstablishment', label: 'Shop License', required: true }];
+        case 'Private Limited Company':
+        case 'LLP': 
+            return [...common, { id: 'insurancePolicy', label: 'Cert. of Incorporation', required: true }, { id: 'experienceCertificate', label: 'Board Resolution (Optional)', required: false }];
+        default: 
+            return common;
+    }
+};
+
 const Kyc = () => {
     const { user } = useAuth();
     const [isEditing, setIsEditing] = useState(false);
@@ -145,6 +167,7 @@ const Kyc = () => {
         // Business Information
         business_name: "",
         businessType: "",
+        businessEntity: "",
         gstNumber: "",
         business_address: "",
         businessCity: "",
@@ -159,12 +182,16 @@ const Kyc = () => {
 
         // Documents
         documents: {
+            businessLicense: { file: null, uploaded: false, verified: "pending", path: "" },
+            buisness_logo: { file: null, uploaded: false, verified: "pending", path: "" },
             panCard: { file: null, uploaded: false, verified: "pending", path: "" },
             idProof: { file: null, uploaded: false, verified: "pending", path: "" },
-            gstinCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
             cancelledCheque: { file: null, uploaded: false, verified: "pending", path: "" },
             shopEstablishment: { file: null, uploaded: false, verified: "pending", path: "" },
             msmeCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
+            gstinCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
+            insurancePolicy: { file: null, uploaded: false, verified: "pending", path: "" },
+            experienceCertificate: { file: null, uploaded: false, verified: "pending", path: "" },
         },
 
         // Additional Information
@@ -210,6 +237,7 @@ const Kyc = () => {
                 // Business Information
                 business_name: vendor.business_name || "",
                 businessType: vendor.business_type || "",
+                businessEntity: vendor.business_entity || "",
                 gstNumber: vendor.gstin || "",
                 business_address: vendor.business_address || vendor.address || "",
                 businessCity: vendor?.city || "",
@@ -223,6 +251,18 @@ const Kyc = () => {
                 account_holder_name: vendor.account_holder_name || "",
                 // Documents - Map document paths
                 documents: {
+                    businessLicense: {
+                        file: null,
+                        uploaded: !!vendor.business_license_path,
+                        verified: vendor.business_license_verified ? "verified" : "pending",
+                        path: vendor.business_license_path || ""
+                    },
+                    buisness_logo: {
+                        file: null,
+                        uploaded: !!vendor.business_logo,
+                        verified: vendor.business_logo_verified ? "verified" : "pending",
+                        path: vendor.business_logo || ""
+                    },
                     panCard: {
                         file: null,
                         uploaded: !!vendor.pan_card_path,
@@ -258,6 +298,18 @@ const Kyc = () => {
                         uploaded: !!vendor.msme_certificate_path,
                         verified: vendor.msme_certificate_verified ? "verified" : "pending",
                         path: vendor.msme_certificate_path || ""
+                    },
+                    insurancePolicy: {
+                        file: null,
+                        uploaded: !!vendor.insurance_policy_path,
+                        verified: vendor.insurance_policy_verified ? "verified" : "pending",
+                        path: vendor.insurance_policy_path || ""
+                    },
+                    experienceCertificate: {
+                        file: null,
+                        uploaded: !!vendor.experience_certificate_path,
+                        verified: vendor.experience_certificate_verified ? "verified" : "pending",
+                        path: vendor.experience_certificate_path || ""
                     },
                 },
                 // Emergency Contact - Not in API response
@@ -446,45 +498,6 @@ const Kyc = () => {
         }
     };
 
-    const documentTypes = {
-        panCard: {
-            name: "PAN Card",
-            required: true,
-            description: "Clear image of PAN card",
-            field: "pan_card_path"
-        },
-        idProof: {
-            name: "ID Proof",
-            required: true,
-            description: "Aadhar Card or other government ID",
-            field: "id_proof_path"
-        },
-        gstinCertificate: {
-            name: "GST Certificate",
-            required: true,
-            description: "GST registration certificate",
-            field: "gstin_certificate_path"
-        },
-        cancelledCheque: {
-            name: "Cancelled Cheque",
-            required: true,
-            description: "Cancelled cheque for bank verification",
-            field: "cancelled_cheque_path"
-        },
-        shopEstablishment: {
-            name: "Shop Establishment",
-            required: false,
-            description: "Shop establishment certificate",
-            field: "shop_establishment_path"
-        },
-        msmeCertificate: {
-            name: "MSME Certificate",
-            required: false,
-            description: "MSME registration certificate",
-            field: "msme_certificate_path"
-        },
-    };
-
     const openDocument = (path) => {
         if (path) {
             const fullUrl = normalizeImagePath(path);
@@ -599,6 +612,114 @@ const Kyc = () => {
         );
     }
 
+    const DocumentCard = ({ docInfo, documentData, isEditing, handleFileChange, openDocument, getStatusBadge }) => {
+        const { id: key, required } = docInfo;
+        const uploaded = documentData?.uploaded;
+        return (
+            <div className="border rounded-lg p-4">
+            <div className="flex items-start justify-between mb-3">
+                <div>
+                <h4 className="font-medium">{docInfo.label}</h4>
+                {/* <p className="text-sm text-gray-600">{doc.description}</p> */}
+
+                <Badge
+                    variant={required ? "destructive" : "outline"}
+                    className={`text-xs mt-1 ${
+                    !required
+                        ? "bg-amber-50 text-amber-800 border-amber-300"
+                        : ""
+                    }`}
+                >
+                    {required ? "Required" : "Optional"}
+                </Badge>
+                </div>
+
+                {getStatusBadge(documentData?.verified || "pending")}
+            </div>
+            {uploaded ? (
+                <div className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
+                <div className="flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <span className="text-sm text-green-800">
+                    Document uploaded
+                    </span>
+                </div>
+
+                <div className="flex gap-1">
+                    <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    onClick={() => openDocument(documentData.path)}
+                    >
+                    <Eye className="w-3 h-3" />
+                    </Button>
+
+                    {isEditing && (
+                    <>
+                        <input
+                        id={`file-upload-${key}`}
+                        type="file"
+                        className="hidden"
+                        accept=".jpg,.jpeg,.png,.pdf"
+                        onChange={(e) => handleFileChange(e, key)}
+                        />
+                        <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() =>
+                            document
+                            .getElementById(`file-upload-${key}`)
+                            .click()
+                        }
+                        >
+                        <Upload className="w-3 h-3" />
+                        </Button>
+                    </>
+                    )}
+                </div>
+                </div>
+            ) : (
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
+                <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                <p className="text-sm text-gray-600 mb-2">
+                    Upload {docInfo.label}
+                </p>
+
+                {isEditing ? (
+                    <>
+                    <input
+                        id={`file-upload-${key}`}
+                        type="file"
+                        className="hidden"
+                        accept=".jpg,.jpeg,.png,.pdf"
+                        onChange={(e) => handleFileChange(e, key)}
+                    />
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex items-center gap-2"
+                        onClick={() =>
+                        document
+                            .getElementById(`file-upload-${key}`)
+                            .click()
+                        }
+                    >
+                        <Camera className="w-3 h-3" />
+                        Choose File
+                    </Button>
+                    </>
+                ) : (
+                    <p className="text-sm text-gray-500">
+                    {required ? "Required" : "Optional"}
+                    </p>
+                )}
+                </div>
+            )}
+            </div>
+        );
+    };
     return (
         <div className="container mx-auto p-6 space-y-6">
             {/* Header */}
@@ -694,12 +815,12 @@ const Kyc = () => {
                                     <>No submission date available</>
                                 )}
                             </p>
-                            <p className={`text-sm mt-1 border rounded px-2 py-1 ${kycData?.application_status ? "border-red-500" : "border-gray-200 text-gray-600"}`}>
+                            <b className={`text-sm mt-1 border rounded px-2 py-1`}>
                                 Application Status: {kycData?.application_status?.toUpperCase() || "-"}
-                            </p>
-                            {/* <p className={`text-sm mt-1 px-2 py-1`}>
+                            </b>
+                            {kycData?.application_status?.toUpperCase()=== "REVERIFY" && <p className={`text-sm mt-1 px-2 py-1 border-red-500`}>
                                 Status Reason: {kycData?.status_reason?.toUpperCase() || "-"}
-                            </p> */}
+                            </p>}
                         </div>
                         {getOverallStatusBadge()}
                     </div>
@@ -818,10 +939,11 @@ const Kyc = () => {
                             Business Information
                         </CardTitle>
                         <CardDescription>
-                            Your Labour licensee details
+                            Your Business licensee details
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
                         <div>
                             <Label htmlFor="businessName">Business Name</Label>
                             <Input
@@ -836,6 +958,31 @@ const Kyc = () => {
                                 disabled={!isEditing}
                                 className="mt-1"
                             />
+                        </div>
+                        <div>
+                            <Label htmlFor="businessEntity">
+                                Business Entity
+                            </Label>
+                            <select
+                                id="businessEntity"
+                                value={kycData.businessEntity}
+                                onChange={(e) =>
+                                    handleInputChange(
+                                        "businessEntity",
+                                        e.target.value
+                                    )
+                                }
+                                disabled
+                                // disabled={!isEditing}
+                                className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500  appearance-none bg-none">
+                                <option value="">Select Entity</option>
+                                <option value="Individual/Freelancer">Individual/Freelancer</option>
+                                <option value="Proprietorship Firm">Proprietorship Firm</option>
+                                <option value="Partnership Firm">Partnership Firm</option>
+                                <option value="LLP">LLP</option>
+                                <option value="Private Limited Company">Private Limited Company</option>
+                            </select>
+                        </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -1124,109 +1271,46 @@ const Kyc = () => {
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {Object.entries(documentTypes).map(([key, doc]) => (
-                            <div key={key} className="border rounded-lg p-4">
-                                <div className="flex items-start justify-between mb-3">
-                                    <div>
-                                        <h4 className="font-medium">
-                                            {doc.name}
-                                        </h4>
-                                        <p className="text-sm text-gray-600">
-                                            {doc.description}
-                                        </p>
-                                        {doc.required && (
-                                            <Badge
-                                                variant="destructive"
-                                                className="text-xs mt-1"
-                                            >
-                                                Required
-                                            </Badge>
-                                        )}
-                                    </div>
-                                    {getStatusBadge(
-                                        kycData.documents[key].verified
-                                    )}
+                    {/* {!kycData.businessEntity ? (
+                        <Alert className="border-yellow-200 bg-yellow-50">
+                            <AlertCircle className="h-4 w-4 text-yellow-600" />
+                            <AlertDescription className="text-yellow-800">
+                                Please select a Business Entity to see required documents
+                            </AlertDescription>
+                        </Alert>
+                    ) : (
+                        <div className="space-y-4 mb-6">
+                            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                                <h4 className="font-semibold text-blue-900 mb-2">
+                                    Documents Required for: {kycData.businessEntity}
+                                </h4>
+                                <div className="flex flex-wrap gap-2">
+                                    {getRequiredDocs(kycData.businessEntity).map((doc) => (
+                                        <Badge 
+                                            key={doc.id}
+                                            className={doc.required ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}
+                                        >
+                                            {doc.label} {doc.required ? '(Required)' : '(Optional)'}
+                                        </Badge>
+                                    ))}
                                 </div>
-
-                                {kycData.documents[key].uploaded ? (
-                                    <div className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
-                                        <div className="flex items-center gap-2">
-                                            <CheckCircle className="w-4 h-4 text-green-600" />
-                                            <span className="text-sm text-green-800">
-                                                Document uploaded
-                                            </span>
-                                        </div>
-                                        <div className="flex gap-1">
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="h-8"
-                                                onClick={() => openDocument(kycData.documents[key].path)}
-                                            >
-                                                <Eye className="w-3 h-3" />
-                                            </Button>
-                                            {isEditing && (
-                                                <>
-                                                    <input
-                                                        id={`file-upload-${key}`}
-                                                        type="file"
-                                                        className="hidden"
-                                                        accept=".jpg,.jpeg,.png,.pdf"
-                                                        onChange={(e) => handleFileChange(e, key)}
-                                                    />
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        // className="flex items-center gap-2"
-                                                        className="h-8 cursor-pointer"
-                                                        onClick={() =>
-                                                            document.getElementById(`file-upload-${key}`).click()
-                                                        }
-                                                    >
-                                                        <Upload className="w-3 h-3" />
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
-                                        <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                                        <p className="text-sm text-gray-600 mb-2">
-                                            Upload {doc.name}
-                                        </p>
-                                        {isEditing ? (
-                                            <>
-                                                <input
-                                                    id={`file-upload-${key}`}
-                                                    type="file"
-                                                    className="hidden"
-                                                    accept=".jpg,.jpeg,.png,.pdf"
-                                                    onChange={(e) => handleFileChange(e, key)}
-                                                />
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    // className="h-8"
-                                                    className="flex items-center gap-2 cursor-pointer"
-                                                    onClick={() =>
-                                                        document.getElementById(`file-upload-${key}`).click()
-                                                    }
-                                                >
-                                                    <Camera className="w-3 h-3" />
-                                                    Choose File
-                                                </Button>
-                                            </>
-                                        ) : (
-                                            <p className="text-sm text-gray-500">
-                                                Not uploaded yet
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
                             </div>
-                        ))}
+                        </div>
+                    )} */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {[
+                            { id: "businessLicense", label:'Labour License', required: true },
+                            { id: "buisness_logo", label: 'Business Logo', required: true },
+                            ...(kycData.businessEntity
+                            ? getRequiredDocs(kycData.businessEntity)
+                            : []),
+                            { id: "msmeCertificate", label: 'MSME Certificate (Optional)', required: false },
+                            { id: "gstinCertificate", label: 'GSTIN Certificate (Optional)', required: false },
+                        ].map((docInfo) => {
+                            const key = docInfo.id;
+                            if (!key) return null;
+                            return ( <DocumentCard key={key} docInfo={docInfo} documentData={kycData.documents[key]} isEditing={isEditing} handleFileChange={handleFileChange} openDocument={openDocument} getStatusBadge={getStatusBadge}/> );
+                        })}
                     </div>
                 </CardContent>
             </Card>
