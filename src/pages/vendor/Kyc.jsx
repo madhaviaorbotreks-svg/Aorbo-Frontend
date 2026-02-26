@@ -93,40 +93,12 @@ const compressImage = (file) => {
         reader.onerror = reject;
     });
 };
-const validateAadhar = (value) => {
-    if (!value) return "";
-    const cleaned = value.replace(/\D/g, '');
-    return /^\d{12}$/.test(cleaned) ? "" : "Aadhar must be 12 digits (XXXX-XXXX-XXXX)";
-};
-const validatePAN = (value) => {
-    if (!value) return "";
-    return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(value.toUpperCase()) ? "" : "PAN format: ABCDE1234F";
-};
+
 const formatAadhar = (value) => {
     const cleaned = value.replace(/\D/g, '').substring(0, 12);
     if (cleaned.length <= 4) return cleaned;
     if (cleaned.length <= 8) return cleaned.slice(0, 4) + '-' + cleaned.slice(4);
     return cleaned.slice(0, 4) + '-' + cleaned.slice(4, 8) + '-' + cleaned.slice(8);
-};
-const validateDOB = (value) => {
-    if (!value) return "";
-    const birthDate = new Date(value);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    const dayDiff = today.getDate() - birthDate.getDate();
-    if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
-        age--;
-    }
-    if (age < 15) {
-        return "Must be at least 15 years old";
-    }
-    return "";
-};
-const getMaxDOB = () => {
-    const today = new Date();
-    const maxDate = new Date(today.getFullYear() - 15, today.getMonth(), today.getDate());
-    return maxDate.toISOString().split('T')[0];
 };
 
 const getRequiredDocs = (entity) => {

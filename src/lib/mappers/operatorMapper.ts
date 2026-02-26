@@ -26,12 +26,12 @@ export const mapVendorToOperator = (item: any): Operator => {
       item.pan_card_verified
     ),
     buildDocument(
-      "ID Proof",
+      "ID Proof (Aadhar/Passport)",
       item.id_proof_path,
       item.id_proof_verified
     ),
     buildDocument(
-      "Cancelled Cheque",
+      "Cancelled Cheque / Passbook",
       item.cancelled_cheque_path,
       item.cancelled_cheque_verified
     ),
@@ -44,6 +44,11 @@ export const mapVendorToOperator = (item: any): Operator => {
       "MSME Certificate",
       item.msme_certificate_path,
       item.msme_certificate_verified
+    ),
+    buildDocument(
+      "Shop & Est. License",
+      item.shop_establishment_path,
+      item.shop_establishment_verified
     ),
     buildDocument(
       "Shop License",

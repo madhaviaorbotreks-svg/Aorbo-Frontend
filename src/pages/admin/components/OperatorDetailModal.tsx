@@ -49,17 +49,21 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
   );
 
   // Document Logic
-  const getRequiredEntityDocName = (entity: BusinessEntity) => {
+  const getRequiredEntityDocs = (entity: BusinessEntity): string[] => {
     switch (entity) {
-      case BusinessEntity.SOLE_PROPRIETORSHIP: return 'Shop & Establishment License';
-      case BusinessEntity.PARTNERSHIP: return 'Partnership Deed';
-      case BusinessEntity.PRIVATE_LIMITED: return 'Incorporation Certificate';
-      case BusinessEntity.LLP: return 'Incorporation Certificate';
-      default: return 'Labour License Document';
+      case BusinessEntity.SOLE_PROPRIETORSHIP:
+        return ["Shop & Est. License"];
+      case BusinessEntity.PARTNERSHIP:
+        return ["Shop License"];
+      case BusinessEntity.PRIVATE_LIMITED:
+      case BusinessEntity.LLP:
+        return ["Cert. of Incorporation", "Board Resolution"];
+      default:
+        return ["Labour License"];
     }
   };
 
-  const entityDocName = getRequiredEntityDocName(operator.businessEntity);
+  const entityDocs = getRequiredEntityDocs(operator.businessEntity);
 
   const renderDocumentCard = (title: string, isMandatory: boolean) => {
     const doc = operator.documents.find(d => d.name.toLowerCase().includes(title.toLowerCase()));
@@ -255,21 +259,23 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">General Identity Proofs</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {renderDocumentCard('Labour License', true)}
+                      {renderDocumentCard('Business Logo', true)}
                       {renderDocumentCard('PAN Card', true)}
-                      {renderDocumentCard('ID Proof', true)}
-                      {renderDocumentCard('Cancelled Cheque', true)}
+                      {renderDocumentCard('ID Proof (Aadhar/Passport)', true)}
+                      {renderDocumentCard('Cancelled Cheque / Passbook', true)}
                    </div>
                 </div>
 
                 {/* Entity Specific */}
+                  {operator.businessEntity != "Individual/Freelancer" &&
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Entity Verification ({operator.businessEntity})</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {/* {renderDocumentCard(entityDocName, true)} */}
-                      {renderDocumentCard('Business Logo', true)}
-                      {renderDocumentCard('Labour License', true)}
+                      {entityDocs.map((doc) => renderDocumentCard(doc, true))}
                    </div>
                 </div>
+                   }
 
                 {/* Optional */}
                 <div>
@@ -277,9 +283,6 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {renderDocumentCard('GSTIN Certificate', false)}
                       {renderDocumentCard('MSME Certificate', false)}
-                      {renderDocumentCard('Shop License', false)}
-                      {renderDocumentCard('Cert. of Incorporation', false)}
-                      {renderDocumentCard('Board Resolution', false)}
                    </div>
                 </div>
               </div>

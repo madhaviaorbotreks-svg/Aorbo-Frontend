@@ -19,9 +19,10 @@ export enum BusinessType {
 }
 
 export enum BusinessEntity {
-  SOLE_PROPRIETORSHIP = 'Sole Proprietorship',
+  SOLE_PROPRIETORSHIP = 'Proprietorship Firm',
   PARTNERSHIP = 'Partnership Firm',
-  PRIVATE_LIMITED = 'Private Limited',
+  PRIVATE_LIMITED = 'Private Limited Company',
+  INDIVIDUAL_FREELANCER = 'Individual/Freelancer',
   LLP = 'LLP'
 }
 
