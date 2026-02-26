@@ -317,6 +317,8 @@ export interface Vendor {
   name: string;
   avatarUrl?: string;
   tier: 'Standard' | 'Gold' | 'Platinum';
+  business_logo: string;
+  business_name:string;
   isNew: boolean;
   credibilityScore: number; // 0-5
   rejectionRate?: number; // percentage

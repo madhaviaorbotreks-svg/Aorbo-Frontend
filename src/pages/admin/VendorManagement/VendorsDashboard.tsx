@@ -122,15 +122,18 @@ export const VendorsDashboard: React.FC<VendorsDashboardProps> = ({
 
         // 2. Search Filter
         if (searchTerm.trim()) {
-            const lowercasedFilter = searchTerm.toLowerCase();
-            const businessName = vendor.business_name?.toLowerCase() || '';
-            const id = vendor.id?.toString().toLowerCase() || '';
-            const operatorName = vendor.OperatorDetails?.operatorName?.toLowerCase() || '';
-            
-            const matchesSearch = 
-                businessName.includes(lowercasedFilter) ||
-                id.includes(lowercasedFilter) ||
-                operatorName.includes(lowercasedFilter);
+            const lower = searchTerm.toLowerCase();
+            const businessName = vendor.business_name?.toLowerCase() || "";
+            const id = vendor?.id?.toString().toLowerCase() || "";
+            const vin_id = vendor?.vin_id?.toString().toLowerCase() || "";
+            const operatorName = vendor?.OperatorDetails?.operatorName?.toLowerCase() || "";
+            const mobile = vendor?.OperatorDetails?.operatorMobile?.toString().toLowerCase() || "";
+            const matchesSearch =
+                businessName.includes(lower) ||
+                id.includes(lower) ||
+                vin_id.includes(lower) ||
+                operatorName.includes(lower) ||
+                mobile.includes(lower);
             if (!matchesSearch) return false;
         }
 

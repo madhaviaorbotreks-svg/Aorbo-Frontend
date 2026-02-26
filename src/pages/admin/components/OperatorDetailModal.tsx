@@ -18,6 +18,15 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
 }) => {
   if (!isOpen || !operator) return null;
 
+  const extractReason = (html?: string | null) => {
+    if (!html) return "";
+    if (!html.includes("<")) return html.trim();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    const div = doc.querySelector("div");
+    return div?.textContent?.trim() || html.trim();
+  };
+  const reason = extractReason(operator?.status_reason);
   // Show changes for both Reverification Updates AND KYC Update Requests
   const hasChanges = (operator.status === ApplicationStatus.REVERIFICATION_UPDATED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING) && operator.fieldChanges;
 
@@ -151,8 +160,8 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
 
   // Button Visibility Logic
   const showReverify = operator.status === ApplicationStatus.NEW;
-  const showReject = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
-  const showApprove = operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.REJECTED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  const showReject = operator.status === ApplicationStatus.APPROVED || operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  const showApprove = operator.status === ApplicationStatus.APPROVED || operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.REJECTED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
   
   // Pending State
   const isPending = operator.status === ApplicationStatus.REVERIFICATION_PENDING;
@@ -181,6 +190,13 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                     </span>
                 )}
               </div>
+                 {operator.status === ApplicationStatus.REVERIFICATION && (<>
+                  Reason :
+                    <span className="m-3 px-3 py-1 text-red-800 text-xs font-bold uppercase tracking-wide rounded-full border border-red-200">
+                        {reason}
+                    </span>
+                 </>
+                )}
               <div className="flex items-center text-sm text-gray-500 space-x-3 mt-1.5 font-medium">
                 {operator.operatorId && <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-gray-700 text-xs border border-gray-300">ID: {operator.operatorId}</span>}
                 <span className="text-blue-700 font-semibold">{operator.businessName}</span>

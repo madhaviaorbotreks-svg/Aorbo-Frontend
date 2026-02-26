@@ -72,9 +72,24 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
 
       {/* Col 5: Trek ID */}
       <div className="col-span-1">
-        <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded group-hover:bg-white group-hover:border-indigo-200 transition-colors">
-          {trek.batches[0].tbr_id}
-        </span>
+        <div className="flex flex-col items-start gap-1.5">
+            {trek?.isRecurring ? (
+                <span className="text-[9px] font-black uppercase text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded w-fit">
+                    Recurring
+                </span>
+            ) : (
+                <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded group-hover:bg-white group-hover:border-indigo-200 transition-colors">
+                    {trek?.batches[0]?.tbr_id}
+                </span>
+            )}
+            <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded w-fit border ${
+                trek?.cancellation_policy_id === 1 
+                ? 'text-blue-600 bg-blue-50 border-blue-100' 
+                : 'text-slate-500 bg-slate-50 border-slate-200'
+            }`}>
+                {trek?.cancellation_policy_id == 1 ? 'flexible' : 'standard'}
+            </span>
+        </div>
       </div>
 
       {/* Col 6: Destination */}

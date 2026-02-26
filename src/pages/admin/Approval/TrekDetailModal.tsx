@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Trek, TrekStage as TrekStageAPI, RecurringBatch as RecurringBatchAPI } from '../../../../types';
 import { RejectReasonModal } from './RejectReasonModal';
+import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
 // Internal types for the component (with camelCase properties)
 interface TrekStage {
@@ -165,6 +166,9 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
       vendor: {
         id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
         name: apiData.vendor?.user?.name || vendorInfo.companyName || 'Unknown Vendor',
+        vin_id: apiData.vendor?.vin_id?.toString() || 'VEND-001',
+        business_logo: normalizeImagePath(apiData.vendor?.business_logo || ''),
+        business_name: apiData.vendor?.business_name || 'Unknown Vendor',
         avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + (apiData.vendor?.user?.name || 'vendor'),
         tier: 'Standard' as const,
         isNew: false,
@@ -217,7 +221,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
       policies: [
         apiData.trekking_rules || 'Follow company rules',
         apiData.emergency_protocols || 'Emergency protocols to be followed',
-        apiData.organizer_notes || 'Additional notes from organizer'
+        apiData.organizer_notes // || 'Additional notes from organizer'
       ].filter(Boolean),
       
       // Itinerary - create from duration
@@ -1137,16 +1141,22 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                         <div className="mb-6">
                             <label className="text-xs font-black text-slate-400 uppercase tracking-widest mb-3 block">Vendor Profile</label>
                             <div className="flex items-center space-x-3 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                                <img src={formData.vendor.avatarUrl} className="w-12 h-12 rounded-full border border-slate-200" alt="Vendor" />
+                                <img src={ formData.vendor.business_logo || formData.vendor.avatarUrl} className="w-12 h-12 rounded-full border border-slate-200" alt="Vendor" />
                                 <div>
                                     <div className="flex items-center gap-1">
                                         <p className="font-bold text-sm text-slate-900">{formData.vendor.name}</p>
-                                        <span className="text-[10px] text-slate-400 font-mono ml-1">({formData.vendor.id})</span>
+                                        <span className="text-[10px] text-slate-600 font-mono ml-1">({formData.vendor.vin_id})</span>
                                     </div>
-                                    <p className="text-xs text-slate-500">{formData.vendor.tier} Partner</p>
-                                    <div className="flex items-center mt-1">
+                                    <div className="flex items-center gap-1">
+                                        <p className="font-bold text-sm text-slate-900">{formData.vendor.business_name}</p>
+                                        <span className="text-[10px] text-slate-400 font-mono ml-1">(Business Name)</span>
+                                    </div>
+                                    <div className="flex items-center mt-1 gap-3">
+                                        <p className="flex items-center px-3 py-1.5 rounded-lg border w-fit transition-colors text-xs text-slate-500">{formData.vendor.tier} Partner</p>
+                                        <>
                                         <Star size={10} className={formData.vendor.credibilityScore >= 4 ? "text-emerald-500" : "text-amber-500"} fill="currentColor" />
                                         <span className="text-xs font-bold text-slate-700 ml-1">{formData.vendor.credibilityScore}</span>
+                                        </>
                                     </div>
                                 </div>
                             </div>
