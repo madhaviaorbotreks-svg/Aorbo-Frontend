@@ -15,6 +15,7 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
   const navigate = useNavigate();
   const { verifyOtp } = useAuth();
   const [resendTimer, setResendTimer] = useState(0);
+  const [restrict, setRestrict] = useState(0);
   const [canResend, setCanResend] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [resendAttempts, setResendAttempts] = useState(0);
@@ -101,6 +102,15 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       setResendTimer(60);
       setCanResend(false);
     } catch (error) {
+        const waitSeconds = error?.response?.data?.wait_seconds || error?.wait_seconds || 0;
+        console.log(waitSeconds,'waitSeconds');
+        if (waitSeconds > 0) {
+          toast.error(`Please wait ${waitSeconds} seconds before retrying.`);
+          setResendTimer(waitSeconds);
+          setRestrict(true)
+          setCanResend(false);
+          return;
+        }
       if (error.response?.data?.status === false) {
         const message = error.response?.data?.message || '';
         if (message.toLowerCase().includes('not registered')) {
@@ -251,16 +261,16 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
 
   const formatTimerDisplay = (seconds) => {
     if (seconds <= 60) {
-      return `${seconds}s`;
+      return `${seconds} second`;
     } else if (seconds <= 3600) {
       const minutes = Math.ceil(seconds / 60);
-      return `${minutes}m`;
+      return `${minutes} minute`;
     } else if (seconds <= 86400) {
       const hours = Math.ceil(seconds / 3600);
-      return `${hours}h`;
+      return `${hours} hour`;
     } else {
       const days = Math.ceil(seconds / 86400);
-      return `${days}d`;
+      return `${days} day`;
     }
   };
 
@@ -454,6 +464,11 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
               </div>
             )}
 
+            {restrict ? (
+              <span className="block text-center text-red-600 font-semibold animate-pulse">
+                Please try after {formatTimerDisplay(resendTimer)}
+              </span>
+            ): ""}
             {!isNumberRestricted && mobile === sentToMobile && step === 'otp' ? (
               <button
                 type="submit"

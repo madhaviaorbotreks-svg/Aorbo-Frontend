@@ -424,22 +424,22 @@ export const apiVendor = {
             body: JSON.stringify({ email, password }),
         }),
 
-    sendOtp: (mobile) =>
-        apiCall("/api/vendor/auth/sendOtp", {
+    sendOtp: (mobile) =>{
+        return apiCall("/api/vendor/auth/sendOtp", {
             method: "POST",
             body: JSON.stringify({ mobile }),
-        }),
+        })},
         
     resendOtp: (mobile) =>
         apiCall("/api/vendor/auth/resendOtp", {
             method: "POST",
             body: JSON.stringify({ mobile }),
         }),
-    verifyOtp: (mobile, otp) =>
-        apiCall("/api/vendor/auth/verifyOtp", {
+    verifyOtp: (mobile, otp) =>{
+        return apiCall("/api/vendor/auth/verifyOtp", {
             method: "POST",
             body: JSON.stringify({ mobile, otp }),
-        }),
+        })},
     insertionAccess: (data) =>
         apiCall("/api/vendor/trekdetails/access/insertion-access", {
             method: "POST",

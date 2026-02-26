@@ -430,15 +430,15 @@ const Kyc = () => {
 
     const getOverallStatusBadge = () => {
         const status = kycData.overallStatus;
-        const kycStatus = kycData.kyc_status;
-        if (kycStatus === "completed") {
-            return (
-                <Badge className="bg-green-100 text-green-800 text-sm">
-                    <CheckCircle className="w-3 h-3 mr-1" />
-                    KYC Completed
-                </Badge>
-            );
-        }
+        // const kycStatus = kycData.application_status;
+        // if (kycStatus === "completed") {
+        //     return (
+        //         <Badge className="bg-green-100 text-green-800 text-sm">
+        //             <CheckCircle className="w-3 h-3 mr-1" />
+        //             KYC Completed
+        //         </Badge>
+        //     );
+        // }
         switch (status) {
             case "verified":
                 return (
