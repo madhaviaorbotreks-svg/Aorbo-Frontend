@@ -60,7 +60,9 @@ const BasicInfoSection = () => {
     const [citySearchTerm, setCitySearchTerm] = useState("");
     const [showCityDropdown, setShowCityDropdown] = useState(false);
     const [citySearchResults, setCitySearchResults] = useState([]);
-    const [selectedCitiesData, setSelectedCitiesData] = useState([]);
+    const [selectedCitiesData, setSelectedCitiesData] = useState(
+        () => formData.selectedCitiesData || []
+    );
     const [cities, setCities] = useState([]);
     const [citiesLoading, setCitiesLoading] = useState(true);
     // Captain dialog state
@@ -97,6 +99,12 @@ const BasicInfoSection = () => {
             phone: "",
         },
     });
+
+    useEffect(() => {
+        if (formData.selectedCitiesData && formData.selectedCitiesData.length > 0) {
+            setSelectedCitiesData(formData.selectedCitiesData);
+        }
+    }, [formData.selectedCitiesData]);
 
     // Fetch captains and cities on component mount
     useEffect(() => {
@@ -305,6 +313,17 @@ const BasicInfoSection = () => {
         }
     };
 
+    // Shared helper to sync both local state and context together
+    const syncCitiesData = (updatedCityIds, updatedCitiesData, updatedBoardingPoints = null) => {
+        updateField("selectedCities", updatedCityIds);
+        updateField("selectedCitiesData", updatedCitiesData);
+        updateField("city_ids", updatedCityIds);
+        setSelectedCitiesData(updatedCitiesData);
+        if (updatedBoardingPoints !== null) {
+            updateField("selectedBoardingPoints", updatedBoardingPoints);
+        }
+    };
+
     // Handle city checkbox change
     const handleCityCheckboxChange = (city, checked) => {
         if (checked) {
@@ -314,36 +333,21 @@ const BasicInfoSection = () => {
                 );
                 return;
             }
-            const updatedCityIds = [
-                ...(formData.selectedCities || []),
-                city.id,
-            ];
+            const updatedCityIds = [...(formData.selectedCities || []), city.id];
             const updatedCitiesData = [...selectedCitiesData, city];
-
-            updateField("selectedCities", updatedCityIds);
-            updateField("selectedCitiesData", updatedCitiesData);
-            updateField("city_ids", updatedCityIds);
-            setSelectedCitiesData(updatedCitiesData);
+            syncCitiesData(updatedCityIds, updatedCitiesData);
         } else {
-            if ((formData.selectedCities?.length || 0) <= 1) {
-                return;
-            }
             const updatedCityIds = (formData.selectedCities || []).filter(
                 (id) => id !== city.id
             );
             const updatedCitiesData = selectedCitiesData.filter(
                 (c) => c.id !== city.id
             );
-
             const updatedBoardingPoints = (
                 formData.selectedBoardingPoints || []
             ).filter((bp) => bp.cityId !== city.id);
 
-            updateField("selectedCities", updatedCityIds);
-            updateField("selectedCitiesData", updatedCitiesData);
-            updateField("city_ids", updatedCityIds);
-            updateField("selectedBoardingPoints", updatedBoardingPoints);
-            setSelectedCitiesData(updatedCitiesData);
+            syncCitiesData(updatedCityIds, updatedCitiesData, updatedBoardingPoints);
 
             if (
                 updatedBoardingPoints.length <
@@ -361,11 +365,7 @@ const BasicInfoSection = () => {
         }
         const updatedCityIds = [...(formData.selectedCities || []), city.id];
         const updatedCitiesData = [...selectedCitiesData, city];
-
-        updateField("selectedCities", updatedCityIds);
-        updateField("selectedCitiesData", updatedCitiesData);
-        updateField("city_ids", updatedCityIds);
-        setSelectedCitiesData(updatedCitiesData);
+        syncCitiesData(updatedCityIds, updatedCitiesData);
         setCitySearchTerm("");
         setShowCityDropdown(false);
     };
@@ -378,11 +378,7 @@ const BasicInfoSection = () => {
         const updatedCitiesData = selectedCitiesData.filter(
             (city) => city.id !== cityId
         );
-
-        updateField("selectedCities", updatedCityIds);
-        updateField("selectedCitiesData", updatedCitiesData);
-        updateField("city_ids", updatedCityIds);
-        setSelectedCitiesData(updatedCitiesData);
+        syncCitiesData(updatedCityIds, updatedCitiesData);
     };
 
     // Handle add new city - open modal
@@ -871,7 +867,7 @@ const BasicInfoSection = () => {
                                     <span className="text-red-500 text-lg">*</span>
                                 </Label>
                                 <Select
-                                    value={formData.captain_id || ""}
+                                    value={formData.captain_id || undefined}
                                     onValueChange={(value) =>
                                         updateField("captain_id", value)
                                     }
@@ -1291,7 +1287,7 @@ const BasicInfoSection = () => {
                                             <Input
                                                 type="tel"
                                                 placeholder="Enter phone number"
-                                                className="w-full  pr-4 py-3 bg-white border border-slate-200 
+                                                className="w-full pr-4 py-3 bg-white border border-slate-200 
                                                             rounded-lg focus:ring-2 focus:ring-green-500 
                                                             focus:border-transparent outline-none transition-all 
                                                             font-medium text-slate-900 placeholder:text-slate-400"
@@ -1299,14 +1295,14 @@ const BasicInfoSection = () => {
                                                 onChange={(e) => {
                                                     let val = e.target.value.replace(/\D/g, "");
                                                     if (val === "") {
-                                                    field.onChange("");
-                                                    return;
+                                                        field.onChange("");
+                                                        return;
                                                     }
                                                     if (val.length === 1 && !/^[6-9]$/.test(val)) {
-                                                    return;
+                                                        return;
                                                     }
                                                     if (/^[6-9]/.test(val) && val.length <= 10) {
-                                                    field.onChange(val);
+                                                        field.onChange(val);
                                                     }
                                                 }}
                                             />
@@ -1575,7 +1571,6 @@ const BasicInfoSection = () => {
                                                 : ""
                                         }`}
                                     />
-                                    {/* Real-time validation feedback */}
                                     {(stateValidation.isChecking ||
                                         (stateValidation.message &&
                                             stateValidation.isValid ===
@@ -1623,7 +1618,6 @@ const BasicInfoSection = () => {
                                 </div>
                             )}
 
-                            {/* Info Message */}
                             <div className="p-3 bg-gray-50 border border-gray-200 rounded-md">
                                 <p className="text-sm text-gray-600">
                                     <strong>Note:</strong> Both new cities and

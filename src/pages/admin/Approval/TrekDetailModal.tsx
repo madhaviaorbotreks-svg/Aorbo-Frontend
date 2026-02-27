@@ -160,8 +160,8 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
               apiData.trek_status === 'pending' ? 'pending' : 'rejected',
       submittedAt: apiData.createdAt,
       bookingType: apiData.cancellation_policy?.title,
-      isRecurring: true,
-      
+      isRecurring: (apiData?.batches?.length ?? 0) > 1,
+
       // Vendor info from new structure
       vendor: {
         id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
@@ -785,7 +785,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                 <div className="relative group">
                                     <div className="flex overflow-x-auto space-x-4 pb-4 px-1 snap-x" style={{ scrollbarWidth: 'thin' }}>
                                         {formData.recurringBatches.map((batch, idx) => (
-                                            <div key={batch.id} className="min-w-[340px] max-w-[340px] bg-white border border-slate-200 rounded-2xl p-5 shadow-sm snap-center flex flex-col relative shrink-0">
+                                            <div key={batch.id} className="min-w-[420px] max-w-[420px] bg-white border border-slate-200 rounded-2xl p-5 shadow-sm snap-center flex flex-col relative shrink-0">
                                                 <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-2">
                                                     <div>
                                                         <span className="font-bold text-slate-700 text-sm">{batch.id}</span>
@@ -837,15 +837,6 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                     </div>
                                 </div>
                             ) : renderStageList(formData?.stages, null)}
-                        </div>
-
-                        <div>
-                            <div className="flex items-center justify-between mb-4">
-                                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center">
-                                    <MapPin size={14} className="mr-2 text-indigo-500" />Trek Stages
-                                </h3>
-                            </div>
-                            {formData?.stages && renderStageList(formData?.stages, null)}
                         </div>
 
                         {/* Detailed Itinerary */}
@@ -903,7 +894,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                             ) : <span>{acc}</span>}
                                         </li>
                                     ))}
-                                    {isEditing && <li><button onClick={() => addStringArrayItem('accommodations')} className="text-xs text-indigo-600 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Accommodation</button></li>}
+                                    {/* {isEditing && <li><button onClick={() => addStringArrayItem('accommodations')} className="text-xs text-indigo-600 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Accommodation</button></li>} */}
                                 </ul>
                             ) : (
                                 <p className="text-sm text-slate-400 italic">No accommodation details provided</p>
@@ -929,7 +920,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                                 ) : <span>{item?.name}</span>}
                                             </li>
                                         ))}
-                                        {isEditing && <li><button onClick={() => addStringArrayItem('inclusions')} className="text-xs text-emerald-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Inclusion</button></li>}
+                                        {/* {isEditing && <li><button onClick={() => addStringArrayItem('inclusions')} className="text-xs text-emerald-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Inclusion</button></li>} */}
                                     </ul>
                                 </div>
                             )}
@@ -950,7 +941,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                                 ) : <span>{item}</span>}
                                             </li>
                                         ))}
-                                        {isEditing && <li><button onClick={() => addStringArrayItem('exclusions')} className="text-xs text-rose-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Exclusion</button></li>}
+                                        {/* {isEditing && <li><button onClick={() => addStringArrayItem('exclusions')} className="text-xs text-rose-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Exclusion</button></li>} */}
                                     </ul>
                                 </div>
                             )}

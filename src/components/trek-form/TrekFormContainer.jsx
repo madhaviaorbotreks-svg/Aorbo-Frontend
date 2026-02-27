@@ -88,28 +88,31 @@ const TrekFormContent = () => {
     // Status calculation functions
     const getBasicInfoStatus = () => {
         const fields = [
-            formData.title?.trim(),
-            formData.destination_id,
-            formData.selectedCities?.length >= 1,
+            !!formData.title?.trim(),
+            !!formData.destination_id,
+            (formData.selectedCities?.length ?? 0) >= 1,
+            !!formData.captain_id?.trim()
         ];
         const completed = fields.filter(Boolean).length;
+        const total = fields.length;
         const missing = [];
 
         if (!formData.title?.trim()) missing.push("Title");
         if (!formData.destination_id) missing.push("Destination");
         if (!formData.selectedCities?.length) missing.push("Cities");
+        if (!formData.captain_id) missing.push("Captain");
 
         return {
             completed,
-            total: 3,
-            percentage: Math.round((completed / 3) * 100),
+            total,
+            percentage: Math.round((completed / total) * 100),
             status:
-                completed === 3
+                completed === total
                     ? "Completed"
-                    : completed > 1
+                    : completed > 0
                     ? "In Progress"
                     : "Not Started",
-            debugInfo: { missing, media: formData.media?.length > 0 },
+            debugInfo: { missing },
         };
     };
 

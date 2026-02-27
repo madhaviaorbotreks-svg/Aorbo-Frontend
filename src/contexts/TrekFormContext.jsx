@@ -77,7 +77,7 @@ const initialFormData = {
     media: [],
     destination: "",
     destination_id: "",
-    captain_id: "none",
+    captain_id: undefined,
     coverImage: null,
     assignedCaptain: "",
     selectedCities: [],

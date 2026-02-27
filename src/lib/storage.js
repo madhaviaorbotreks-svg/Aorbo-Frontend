@@ -95,6 +95,7 @@ export const safeStorage = {
         try {
             localStorage.removeItem("aorboUser");
             localStorage.removeItem("aorboToken");
+            safeStorage.removeItem("vendor");
         } catch (error) {
             console.error("Error clearing auth data from localStorage:", error);
         }

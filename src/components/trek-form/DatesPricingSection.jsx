@@ -560,7 +560,7 @@ const DatesPricingSection = () => {
                                 onChange={(e) =>
                                     handleInputChange(
                                         'base_price',
-                                        parseFloat(e.target.value) || 0
+                                        e.target.value === '' ? '' : parseInt(e.target.value) || 0
                                     )
                                 }
                                 placeholder="Enter price"
@@ -661,7 +661,7 @@ const DatesPricingSection = () => {
                                         name="discountValue"
                                         type="number"
                                         value={formData.discount_value === '' || formData.discount_value === null || formData.discount_value === undefined ? '' : formData.discount_value}
-                                        onChange={(e) => handleDiscountValueChange(e.target.value)}
+                                        onChange={(e) => handleDiscountValueChange(e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
                                         placeholder={
                                             formData.discount_type === 'percentage'
                                                 ? 'Enter percentage (max 10%)'

@@ -31,6 +31,7 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       ? (basePrice * parseFloat(trek.discount_value)) / 100
       : parseFloat(trek.discount_value)
     : 0;
+  const isRecurring = (trek?.batches?.length ?? 0) > 1;
   const showDiscount = discountAmount > 0;
   const discountedPrice = basePrice - discountAmount;
   const discountLabel =
@@ -73,7 +74,7 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       {/* Col 5: Trek ID */}
       <div className="col-span-1">
         <div className="flex flex-col items-start gap-1.5">
-            {trek?.isRecurring ? (
+            {isRecurring ? (
                 <span className="text-[9px] font-black uppercase text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded w-fit">
                     Recurring
                 </span>

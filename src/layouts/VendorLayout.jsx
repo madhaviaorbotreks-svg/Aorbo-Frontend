@@ -27,11 +27,12 @@ import {
 import apiVendor from "../lib/api";
 
 const VendorLayout = () => {
-    const { user, logout } = useAuth();
+    const { user, logout, vendorProfile } = useAuth();
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
+    console.log(vendorProfile);
 
     const handleLogout = async () => {
         try{
@@ -377,6 +378,12 @@ const VendorLayout = () => {
                                 <div className="ml-3">
                                     <p className="text-sm font-medium text-gray-900">
                                         {user?.name || "Vendor"}
+                                    </p>
+                                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                                        {vendorProfile?.business_name || "Vendor"}
+                                        <span className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-700 rounded-full">
+                                            {vendorProfile?.vin_id ||'ID:'+ user?.id || 0}
+                                        </span>
                                     </p>
                                     <p className="text-xs text-gray-500">
                                         {user?.email}

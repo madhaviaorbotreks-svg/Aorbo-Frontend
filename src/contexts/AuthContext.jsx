@@ -9,12 +9,28 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [otpLoading, setOtpLoading] = useState(false);
+    const [vendorProfile, setVendorProfile] = useState(null);
+   
+    const loadVendorProfile = async (userId) => {
+        try {
+            const response = await apiVendor.getProfile({ user_id: userId });
+            const vendor = response?.data?.vendor || null;
+            setVendorProfile(vendor);
+            safeStorage.setJSON("vendor", vendor);
+        } catch (err) {
+            console.error("Error loading vendor profile", err);
+        }
+    };
 
     useEffect(() => {
         const storedUser = safeStorage.getJSON("aorboUser");
         const storedToken = safeStorage.getItem("aorboToken");
+        const vendor = safeStorage.getJSON("vendor");
         if (storedUser && storedToken) {
             setUser(storedUser);
+            if (storedUser.role === "vendor"){
+                storedUser.id !=vendor?.user_id ? loadVendorProfile(storedUser.id) : setVendorProfile(vendor);
+            }
         }
         setIsLoading(false);
     }, []);
@@ -97,6 +113,7 @@ export const AuthProvider = ({ children }) => {
                     safeStorage.setJSON("aorboUser", userData);
                     safeStorage.setItem("aorboToken", token);
                     setUser(userData);
+                    await loadVendorProfile(user.id);
                     return {
                         success: true,
                         user: userData,
@@ -270,6 +287,7 @@ export const AuthProvider = ({ children }) => {
 
     const logout = () => {
         setUser(null);
+        setVendorProfile(null);
         localStorage.clear();
         sessionStorage.clear();
         safeStorage.clearAuth();
@@ -278,6 +296,7 @@ export const AuthProvider = ({ children }) => {
 
     const value = {
         user,
+        vendorProfile,
         isLoading,
         otpLoading,
         sendOtp,
@@ -287,6 +306,7 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
+        // refreshVendorProfile: () => loadVendorProfile(user?.vendorId),
         getApi: () => {
             if (!user) return api;
             if (user.role === "admin") return apiAdmin;
