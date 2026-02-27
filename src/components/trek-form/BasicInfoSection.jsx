@@ -933,27 +933,6 @@ const BasicInfoSection = () => {
                                         </div>
                                     </div>
                                 )}
-                                {formData.captain_id && !validationErrors.captain_id && (
-                                    <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg flex items-start gap-3">
-                                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                                        <div>
-                                            <p className="text-green-700 font-semibold text-sm">
-                                                Captain Selected
-                                            </p>
-                                            <p className="text-green-600 text-xs mt-1">
-                                                {captains.find(c => c.id.toString() === formData.captain_id)?.name}
-                                                {" • "}
-                                                {captains.find(c => c.id.toString() === formData.captain_id)?.email}
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                                <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
-                                    <p className="text-xs">
-                                        <span className="font-semibold">💡 Tip:</span> Only active captains are shown. 
-                                        Click "Add Captain" to create a new one if needed.
-                                    </p>
-                                </div>
                             </div>
                         </CardContent>
                     </Card>

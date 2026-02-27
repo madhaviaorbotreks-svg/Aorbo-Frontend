@@ -46,6 +46,7 @@ export interface Vendor {
   gstin_certificate_path:string,
   msme_certificate_path:string,
   shop_establishment_path:string,
+  application_status: string,
   bank_name:string,
   companyAddress: string;
   ownerName: string;

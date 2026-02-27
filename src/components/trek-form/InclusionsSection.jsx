@@ -150,23 +150,23 @@ const InclusionsSection = () => {
 
     // Auto-select newly created inclusions
 
-    useEffect(() => {
+    // useEffect(() => {
 
-        if (newlyCreatedInclusionName) {
+    //     if (newlyCreatedInclusionName) {
 
-            const currentInclusions = formData.customInclusions || [];
+    //         const currentInclusions = formData.customInclusions || [];
 
-            if (!currentInclusions.includes(newlyCreatedInclusionName)) {
+    //         if (!currentInclusions.includes(newlyCreatedInclusionName)) {
 
-                updateField('customInclusions', [...currentInclusions, newlyCreatedInclusionName]);
+    //             updateField('customInclusions', [...currentInclusions, newlyCreatedInclusionName]);
 
-            }
+    //         }
 
-            setNewlyCreatedInclusionName(null);
+    //         setNewlyCreatedInclusionName(null);
 
-        }
+    //     }
 
-    }, [newlyCreatedInclusionName, formData.customInclusions, updateField]);
+    // }, [newlyCreatedInclusionName, formData.customInclusions, updateField]);
 
 
 
@@ -403,7 +403,7 @@ const InclusionsSection = () => {
                     setAvailableInclusions(inclusionsResponse.data || []);
                     
                     // Set the newly created inclusion name for auto-selection
-                    setNewlyCreatedInclusionName(input.trim());
+                    // setNewlyCreatedInclusionName(input.trim());
 
                 }
 
@@ -502,7 +502,7 @@ const InclusionsSection = () => {
                     setAvailableInclusions(inclusionsResponse.data || []);
                     
                     // Set the newly created inclusion name for auto-selection
-                    setNewlyCreatedInclusionName(newInclusion.trim());
+                    // setNewlyCreatedInclusionName(newInclusion.trim());
 
                 }
 
