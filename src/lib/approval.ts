@@ -39,8 +39,8 @@ export const fetchTreks = (p?: ExampleRequest): Promise<ExampleResponse> =>
 export const fetchVendors = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/admin_trek${qs(p)}`);
 
-export const fetchAuditVendors = (): Promise<ExampleResponse> =>
-  api(`/vendor/trekdetails/trek/audit-logs`);
+export const fetchAuditVendors = (page: number = 1, limit: number = 10): Promise<ExampleResponse> =>
+  api(`/vendor/trekdetails/trek/audit-logs?page=${page}&limit=${limit}`);
 
 export const fetchDashboard = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/dashboard/trek-dashboard${qs(p)}`);
