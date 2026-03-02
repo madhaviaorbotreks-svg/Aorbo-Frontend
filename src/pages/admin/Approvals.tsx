@@ -8,7 +8,14 @@ import { Loader2 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 const AdminApprovals = () => {
-  const [currentView, setCurrentView] = useState('dashboard');
+  const getInitialView = () => {
+    const queryParams = new URLSearchParams(window.location.search);
+    const id = queryParams.get('id');
+    return ['dashboard', 'approvals', 'audit'].includes(id || '')
+      ? id
+      : 'dashboard';
+  };
+  const [currentView, setCurrentView] = useState(getInitialView);
   const [treks, setTreks] = useState<Trek[]>([]);
   const [vendors, setVendors] = useState<Record<string, Vendor>>({});
   const [logs, setLogs] = useState<AgentAction[]>([]);
@@ -34,8 +41,6 @@ const AdminApprovals = () => {
         return <Approvals setIsLoading={setIsLoading} />;
       case 'audit':
         return <GlobalAuditLogs setIsLoading={setIsLoading} />;
-      default:
-        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} setIsLoading={setIsLoading} />;
     }
   };
 

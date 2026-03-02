@@ -15,8 +15,8 @@ export const Approvals = ({setIsLoading}:any ) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDestination, setSelectedDestination] = useState<string>('all');
   const [selectedTrek, setSelectedTrek] = useState<Trek | null>(null);
-const [pending, setPending] = useState<ExampleResponse | null>(null);
-const [rejected, setRejected] = useState<ExampleResponse | null>(null);
+  const [pending, setPending] = useState<ExampleResponse | null>(null);
+  const [rejected, setRejected] = useState<ExampleResponse | null>(null);
   const [loading, setLoading] = useState<{ pending: boolean; rejected: boolean }>({ pending: true, rejected: true,});
 
 const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
@@ -37,11 +37,6 @@ const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
     setLoading(prev => ({ ...prev, [status]: false }));
   }
 };
-
-useEffect(() => {
-  fetchTrekByStatus('pending');
-  fetchTrekByStatus('rejected');
-}, []);
 
 useEffect(() => {
   const timer = setTimeout(() => {

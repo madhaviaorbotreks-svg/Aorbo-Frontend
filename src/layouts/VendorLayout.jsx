@@ -25,6 +25,7 @@ import {
     FileText,
 } from "lucide-react";
 import apiVendor from "../lib/api";
+import { normalizeImagePath } from "../lib/mappers/operatorMapper";
 
 const VendorLayout = () => {
     const { user, logout, vendorProfile } = useAuth();
@@ -371,6 +372,7 @@ const VendorLayout = () => {
                         <div className="flex items-center space-x-4">
                             <div className="hidden md:flex items-center">
                                 <div className="w-8 h-8 rounded-full bg-aorbo-teal flex items-center justify-center">
+                                    <img src={normalizeImagePath(vendorProfile?.business_logo)} alt="" srcset="" />
                                     <span className="text-white font-bold text-sm">
                                         {user?.name?.charAt(0) || "V"}
                                     </span>

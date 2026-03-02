@@ -379,6 +379,7 @@ const Kyc = () => {
             formData.append('bank_name', kycData.bank_name || '');
             formData.append('ifsc_code', kycData.ifsc_code || '');
             formData.append('account_number', kycData.account_number || '');
+            formData.append('gstin', kycData.gstNumber || '');
             // formData.append('adhar_no', kycData.aadharNumber || '');
             // formData.append('pan_no', kycData.panNumber || '');
             // formData.append('dob', kycData.dateOfBirth || '');
