@@ -59,7 +59,8 @@ const AdminLayout = () => {
                         { title: "Approvals", path: "/admin/trekApprovals?id=approvals", icon: CheckSquare },
                         { title: "Audit Logs", path: "/admin/trekApprovals?id=audit", icon: FileClock },
                     ]
-                }
+                },
+                { id: "inventory", title: "Trek Inventory", icon: Map, path: "/admin/inventory" },
             ]
         },
         {
@@ -68,7 +69,6 @@ const AdminLayout = () => {
             icon: Building2,
             path: "/admin/vendorCommission",
             subItems: [
-                { id: "inventory", title: "Trek Inventory", icon: Map, path: "/admin/inventory" },
                 { id: "finance", title: "Finance", icon: CreditCard, path: "/admin/finance" },
                 { id: "complianceAnalytics", title: "Tax & Compliance", icon: Building2, path: "/admin/complianceAnalytics" },
                 {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ActionType, Operator, ApplicationStatus } from '../../../../types';
 import { X, CheckCircle, AlertTriangle, Ban, Mail, Copy } from 'lucide-react';
 
@@ -22,29 +22,44 @@ const ActionModal: React.FC<ActionModalProps> = ({
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
 
-  // Auto-generate Vendor ID and reset state
+  const hasGeneratedIdForCurrent = useRef<string | null>(null);
+
+  // Reset ID and ref when modal closes or operator/action changes
   useEffect(() => {
-    if (isOpen && operator && actionType) {
+    if (!isOpen) {
+      setGeneratedVendorId('');
+      hasGeneratedIdForCurrent.current = null;
       setReason('');
-      
-      // Only generate ID if approval is for a NEW operator, not an existing update
-      if (actionType === 'APPROVED' && operator.status !== ApplicationStatus.KYC_UPDATE_PENDING) {
+    }
+  }, [isOpen]);
+
+  // Generate vendor ID only when needed and only once per unique combination
+  useEffect(() => {
+    if (
+      isOpen &&
+      actionType === 'APPROVED' &&
+      operator?.status !== ApplicationStatus.KYC_UPDATE_PENDING &&
+      operator
+    ) {
+      const key = `${operator.id}-${actionType}`;
+      if (hasGeneratedIdForCurrent.current !== key || !generatedVendorId) {
         const randomId = `VID-${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
         setGeneratedVendorId(randomId);
-      } else {
-        setGeneratedVendorId('');
+        hasGeneratedIdForCurrent.current = key;
       }
-
-      generateEmailTemplate(actionType, operator, '');
+    } else {
+      // Clear ID if not an approval case
+      setGeneratedVendorId('');
+      hasGeneratedIdForCurrent.current = null;
     }
-  }, [isOpen, operator, actionType]);
+  }, [isOpen, actionType, operator?.id, operator?.status]);
 
-  // Update email when reason changes (for rejection/reverification)
+  // Update email template whenever reason, operator, actionType, or generatedVendorId changes
   useEffect(() => {
     if (isOpen && operator && actionType) {
       generateEmailTemplate(actionType, operator, reason);
     }
-  }, [reason]);
+  }, [reason, actionType, operator, generatedVendorId, isOpen]);
 
   const generateEmailTemplate = (type: ActionType, op: Operator, currentReason: string) => {
     let subject = '';

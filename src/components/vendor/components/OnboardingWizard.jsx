@@ -32,8 +32,8 @@ const IMAGE_ONLY_FILE_TYPES = {
 
 // ✅ Email validation helper
 const validateEmail = (email) => {
-    const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    return emailRegex.test(email);
+    const re = /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+    return re.test(email);
 };
 
 const compressImage = (file) => {
@@ -315,16 +315,22 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         } else if (name === 'email') {
             const trimmed = value.trim();
             newValue = value === '' ? '' : trimmed === '' ? '' : value;
+            if (emailCheckTimerRef.current) {
+                clearTimeout(emailCheckTimerRef.current);
+                emailCheckTimerRef.current = null;
+            }
             if (!newValue) {
                 setEmailValidationState({ isChecking: false, isAvailable: null, message: '' });
             } else {
-                if (emailCheckTimerRef.current) {
-                    clearTimeout(emailCheckTimerRef.current);
+                if (!validateEmail(newValue)) {
+                    setEmailValidationState({ isChecking: false, isAvailable: null, message: '' });
+                } else {
+                    setEmailValidationState({ isChecking: false, isAvailable: null, message: '' });
+                    emailCheckTimerRef.current = setTimeout(() => {
+                        console.log('⏱️ Debounce timer fired, checking email:', newValue);
+                        checkEmailAvailability(newValue);
+                    }, 800);
                 }
-                emailCheckTimerRef.current = setTimeout(() => {
-                    console.log('⏱️ Debounce timer fired, checking email:', newValue);
-                    checkEmailAvailability(newValue);
-                }, 800);
             }
         } 
         else if (name === 'address') {
