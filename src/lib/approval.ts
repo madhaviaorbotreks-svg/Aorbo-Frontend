@@ -45,6 +45,7 @@ export const fetchAuditVendors = (page: number = 1, limit: number = 10): Promise
 export const fetchDashboard = (p?: ExampleRequest): Promise<ExampleResponse> =>
   api(`/vendor/trekdetails/dashboard/trek-dashboard${qs(p)}`);
 
+// http://72.61.239.111:3001/api/vendor/treks/194
 // New function to update trek status
 export interface UpdateTrekStatusRequest {
   id: number;

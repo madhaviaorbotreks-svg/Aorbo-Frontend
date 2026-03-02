@@ -10,11 +10,11 @@ interface TrekListItemProps {
 
 export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => {
   const vendor = trek.vendor || { name: 'Unknown', id: 0 };
-  const vendorInfo = trek.vendor?.company_info ? JSON.parse(trek.vendor.company_info) : {};
+  const vendorInfo = trek?.vendor?.company_info ? JSON.parse(trek?.vendor.company_info) : {};
 
   // Time calculations
-  const departureDate = new Date(trek.trek_stages[0]?.date_time || Date.now());
-  const returnDate = new Date(trek.trek_stages[trek.trek_stages.length - 1]?.date_time || Date.now());
+  const departureDate = new Date(trek?.trek_stages?.[0]?.date_time || Date.now());
+  const returnDate = new Date(trek?.trek_stages?.[trek.trek_stages.length - 1]?.date_time || Date.now());
   const formatTime = (date: Date) =>
     new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date);
   const formatDateShort = (date: Date) =>

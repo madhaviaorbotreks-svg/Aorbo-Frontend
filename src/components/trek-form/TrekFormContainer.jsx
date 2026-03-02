@@ -423,8 +423,7 @@ const TrekFormContent = () => {
                 if (hasTemplate) {
                     const baseDepartureDate = datesToProcess[0];
                     stageTemplate = extractStageTemplate(
-                        optimizedPayload.trekStages,
-                        baseDepartureDate
+                        optimizedPayload.trekStages
                     );
                 }
 
@@ -433,8 +432,7 @@ const TrekFormContent = () => {
                     const endDate = new Date(startDate);
                     endDate.setDate(
                         startDate.getDate() +
-                            (optimizedPayload.duration_days || 1) -
-                            1
+                            (optimizedPayload.duration_days || 1) // - 1
                     );
 
                     const batchId = `temp_batch_${batchIndex + 1}`;

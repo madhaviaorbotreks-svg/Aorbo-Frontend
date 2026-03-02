@@ -47,33 +47,40 @@ export const applyDayOffset = (baseDate, dayOffset) => {
  * @param {Date} baseDepartureDate - The departure date used as Day 0
  * @returns {Array} - Template stages with day offsets
  */
-export const extractStageTemplate = (trekStages, baseDepartureDate) => {
-    if (!trekStages || !Array.isArray(trekStages) || !baseDepartureDate) {
+export const extractStageTemplate = (trekStages) => {
+    if (!trekStages || !Array.isArray(trekStages)) {
         return [];
     }
 
+    // 🔥 Find earliest stage date (true template base)
+    const stageDates = trekStages
+        .map(s => s.date_time?.split(' ')[0])
+        .filter(Boolean)
+        .map(d => new Date(d));
+
+    if (!stageDates.length) return [];
+
+    const templateBaseDate = new Date(Math.min(...stageDates));
+
     return trekStages.map(stage => {
-        // Parse the date from date_time field (format: "2024-08-26 10:30 AM")
         const stageDateTimeStr = stage.date_time;
         let stageDate = null;
         let timeStr = '';
-        
         if (stageDateTimeStr) {
             const parts = stageDateTimeStr.split(' ');
             if (parts.length >= 3) {
-                const dateStr = parts[0]; // "2024-08-26"
-                timeStr = `${parts[1]} ${parts[2]}`; // "10:30 AM"
+                const dateStr = parts[0];
+                timeStr = `${parts[1]} ${parts[2]}`;
                 stageDate = new Date(dateStr);
             }
         }
 
-        // Calculate day offset from departure date
-        const dayOffset = stageDate ? calculateDayOffset(baseDepartureDate, stageDate) : 0;
+        const dayOffset = stageDate ? calculateDayOffset(templateBaseDate, stageDate) : 0;
 
         return {
             ...stage,
             dayOffset,
-            timeStr, // Store time separately for reuse
+            timeStr,
             isTemplate: true
         };
     });

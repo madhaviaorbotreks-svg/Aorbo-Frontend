@@ -9,6 +9,7 @@ interface ApprovalsProps {
   treks: Trek[];
   onUpdateTrek: (id: string, updates: Partial<Trek>) => void;
 }
+const PAGE_SIZE = 10;
 
 export const Approvals = ({setIsLoading}:any ) => {
   const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>('pending');
@@ -18,19 +19,23 @@ export const Approvals = ({setIsLoading}:any ) => {
   const [pending, setPending] = useState<ExampleResponse | null>(null);
   const [rejected, setRejected] = useState<ExampleResponse | null>(null);
   const [loading, setLoading] = useState<{ pending: boolean; rejected: boolean }>({ pending: true, rejected: true,});
+  const [currentPage, setCurrentPage] = useState(1);
 
-const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
+const fetchTrekByStatus = async (status: 'pending' | 'rejected', page: number = 1) => {
   setLoading(prev => ({ ...prev, [status]: true }));
   try {
     const res = await fetchVendors({
       trek_status: status,
       name: searchQuery || undefined,
+      page,
+      limit: PAGE_SIZE,
     });
     if (status === 'rejected') {
       setRejected(res);
     } else {
       setPending(res);
     }
+    setCurrentPage(page);
   } catch (e) {
     console.error(`Failed to fetch ${status} vendors:`, e);
   } finally {
@@ -38,13 +43,18 @@ const fetchTrekByStatus = async (status: 'pending' | 'rejected') => {
   }
 };
 
+// Reset to page 1 when tab or search changes
 useEffect(() => {
-  const timer = setTimeout(() => {
-    fetchTrekByStatus(activeTab);
-  }, 400);
-  return () => clearTimeout(timer);
+  setCurrentPage(1);
 }, [searchQuery, activeTab]);
 
+// Fetch whenever page, tab or search changes
+useEffect(() => {
+  const timer = setTimeout(() => {
+    fetchTrekByStatus(activeTab, currentPage);
+  }, searchQuery ? 400 : 0);
+  return () => clearTimeout(timer);
+}, [activeTab, currentPage, searchQuery]);
 
   const treksToRender = activeTab === 'pending' ? pending?.data ?? [] : rejected?.data ?? [];
   const isCurrentTabLoading = loading[activeTab];
@@ -98,6 +108,13 @@ useEffect(() => {
       throw error;
     }
   };
+
+  const pagination =
+    activeTab === 'pending'
+      ? pending?.pagination
+      : rejected?.pagination;
+  const totalPages = pagination?.total_pages ?? 1;
+  const totalRecords = pagination?.total ?? 0;
 
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
@@ -235,6 +252,52 @@ useEffect(() => {
               </div>
           )}
       </div>
+
+      {/* Footer Pagination */}
+{totalPages > 1 && (
+  <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+    
+    <span className="text-[11px] text-slate-500 font-medium">
+      Page {currentPage} of {totalPages} • {totalRecords} records
+    </span>
+
+    <div className="flex items-center gap-1">
+      <button
+        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+        disabled={currentPage === 1}
+        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50"
+      >
+        ‹
+      </button>
+
+      {Array.from({ length: totalPages }, (_, i) => i + 1)
+        .slice(Math.max(0, currentPage - 3), currentPage + 2)
+        .map(page => (
+          <button
+            key={page}
+            onClick={() => setCurrentPage(page)}
+            className={`w-8 h-8 rounded-lg text-xs font-bold border ${
+              currentPage === page
+                ? 'bg-indigo-600 text-white border-indigo-600'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50'
+            }`}
+          >
+            {page}
+          </button>
+        ))}
+
+      <button
+        onClick={() =>
+          setCurrentPage(p => Math.min(totalPages, p + 1))
+        }
+        disabled={currentPage === totalPages}
+        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50"
+      >
+        ›
+      </button>
+    </div>
+  </div>
+)}
 
       {/* Detail Modal */}
       <TrekDetailModal 
