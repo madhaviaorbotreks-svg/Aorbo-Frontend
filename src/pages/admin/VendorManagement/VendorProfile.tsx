@@ -42,17 +42,18 @@ export const VendorProfile: React.FC<VendorProfileProps> = ({ vendor, onBack, on
   };
 
   const renderSection = () => {
+    const userId = vendor?.id;
     switch (activeSection) {
       case 'Vendor Profile': return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
-      case 'Trek Routes': return <TrekRoutesSection userId={vendor?.user_id} vendorId ={vendor?.id} />;
-      case 'Trek Management': return <TrekManagementSection vendorId={vendor?.user_id} />;
-      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={vendor?.user_id} />;
+      case 'Trek Routes': return <TrekRoutesSection userId={userId} vendorId ={vendor?.id} />;
+      case 'Trek Management': return <TrekManagementSection vendorId={userId} />;
+      case 'Cancellations': return <CancellationsSection cancellations={vendor.cancellations} treks={vendor.trekManagement} onViewTrek={handleNavigateToTrek} vendorId={userId} />;
       case 'Support & Disputes': return <SupportAndDisputesSection vendor={vendor} />;
-      case 'Wallet': return <WalletSection userId={vendor?.user_id} />;
-      case 'Coupons': return <CouponsSection userId={vendor?.user_id} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
-      case 'Reviews & Feedback': return <ReviewsSection userId={vendor?.user_id} />;
-      case 'Notification': return <NotificationSection vendorId={vendor?.user_id} />;
-      case 'Audit Trial': return <AuditTrailSection vendorId={vendor?.user_id} />;
+      case 'Wallet': return <WalletSection userId={userId} />;
+      case 'Coupons': return <CouponsSection userId={userId} vendor={vendor} onUpdate={onUpdate} showToast={showToast} />;
+      case 'Reviews & Feedback': return <ReviewsSection userId={userId} />;
+      case 'Notification': return <NotificationSection vendorId={userId} />;
+      case 'Audit Trial': return <AuditTrailSection vendorId={userId} />;
       default: return <ProfileSection vendor={vendor} onSuspend={onSuspend} onBan={onBan} onActivate={onActivate} onBack={onBack} onUpdate={onUpdate} showToast={showToast} />;
     }
   };
