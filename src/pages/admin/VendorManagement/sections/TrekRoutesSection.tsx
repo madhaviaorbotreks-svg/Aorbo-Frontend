@@ -7,7 +7,7 @@ import { Badge } from '../ui/Badge';
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
 
 interface TrekRoutesSectionProps {
- userId:number,
+ userId:string|number,
  vendorId:string,
 }
 
@@ -21,7 +21,7 @@ const getStatusBadge = (status: TrekStatus) => {
   }
 };
 
-const RouteDetailModal: React.FC<{ destination: string;userId:number,vendorId:string, onClose: () => void }> = ({ destination, userId,vendorId, onClose }) => {
+const RouteDetailModal: React.FC<{ destination: string;userId:string|number,vendorId:string, onClose: () => void }> = ({ destination, userId,vendorId, onClose }) => {
    const [treks, setTreks] = useState<Trek[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

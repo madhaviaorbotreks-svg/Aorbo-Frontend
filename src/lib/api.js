@@ -839,13 +839,8 @@ export const apiVendor = {
         );
     },
     searchDestinations: (searchTerm, limit = 10) => {
-        console.log("🌐 API searchDestinations called with:", {
-            searchTerm,
-            limit,
-        });
         const params = new URLSearchParams({ q: searchTerm, limit });
         const url = `/api/vendor/destinations/search?${params}`;
-        console.log("🌐 API URL:", url);
         return apiCall(url);
     },
 

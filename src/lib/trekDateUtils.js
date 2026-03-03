@@ -10,23 +10,39 @@
  */
 
 /**
+ * Parse a date string like "2026-03-09" or "2026-03-09 08:09 PM" into a
+ * local Date object WITHOUT timezone shifting.
+ *
+ * Why: new Date("2026-03-09") parses as UTC midnight, which can shift to
+ * the wrong local day in non-UTC timezones, causing dayOffset to be off by 1.
+ */
+const parseDateStringLocal = (dateStr) => {
+    if (!dateStr) return null;
+    const datePart = dateStr.split(' ')[0];
+    const [year, month, day] = datePart.split('-').map(Number);
+    if (!year || !month || !day) return null;
+    return new Date(year, month - 1, day);
+};
+
+/**
  * Calculate day offset from a base date
  * @param {Date} baseDate - The reference date (usually departure date)
- * @param {Date} targetDate - The date to calculate offset for
+ * @param {Date} stageDate - The date to calculate offset for
  * @returns {number} - Number of days difference
  */
-export const calculateDayOffset = (baseDate, targetDate) => {
-    const base = new Date(baseDate);
-    const target = new Date(targetDate);
-    
-    // Reset time to start of day for accurate day calculation
-    base.setHours(0, 0, 0, 0);
-    target.setHours(0, 0, 0, 0);
-    
-    const diffTime = target.getTime() - base.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
-    return diffDays;
+export const calculateDayOffset = (baseDate, stageDate) => {
+    const base = new Date(
+        baseDate.getFullYear(),
+        baseDate.getMonth(),
+        baseDate.getDate()
+    );
+    const stage = new Date(
+        stageDate.getFullYear(),
+        stageDate.getMonth(),
+        stageDate.getDate()
+    );
+    const msPerDay = 24 * 60 * 60 * 1000;
+    return Math.round((stage - base) / msPerDay);
 };
 
 /**
@@ -35,53 +51,70 @@ export const calculateDayOffset = (baseDate, targetDate) => {
  * @param {number} dayOffset - Number of days to add
  * @returns {Date} - New date with offset applied
  */
-export const applyDayOffset = (baseDate, dayOffset) => {
-    const result = new Date(baseDate);
-    result.setDate(result.getDate() + dayOffset);
+export const applyDayOffset = (baseDate, dayOffset = 0) => {
+    const result = new Date(
+        baseDate.getFullYear(),
+        baseDate.getMonth(),
+        baseDate.getDate() + dayOffset
+    );
     return result;
 };
 
 /**
- * Extract template from trek stages with exact dates
+ * Check if trek stages have template data (first trek)
+ * @param {Array} trekStages - Trek stages array
+ * @returns {boolean} - True if stages have template data
+ */
+export const hasTemplateData = (trekStages) => {
+    return (
+        trekStages &&
+        Array.isArray(trekStages) &&
+        trekStages.some(
+            (stage) => stage.date_time && stage.date_time.includes('-')
+        )
+    );
+};
+
+/**
+ * Extract template from trek stages with exact dates.
+ * Uses timezone-safe local date parsing to ensure correct dayOffset values
+ * regardless of the server/browser timezone.
+ *
  * @param {Array} trekStages - Array of trek stages with date_time fields
- * @param {Date} baseDepartureDate - The departure date used as Day 0
  * @returns {Array} - Template stages with day offsets
  */
-export const extractStageTemplate = (trekStages) => {
-    if (!trekStages || !Array.isArray(trekStages)) {
-        return [];
-    }
+export const extractStageTemplate = (trekStages, batchStartDate) => {
+    if (!trekStages || !Array.isArray(trekStages)) return [];
 
-    // 🔥 Find earliest stage date (true template base)
-    const stageDates = trekStages
-        .map(s => s.date_time?.split(' ')[0])
-        .filter(Boolean)
-        .map(d => new Date(d));
+    // Use the batch start date as offset 0, not earliest stage date
+    const templateBaseDate = parseDateStringLocal(batchStartDate);
+    if (!templateBaseDate) return [];
 
-    if (!stageDates.length) return [];
-
-    const templateBaseDate = new Date(Math.min(...stageDates));
-
-    return trekStages.map(stage => {
+    return trekStages.map((stage) => {
         const stageDateTimeStr = stage.date_time;
         let stageDate = null;
         let timeStr = '';
+
         if (stageDateTimeStr) {
             const parts = stageDateTimeStr.split(' ');
             if (parts.length >= 3) {
-                const dateStr = parts[0];
                 timeStr = `${parts[1]} ${parts[2]}`;
-                stageDate = new Date(dateStr);
+                stageDate = parseDateStringLocal(parts[0]);
+            } else if (parts.length === 1) {
+                stageDate = parseDateStringLocal(parts[0]);
             }
         }
 
-        const dayOffset = stageDate ? calculateDayOffset(templateBaseDate, stageDate) : 0;
+        // If no date_time (e.g. boarding), default to offset 0
+        const dayOffset = stageDate
+            ? calculateDayOffset(templateBaseDate, stageDate)
+            : 0;
 
         return {
             ...stage,
             dayOffset,
             timeStr,
-            isTemplate: true
+            isTemplate: true,
         };
     });
 };
@@ -90,7 +123,7 @@ export const extractStageTemplate = (trekStages) => {
  * Generate trek stages for a new batch using template
  * @param {Array} stageTemplate - Template stages with day offsets
  * @param {Date} newDepartureDate - New departure date for the batch
- * @param {number} batchId - ID of the batch these stages belong to
+ * @param {string} batchId - ID of the batch these stages belong to
  * @returns {Array} - New trek stages with calculated dates
  */
 export const generateStagesFromTemplate = (stageTemplate, newDepartureDate, batchId) => {
@@ -98,26 +131,24 @@ export const generateStagesFromTemplate = (stageTemplate, newDepartureDate, batc
         return [];
     }
 
-    return stageTemplate.map(templateStage => {
-        // Apply the day offset to the new departure date
+    return stageTemplate.map((templateStage) => {
         const stageDate = applyDayOffset(newDepartureDate, templateStage.dayOffset);
-        
-        // Format date as YYYY-MM-DD (timezone-safe)
+
+        // Format as YYYY-MM-DD (always local, timezone-safe)
         const year = stageDate.getFullYear();
         const month = String(stageDate.getMonth() + 1).padStart(2, '0');
         const day = String(stageDate.getDate()).padStart(2, '0');
         const formattedDate = `${year}-${month}-${day}`;
-        
-        // Combine date with time string
-        const dateTime = templateStage.timeStr ? 
-            `${formattedDate} ${templateStage.timeStr}` : 
-            `${formattedDate} 12:00 PM`;
+
+        const dateTime = templateStage.timeStr
+            ? `${formattedDate} ${templateStage.timeStr}`
+            : `${formattedDate} 12:00 PM`;
 
         return {
             ...templateStage,
             batch_id: batchId,
             date_time: dateTime,
-            isTemplate: false // Mark as actual stage, not template
+            isTemplate: false,
         };
     });
 };
@@ -134,16 +165,6 @@ export const formatDateForDisplay = (date) => {
         month: 'short',
         day: 'numeric'
     });
-};
-
-/**
- * Check if trek stages have template data (first trek)
- * @param {Array} trekStages - Trek stages array
- * @returns {boolean} - True if stages have template data
- */
-export const hasTemplateData = (trekStages) => {
-    return trekStages && Array.isArray(trekStages) && 
-           trekStages.some(stage => stage.date_time && stage.date_time.includes('-'));
 };
 
 /**

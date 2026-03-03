@@ -183,14 +183,7 @@ const DatesPricingSection = () => {
 
     useEffect(() => {
         const generatedDates = generateDatesMemo();
-        console.log('🔄 useEffect Date Generation:', {
-            generatedDates,
-            isManuallyUpdating,
-            autoSelectWeekendsEnabled: formData.autoSelectWeekendsEnabled,
-            selectedServiceDays: formData.selectedServiceDays
-        });
         if (generatedDates !== null) {
-            console.log('📤 useEffect updating selectedServiceDates:', generatedDates);
             updateField('selectedServiceDates', generatedDates);
         }
     }, [generateDatesMemo]);
@@ -337,21 +330,11 @@ const DatesPricingSection = () => {
         const dateSet = new Set(currentDates);
         const dateExists = dateSet.has(dateStr);
 
-        console.log('🔍 Calendar Click Debug:', {
-            dateStr,
-            isSelected,
-            dateExists,
-            currentDates: currentDates.length,
-            selectedDatesArray: currentDates
-        });
-
         // Early return if no change needed
         if ((isSelected && !dateExists) || (!isSelected && dateExists)) {
-            console.log('❌ Early return - no change needed');
             return;
         }
 
-        console.log('✅ Proceeding with date update');
 
         // Set flags to prevent useEffect interference
         setIsManuallyUpdating(true);
@@ -361,17 +344,13 @@ const DatesPricingSection = () => {
         let updatedDates;
         if (isSelected) {
             // Date is currently selected, user clicked to REMOVE it
-            console.log('🗑️ Removing date (isSelected=true)');
             updatedDates = currentDates.length <= 10
                 ? currentDates.filter(d => d !== dateStr)
                 : [...dateSet].filter(d => d !== dateStr);
         } else {
             // Date is currently NOT selected, user clicked to ADD it
-            console.log('➕ Adding date (isSelected=false)');
             updatedDates = currentDates.concat([dateStr]);
         }
-
-        console.log('📝 Updated dates:', updatedDates);
 
         // Batch the update using requestAnimationFrame for smoother UI
         requestAnimationFrame(() => {
@@ -427,7 +406,6 @@ const DatesPricingSection = () => {
         
         // Only generate dates for current month if the selected year matches current year
         if (year !== currentYear) {
-            console.log(`Requested year ${year} is not current year ${currentYear}, returning empty dates`);
             return [];
         }
         
@@ -446,7 +424,6 @@ const DatesPricingSection = () => {
             }
         });
 
-        console.log(`📅 Generated ${weekends.length} dates for current month (${currentMonth + 1}/${year}) on days:`, dayNumbers);
         return weekends;
     };
 

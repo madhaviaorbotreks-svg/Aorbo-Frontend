@@ -34,7 +34,6 @@ export const apiTrekUnified = {
                 inclusions: (() => {
                     // If already processed by transformer, use as-is
                     if (trekData.inclusions && Array.isArray(trekData.inclusions) && trekData.inclusions.length > 0) {
-                        console.log('✅ Using pre-processed inclusions (all IDs):', trekData.inclusions);
                         return trekData.inclusions;
                     }
                     
@@ -42,13 +41,11 @@ export const apiTrekUnified = {
                     const inclusionIds = (trekData.selectedInclusions || [])
                         .filter(id => id && (typeof id === 'number' || typeof id === 'string'));
                     
-                    console.log('✅ Using selectedInclusions (all IDs):', inclusionIds);
                     return inclusionIds.length > 0 ? inclusionIds : ['Basic trekking support'];
                 })(),
                 exclusions: (() => {
                     // If already processed by transformer, use as-is
                     if (trekData.exclusions && Array.isArray(trekData.exclusions)) {
-                        console.log('Using pre-processed exclusions:', trekData.exclusions);
                         return trekData.exclusions;
                     }
                     
@@ -100,11 +97,9 @@ export const apiTrekUnified = {
             // Process batches from selected service dates OR from trekData.batches
             if (trekData.batches && trekData.batches.length > 0) {
                 // Use batches directly if already provided
-                console.log('✅ Using provided batches:', trekData.batches.length);
                 requestData.batches = trekData.batches;
             } else if (trekData.selectedServiceDates && trekData.selectedServiceDates.length > 0) {
                 // Generate batches from service dates
-                console.log('📅 Generating batches from service dates:', trekData.selectedServiceDates.length);
                 requestData.batches = trekData.selectedServiceDates.map(date => {
                     // The selected date is the departure date (Day 0)
                     const departureDate = new Date(date);
@@ -117,12 +112,6 @@ export const apiTrekUnified = {
                     const endDate = new Date(departureDate);
                     endDate.setDate(endDate.getDate() + durationDays - 1);
 
-                    console.log(`📅 Batch for departure ${startDate.toISOString().split('T')[0]}:`, {
-                        departureDate: startDate.toISOString().split('T')[0],
-                        trekDuration: durationDays,
-                        endDate: endDate.toISOString().split('T')[0]
-                    });
-
                     return {
                         start_date: startDate.toISOString().split('T')[0],
                         end_date: endDate.toISOString().split('T')[0],
@@ -131,23 +120,12 @@ export const apiTrekUnified = {
                         available_slots: parseInt(trekData.max_participants) || 20
                     };
                 });
-                console.log('✅ Batches generated:', requestData.batches.length);
             } else {
                 console.warn('⚠️ No batches or service dates provided!');
             }
 
-            // Log what we're sending
-            console.log('📦 Request data ready:', {
-                inclusions: requestData.inclusions,
-                exclusions: requestData.exclusions,
-                batches: requestData.batches?.length || 0,
-                trekStages: requestData.trekStages?.length || 0,
-                hasMedia: trekData.media && trekData.media.length > 0
-            });
-
             // ✅ Create FormData AFTER all data is ready
-            console.log('📸 Preparing to upload images via FormData (no base64 conversion)');
-            
+           
             const formData = new FormData();
             
             // Add all non-file data as JSON (batches are now included!)
@@ -155,26 +133,21 @@ export const apiTrekUnified = {
             
             // Add image files directly (no base64 conversion!)
             if (trekData.media && trekData.media.length > 0) {
-                console.log(`📤 Adding ${trekData.media.length} images to FormData...`);
                 
                 trekData.media.forEach((image, index) => {
                     if (image.file instanceof File) {
                         formData.append('images', image.file);
                         formData.append(`caption_${index}`, image.caption || `Image ${index + 1}`);
                         formData.append(`isCover_${index}`, image.isCover || index === 0);
-                        console.log(`✅ Image ${index}: ${image.file.name} (${(image.file.size / 1024).toFixed(2)} KB)`);
                     }
                 });
             }
             
             // Make API call with FormData (for direct file upload)
-            console.log('🚀 Sending trek data with images via FormData...');
             
             // Get auth headers but REMOVE Content-Type for FormData
             const authHeaders = getVendorAuthHeaders();
             delete authHeaders['Content-Type'];  // ✅ Let browser set multipart/form-data automatically
-            
-            console.log('📤 Headers (no Content-Type):', Object.keys(authHeaders));
             
             const response = await fetch(`${API_BASE_URL}/api/vendor/treks/create-complete`, {
                 method: 'POST',

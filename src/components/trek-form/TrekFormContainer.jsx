@@ -372,6 +372,7 @@ const TrekFormContent = () => {
 
     // Handle submit for review
     const handleSubmitForReview = async () => {
+        console.log('Full formData:', formData);
         const optimizedPayload = transformTrekFormToApiPayload(formData);
         const validation = validateTrekPayload(optimizedPayload);
         if (!validation.isValid) {
@@ -403,11 +404,11 @@ const TrekFormContent = () => {
                     optimizedPayload.trekStages
                 );
                 let stageTemplate = null;
-
+                const baseDepartureDate = datesToProcess[0];
                 if (hasTemplate) {
-                    const baseDepartureDate = datesToProcess[0];
                     stageTemplate = extractStageTemplate(
-                        optimizedPayload.trekStages
+                        optimizedPayload.trekStages,
+                        baseDepartureDate.toISOString().split('T')[0]
                     );
                 }
 

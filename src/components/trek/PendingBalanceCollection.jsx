@@ -146,8 +146,6 @@ const PendingBalanceCollection = () => {
                 if (!params[key] || params[key] === "all") delete params[key];
             });
 
-            console.log("🔍 Filter params being sent:", params);
-
             const response = await apiVendor.getPendingBalanceCollection(
                 params
             );

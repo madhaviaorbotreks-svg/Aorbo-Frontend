@@ -33,7 +33,6 @@ const VendorLayout = () => {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
-    console.log(vendorProfile);
 
     const handleLogout = async () => {
         try{
