@@ -370,23 +370,26 @@ const VendorLayout = () => {
                         <div className="flex-1" />
                         <div className="flex items-center space-x-4">
                             <div className="hidden md:flex items-center">
-                                <div className="w-8 h-8 rounded-full bg-aorbo-teal flex items-center justify-center">
-                                    <img src={normalizeImagePath(vendorProfile?.business_logo)} alt="" srcset="" />
+                                <div className="w-10 h-10 rounded-full overflow-hidden bg-aorbo-teal flex items-center justify-center">
+                                {vendorProfile?.business_logo ? (
+                                    <img src={normalizeImagePath(vendorProfile.business_logo)} alt="logo" className="w-full h-full object-cover" />
+                                ) : (
                                     <span className="text-white font-bold text-sm">
-                                        {user?.name?.charAt(0) || "V"}
+                                    {(user?.name || "V").slice(0, 1).toUpperCase()}
                                     </span>
+                                )}
                                 </div>
-                                <div className="ml-3">
-                                    <p className="text-sm font-medium text-gray-900">
+                                <div className="ml-3 leading-tight">
+                                    <p className="text-sm font-semibold text-gray-900">
                                         {user?.name || "Vendor"}
                                     </p>
-                                    <p className="text-sm font-medium text-gray-900 flex items-center gap-2">
+                                    <p className="text-sm text-gray-700 flex items-center gap-2">
                                         {vendorProfile?.business_name || "Vendor"}
                                         <span className="px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-700 rounded-full">
-                                            {vendorProfile?.vin_id ||'ID:'+ user?.id || 0}
+                                            {vendorProfile?.vin_id ? vendorProfile.vin_id : `ID:${user?.id || 0}`}
                                         </span>
                                     </p>
-                                    <p className="text-xs text-gray-500">
+                                    <p className="text-xs text-gray-500 truncate max-w-[200px]">
                                         {user?.email}
                                     </p>
                                 </div>
