@@ -995,7 +995,7 @@ const Kyc = () => {
                                     }
                                     disabled={!isEditing}
                                     className="mt-1"
-                                    placeholder="27ABCDE1234F1Z5"
+                                    placeholder=""
                                 />
                             </div>
                         </div>

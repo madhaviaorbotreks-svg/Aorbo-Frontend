@@ -363,6 +363,12 @@ const DatesPricingSection = () => {
         });
     }, [formData.selectedServiceDates, updateField]);
 
+    const blockInvalidNumberKeys = (e) => {
+        if (['+', '-', '.', 'e', 'E'].includes(e.key)) {
+            e.preventDefault();
+        }
+    };
+
     // Simplified toggle handler - useEffect handles all date management
     const toggleAutoSelectWeekends = () => {
         const newValue = !formData.autoSelectWeekendsEnabled;
@@ -460,12 +466,8 @@ const DatesPricingSection = () => {
                                 name="durationDays"
                                 type="number"
                                 value={formData.duration_days || ''}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        'duration_days',
-                                        e.target.value === '' ? '' : parseInt(e.target.value) || 0
-                                    )
-                                }
+                                onChange={(e) => handleInputChange('duration_days', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                                onKeyDown={blockInvalidNumberKeys}
                                 placeholder="Enter days"
                                 min="1"
                                 className={validationErrors.duration_days ? 'border-red-500' : ''}
@@ -534,12 +536,8 @@ const DatesPricingSection = () => {
                                 name="price"
                                 type="number"
                                 value={formData.base_price}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        'base_price',
-                                        e.target.value === '' ? '' : parseInt(e.target.value) || 0
-                                    )
-                                }
+                                onChange={(e) => handleInputChange('base_price', e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                                onKeyDown={blockInvalidNumberKeys}
                                 placeholder="Enter price"
                                 min="0"
                                 step="0.01"
@@ -559,12 +557,8 @@ const DatesPricingSection = () => {
                                 id="maxParticipants"
                                 type="number"
                                 value={formData.max_participants || ''}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        'max_participants',
-                                        e.target.value === '' ? null : parseInt(e.target.value)
-                                    )
-                                }
+                                onChange={(e) => handleInputChange('max_participants', e.target.value === '' ? null : parseInt(e.target.value))}
+                                onKeyDown={blockInvalidNumberKeys}
                                 placeholder="Enter maximum number of participants"
                                 min="1"
                                 className={validationErrors.max_participants ? 'border-red-500' : ''}
@@ -639,6 +633,7 @@ const DatesPricingSection = () => {
                                         type="number"
                                         value={formData.discount_value === '' || formData.discount_value === null || formData.discount_value === undefined ? '' : formData.discount_value}
                                         onChange={(e) => handleDiscountValueChange(e.target.value === '' ? '' : parseInt(e.target.value) || 0)}
+                                        onKeyDown={blockInvalidNumberKeys}
                                         placeholder={
                                             formData.discount_type === 'percentage'
                                                 ? 'Enter percentage (max 10%)'

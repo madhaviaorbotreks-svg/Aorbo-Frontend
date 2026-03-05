@@ -209,7 +209,7 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap max-w-[180px]">
                                 <div className="text-sm font-bold text-gray-900 truncate" title={log?.business_name}>{log?.business_name}</div>
-                                <div className="text-xs text-gray-400 font-mono">{log.vin_id}</div>
+                                <div className="text-xs text-gray-400 font-mono">{log.vin_id || log?.user?.id}</div>
                             </td>
                             <td className="px-6 py-4 text-sm text-gray-600">
                                <div className="truncate max-w-xs" title={log.status_reason}>{log.status_reason || "NA"}</div>

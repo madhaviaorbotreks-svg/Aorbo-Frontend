@@ -35,6 +35,7 @@ useEffect(() => {
       const response = await apiVendorManagement.getVendorManagementList({
         page,
         limit: pageSize,
+        status: "APPROVED"
       });
       setVendors(response?.data || []);
       setPagination(prev => ({
