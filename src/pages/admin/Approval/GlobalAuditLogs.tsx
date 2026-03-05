@@ -63,6 +63,7 @@ interface FormattedLog {
 
 const PAGE_SIZE = 10;
 export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }: any) => {
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAction, setSelectedAction] = useState('all');
   const [selectedAgent, setSelectedAgent] = useState('all');
@@ -70,10 +71,10 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const fetchAuditLogsData = async (page: number) => {
+  const fetchAuditLogsData = async (page: number, limit: number = pageSize) => {
     try {
       setLoading(true);
-      const res = await fetchAuditVendors(page, PAGE_SIZE);
+      const res:any = await fetchAuditVendors(page, limit);
       setAuditLogs(res);
       setLoading(false);
       setIsLoading?.(false);
@@ -84,8 +85,13 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
   };
 
   useEffect(() => {
-    fetchAuditLogsData(currentPage);
-  }, [currentPage]);
+    fetchAuditLogsData(currentPage, pageSize);
+  }, [currentPage, pageSize]);
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -403,42 +409,80 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
 
         {/* Footer: record count + pagination + export */}
         <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          {/* Record summary */}
-          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">
-            Showing {filteredLogs.length} of {totalRecords} records
-            {pagination && (
-              <span className="ml-2 text-slate-500 normal-case font-normal tracking-normal">
-                (Page {currentPage} of {totalPages})
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">
+                Rows per page
               </span>
-            )}
-          </span>
+              <select
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                disabled={loading}
+                className="border border-slate-200 rounded-lg text-xs font-bold text-slate-600 py-1.5 px-2 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer transition-all disabled:opacity-50"
+              >
+                {[10, 20, 50, 100].map(size => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+            </div>
 
-          {/* Pagination controls */}
+            <span className="text-slate-200 text-sm">|</span>
+
+            <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
+              <span className="font-bold text-slate-600">
+                {totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1}
+              </span>
+              {' – '}
+              <span className="font-bold text-slate-600">
+                {Math.min(currentPage * pageSize, totalRecords)}
+              </span>
+              {' of '}
+              <span className="font-bold text-slate-600">{totalRecords}</span>
+              {' records'}
+            </span>
+          </div>
+
+          {/* Center: Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center gap-1">
+              {/* First */}
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1 || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                title="First page"
+              >
+                «
+              </button>
+
               {/* Prev */}
               <button
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1 || loading}
-                className="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
-                <ChevronLeft size={14} />
+                <ChevronLeft size={13} />
               </button>
 
               {/* Page numbers */}
               {getPageNumbers().map((page, idx) =>
                 page === '...' ? (
-                  <span key={`ellipsis-${idx}`} className="w-8 h-8 flex items-center justify-center text-xs text-slate-400 font-bold">…</span>
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="w-8 h-8 flex items-center justify-center text-xs text-slate-400"
+                  >
+                    ···
+                  </span>
                 ) : (
                   <button
                     key={page}
                     onClick={() => setCurrentPage(page as number)}
                     disabled={loading}
-                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition-all
-                      ${currentPage === page
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition-all disabled:cursor-not-allowed ${
+                      currentPage === page
+                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-200'
                         : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600'
-                      } disabled:cursor-not-allowed`}
+                    }`}
                   >
                     {page}
                   </button>
@@ -449,20 +493,30 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
               <button
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages || loading}
-                className="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
-                <ChevronRight size={14} />
+                <ChevronRight size={13} />
+              </button>
+
+              {/* Last */}
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                title="Last page"
+              >
+                »
               </button>
             </div>
           )}
 
-          {/* Export */}
+          {/* Right: Export */}
           <button
             onClick={handleExportCsv}
-            disabled={filteredLogs.length === 0}
-            className="text-[10px] font-bold uppercase tracking-wide text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={filteredLogs.length === 0 || loading}
+            className="text-[11px] font-bold uppercase tracking-wide text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            Export Logs (CSV)
+            ↓ Export CSV
           </button>
         </div>
       </div>

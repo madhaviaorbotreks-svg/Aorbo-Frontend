@@ -7,6 +7,7 @@ import { EditIcon, BanIcon, PauseIcon, CheckCircleIcon, XCircleIcon, FileIcon, D
 import { ToastType } from '../ui/Toast';
 import { getCredibilityBreakdown } from '../utils';
 import { apiVendorManagement } from '../../../../lib/vendorManaService';
+import { BusinessEntity } from '../../../../../types';
 
 interface ProfileSectionProps {
   vendor: Vendor;
@@ -133,7 +134,30 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
     const [suspensionDays, setSuspensionDays] = useState('');
     const [adminNotes, setAdminNotes] = useState(vendor.adminNotes || '');
     const [editableVendor, setEditableVendor] = useState<Vendor>(vendor);
-
+  const documents = [
+      {key:"Labour License",value: vendor?.business_license_path},
+      {key:"Business Logo",value: vendor?.business_logo},
+      { key: "PAN Card", value: vendor?.pan_card_path},
+      {key: "ID Proof (Aadhar/Passport)",value: vendor?.id_proof_path},
+      {key: "Cancelled Cheque / Passbook",value: vendor?.cancelled_cheque_path},
+      {key: "GSTIN Certificate",value: vendor?.gstin_certificate_path},
+      {key: "MSME Certificate",value: vendor?.msme_certificate_path},
+    ];
+    const getRequiredEntityDocs = (entity: string) => {
+    switch (entity) {
+        case BusinessEntity.SOLE_PROPRIETORSHIP:
+        return [{key:"Shop & Est. License",value: vendor?.shop_establishment_path}];
+        case BusinessEntity.PARTNERSHIP:
+        return [{key:"Shop License",value: vendor?.shop_establishment_path}];
+        case BusinessEntity.PRIVATE_LIMITED:
+        case BusinessEntity.LLP:
+        return [{key:"Cert. of Incorporation",value: vendor?.insurance_policy_path}, {key: "Board Resolution",value: vendor?.experience_certificate_path}];
+        default:
+        return [{key:"Labour License",value: vendor?.business_license_path}];
+    }
+    };
+    const entityDocs = getRequiredEntityDocs(vendor?.business_entity);
+    const allDocuments = [...documents, ...entityDocs];
     useEffect(() => {
         setEditableVendor(vendor);
         setAdminNotes(vendor.adminNotes || '');
@@ -350,14 +374,7 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
                 <Card>
                     <CardHeader><CardTitle>Documents</CardTitle></CardHeader>
                           <CardContent className="space-y-3">
-                              {[
-                                  { key: 'ID Proof', value: vendor?.id_proof_path },
-                                  { key: 'PAN Card', value: vendor?.pan_card_path },
-                                  { key: 'Cancelled Cheque', value: vendor?.cancelled_cheque_path },
-                                  { key: 'GSTIN Certificate', value: vendor?.gstin_certificate_path },
-                                  { key: 'MSME Certificate', value: vendor?.msme_certificate_path },
-                                  { key: 'Business Entity Doc', value: vendor?.shop_establishment_path },
-                              ].map(({ key, value }) => {
+                      {allDocuments.map(({ key, value }) => {
                                   const docUrl = getDocumentUrl(value);
 
                                   return (

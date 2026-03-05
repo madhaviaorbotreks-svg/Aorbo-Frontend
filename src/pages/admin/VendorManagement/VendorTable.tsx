@@ -158,7 +158,9 @@ export const VendorTable: React.FC<VendorTableProps> = ({
                       <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
                         {vendor?.business_name}
                       </span>
-                      { vendor?.application_status == "NEW" && <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">NEW</span>}
+                      {Date.now() - new Date(vendor?.createdAt).getTime() <= 24 * 60 * 60 * 1000 && (
+                        <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">NEW</span>
+                      )}
                       {getTierBadge(vendor?.premiumTier)}
                     </div>
                     <div className="flex items-center mt-1.5 text-xs text-slate-500 space-x-2">

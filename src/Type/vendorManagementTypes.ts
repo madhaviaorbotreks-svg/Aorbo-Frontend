@@ -47,6 +47,10 @@ export interface Vendor {
   msme_certificate_path:string,
   shop_establishment_path:string,
   application_status: string,
+  business_logo: string,
+  business_license_path: string,
+  experience_certificate_path: string,
+  insurance_policy_path: string,
   bank_name:string,
   companyAddress: string;
   ownerName: string;
