@@ -9,11 +9,12 @@ export const imagePath= (path?: string | null) =>{
   const baseUrl = `${import.meta.env.VITE_IMAGE_URL}arbo-trck-back/`;
   return `${baseUrl}${path}`;
 }
-export const normalizeImagePath = (path?: string | null) => {
-  if (!path) return null;
-  if (path.startsWith('http')) return path;
+export const normalizeImagePath = (path?: string | number | null) => {
+  if (!path || path === 0 || path === "0") return null;
+  const pathStr = String(path);
+  if (pathStr.startsWith("http")) return pathStr;
   const baseUrl = import.meta.env.VITE_IMAGE_URL?.replace(/\/+$/, '');
-  const cleanedPath = path.replace(/^.*arbo-trck-back\//, 'arbo-trck-back/').replace(/^\/+/, '');
+  const cleanedPath = pathStr.replace(/^.*arbo-trck-back\//, "arbo-trck-back/").replace(/^\/+/, "");
   return `${baseUrl}/${cleanedPath}`;
 };
 

@@ -187,6 +187,7 @@ const Kyc = () => {
         loadKycData();
     }, []);
 
+    const isValidFile = (value) => value && !["0", 0, "null", "undefined", ""].includes(value);
     const loadKycData = async () => {
         try {
             setIsLoading(true);
@@ -225,61 +226,61 @@ const Kyc = () => {
                 documents: {
                     businessLicense: {
                         file: null,
-                        uploaded: !!vendor.business_license_path,
+                        uploaded: isValidFile(vendor.business_license_path),
                         verified: vendor.business_license_verified ? "verified" : "pending",
                         path: vendor.business_license_path || ""
                     },
                     buisness_logo: {
                         file: null,
-                        uploaded: !!vendor.business_logo,
+                        uploaded: isValidFile(vendor.business_logo),
                         verified: vendor.business_logo_verified ? "verified" : "pending",
                         path: vendor.business_logo || ""
                     },
                     panCard: {
                         file: null,
-                        uploaded: !!vendor.pan_card_path,
+                        uploaded: isValidFile(vendor.pan_card_path),
                         verified: vendor.pan_card_verified ? "verified" : "pending",
                         path: vendor.pan_card_path || ""
                     },
                     idProof: {
                         file: null,
-                        uploaded: !!vendor.id_proof_path,
+                        uploaded: isValidFile(vendor.id_proof_path),
                         verified: vendor.id_proof_verified ? "verified" : "pending",
                         path: vendor.id_proof_path || ""
                     },
                     gstinCertificate: {
                         file: null,
-                        uploaded: !!vendor.gstin_certificate_path,
+                        uploaded: isValidFile(vendor.gstin_certificate_path),
                         verified: vendor.gstin_certificate_verified ? "verified" : "pending",
                         path: vendor.gstin_certificate_path || ""
                     },
                     cancelledCheque: {
                         file: null,
-                        uploaded: !!vendor.cancelled_cheque_path,
+                        uploaded: isValidFile(vendor.cancelled_cheque_path),
                         verified: vendor.cancelled_cheque_verified ? "verified" : "pending",
                         path: vendor.cancelled_cheque_path || ""
                     },
                     shopEstablishment: {
                         file: null,
-                        uploaded: !!vendor.shop_establishment_path,
+                        uploaded: isValidFile(vendor.shop_establishment_path),
                         verified: vendor.shop_establishment_verified ? "verified" : "pending",
                         path: vendor.shop_establishment_path || ""
                     },
                     msmeCertificate: {
                         file: null,
-                        uploaded: !!vendor.msme_certificate_path,
+                        uploaded: isValidFile(vendor.msme_certificate_path),
                         verified: vendor.msme_certificate_verified ? "verified" : "pending",
                         path: vendor.msme_certificate_path || ""
                     },
                     insurancePolicy: {
                         file: null,
-                        uploaded: !!vendor.insurance_policy_path,
+                        uploaded: isValidFile(vendor.insurance_policy_path),
                         verified: vendor.insurance_policy_verified ? "verified" : "pending",
                         path: vendor.insurance_policy_path || ""
                     },
                     experienceCertificate: {
                         file: null,
-                        uploaded: !!vendor.experience_certificate_path,
+                        uploaded: isValidFile(vendor.experience_certificate_path),
                         verified: vendor.experience_certificate_verified ? "verified" : "pending",
                         path: vendor.experience_certificate_path || ""
                     },

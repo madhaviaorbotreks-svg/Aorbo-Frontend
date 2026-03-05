@@ -288,7 +288,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Entity Verification ({operator.businessEntity})</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {entityDocs.map((doc) => renderDocumentCard(doc, true))}
+                      {entityDocs.map((doc) => renderDocumentCard(doc, doc==="Board Resolution" ? false: true))}
                    </div>
                 </div>
                    }
