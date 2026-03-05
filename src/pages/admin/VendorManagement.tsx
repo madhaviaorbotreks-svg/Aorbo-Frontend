@@ -30,27 +30,27 @@ useEffect(() => {
   // 🔒 BACKEND MODE (UNCOMMENT WHEN READY)
   // const [vendors, setVendors] = useState<Vendor[]>([]);
 
-  const fetchVendors = async (page: number = 1) => {
+  const fetchVendors = async (page: number = 1, pageSize: number = pagination.pageSize) => {
     try {
       const response = await apiVendorManagement.getVendorManagementList({
         page,
-        limit: pagination.pageSize,
+        limit: pageSize,
       });
-      const vendorList = response?.data || response || [];
-      const updatedVendors = vendorList.map((v:any) => ({
-        ...v,
-        credibilityScore: calculateCredibilityScore(v),
+      setVendors(response?.data || []);
+      setPagination(prev => ({
+        ...prev,
+        ...(response?.pagination || {}),
+        pageSize,
       }));
-      setVendors(vendorList);
-      setPagination(response?.pagination || {});
     } catch (error) {
       console.error('API fetch failed');
       setVendors([]);
     }
   };
 
-  const handlePageChange = (page: number) => {
-    fetchVendors(page);
+  const handlePageChange = (page: number, pageSize?: number) => {
+    const newSize = pageSize ?? pagination.pageSize;
+    fetchVendors(page, newSize);
   };
   const [toast, setToast] = useState<{
     message: string;

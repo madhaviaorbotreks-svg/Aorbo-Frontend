@@ -18,7 +18,7 @@ import { apiVendorManagement } from '../../../lib/vendorManaService';
 interface VendorsDashboardProps {
   vendors: Vendor[];
   pagination: Pagination;
-  onPageChange: (page: number) => void;
+  onPageChange: (page: number, pageSize?: number) => void;
   onSelectVendor: (vendor: Vendor) => void;
   onSuspend: (vendorIds: string[], reason: string, days: number) => void;
   onBan: (vendorIds: string[]) => void;

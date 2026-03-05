@@ -15,10 +15,10 @@ export enum PremiumTier {
 }
 
 export enum TrekStatus {
-  Ongoing = 'Ongoing',
-  Completed = 'Completed',
-  Upcoming = 'Upcoming',
-  Cancelled = 'Cancelled',
+  Ongoing = 'ongoing',
+  Completed = 'completed',
+  Upcoming = 'upcoming',
+  Cancelled = 'cancelled',
 }
 
 export interface Pagination {

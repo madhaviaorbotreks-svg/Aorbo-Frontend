@@ -10,7 +10,7 @@ import { StarIcon, ChevronRightIcon } from './icons';
 interface VendorTableProps {
   vendors: Vendor[];
   pagination: Pagination;
-  onPageChange: (page: number) => void;
+  onPageChange: (page: number, pageSize?: number) => void;
   onSelectVendor: (vendor: Vendor) => void;
   selectedVendorIds: Set<string>;
   onSelectOne: (vendorId: string) => void;
@@ -85,6 +85,15 @@ export const VendorTable: React.FC<VendorTableProps> = ({
       headerCheckboxRef.current.indeterminate = numSelected > 0 && numSelected < numVendors;
     }
   }, [selectedVendorIds, vendors]);
+
+  {/* Smart Pagination Nav */}
+  const getPageNumbers = (current: number, total: number): (number | '...')[] => {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    
+    if (current <= 4) return [1, 2, 3, 4, 5, '...', total];
+    if (current >= total - 3) return [1, '...', total-4, total-3, total-2, total-1, total];
+    return [1, '...', current - 1, current, current + 1, '...', total];
+  };
 
   return (
     <div className="bg-white shadow-sm rounded-xl overflow-hidden border border-slate-200">
@@ -205,42 +214,67 @@ export const VendorTable: React.FC<VendorTableProps> = ({
       {/* Pagination UI */}
       <div className="px-6 py-4 border-t border-slate-200 bg-slate-50/50">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-slate-500">
-            Showing{' '}<span className="font-medium text-slate-900">{(pagination.currentPage - 1) * pagination.pageSize + 1}</span>{' '}to{' '}
-            <span className="font-medium text-slate-900">{Math.min(pagination.currentPage * pagination.pageSize, pagination.totalRecords)}</span>{' '}of{' '}
-            <span className="font-medium text-slate-900">{pagination.totalRecords}</span> results
-          </p>
-          <nav className="inline-flex rounded-md shadow-sm -space-x-px">
+          <div className="flex items-center gap-3">
+            <label className="text-sm text-slate-500 whitespace-nowrap">Rows per page:</label>
+            <select value={pagination.pageSize} onChange={(e) => onPageChange(1, Number(e.target.value))} className="border border-slate-300 rounded-lg text-sm py-1.5 px-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer">{[10, 20, 50, 100, 150, 200].map(size => (<option key={size} value={size}>{size}</option>))}</select>
+            <p className="text-sm text-slate-500">
+              Showing{' '}<span className="font-medium text-slate-900">{pagination.totalRecords === 0 ? 0 : (pagination.currentPage - 1) * pagination.pageSize + 1}</span>{' '}to{' '}
+              <span className="font-medium text-slate-900">{Math.min(pagination.currentPage * pagination.pageSize, pagination.totalRecords)}</span>{' '}of{' '}
+              <span className="font-medium text-slate-900">{pagination.totalRecords}</span> results
+            </p>
+          </div>
+          <nav className="flex items-center gap-1">
+            <button
+              onClick={() => onPageChange(1)}
+              disabled={pagination.currentPage <= 1}
+              className="px-2 py-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium"
+              title="First page"
+            > «
+            </button>
             <button
               onClick={() => onPageChange(pagination.currentPage - 1)}
               disabled={pagination.currentPage <= 1}
-              className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-2 py-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              title="Previous page"
             >
-              <span className="sr-only">Previous</span>
-              <div className="h-5 w-5 flex items-center justify-center transform rotate-180">
-                <ChevronRightIcon className="h-4 w-4" />
+              <div className="h-4 w-4 flex items-center justify-center transform rotate-180">
+                <ChevronRightIcon className="h-3.5 w-3.5" />
               </div>
             </button>
-            {Array.from({ length: pagination.totalPages }, (_, i) => i + 1).map(page => (
-              <button
-                key={page}
-                onClick={() => onPageChange(page)}
-                className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium transition-colors ${
-                  page === pagination.currentPage
-                    ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
-                    : 'bg-white border-slate-300 text-slate-500 hover:bg-slate-50'
-                }`}
-              >
-                {page}
-              </button>
-            ))}
+            {getPageNumbers(pagination.currentPage, pagination.totalPages).map((page, idx) =>
+              page === '...' ? (
+                <span
+                  key={`ellipsis-${idx}`}
+                  className="px-2 py-2 text-sm text-slate-400 select-none"
+                > ···
+                </span>
+              ) : (
+                <button
+                  key={page}
+                  onClick={() => onPageChange(page as number)}
+                  className={`min-w-[36px] px-3 py-2 rounded-lg border text-sm font-medium transition-all ${
+                    page === pagination.currentPage
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-200'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
             <button
               onClick={() => onPageChange(pagination.currentPage + 1)}
               disabled={pagination.currentPage >= pagination.totalPages}
-              className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-slate-300 bg-white text-sm font-medium text-slate-500 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <span className="sr-only">Next</span>
-              <ChevronRightIcon className="h-5 w-5" />
+              className="px-2 py-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              title="Next page"
+            ><ChevronRightIcon className="h-3.5 w-3.5" />
+            </button>
+            {/* Last page */}
+            <button
+              onClick={() => onPageChange(pagination.totalPages)}
+              disabled={pagination.currentPage >= pagination.totalPages}
+              className="px-2 py-2 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all text-xs font-medium"
+              title="Last page"
+            > »
             </button>
           </nav>
         </div>

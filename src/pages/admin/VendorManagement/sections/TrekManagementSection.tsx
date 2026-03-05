@@ -40,7 +40,7 @@ export const TrekManagementSection: React.FC<{ vendorId: string | number }> = ({
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const itemsPerPage = 20;
-
+  const [apiTreks, setApiTreks] = useState<Trek[]>([]);
   // Debounced search inputs
   const debouncedTbr = useDebounce(tbrSearch);
   const debouncedDest = useDebounce(destSearch);
@@ -61,45 +61,78 @@ export const TrekManagementSection: React.FC<{ vendorId: string | number }> = ({
     fetchDashboard();
   }, [vendorId]);
 
-    const fetchTreks = async () => {
-      if (!vendorId) return;
-      try {
-        setTrekLoading(true);
-        setTrekError(null);
-        const params = {
-          status: filter === 'All' ? 'all' : filter,
-          vendorID: vendorId,
-          tbr_id: debouncedTbr,
-          destination: debouncedDest,
-          search: debouncedUniversal,
-          fromDate: debouncedFromDate,
-          toDate: debouncedToDate,
-          page: currentPage,
-          limit: itemsPerPage
-        };
-        const response = await apiVendorManagement.getTrekManagement(params);
-        if (response?.success) {
-          setTreks(response.data || []);
-          setTotalItems(response.pagination?.totalItems || 0);
-          setTotalPages(response.pagination?.totalPages || 0);
-        } else {
-          setTreks([]);
-          setTotalItems(0);
-          setTotalPages(0);
-        }
-      } catch (err: any) {
-        setTreks([]);
-        setTotalItems(0);
-        setTotalPages(0);
-        setTrekError(err.message || 'Failed to load treks');
-      } finally {
-        setTrekLoading(false);
+  const fetchTreks = async () => {
+    if (!vendorId) return;
+    try {
+      setTrekLoading(true);
+      setTrekError(null);
+      const params = {
+        status: filter === 'All' ? 'all' : filter,
+        vendorID: vendorId,
+        page: currentPage,
+        limit: itemsPerPage
+      };
+      const response = await apiVendorManagement.getTrekManagement(params);
+      if (response?.success) {
+        setApiTreks(response.data || []);
+        setTotalItems(response.pagination?.totalItems || 0);
+        setTotalPages(response.pagination?.totalPages || 0);
+      } else {
+        setApiTreks([]);
       }
-    };
+    } catch (err: any) {
+      setApiTreks([]);
+      setTrekError(err.message || 'Failed to load treks');
+    } finally {
+      setTrekLoading(false);
+    }
+  };
   useEffect(() => {
     fetchTreks();
-  }, [ vendorId, filter, debouncedTbr, debouncedDest, debouncedUniversal, debouncedFromDate, debouncedToDate, currentPage]);
-
+  }, [ vendorId, filter, currentPage]);
+  const filteredTreks = useMemo(() => {
+    let data = [...apiTreks];
+    // TBR Search
+    if (debouncedTbr) {
+      data = data.filter(t =>
+        t.tbrId?.toLowerCase().includes(debouncedTbr.toLowerCase())
+      );
+    }
+    // Destination
+    if (debouncedDest) {
+      data = data.filter(t =>
+        t.destination?.toLowerCase().includes(debouncedDest.toLowerCase())
+      );
+    }
+    // Universal
+    if (debouncedUniversal) {
+      data = data.filter(t =>
+        Object.values(t).some(val =>
+          String(val).toLowerCase().includes(debouncedUniversal.toLowerCase())
+        )
+      );
+    }
+    // From Date
+    if (debouncedFromDate) {
+      data = data.filter(t =>
+        new Date(t.Start_date) >= new Date(debouncedFromDate)
+      );
+    }
+    // To Date
+    if (debouncedToDate) {
+      data = data.filter(t =>
+        new Date(t.Start_date) <= new Date(debouncedToDate)
+      );
+    }
+    return data;
+  }, [
+    apiTreks,
+    debouncedTbr,
+    debouncedDest,
+    debouncedUniversal,
+    debouncedFromDate,
+    debouncedToDate
+  ]);
   // Reset page when filters change
   useEffect(() => setCurrentPage(1), [filter, debouncedTbr, debouncedDest, debouncedUniversal, debouncedFromDate, debouncedToDate]);
   const formatDateTime = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -191,9 +224,9 @@ export const TrekManagementSection: React.FC<{ vendorId: string | number }> = ({
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-slate-50">
-                {treks.length === 0 ? (
+                {filteredTreks.length === 0 ? (
                   <tr><td colSpan={8} className="py-20 text-center text-xs font-black text-slate-300 uppercase tracking-widest">No matching records found</td></tr>
-                ) : treks?.map(trek => {
+                ) : filteredTreks?.map(trek => {
                   const totalSlots = trek?.totalSlots ?? 0;
                   const bookedSlots = trek?.bookedSlots ?? 0;
                   const availableSlots = Math.max(totalSlots - bookedSlots, 0);
