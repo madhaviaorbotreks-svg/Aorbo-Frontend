@@ -8,6 +8,7 @@ import {
 import { Trek, TrekStage as TrekStageAPI, RecurringBatch as RecurringBatchAPI } from '../../../../types';
 import { RejectReasonModal } from './RejectReasonModal';
 import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
+import { trekUpdate } from '../../../lib/approval';
 
 // Internal types for the component (with camelCase properties)
 interface TrekStage {
@@ -66,6 +67,18 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
         if (meridiem?.toUpperCase() === 'AM' && hours === 12) hours = 0;
         return new Date(`${datePart}T${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:00`).toISOString();
     } catch { return new Date().toISOString(); }
+  };
+
+  const editTrek = async (id: string, data: any) => {
+    try {
+        const response = await trekUpdate(id, data);
+        if (!response?.success) {
+            throw new Error(response?.message || 'Update failed');
+        }
+        return response;
+    } catch (error) {
+        throw error;
+    }
   };
   // Helper to map API response to Trek type
   const mapApiToTrek = (apiData: any): Trek => {
@@ -500,28 +513,55 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
     });
   };
 
-  const saveChanges = async () => {
-      if (!formData?.serviceName.trim()) {
-          setError("Service name is required");
-          return;
-      }
-
-      setIsEditing(false);
-      
-      const newHistory = [...(formData.history || [])];
-      newHistory.unshift({
-          modifiedAt: new Date().toISOString(),
-          modifiedBy: { id: "CU-01", name: "Current Agent" },
-          action: "Manual Edit",
-          changes: ["Edited listing details"]
-      });
-      
-      const updatedTrek = {...formData, history: newHistory};
-      setFormData(updatedTrek);
-      
-      // In a real implementation, we would call onApprove/Update here to persist to backend
-      // But since the parent component handles 'Approve' separately, we keep local state synced.
-  };
+const saveChanges = async () => {
+    if (!formData?.serviceName.trim()) {
+        setError("Service name is required");
+        return;
+    }
+    try {
+        const apiPayload = {
+            title: formData.serviceName,
+            description: formData.description,
+            destination_id: formData.destinationId,
+            captain_id: formData.trekCaptain ? Number(trek.captain?.id) : undefined,
+            duration: formData.duration,
+            duration_days: formData.durationDays,
+            duration_nights: formData.durationNights,
+            base_price: formData.price.original,
+            max_participants: formData.slots.total,
+            has_discount: formData.price.discountValue > 0,
+            discount_type: formData.price.discountType,
+            discount_value: formData.price.discountValue,
+            cancellation_policy_id: (trek as any).cancellation_policy?.id,
+            badge_id: (trek as any).badge_id,
+            status: (trek as any).status,
+            trek_status: formData.status === 'approved' ? 'approved' 
+                       : formData.status === 'pending' ? 'pending' 
+                       : 'rejected',
+            // Arrays
+            inclusions: (trek as any).inclusions,          // keep original IDs
+            exclusions: formData.exclusions,
+            activities: (trek as any).activities,           // keep original IDs
+            // Policies
+            trekking_rules: formData.policies?.[0] || '',
+            emergency_protocols: formData.policies?.[1] || '',
+            organizer_notes: formData.policies?.[2] || '',
+        };
+        await editTrek((trek as any).id?.toString(), apiPayload);
+        const newHistory = [...(formData.history || [])];
+        newHistory.unshift({
+            modifiedAt: new Date().toISOString(),
+            modifiedBy: { id: "ADMIN-001", name: "Current Admin" },
+            action: "Manual Edit",
+            changes: ["Edited listing details"]
+        });
+        setFormData({ ...formData, history: newHistory });
+        setIsEditing(false);
+        setError(null);
+    } catch (err: any) {
+        setError(err?.message || "Failed to save changes. Please try again.");
+    }
+};
 
   const formatDateTime = (isoString: string) => {
     if (!isoString) return 'N/A';
@@ -1163,13 +1203,13 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                             <UserCog size={14} className="text-indigo-500" /> Trek Captain
                             </label>
                             {formData.trekCaptain ? (
-                                isEditing ? (
-                                    <div className="space-y-3">
-                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain.name} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain.phone} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Email</label><input type="email" value={formData.trekCaptain.email || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, email: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                    </div>
-                                ) : (
+                                // isEditing ? (
+                                //     <div className="space-y-3">
+                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain.name} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain.phone} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Email</label><input type="email" value={formData.trekCaptain.email || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, email: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                //     </div>
+                                // ) : (
                                     <div className="space-y-2">
                                         <div className="flex items-center space-x-3">
                                             <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100">
@@ -1188,7 +1228,7 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
                                             </div>
                                         </div>
                                     </div>
-                                )
+                                // )
                             ) : (
                                 <p className="text-xs text-slate-400 italic flex items-center">
                                     <Info size={12} className="mr-1.5" /> No captain details provided
