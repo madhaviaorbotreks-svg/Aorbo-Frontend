@@ -281,7 +281,12 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
     const validateGSTIN = (value) => {
         if (!value) return '';
-        if (!/^[A-Z0-9]{0,15}$/.test(value)) return 'Enter a valid GSTIN number (letters and numbers only)';
+        if (value.length !== 15) {
+            return `GSTIN must be exactly 15 characters (${value.length}/15)`;
+        }
+        if (!/^[A-Z0-9]{15}$/.test(value)) {
+            return 'GSTIN must contain only letters (A-Z) and numbers (0-9)';
+        }
         return '';
     };
 
@@ -365,9 +370,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             } else return;
         } else if (name === 'gstin') {
             const upperValue = value.toUpperCase();
-            const trimmed = upperValue.trim();
-            if (upperValue === '' || /^[A-Z0-9]*$/.test(upperValue)) {
-                newValue = upperValue === '' ? '' : trimmed === '' ? '' : upperValue;
+            if (upperValue === '' || (/^[A-Z0-9]*$/.test(upperValue) && upperValue.length <= 15)) {
+                newValue = upperValue;
                 error = validateGSTIN(newValue);
             } else return;
         } else if (name === 'ifsc') {
@@ -492,7 +496,10 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 if (!formData.city.trim() || validationErrors.city) { toast.error("Please enter a valid city name (alphabets only)"); return false; }
                 if (!formData.state.trim() || validationErrors.state) { toast.error("Please enter a valid state name (alphabets only)"); return false; }
                 if (!formData.pincode || formData.pincode.length !== 6) { toast.error("Please enter a valid 6-digit pincode"); return false; }
-                if (validationErrors.gstin) { toast.error("Please enter a valid GSTIN"); return false; }
+                if (formData.gstin && formData.gstin.length > 0) {
+                    const gstinError = validateGSTIN(formData.gstin);
+                    if (gstinError) { toast.error(gstinError); return false; }
+                }
                 return true;
             case 2:
                 if (!documents.businessLicense) { toast.error("Labour License is required"); return false; }
