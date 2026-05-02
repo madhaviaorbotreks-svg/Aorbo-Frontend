@@ -25,16 +25,10 @@ const Dashboard: React.FC<DashboardProps> = ({ badges, onBadgeClick }) => {
     const totalPlatinumUsage = badges.reduce((acc, b) => acc + (b.usageCount?.platinum || 0), 0);
     const totalTreks = totalGoldUsage + totalPlatinumUsage;
 
-    // Apply filter-based multipliers for simulation (since we don't have time-stamped individual usage events)
-    let multiplier = 1;
-    if (filter === 'Today') multiplier = 0.1;
-    if (filter === 'This Month') multiplier = 4;
-    if (filter === 'This Year') multiplier = 12;
-
     const formatValue = (val: number) => {
-      const scaled = Math.round(val * multiplier);
-      return scaled >= 1000 ? (scaled / 1000).toFixed(1) + 'k' : scaled.toString();
+      return val >= 1000 ? (val / 1000).toFixed(1) + 'k' : val.toString();
     };
+
 
     return [
       { title: 'Total Active CTAs', value: activeBadges.toString(), icon: Activity, color: 'text-blue-600', bg: 'bg-blue-100' },
@@ -44,30 +38,8 @@ const Dashboard: React.FC<DashboardProps> = ({ badges, onBadgeClick }) => {
     ];
   }, [badges, filter]);
 
-  // Engagement Trend Data Simulation based on filter
-  const trendData = useMemo(() => {
-    const baseData = [
-      { day: 'Mon', gold: 120, platinum: 150 },
-      { day: 'Tue', gold: 140, platinum: 180 },
-      { day: 'Wed', gold: 110, platinum: 165 },
-      { day: 'Thu', gold: 180, platinum: 210 },
-      { day: 'Fri', gold: 160, platinum: 195 },
-      { day: 'Sat', gold: 200, platinum: 250 },
-      { day: 'Sun', gold: 220, platinum: 280 }
-    ];
+  const trendData: any[] = [];
 
-    let modifier = 1;
-    let label = 'Day';
-    if (filter === 'Today') { modifier = 0.2; label = 'Hour'; }
-    if (filter === 'This Month') { modifier = 1.5; label = 'Week'; }
-    if (filter === 'This Year') { modifier = 5; label = 'Month'; }
-
-    return baseData.map((d, i) => ({
-      name: filter === 'This Year' ? `Month ${i+1}` : `${d.day}`,
-      gold: Math.round(d.gold * modifier),
-      platinum: Math.round(d.platinum * modifier)
-    }));
-  }, [filter]);
 
   const topBadges = useMemo(() => {
     return [...badges]

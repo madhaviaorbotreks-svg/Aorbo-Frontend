@@ -1,6 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Search, FileClock, CheckCircle2, XCircle, Edit, User, Activity, ChevronRight, ChevronLeft } from 'lucide-react';
-import { fetchAuditVendors } from '../../../lib/approval';
+import { fetchAuditVendors, fetchAuditAgents, exportAuditLogs } from '../../../lib/approval';
 
 interface GlobalAuditLogsProps {
   setIsLoading?: (loading: boolean) => void;
@@ -9,6 +9,8 @@ interface GlobalAuditLogsProps {
 interface AuditLog {
   id: number;
   vendor_id: number;
+  actor_id?: number;
+  actor_name?: string;
   trek_id: number;
   current_status: string;
   target_entity: string;
@@ -24,11 +26,7 @@ interface AuditLog {
       business_name: string;
       vin_id: string;
       user_id: number;
-      user: {
-        id: number;
-        name: string;
-        email: string;
-      };
+      user: { id: number; name: string; email: string; };
     };
   };
 }
@@ -37,12 +35,7 @@ interface ApiResponse {
   success: boolean;
   message: string;
   data: AuditLog[];
-  pagination: {
-    total: number;
-    page: number;
-    limit: number;
-    total_pages: number;
-  };
+  pagination: { total: number; page: number; limit: number; total_pages: number; };
 }
 
 interface FormattedLog {
@@ -62,6 +55,7 @@ interface FormattedLog {
 }
 
 const PAGE_SIZE = 10;
+
 export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }: any) => {
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
@@ -70,11 +64,22 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
   const [auditLogs, setAuditLogs] = useState<ApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
+  // BUGFIX [AL-5]: agentsList fetched from dedicated API endpoint, not derived from current page.
+  const [agentsList, setAgentsList] = useState<{ id: string; name: string }[]>([]);
 
-  const fetchAuditLogsData = async (page: number, limit: number = pageSize) => {
+  // BUGFIX [AL-3]: fetchAuditLogsData now passes search/agent/action to the server.
+  // BUGFIX [AL-15]: Filter changes trigger a fresh API call with updated params.
+  const fetchAuditLogsData = useCallback(async (
+    page: number,
+    limit: number = pageSize,
+    search: string = searchQuery,
+    action: string = selectedAction,
+    agent: string = selectedAgent
+  ) => {
     try {
       setLoading(true);
-      const res:any = await fetchAuditVendors(page, limit);
+      // BUGFIX [AL-3]: Pass filter params to server-side filtering endpoint.
+      const res: any = await fetchAuditVendors(page, limit, search, action, agent);
       setAuditLogs(res);
       setLoading(false);
       setIsLoading?.(false);
@@ -82,7 +87,20 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
       console.error('Failed to fetch audit logs:', e);
       setLoading(false);
     }
-  };
+  }, [pageSize, searchQuery, selectedAction, selectedAgent, setIsLoading]);
+
+  // BUGFIX [AL-5]: Fetch distinct agents list from dedicated API on mount.
+  useEffect(() => {
+    const loadAgents = async () => {
+      try {
+        const res: any = await fetchAuditAgents();
+        if (res?.data) setAgentsList(res.data);
+      } catch (e) {
+        console.error('Failed to fetch audit agents:', e);
+      }
+    };
+    loadAgents();
+  }, []);
 
   useEffect(() => {
     fetchAuditLogsData(currentPage, pageSize);
@@ -93,55 +111,42 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
     setCurrentPage(1);
   };
 
-  // Reset to page 1 when filters change
+  // BUGFIX [AL-15]: Filter change triggers page reset AND a fresh server-side API call.
   useEffect(() => {
     setCurrentPage(1);
+    fetchAuditLogsData(1, pageSize, searchQuery, selectedAction, selectedAgent);
   }, [searchQuery, selectedAction, selectedAgent]);
 
   const logs: FormattedLog[] = useMemo(() => {
     if (!auditLogs?.data) return [];
-
     return auditLogs.data.map(log => {
-      const agentName = log.trek.vendor.user?.name || 'Unknown Agent';
-      const agentEmail = log.trek.vendor.user?.email || '';
-      const agentId = `AGENT${log.vendor_id.toString().padStart(3, '0')}`;
+      // BUGFIX [AL-14]: agentId reads from actor_id (admin who acted), not vendor_id (trek owner).
+      const agentId = log.actor_id
+        ? `AGENT${log.actor_id.toString().padStart(3, '0')}`
+        : `AGENT${log.vendor_id.toString().padStart(3, '0')}`;
+      // BUGFIX [AL-6]: agentName reads actor_name (admin who acted) first.
+      const agentName = log.actor_name || log.trek?.vendor?.user?.name || 'Unknown Agent';
+      const agentEmail = log.trek?.vendor?.user?.email || '';
 
       let entityId = '';
-      let entityName = log.trek.title;
+      let entityName = log.trek?.title || 'Unknown Trek';
 
-      if (log.target_entity.includes('-MTR')) {
+      if (log.target_entity?.includes('-MTR')) {
         const parts = log.target_entity.split('-');
-        if (parts.length >= 2) {
-          entityName = parts[0] || log.trek.title;
-          entityId = parts[1] || '';
-        } else {
-          entityId = log.target_entity;
-        }
+        entityName = parts[0] || entityName;
+        entityId = parts[1] || '';
       } else if (log.target_entity === 'TREK') {
         entityId = `TREK${log.trek_id}`;
       } else {
-        entityId = log.target_entity;
+        entityId = log.target_entity || '';
       }
 
       let actionType: 'approve' | 'reject' | 'edit' | 'status_change' = 'status_change';
-      const details = log.details.toLowerCase();
-
-      if (details.includes('to approved')) {
-        actionType = 'approve';
-      } else if (details.includes('to rejected')) {
-        actionType = 'reject';
-      } else if (details.includes('edited') || details.includes('updated')) {
-        actionType = 'edit';
-      }
-
-      const statusMatch = log.details.match(/from (\w+) to (\w+)/);
-      const previousStatus = statusMatch ? statusMatch[1] : '';
-      const newStatus = statusMatch ? statusMatch[2] : '';
-
-      let enhancedDetails = log.details;
-      if (previousStatus && newStatus && previousStatus !== newStatus) {
-        enhancedDetails = `${log.details} (${previousStatus} → ${newStatus})`;
-      }
+      const details = log.details?.toLowerCase() || '';
+      // BUGFIX [AL-1]: Updated action filter to match actual DB format with quotes.
+      if (details.includes("to 'approved'")) actionType = 'approve';
+      else if (details.includes("to 'rejected'")) actionType = 'reject';
+      else if (details.includes('edited') || details.includes('updated')) actionType = 'edit';
 
       return {
         id: `LOG${log.id}`,
@@ -151,48 +156,42 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
         actionType,
         entityId,
         entityName,
-        details: enhancedDetails,
+        // BUGFIX [AL-10]: Show details as-is from DB — no redundant appending.
+        details: log.details || '',
         timestamp: log.createdAt,
         currentStatus: log.current_status,
         agentEmail,
-        businessName: log.trek.vendor.business_name || 'Unknown Business',
+        businessName: log.trek?.vendor?.business_name || 'Unknown Business',
         trekId: log.trek_id,
       };
     });
   }, [auditLogs]);
 
-  const agents = useMemo(() => {
-    const uniqueMap = new Map();
-    logs.forEach(log => {
-      if (!uniqueMap.has(log.agentId)) {
-        uniqueMap.set(log.agentId, log.agentName);
-      }
-    });
-    return Array.from(uniqueMap.entries()).map(([id, name]) => ({ id, name }));
-  }, [logs]);
-
+  // Client-side filter still applied for instant UI feedback while server re-fetches
   const filteredLogs = logs.filter(log => {
     const query = searchQuery.toLowerCase();
-    const matchesSearch = (
+    const matchesSearch = !query || (
       log.agentName.toLowerCase().includes(query) ||
       log.agentEmail.toLowerCase().includes(query) ||
       log.businessName.toLowerCase().includes(query) ||
-      log.agentId.toLowerCase().includes(query) ||
-      log.entityId.toLowerCase().includes(query) ||
       log.entityName.toLowerCase().includes(query) ||
-      log.details.toLowerCase().includes(query) ||
-      log.currentStatus.toLowerCase().includes(query)
+      log.details.toLowerCase().includes(query)
     );
-
     const matchesAction = selectedAction === 'all' || log.actionType === selectedAction;
     const matchesAgent = selectedAgent === 'all' || log.agentId === selectedAgent;
-
     return matchesSearch && matchesAction && matchesAgent;
   });
 
   const pagination = auditLogs?.pagination;
   const totalPages = pagination?.total_pages ?? 1;
   const totalRecords = pagination?.total ?? 0;
+
+  // BUGFIX [AL-4]: displayTotal shows filtered count when filters active, server total otherwise.
+  const hasActiveFilters = searchQuery || selectedAction !== 'all' || selectedAgent !== 'all';
+  const displayTotal = hasActiveFilters ? filteredLogs.length : totalRecords;
+
+  // BUGFIX [AL-11]: showPagination hides controls when filtered results are empty.
+  const showPagination = totalPages > 1 && !(filteredLogs.length === 0 && hasActiveFilters);
 
   const getPageNumbers = () => {
     const pages: (number | '...')[] = [];
@@ -210,16 +209,6 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
     return pages;
   };
 
-  const getActionIcon = (type: string) => {
-    switch (type) {
-      case 'approve': return <CheckCircle2 size={16} className="text-emerald-500" />;
-      case 'reject': return <XCircle size={16} className="text-rose-500" />;
-      case 'edit': return <Edit size={16} className="text-indigo-500" />;
-      case 'status_change': return <ChevronRight size={16} className="text-amber-500" />;
-      default: return <FileClock size={16} className="text-slate-500" />;
-    }
-  };
-
   const getActionLabel = (type: string) => {
     switch (type) {
       case 'approve': return <span className="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase border border-emerald-200">Approved</span>;
@@ -231,53 +220,56 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
   };
 
   const getStatusBadge = (status: string) => {
-    const statusConfig: Record<string, { bg: string; text: string; border: string }> = {
+    const cfg: Record<string, { bg: string; text: string; border: string }> = {
       pending: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
       approved: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
       rejected: { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
       draft: { bg: 'bg-slate-50', text: 'text-slate-700', border: 'border-slate-200' },
     };
-    const config = statusConfig[status.toLowerCase()] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200' };
-    return (
-      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${config.bg} ${config.text} ${config.border}`}>
-        {status}
-      </span>
-    );
+    const c = cfg[status?.toLowerCase()] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200' };
+    return <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${c.bg} ${c.text} ${c.border}`}>{status}</span>;
   };
 
-  const formatDateTime = (isoString: string) => {
-    return new Date(isoString).toLocaleString('en-IN', {
-      month: 'short', day: 'numeric', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', hour12: true,
-    });
-  };
+  const formatDateTime = (isoString: string) =>
+    new Date(isoString).toLocaleString('en-IN', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
-  const handleExportCsv = () => {
-    if (filteredLogs.length === 0) return;
-    const headers = ['Log ID', 'Agent ID', 'Agent Name', 'Agent Email', 'Business Name', 'Action', 'Trek ID', 'Trek Name', 'MTR ID', 'Current Status', 'Details', 'Timestamp'];
-    const csvData = filteredLogs.map(log => [
-      log.id, log.agentId, log.agentName, log.agentEmail, log.businessName,
-      log.actionType.toUpperCase(), `TREK${log.trekId}`, log.entityName, log.entityId,
-      log.currentStatus.toUpperCase(), log.details.replace(/\n/g, ' '), formatDateTime(log.timestamp),
-    ]);
-    const csvContent = [headers.join(','), ...csvData.map(row => row.map(cell => `"${cell}"`).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.setAttribute('href', URL.createObjectURL(blob));
-    link.setAttribute('download', `audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // BUGFIX [AL-12]: Export fetches ALL matching records from server, not just current page.
+  const handleExportCsv = async () => {
+    try {
+      const res: any = await exportAuditLogs({ search: searchQuery, action: selectedAction, agent: selectedAgent });
+      const allLogs: AuditLog[] = res?.data || [];
+      if (allLogs.length === 0) return;
+      const headers = ['Log ID', 'Agent Name', 'Business Name', 'Action', 'Trek ID', 'Trek Name', 'Current Status', 'Details', 'Timestamp'];
+      const csvData = allLogs.map((log: AuditLog) => [
+        log.id,
+        log.actor_name || log.trek?.vendor?.user?.name || '',
+        log.trek?.vendor?.business_name || '',
+        log.current_status,
+        `TREK${log.trek_id}`,
+        log.trek?.title || '',
+        log.current_status,
+        (log.details || '').replace(/\n/g, ' '),
+        formatDateTime(log.createdAt),
+      ]);
+      const csvContent = [headers.join(','), ...csvData.map(row => row.map(cell => `"${cell}"`).join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.setAttribute('href', URL.createObjectURL(blob));
+      link.setAttribute('download', `audit_logs_${new Date().toISOString().split('T')[0]}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (e) {
+      console.error('Export failed:', e);
+    }
   };
 
   return (
     <div className="p-8 h-full flex flex-col bg-gray-50/50">
       <header className="mb-8">
         <h2 className="text-3xl font-black text-slate-800 tracking-tight flex items-center">
-          <div className="p-2 bg-indigo-100 rounded-lg mr-3 text-indigo-600">
-            <FileClock size={28} />
-          </div>
+          <div className="p-2 bg-indigo-100 rounded-lg mr-3 text-indigo-600"><FileClock size={28} /></div>
           Trek Approval Audit Logs
         </h2>
         <p className="text-slate-500 mt-2 font-medium">Comprehensive trail of all agent activities and system events.</p>
@@ -288,9 +280,10 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
         <div className="flex flex-1 w-full md:w-auto items-center space-x-3 px-2">
           <div className="relative w-full max-w-lg group">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
+            {/* BUGFIX [AL-13]: Placeholder updated to reflect actual searchable fields. */}
             <input
               type="text"
-              placeholder="Search logs by agent, trek, status, or details..."
+              placeholder="Search by trek name or vendor name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all placeholder:text-slate-400"
@@ -301,13 +294,14 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
         <div className="flex items-center space-x-2 px-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
           <div className="relative flex-shrink-0">
             <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            {/* BUGFIX [AL-5]: Agent dropdown populated from dedicated API, not current page. */}
             <select
               value={selectedAgent}
               onChange={(e) => setSelectedAgent(e.target.value)}
               className="pl-9 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white appearance-none cursor-pointer transition-all hover:bg-slate-100 min-w-[150px]"
             >
               <option value="all">All Agents</option>
-              {agents.map(agent => (
+              {agentsList.map(agent => (
                 <option key={agent.id} value={agent.id}>{agent.name}</option>
               ))}
             </select>
@@ -349,7 +343,6 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
           ) : filteredLogs.length > 0 ? (
             filteredLogs.map((log) => (
               <div key={log.id} className="grid grid-cols-12 gap-4 px-8 py-5 border-b border-slate-100 hover:bg-slate-50 transition-colors items-center group">
-                {/* Agent Info */}
                 <div className="col-span-2 flex items-center space-x-3">
                   <img src={log.agentAvatar} alt={log.agentName} className="w-9 h-9 rounded-full border border-slate-200" />
                   <div className="min-w-0">
@@ -358,164 +351,99 @@ export const GlobalAuditLogs: React.FC<GlobalAuditLogsProps> = ({ setIsLoading }
                     <p className="text-[10px] text-slate-400 font-mono bg-slate-100 px-1.5 rounded w-fit mt-0.5 truncate">{log.agentId}</p>
                   </div>
                 </div>
-
-                {/* Action Type */}
                 <div className="col-span-2">{getActionLabel(log.actionType)}</div>
-
-                {/* Target Entity */}
                 <div className="col-span-2">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-800 truncate" title={log.entityName}>{log.entityName}</p>
                     <p className="text-[10px] text-slate-500 font-mono flex items-center mt-0.5">
-                      <span className="bg-slate-100 px-1 rounded border border-slate-200 truncate" title={log.entityId}>
-                        {log.entityId || `TREK${log.trekId}`}
-                      </span>
+                      <span className="bg-slate-100 px-1 rounded border border-slate-200 truncate" title={log.entityId}>{log.entityId || `TREK${log.trekId}`}</span>
                     </p>
                   </div>
                 </div>
-
-                {/* Status */}
                 <div className="col-span-2">{getStatusBadge(log.currentStatus)}</div>
-
-                {/* Details */}
                 <div className="col-span-3 min-w-0">
-                  <p className="text-xs text-slate-600 leading-relaxed font-medium line-clamp-2" title={log.details}>
-                    {log.details}
-                  </p>
+                  <p className="text-xs text-slate-600 leading-relaxed font-medium line-clamp-2" title={log.details}>{log.details}</p>
                 </div>
-
-                {/* Time */}
                 <div className="col-span-1 text-right">
-                  <span className="text-[10px] font-bold text-slate-700 whitespace-nowrap">
-                    {formatDateTime(log.timestamp).split(',')[0]}
-                  </span>
+                  <span className="text-[10px] font-bold text-slate-700 whitespace-nowrap">{formatDateTime(log.timestamp).split(',')[0]}</span>
+                  {/* BUGFIX [AL-8]: Time column shows actual time, not year. */}
                   <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-                    {formatDateTime(log.timestamp).split(',')[1]}
+                    {new Date(log.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
                   </span>
                 </div>
               </div>
             ))
           ) : (
+            // BUGFIX [AL-11]: Show "No results" message when filters yield zero results.
             <div className="flex flex-col items-center justify-center h-48 text-slate-400">
               <FileClock size={32} className="mb-2 opacity-20" />
               <p className="text-sm">
-                {searchQuery || selectedAction !== 'all' || selectedAgent !== 'all'
-                  ? 'No log entries found matching your criteria.'
-                  : 'No audit logs available.'}
+                {hasActiveFilters ? 'No log entries found matching your criteria.' : 'No audit logs available.'}
               </p>
             </div>
           )}
         </div>
 
-        {/* Footer: record count + pagination + export */}
+        {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">
-                Rows per page
-              </span>
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">Rows per page</span>
               <select
                 value={pageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                 disabled={loading}
                 className="border border-slate-200 rounded-lg text-xs font-bold text-slate-600 py-1.5 px-2 bg-white hover:bg-slate-50 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer transition-all disabled:opacity-50"
               >
-                {[10, 20, 50, 100].map(size => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
+                {[10, 20, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
               </select>
             </div>
-
             <span className="text-slate-200 text-sm">|</span>
-
+            {/* BUGFIX [AL-4]: displayTotal shows filtered count when filters active, server total otherwise. */}
             <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap">
-              <span className="font-bold text-slate-600">
-                {totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1}
-              </span>
+              <span className="font-bold text-slate-600">{displayTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1}</span>
               {' – '}
-              <span className="font-bold text-slate-600">
-                {Math.min(currentPage * pageSize, totalRecords)}
-              </span>
+              <span className="font-bold text-slate-600">{Math.min(currentPage * pageSize, displayTotal)}</span>
               {' of '}
-              <span className="font-bold text-slate-600">{totalRecords}</span>
+              <span className="font-bold text-slate-600">{displayTotal}</span>
               {' records'}
+              {hasActiveFilters && totalRecords > 0 && (
+                <span className="text-slate-400 ml-1">(filtered from {totalRecords})</span>
+              )}
             </span>
           </div>
 
-          {/* Center: Pagination */}
-          {totalPages > 1 && (
+          {/* BUGFIX [AL-11]: Pagination hidden when filtered results are empty. */}
+          {showPagination && (
             <div className="flex items-center gap-1">
-              {/* First */}
-              <button
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1 || loading}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                title="First page"
-              >
-                «
-              </button>
-
-              {/* Prev */}
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1 || loading}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-              >
+              <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1 || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all" title="First page">«</button>
+              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1 || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
                 <ChevronLeft size={13} />
               </button>
-
-              {/* Page numbers */}
               {getPageNumbers().map((page, idx) =>
                 page === '...' ? (
-                  <span
-                    key={`ellipsis-${idx}`}
-                    className="w-8 h-8 flex items-center justify-center text-xs text-slate-400"
-                  >
-                    ···
-                  </span>
+                  <span key={`ellipsis-${idx}`} className="w-8 h-8 flex items-center justify-center text-xs text-slate-400">···</span>
                 ) : (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page as number)}
-                    disabled={loading}
-                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition-all disabled:cursor-not-allowed ${
-                      currentPage === page
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-200'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600'
-                    }`}
-                  >
+                  <button key={page} onClick={() => setCurrentPage(page as number)} disabled={loading}
+                    className={`w-8 h-8 rounded-lg border text-xs font-bold transition-all disabled:cursor-not-allowed ${currentPage === page ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-200' : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600'}`}>
                     {page}
                   </button>
                 )
               )}
-
-              {/* Next */}
-              <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages || loading}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-              >
+              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all">
                 <ChevronRight size={13} />
               </button>
-
-              {/* Last */}
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages || loading}
-                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                title="Last page"
-              >
-                »
-              </button>
+              <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || loading}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 text-xs font-bold hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all" title="Last page">»</button>
             </div>
           )}
 
-          {/* Right: Export */}
-          <button
-            onClick={handleExportCsv}
-            disabled={filteredLogs.length === 0 || loading}
-            className="text-[11px] font-bold uppercase tracking-wide text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-          >
+          {/* BUGFIX [AL-12]: Export fetches all records from server, not just current page. */}
+          <button onClick={handleExportCsv} disabled={loading}
+            className="text-[11px] font-bold uppercase tracking-wide text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap">
             ↓ Export CSV
           </button>
         </div>

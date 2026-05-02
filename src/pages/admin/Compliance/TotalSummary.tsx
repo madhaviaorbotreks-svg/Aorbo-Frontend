@@ -3,10 +3,10 @@ import { SummaryStats } from '../../../Type/ComplianceTypes';
 import { formatCurrency } from "./utils";
 import {
   CommissionGstIcon,
-  TcsIcon,
   TdsIcon,
   GstIcon,
   PlatformFeeGstIcon,
+  SgstIcon,
 } from "./Icons";
 
 interface TotalSummaryProps {
@@ -67,12 +67,10 @@ const SummaryCard = ({
   </div>
 );
 
-const TotalSummary: React.FC<TotalSummaryProps> = ({
-  summary,
-  isLoading,
-}) => {
+const TotalSummary: React.FC<TotalSummaryProps> = ({ summary, isLoading }) => {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 xl:gap-8">
+      {/* 1. Base GST — 5% on trek base price */}
       <SummaryCard
         title="Base GST"
         value={formatCurrency(summary?.totalGst || 0)}
@@ -81,35 +79,43 @@ const TotalSummary: React.FC<TotalSummaryProps> = ({
         percentage="5%"
         isLoading={isLoading}
       />
+
+      {/* 2. Platform Fee GST — 18% GST component inside ₹10 flat fee */}
       <SummaryCard
         title="Fee GST"
         value={formatCurrency(summary?.totalPlatformFeeGst || 0)}
         icon={<PlatformFeeGstIcon />}
-        description="Platform Service"
-        percentage="5%"
+        description="Inside ₹10 Platform Fee"
+        percentage="18%"
         isLoading={isLoading}
       />
+
+      {/* 3. Commission GST — 18% on 10% commission */}
       <SummaryCard
         title="Comm. GST"
         value={formatCurrency(summary?.totalCommissionGst || 0)}
         icon={<CommissionGstIcon />}
-        description="On Partner Share"
+        description="On Partner Commission"
         percentage="18%"
         isLoading={isLoading}
       />
+
+      {/* 4. Cancellation GST — 5% on deduction (0 when 100% deduction / service rendered) */}
       <SummaryCard
-        title="Total TCS"
-        value={formatCurrency(summary?.totalTcs || 0)}
-        icon={<TcsIcon />}
-        description="Source Collection"
-        percentage="1%"
+        title="Cancel GST"
+        value={formatCurrency((summary as any)?.totalCancelGst || 0)}
+        icon={<SgstIcon />}
+        description="5% on Deduction (≥24h only)"
+        percentage="5%"
         isLoading={isLoading}
       />
+
+      {/* 5. TDS — 1% at TBR payout level */}
       <SummaryCard
         title="Total TDS"
         value={formatCurrency(summary?.totalTds || 0)}
         icon={<TdsIcon />}
-        description="Tax Deduction"
+        description="Tax Deduction at Source"
         percentage="1%"
         isLoading={isLoading}
       />

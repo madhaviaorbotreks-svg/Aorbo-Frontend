@@ -1460,17 +1460,28 @@ function UserDetailPage({ user, onBack, jumpTargetRef }) {
   const logoutDevice = (idx) => setU((prev) => ({ ...prev, devices: (prev.devices || []).map((d, i) => i === idx ? { ...d, active: false } : d) }));
   const logoutAll = () => setU((prev) => ({ ...prev, devices: (prev.devices || []).map((d) => ({ ...d, active: false })) }));
   const derivedTransactions = useMemo(() => {
-    const methods = u.paymentMethods && u.paymentMethods.length ? u.paymentMethods : [{ type: "UPI", details: "user@okbank" }];
     const tx = [];
-    (u.bookings || []).forEach((b, idx) => {
-      const m = methods[idx % methods.length];
-      tx.push({ id: `TXP-${b.bookingId}`, trekId: b.tbrId, trekName: b.trekName, amount: b.amount, method: m.type, details: m.details, date: b.bookedAt, status: "Success" });
-      if ((b.cancelInfo || b.disputeStatus?.includes("User Won")) && b.refundAmount) {
-        tx.push({ id: `TXR-${b.bookingId}`, trekId: b.tbrId, trekName: b.trekName, amount: b.refundAmount, method: m.type, details: m.details, date: b.cancelInfo?.date || b.disputeDate || b.bookedAt, status: "Refunded" });
+    bookingHistory.forEach((item) => {
+      const trekId = item.trek_details?.tbr_id || DASH;
+      const trekName = item.trek_details?.trek_title || DASH;
+      const bookingCode = `BK${String(item.booking_id).padStart(6, "0")}`;
+      const date = item.booking_details?.booking_date || item.booking_details?.created_at || null;
+      const totalPaid = item.booking_details?.total_paid;
+      if (totalPaid != null) {
+        tx.push({ id: `TXP-${bookingCode}`, trekId, trekName, amount: totalPaid, method: DASH, details: DASH, date, status: "Success" });
+      }
+      // Refund from cancellation
+      const cancellationData = cancellationPerBookings.find((c) => c.booking_id === item.booking_id);
+      if (cancellationData?.total_refundable_amount > 0) {
+        tx.push({ id: `TXR-${bookingCode}`, trekId, trekName, amount: cancellationData.total_refundable_amount, method: DASH, details: DASH, date: cancellationData.cancellation_date || date, status: "Refunded" });
+      }
+      // Refund from dispute
+      if (item.dispute_details?.favour_amount > 0) {
+        tx.push({ id: `TXD-${bookingCode}`, trekId, trekName, amount: item.dispute_details.favour_amount, method: DASH, details: DASH, date: item.dispute_details.resolved_at || date, status: "Refunded (Dispute)" });
       }
     });
     return tx;
-  }, [u.bookings, u.paymentMethods]);
+  }, [bookingHistory, cancellationPerBookings]);
   // Process analytics data from API
   const analytics = useMemo(() => {
     if (!analyticsData) {

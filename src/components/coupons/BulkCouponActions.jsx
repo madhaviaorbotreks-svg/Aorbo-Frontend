@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import apiVendor from "@/lib/api";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,18 +15,37 @@ export function BulkCouponActions({ vendorId, onUpdate }) {
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  // Mock data - replace with actual API call
-  const coupons = [
-    { id: 1, coupon_code: "MOUNTAIN50", status: "available", discount_type: "flat", discount_value: 50 },
-    { id: 2, coupon_code: "ALPINE30", status: "available", discount_type: "percentage", discount_value: 30 },
-    { id: 3, coupon_code: "SUMMER20", status: "assigned", discount_type: "percentage", discount_value: 20 },
-  ];
+  const [coupons, setCoupons] = useState([]);
+  const [treks, setTreks] = useState([]);
 
-  const treks = [
-    { id: 1, name: "Himalayan Base Camp Trek" },
-    { id: 2, name: "Annapurna Circuit Trek" },
-    { id: 3, name: "Everest Base Camp Trek" },
-  ];
+  // Fetch data
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        // Fetch all vendor coupons
+        const couponsRes = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+        const couponsData = couponsRes.data || couponsRes;
+        setCoupons(couponsData.data || couponsData || []);
+
+        // Fetch all vendor treks for assignment
+        const treksRes = await apiVendor.get('/api/vendor/treks');
+        const treksData = treksRes.data || treksRes;
+        setTreks(treksData.data || treksData || []);
+      } catch (error) {
+        console.error("Error fetching bulk action data:", error);
+        toast({
+          title: "Error",
+          description: "Failed to fetch vendor data",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [vendorId]);
 
   const handleSelectAll = (checked) => {
     if (checked) {
@@ -73,12 +93,26 @@ export function BulkCouponActions({ vendorId, onUpdate }) {
 
     setLoading(true);
     try {
-      // Mock API call - replace with actual implementation
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Execute actions sequentially for each selected coupon
+      const promises = selectedCoupons.map(id => {
+        if (selectedAction === "assign") {
+          return apiVendor.post(`/api/vendor/coupons/${id}/assign`, { trekId: selectedTrek });
+        } else if (selectedAction === "unassign") {
+          return apiVendor.post(`/api/vendor/coupons/${id}/unassign`);
+        } else if (selectedAction === "activate") {
+          // Status toggle logic based on updateCoupon in backend
+          return apiVendor.put(`/api/vendor/coupons/${id}`, { status: 'active' });
+        } else if (selectedAction === "deactivate") {
+          return apiVendor.put(`/api/vendor/coupons/${id}`, { status: 'inactive' });
+        }
+        return Promise.resolve();
+      });
+
+      await Promise.all(promises);
 
       toast({
         title: "Bulk Action Completed",
-        description: `${selectedAction} action performed on ${selectedCoupons.length} coupons`,
+        description: `Successfully performed ${selectedAction} on ${selectedCoupons.length} coupons`,
       });
 
       setSelectedCoupons([]);

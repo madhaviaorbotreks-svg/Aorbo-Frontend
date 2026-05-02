@@ -26,6 +26,14 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
         updateData("bank", updated);
     };
 
+    // BUGFIX [VR-5]: Inline validation error messages for bank fields
+    const holderNameError = bankData.accountHolderName && !/^[A-Za-z ]+$/.test(bankData.accountHolderName)
+        ? "Account holder name must contain letters and spaces only." : ""; // BUGFIX [VR-5]: Added regex /^[A-Za-z ]+$/ on holder name
+    const accountNumberError = bankData.accountNumber && bankData.accountNumber.length > 16
+        ? "Account number must be at most 16 digits." : ""; // BUGFIX [VR-5]: Added max 16 digits validation on account number
+    const ifscError = bankData.ifscCode && bankData.ifscCode.length === 11 && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankData.ifscCode)
+        ? "Invalid IFSC code. Format: ABCD0123456" : ""; // BUGFIX [VR-5]: Added IFSC regex validation inline error
+
 
     const [isSaving, setIsSaving] = useState(false);
 
@@ -44,6 +52,11 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
             }
         } catch (error) {
             console.error('Error saving bank details:', error);
+            // VR-4 FIX: Handle 409 duplicate bank account response from backend
+            if (error.message?.includes("already registered")) {
+                toast.error("This bank account is already registered. Each vendor must use a unique account.");
+                return;
+            }
             toast.error("Failed to save bank details. Please try again.");
         } finally {
             setIsSaving(false);
@@ -55,9 +68,12 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
 
     const isFormValid =
         bankData.accountHolderName &&
+        /^[A-Za-z ]+$/.test(bankData.accountHolderName) && // BUGFIX [VR-5]: Require letters+spaces only for holder name
         bankData.bankName &&
         bankData.ifscCode &&
+        ifscValid && // BUGFIX [VR-5]: IFSC must match regex to enable submit
         bankData.accountNumber &&
+        bankData.accountNumber.length <= 16 && // BUGFIX [VR-5]: Account number max 16 digits
         bankData.confirmAccountNumber &&
         bankData.accountNumber === bankData.confirmAccountNumber;
 
@@ -83,6 +99,9 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
                             placeholder="Enter account holder name"
                             className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
                         />
+                        {holderNameError && ( // BUGFIX [VR-5]: Show inline error for holder name
+                            <p className="text-sm text-red-300 mt-2">{holderNameError}</p>
+                        )}
                     </div>
 
                     <div>
@@ -120,6 +139,9 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
                         {ifscValid && (
                             <p className="text-sm text-emerald-300 mt-2">Ensure IFSC is correct!</p>
                         )}
+                        {ifscError && ( // BUGFIX [VR-5]: Show inline error for invalid IFSC
+                            <p className="text-sm text-red-300 mt-2">{ifscError}</p>
+                        )}
                     </div>
 
                     <div>
@@ -129,10 +151,13 @@ const BankDetailsStep = ({ data, updateData, onNext, onPrev }) => {
                         <Input
                             id="accountNumber"
                             value={bankData.accountNumber}
-                            onChange={(e) => handleBankChange("accountNumber", e.target.value.replace(/\D/g, ''))}
+                            onChange={(e) => handleBankChange("accountNumber", e.target.value.replace(/\D/g, '').slice(0, 16))} // BUGFIX [VR-5]: Enforce max 16 digits
                             placeholder="Enter account number"
                             className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
                         />
+                        {accountNumberError && ( // BUGFIX [VR-5]: Show inline error for account number
+                            <p className="text-sm text-red-300 mt-2">{accountNumberError}</p>
+                        )}
                     </div>
 
                     <div>

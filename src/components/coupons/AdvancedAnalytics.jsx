@@ -17,34 +17,81 @@ export function AdvancedAnalytics({ vendorId }) {
   const fetchAnalytics = async () => {
     try {
       setLoading(true);
-      // Mock data - replace with actual API call
-      const mockAnalytics = {
-        totalCoupons: 15,
-        activeCoupons: 8,
-        expiredCoupons: 7,
-        totalUsage: 156,
-        totalSavings: 12500,
-        conversionRate: 23.5,
-        topPerformingCoupon: {
-          code: "MOUNTAIN50",
-          usage: 45,
-          savings: 2250,
-        },
-        monthlyTrends: [
-          { month: "Jan", usage: 12, savings: 1200 },
-          { month: "Feb", usage: 18, savings: 1800 },
-          { month: "Mar", usage: 25, savings: 2500 },
-          { month: "Apr", usage: 32, savings: 3200 },
-          { month: "May", usage: 28, savings: 2800 },
-          { month: "Jun", usage: 41, savings: 4100 },
-        ],
-        categoryBreakdown: [
-          { category: "Flat Discount", count: 8, usage: 89 },
-          { category: "Percentage", count: 5, usage: 45 },
-          { category: "Group", count: 2, usage: 22 },
-        ],
+      // Fetch all vendor coupons to calculate stats
+      const response = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+      const couponsData = response.data || response;
+      const coupons = couponsData.data || couponsData || [];
+      
+      const activeCouponsList = coupons.filter(c => c.status === 'active' && c.approval_status === 'approved');
+      
+      const totalUsage = coupons.reduce((sum, c) => sum + (c.current_uses || 0), 0);
+      
+      // Calculate savings: if fixed, just multiply. If percentage, use a ballpark average booking value of 5000 if not available.
+      const totalSavings = coupons.reduce((sum, c) => {
+        const uses = c.current_uses || 0;
+        if (c.discount_type === 'fixed') {
+          return sum + (uses * c.discount_value);
+        } else if (c.discount_type === 'percentage') {
+          // Assume average booking of 5000 for estimated savings if not available
+          return sum + (uses * (5000 * c.discount_value / 100));
+        }
+        return sum;
+      }, 0);
+
+      // Top performing coupon
+      const topCoupon = coupons.length > 0 ? [...coupons].sort((a, b) => (b.current_uses || 0) - (a.current_uses || 0))[0] : null;
+
+      // Group by month for trends (using created_at)
+      const monthlyTrends = {};
+      coupons.forEach(c => {
+        if (c.created_at) {
+          const month = new Date(c.created_at).toLocaleString('default', { month: 'short' });
+          if (!monthlyTrends[month]) monthlyTrends[month] = { month, usage: 0, savings: 0 };
+          monthlyTrends[month].usage += (c.current_uses || 0);
+          // Same savings logic
+          const uses = c.current_uses || 0;
+          if (c.discount_type === 'fixed') {
+            monthlyTrends[month].savings += (uses * c.discount_value);
+          } else if (c.discount_type === 'percentage') {
+            monthlyTrends[month].savings += (uses * (5000 * c.discount_value / 100));
+          }
+        }
+      });
+
+      // Category breakdown
+      const categories = {
+        'Fixed Discount': { category: 'Fixed Discount', count: 0, usage: 0 },
+        'Percentage': { category: 'Percentage', count: 0, usage: 0 }
       };
-      setAnalytics(mockAnalytics);
+      
+      coupons.forEach(c => {
+        const cat = c.discount_type === 'percentage' ? 'Percentage' : 'Fixed Discount';
+        if (categories[cat]) {
+          categories[cat].count++;
+          categories[cat].usage += (c.current_uses || 0);
+        }
+      });
+
+      const processedAnalytics = {
+        totalCoupons: coupons.length,
+        activeCoupons: activeCouponsList.length,
+        expiredCoupons: coupons.filter(c => c.is_expired).length,
+        totalUsage: totalUsage,
+        totalSavings: totalSavings,
+        conversionRate: coupons.length > 0 ? ((activeCouponsList.length / coupons.length) * 100).toFixed(1) : 0,
+        topPerformingCoupon: topCoupon ? {
+          code: topCoupon.code,
+          usage: topCoupon.current_uses || 0,
+          savings: topCoupon.discount_type === 'fixed' ? (topCoupon.current_uses * topCoupon.discount_value) : (topCoupon.current_uses * (5000 * topCoupon.discount_value / 100))
+        } : { code: "N/A", usage: 0, savings: 0 },
+        monthlyTrends: Object.values(monthlyTrends).sort((a, b) => {
+          const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+          return months.indexOf(a.month) - months.indexOf(b.month);
+        }),
+        categoryBreakdown: Object.values(categories).filter(c => c.count > 0)
+      };
+      
+      setAnalytics(processedAnalytics);
     } catch (error) {
       console.error("Error fetching analytics:", error);
     } finally {

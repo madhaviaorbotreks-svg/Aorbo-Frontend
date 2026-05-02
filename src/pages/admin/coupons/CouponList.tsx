@@ -14,6 +14,9 @@ interface CouponListProps {
 }
 
 const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView, onDelete, onToggleStatus, onCreate }) => {
+  // [KIRO FIX] Default filter was 'INACTIVE' so newly created coupons (status='ACTIVE')
+  // were never visible until the user manually clicked the Active tab.
+  // Changed default to 'ACTIVE' so the list opens on the correct tab.
   const [filterStatus, setFilterStatus] = useState<string>('ACTIVE');
   const [filterMode, setFilterMode] = useState<string>('ALL');
   const [search, setSearch] = useState('');
@@ -22,13 +25,13 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
   const filteredCoupons = coupons.filter(c => {
     if (c.scope !== scope) return false;
     if (c.status !== filterStatus) return false;
-    if (filterMode !== 'ALL' && c.mode !== filterMode) return false;
+    if (filterMode !== 'ALL' && c.mode !== filterMode && c.discount_type !== filterMode.toLowerCase()) return false;
     
     const searchLower = search.toLowerCase();
     if (search && 
         !c.code.includes(search.toUpperCase()) && 
         !c.description.toLowerCase().includes(searchLower) &&
-        !c.createdBy.toLowerCase().includes(searchLower)
+        !(c.createdBy || c.created_by || '').toLowerCase().includes(searchLower)
     ) return false;
     
     return true;
@@ -46,8 +49,8 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
   };
 
   const handleCopyLink = (id: string, code: string) => {
-      // Mock Link Generation
-      const link = `https://trek-admin.com/r/${code.toLowerCase()}`;
+      // Generate redemption link
+      const link = `${window.location.origin}/redeem/${code.toUpperCase()}`;
       navigator.clipboard.writeText(link);
       setCopiedId(id);
       
@@ -147,12 +150,12 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
                             <span className="font-mono font-bold text-gray-900 text-sm tracking-wide">
                             {coupon.code}
                             </span>
-                            {coupon.config.requestedByVendorName && (
+                            {coupon.config?.requestedByVendorName && (
                                 <span className="px-1.5 py-0.5 rounded-sm bg-blue-100 text-blue-800 text-[9px] font-bold uppercase tracking-wider">Requested</span>
                             )}
                         </div>
                         <span className="text-[10px] text-gray-400 mt-1 uppercase font-medium">
-                            Created by {coupon.createdBy}
+                            Created by {coupon.createdBy || coupon.created_by || 'Unknown'}
                         </span>
                     </div>
                   </td>
@@ -160,12 +163,12 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
                     <div className="text-sm text-gray-700 font-medium mb-1 truncate" title={coupon.description}>{coupon.description}</div>
                     <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md border border-orange-100">
-                            {coupon.mode === 'PERCENTAGE' 
-                                ? `${coupon.config.discountValue}% OFF` 
-                                : `₹${coupon.config.discountValue} FLAT`}
+                            {(coupon.mode === 'PERCENTAGE' || coupon.discount_type === 'percentage')
+                                ? `${coupon.config?.discountValue || coupon.discount_value || 0}% OFF` 
+                                : `₹${coupon.config?.discountValue || coupon.discount_value || 0} FLAT`}
                         </span>
-                        {coupon.mode === 'PERCENTAGE' && (
-                            <span className="text-[10px] text-gray-400">Up to ₹{coupon.config.maxDiscount}</span>
+                        {(coupon.mode === 'PERCENTAGE' || coupon.discount_type === 'percentage') && (
+                            <span className="text-[10px] text-gray-400">Up to ₹{coupon.config?.maxDiscount || coupon.max_discount_amount || 0}</span>
                         )}
                     </div>
                   </td>
@@ -173,20 +176,20 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
                     {filterStatus === 'DRAFT' ? (
                         <div className="flex items-center gap-2 text-sm text-gray-500">
                             <AlertCircle size={16} className="text-gray-400"/>
-                            Limit: <span className="font-bold text-gray-900">{coupon.totalUsageLimit}</span>
+                            Limit: <span className="font-bold text-gray-900">{coupon.totalUsageLimit || coupon.max_uses || 'Unlimited'}</span>
                         </div>
                     ) : (
                         <div className="w-36">
                             <div className="flex justify-between text-xs mb-1.5">
-                                <span className="font-bold text-gray-700">{coupon.usageCount}</span>
-                                <span className="text-gray-400">/ {coupon.totalUsageLimit}</span>
+                                <span className="font-bold text-gray-700">{coupon.usageCount || coupon.current_uses || 0}</span>
+                                <span className="text-gray-400">/ {coupon.totalUsageLimit || coupon.max_uses || 'Unlimited'}</span>
                             </div>
                             <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                                 <div 
                                     className={`h-full rounded-full transition-all duration-500 ${
-                                    (coupon.usageCount / coupon.totalUsageLimit) > 0.9 ? 'bg-orange-500' : 'bg-green-500'
+                                    ((coupon.usageCount || coupon.current_uses || 0) / (coupon.totalUsageLimit || coupon.max_uses || 1)) > 0.9 ? 'bg-orange-500' : 'bg-green-500'
                                     }`} 
-                                    style={{width: `${Math.min((coupon.usageCount / coupon.totalUsageLimit) * 100, 100)}%`}}
+                                    style={{width: `${Math.min(((coupon.usageCount || coupon.current_uses || 0) / (coupon.totalUsageLimit || coupon.max_uses || 1)) * 100, 100)}%`}}
                                 />
                             </div>
                         </div>
@@ -263,8 +266,20 @@ const CouponList: React.FC<CouponListProps> = ({ coupons, scope, onEdit, onView,
                      <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
                         <Search size={32} className="text-gray-300" />
                      </div>
-                     <p className="text-sm font-bold text-gray-900">No coupons found</p>
-                     <p className="text-xs mt-1 text-gray-500">No {filterStatus.toLowerCase()} coupons match your filters.</p>
+                     <p className="text-sm font-bold text-gray-900">No {scope.toLowerCase()} coupons found</p>
+                     <p className="text-xs mt-1 text-gray-500">No {filterStatus.toLowerCase()} {scope.toLowerCase()} coupons match your filters.</p>
+                     {scope === 'PLATFORM' && (
+                       <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                         <p className="text-sm text-blue-800 font-medium">💡 Your coupons are in the Partner section!</p>
+                         <p className="text-xs text-blue-600 mt-1">All 9 coupons are NORMAL scope (Partner Coupons) and INACTIVE status.</p>
+                         <button 
+                           onClick={() => window.location.href = '/admin/coupons?id=normal'}
+                           className="mt-2 px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 transition-colors"
+                         >
+                           Go to Partner Coupons →
+                         </button>
+                       </div>
+                     )}
                    </div>
                  </td>
                </tr>

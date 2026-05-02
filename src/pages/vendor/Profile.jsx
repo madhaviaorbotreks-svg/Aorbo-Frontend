@@ -51,6 +51,78 @@ const Profile = () => {
         certifications: [],
         business_logo: null,
     });
+    
+    // Store vendor data for verification status display
+    const [vendorData, setVendorData] = useState(null);
+    
+    // Helper function to get KYC status badge
+    const getKycStatusBadge = () => {
+        const kycStatus = vendorData?.kyc_status || "pending";
+        const applicationStatus = vendorData?.application_status || "NEW";
+        
+        // If application is approved, show as verified
+        if (applicationStatus === "APPROVED") {
+            return {
+                variant: "default",
+                icon: <CheckCircle className="h-3 w-3" />,
+                text: "Verified",
+                className: "bg-green-100 text-green-800 border-green-200"
+            };
+        }
+        
+        // If KYC is completed but application not approved yet
+        if (kycStatus === "completed") {
+            return {
+                variant: "default",
+                icon: <CheckCircle className="h-3 w-3" />,
+                text: "Completed",
+                className: "bg-blue-100 text-blue-800 border-blue-200"
+            };
+        }
+        
+        // If rejected
+        if (kycStatus === "rejected" || applicationStatus === "REJECTED") {
+            return {
+                variant: "destructive",
+                icon: <X className="h-3 w-3" />,
+                text: "Rejected",
+                className: "bg-red-100 text-red-800 border-red-200"
+            };
+        }
+        
+        // If in progress
+        if (kycStatus === "in_progress") {
+            return {
+                variant: "secondary",
+                icon: <Clock className="h-3 w-3" />,
+                text: "In Progress",
+                className: "bg-yellow-100 text-yellow-800 border-yellow-200"
+            };
+        }
+        
+        // Default: pending
+        return {
+            variant: "secondary",
+            icon: <Clock className="h-3 w-3" />,
+            text: "Pending",
+            className: "bg-gray-100 text-gray-800 border-gray-200"
+        };
+    };
+    
+    // Helper function to check if document is verified
+    // A document is only verified if:
+    // 1. The document path exists (document was uploaded)
+    // 2. The verified flag is true (document was approved by admin)
+    const isDocumentVerified = (documentPathField, documentVerifiedField) => {
+        // If vendor is approved, all documents are considered verified
+        if (vendorData?.application_status === "APPROVED") {
+            return true;
+        }
+        // Check if document path exists AND verified flag is true
+        const hasPath = vendorData?.[documentPathField] !== null && vendorData?.[documentPathField] !== undefined;
+        const isVerified = vendorData?.[documentVerifiedField] === true;
+        return hasPath && isVerified;
+    };
 
     const ALL_SPECIALTIES = [
         "Trekking",
@@ -127,6 +199,10 @@ const Profile = () => {
             const apiData = response?.data;
             if (!apiData) return;
             const vendor = apiData.vendor;
+            
+            // Store vendor data for verification status
+            setVendorData(vendor);
+            
             const logoPath = normalizeImagePath(vendor?.business_logo);
             setProfileData({
                 user_id: user?.id,
@@ -334,7 +410,7 @@ const Profile = () => {
                                     </span>
                                     <Badge
                                         variant="default"
-                                        className="flex items-center gap-1"
+                                        className="flex items-center gap-1 bg-green-100 text-green-800 border-green-200"
                                     >
                                         <CheckCircle className="h-3 w-3" />
                                         Verified
@@ -346,7 +422,7 @@ const Profile = () => {
                                     </span>
                                     <Badge
                                         variant="default"
-                                        className="flex items-center gap-1"
+                                        className="flex items-center gap-1 bg-green-100 text-green-800 border-green-200"
                                     >
                                         <CheckCircle className="h-3 w-3" />
                                         Verified
@@ -354,25 +430,59 @@ const Profile = () => {
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm">KYC Status</span>
-                                    <Badge
-                                        variant="secondary"
-                                        className="flex items-center gap-1"
-                                    >
-                                        <Clock className="h-3 w-3" />
-                                        Pending
-                                    </Badge>
+                                    {vendorData ? (
+                                        <Badge
+                                            variant={getKycStatusBadge().variant}
+                                            className={`flex items-center gap-1 ${getKycStatusBadge().className}`}
+                                        >
+                                            {getKycStatusBadge().icon}
+                                            {getKycStatusBadge().text}
+                                        </Badge>
+                                    ) : (
+                                        <Badge
+                                            variant="secondary"
+                                            className="flex items-center gap-1"
+                                        >
+                                            <Clock className="h-3 w-3" />
+                                            Loading...
+                                        </Badge>
+                                    )}
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm">
-                                        Labour License
+                                        Document Status
                                     </span>
-                                    <Badge
-                                        variant="outline"
-                                        className="flex items-center gap-1"
-                                    >
-                                        <Shield className="h-3 w-3" />
-                                        Not Uploaded
-                                    </Badge>
+                                    {vendorData ? (
+                                        vendorData?.application_status === "APPROVED" || (
+                                            isDocumentVerified('pan_card_path', 'pan_card_verified') && 
+                                            isDocumentVerified('id_proof_path', 'id_proof_verified') && 
+                                            isDocumentVerified('gstin_certificate_path', 'gstin_certificate_verified')
+                                        ) ? (
+                                            <Badge
+                                                variant="default"
+                                                className="flex items-center gap-1 bg-green-100 text-green-800 border-green-200"
+                                            >
+                                                <CheckCircle className="h-3 w-3" />
+                                                Verified
+                                            </Badge>
+                                        ) : (
+                                            <Badge
+                                                variant="secondary"
+                                                className="flex items-center gap-1 bg-yellow-100 text-yellow-800 border-yellow-200"
+                                            >
+                                                <Clock className="h-3 w-3" />
+                                                Pending
+                                            </Badge>
+                                        )
+                                    ) : (
+                                        <Badge
+                                            variant="outline"
+                                            className="flex items-center gap-1"
+                                        >
+                                            <Shield className="h-3 w-3" />
+                                            Loading...
+                                        </Badge>
+                                    )}
                                 </div>
                             </div>
                         </CardContent>

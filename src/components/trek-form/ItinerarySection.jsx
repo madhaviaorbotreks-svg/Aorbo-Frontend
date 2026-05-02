@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { validateDay0Activities, runTestCases } from "@/lib/day0TravelLogic";
 
 const ItinerarySection = () => {
-    const { formData, updateField, validationErrors } = useTrekForm();
+    const { formData, updateField, validationErrors, clearFieldError } = useTrekForm();
 
     // Initialize itinerary starting from Day 1 (no Day-0 in itinerary)
     React.useEffect(() => {
@@ -55,6 +55,20 @@ const ItinerarySection = () => {
             activities,
         };
         updateField("itineraryDays", itinerary);
+        
+        // Clear validation error if at least one day has activities
+        if (validationErrors.itineraryDays || validationErrors.itinerary) {
+            const hasActivities = itinerary.some(day => 
+                day.activities && day.activities.some(activity => 
+                    activity && activity.trim() !== ""
+                )
+            );
+            
+            if (hasActivities) {
+                clearFieldError('itineraryDays');
+                clearFieldError('itinerary');
+            }
+        }
     };
 
     // Sync itinerary with duration changes - only trek days (Day 1, Day 2, etc.)

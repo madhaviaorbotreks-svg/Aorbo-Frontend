@@ -8,6 +8,7 @@ const FORM_ACTIONS = {
     UPDATE_FIELD: 'UPDATE_FIELD',
     UPDATE_MULTIPLE_FIELDS: 'UPDATE_MULTIPLE_FIELDS',
     SET_VALIDATION_ERRORS: 'SET_VALIDATION_ERRORS',
+    CLEAR_FIELD_ERROR: 'CLEAR_FIELD_ERROR',
     SET_BACKEND_ERRORS: 'SET_BACKEND_ERRORS',
     CLEAR_ERRORS: 'CLEAR_ERRORS',
     SET_LOADING: 'SET_LOADING',
@@ -62,7 +63,9 @@ const initialFormData = {
             type: "return",
             time: "",
             ampm: "PM",
-            destination: "Home Location",
+            // BUG FIX #6: Return journey destination will be updated dynamically
+            // based on selected cities. Default is "Return Location" until cities are selected.
+            destination: "Return Location",
             transport: "",
         },
     ],
@@ -126,6 +129,13 @@ function trekFormReducer(state, action) {
                 validationErrors: action.payload,
             };
         
+        case FORM_ACTIONS.CLEAR_FIELD_ERROR:
+            const { [action.field]: removed, ...remainingErrors } = state.validationErrors;
+            return {
+                ...state,
+                validationErrors: remainingErrors,
+            };
+        
         case FORM_ACTIONS.SET_BACKEND_ERRORS:
             return {
                 ...state,
@@ -176,6 +186,10 @@ export function TrekFormProvider({ children }) {
 
         setValidationErrors: useCallback((errors) => {
             dispatch({ type: FORM_ACTIONS.SET_VALIDATION_ERRORS, payload: errors });
+        }, []),
+
+        clearFieldError: useCallback((field) => {
+            dispatch({ type: FORM_ACTIONS.CLEAR_FIELD_ERROR, field });
         }, []),
 
         setBackendErrors: useCallback((errors) => {

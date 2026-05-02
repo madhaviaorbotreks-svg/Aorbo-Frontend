@@ -694,8 +694,8 @@ const AdminCommunicationTemplates = () => {
                                 rows={4}
                             />
                             <p className="text-xs text-gray-500 mt-1">
-                                Use variables like {{ customer_name }},{" "}
-                                {{ otp }}, {{ booking_id }}, etc.
+                                Use variables like {"{{"} customer_name {"}}"},{"  "}
+                                {"{{"} otp {"}}"}, {"{{"} booking_id {"}}"}, etc.
                             </p>
                         </div>
                     </div>

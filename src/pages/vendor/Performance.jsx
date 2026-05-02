@@ -10,7 +10,7 @@ import {
     Calendar,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { apiVendor } from "@/lib/api";
+import { apiCall } from "@/lib/api";
 import { toast } from "sonner";
 
 // Mock Data for Performance Insights (will be replaced with API data)
@@ -53,16 +53,45 @@ const Performance = () => {
     const loadPerformanceData = async () => {
         try {
             setLoading(true);
-            // TODO: Replace with actual API call when endpoint is available
-            // const response = await apiVendor.getPerformanceInsights();
-            // setInsights(response.data);
-
-            // For now, use mock data
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            setInsights(mockInsights);
+            const response = await apiCall("/api/vendor/stats/dashboard");
+            
+            if (response?.data) {
+                const apiData = response.data;
+                // Map API data to the format expected by the component
+                const mappedInsights = {
+                    bookingTrends: [
+                         { month: "Current", bookings: apiData.overview.total_bookings || 0 }
+                    ],
+                    mostPopularTreks: apiData.upcoming_treks.map(t => ({
+                        name: t.title,
+                        bookings: t.booked_slots || 0
+                        // Since most_popular_treks is absent in dashboard summary right now, upcoming treks substitutes for it.
+                    })).slice(0, 3) || [],
+                    cancellationRate: apiData.summary?.cancelled_bookings ? ((apiData.summary.cancelled_bookings / apiData.summary.total_bookings) * 100).toFixed(1) : 0, 
+                    peakActivity: {
+                        time: "Data not available", // Placeholder, since it's not provided by API
+                        bookings: 0,
+                    },
+                    conversionRate: "N/A", // From getBookingAnalytics if needed, defaulting to N/A
+                    revenue: {
+                        current: parseFloat(apiData.overview.monthly_revenue || 0),
+                        previous: 0, // Need to implement tracking later
+                        growth: parseFloat(apiData.trends.revenue_growth || 0),
+                    },
+                    customers: {
+                        total: 0, // Detailed customers not in dashboard API
+                        new: 0,
+                        returning: 0,
+                    },
+                };
+                setInsights(mappedInsights);
+            } else {
+                setInsights(mockInsights);
+            }
         } catch (error) {
             console.error("Error loading performance data:", error);
             toast.error("Failed to load performance data. Please try again.");
+            setInsights(mockInsights);
         } finally {
             setLoading(false);
         }
@@ -139,28 +168,24 @@ const Performance = () => {
                     </CardHeader>
                     <CardContent>
                         <div className="text-3xl font-bold text-foreground">
-                            {
-                                insights.bookingTrends[
-                                    insights.bookingTrends.length - 1
-                                ].bookings
-                            }
+                            {insights.bookingTrends[insights.bookingTrends.length - 1].bookings}
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            {insights.bookingTrends[
-                                insights.bookingTrends.length - 1
-                            ].bookings >
-                            insights.bookingTrends[
-                                insights.bookingTrends.length - 2
-                            ].bookings ? (
-                                <span className="text-green-600 flex items-center font-medium">
-                                    <TrendingUp className="h-3 w-3 mr-1" /> Up
-                                    from last month
-                                </span>
+                            {insights.bookingTrends.length >= 2 ? (
+                                insights.bookingTrends[insights.bookingTrends.length - 1].bookings >
+                                insights.bookingTrends[insights.bookingTrends.length - 2].bookings ? (
+                                    <span className="text-green-600 flex items-center font-medium">
+                                        <TrendingUp className="h-3 w-3 mr-1" /> Up
+                                        from last month
+                                    </span>
+                                ) : (
+                                    <span className="text-red-600 flex items-center font-medium">
+                                        <TrendingDown className="h-3 w-3 mr-1" />{" "}
+                                        Down from last month
+                                    </span>
+                                )
                             ) : (
-                                <span className="text-red-600 flex items-center font-medium">
-                                    <TrendingDown className="h-3 w-3 mr-1" />{" "}
-                                    Down from last month
-                                </span>
+                                <span className="text-muted-foreground">Current period</span>
                             )}
                         </p>
                     </CardContent>
@@ -215,29 +240,23 @@ const Performance = () => {
                     </CardHeader>
                     <CardContent>
                         <div className="text-3xl font-bold text-foreground">
-                            {
-                                insights.bookingTrends[
-                                    insights.bookingTrends.length - 1
-                                ].bookings
-                            }{" "}
+                            {insights.bookingTrends[insights.bookingTrends.length - 1].bookings}{" "}
                             bookings
                         </div>
                         <p className="text-xs text-muted-foreground">
-                            {insights.bookingTrends[
-                                insights.bookingTrends.length - 1
-                            ].bookings >
-                            insights.bookingTrends[
-                                insights.bookingTrends.length - 2
-                            ].bookings ? (
-                                <span className="text-green-600 flex items-center font-medium">
-                                    <TrendingUp className="h-3 w-3 mr-1" /> Up
-                                    from last month
-                                </span>
+                            {insights.bookingTrends.length >= 2 ? (
+                                insights.bookingTrends[insights.bookingTrends.length - 1].bookings >
+                                insights.bookingTrends[insights.bookingTrends.length - 2].bookings ? (
+                                    <span className="text-green-600 flex items-center font-medium">
+                                        <TrendingUp className="h-3 w-3 mr-1" /> Up from last month
+                                    </span>
+                                ) : (
+                                    <span className="text-red-600 flex items-center font-medium">
+                                        <TrendingDown className="h-3 w-3 mr-1" /> Down from last month
+                                    </span>
+                                )
                             ) : (
-                                <span className="text-red-600 flex items-center font-medium">
-                                    <TrendingDown className="h-3 w-3 mr-1" />{" "}
-                                    Down from last month
-                                </span>
+                                <span className="text-muted-foreground">Current period data</span>
                             )}
                         </p>
                         <div className="mt-4 h-[100px] w-full bg-muted/50 rounded-md flex items-center justify-center text-sm text-muted-foreground border border-dashed">

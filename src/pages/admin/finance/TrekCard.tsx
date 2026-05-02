@@ -72,7 +72,7 @@ const TrekCard: React.FC<TrekCardProps> = ({ trek }) => {
                                     <span className="text-xs font-medium text-slate-500">{trek.departure}</span>
                                 </div>
                                 <div className="flex justify-between items-baseline">
-                                    <span className="text-xs text-slate-500 truncate max-w-[140px]" title={trek.sourceCities.join(', ')}>{trek.sourceCities.join(', ')}</span>
+                                    <span className="text-xs text-slate-500 truncate max-w-[140px]" title={trek.sourceCities?.join(', ') || 'N/A'}>{trek.sourceCities?.join(', ') || 'N/A'}</span>
                                     <span className="text-xs font-medium text-slate-400">{trek.arrival}</span>
                                 </div>
                             </div>
@@ -161,7 +161,7 @@ const TrekCard: React.FC<TrekCardProps> = ({ trek }) => {
                             </div>
 
                             <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Approved by {trek.approval.agentName}</span>
+                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Approved by {trek.approval?.agentName || 'N/A'}</span>
                             </div>
                         </div>
                     </div>

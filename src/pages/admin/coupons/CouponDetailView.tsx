@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart as RechartsBarChart, Bar } from 'recharts';
 import { Coupon, Vendor, Redemption, PayoutBatch } from '../../../Type/CouponTypes';
-import { MOCK_VENDORS } from './constants';
 
 interface CouponDetailViewProps {
   coupon: Coupon;
   allRedemptions: Redemption[];
+  allVendors: Vendor[];
   onBack: () => void;
 }
 
@@ -43,7 +43,7 @@ interface TrekStat {
     lastActive: Date;
 }
 
-const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedemptions, onBack }) => {
+const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedemptions, allVendors, onBack }) => {
   // State
   const [viewMode, setViewMode] = useState<ViewMode>('DASHBOARD');
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
@@ -109,7 +109,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
           } as PayoutBatch;
       }).sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  }, [redemptions, coupon.scope, coupon.config.upiId]);
+  }, [redemptions, coupon.scope, coupon.config?.upiId]);
 
   // Derived: Commission Trend Data
   const commissionTrendData = useMemo(() => {
@@ -166,7 +166,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
           const vId = r.vendorId || 'unknown';
           
           if (!stats.has(vId)) {
-              const vendorObj = MOCK_VENDORS.find(v => v.id === vId) || { id: vId, name: r.vendorName || 'Unknown', tier: 'STANDARD', region: 'Unknown', credibilityScore: 0, performanceRating: 0 } as Vendor;
+              const vendorObj = (allVendors || []).find(v => v.id === vId) || { id: vId, name: r.vendorName || 'Unknown', tier: 'STANDARD', region: 'Unknown', credibilityScore: 0, performanceRating: 0 } as Vendor;
               stats.set(vId, { vendor: vendorObj, count: 0, revenue: 0 });
           }
           const curr = stats.get(vId)!;
@@ -178,7 +178,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
   }, [redemptions]);
 
   // Is Single Vendor Context?
-  const isSingleVendor = !!coupon.config.requestedByVendorId || (coupon.scope === 'SPECIAL' && coupon.targetVendorIds?.length === 1);
+  const isSingleVendor = !!coupon.config?.requestedByVendorId || (coupon.scope === 'SPECIAL' && coupon.targetVendorIds?.length === 1);
 
   const getSocialIcon = (platform: string) => {
       switch(platform) {
@@ -210,7 +210,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
                           <Briefcase className="text-indigo-600" />
                           Commission & Payout Report
                       </h2>
-                      <p className="text-sm text-gray-500">Earnings analysis and transaction history for {coupon.config.influencerName}.</p>
+                      <p className="text-sm text-gray-500">Earnings analysis and transaction history for {coupon.config?.influencerName || 'Influencer'}.</p>
                   </div>
                   <button 
                     onClick={() => setViewMode('DASHBOARD')}
@@ -224,25 +224,25 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
               <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-5 flex flex-wrap gap-8 items-center">
                   <div>
                       <span className="text-xs font-bold text-indigo-400 uppercase block mb-1">Commission Type</span>
-                      <span className="text-lg font-bold text-indigo-900">{coupon.config.commissionType}</span>
+                      <span className="text-lg font-bold text-indigo-900">{coupon.config?.commissionType || 'N/A'}</span>
                   </div>
                   <div>
                       <span className="text-xs font-bold text-indigo-400 uppercase block mb-1">Calculation Basis</span>
                       <span className="text-sm font-bold text-indigo-900 bg-white px-2 py-1 rounded border border-indigo-200">
-                          {coupon.config.commissionBasis?.replace(/_/g, ' ')}
+                          {coupon.config?.commissionBasis?.replace(/_/g, ' ') || 'N/A'}
                       </span>
                   </div>
                   <div>
                       <span className="text-xs font-bold text-indigo-400 uppercase block mb-1">Rate / Value</span>
                       <span className="text-lg font-bold text-indigo-900">
-                          {coupon.config.commissionType === 'TIERED' ? 'Tiered Slabs' : 
-                           (coupon.config.commissionType === 'FLAT' ? `₹${coupon.config.commissionValue}` : `${coupon.config.commissionValue}%`)}
+                          {coupon.config?.commissionType === 'TIERED' ? 'Tiered Slabs' : 
+                           (coupon.config?.commissionType === 'FLAT' ? `₹${coupon.config?.commissionValue}` : `${coupon.config?.commissionValue}%`)}
                       </span>
                   </div>
                   <div>
                       <span className="text-xs font-bold text-indigo-400 uppercase block mb-1">Lock-in Period</span>
                       <div className="flex items-center gap-1 text-indigo-900 font-bold">
-                          <Clock size={16}/> {coupon.config.payoutRules?.lockInDays || 0} Days
+                          <Clock size={16}/> {coupon.config?.payoutRules?.lockInDays || 0} Days
                       </div>
                   </div>
               </div>
@@ -702,7 +702,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
                     </div>
                     <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Total Savings</p>
-                        <p className="text-3xl font-black text-gray-900">₹{(coupon.usageCount * (coupon.mode === 'FLAT' ? coupon.config.discountValue : 450)).toLocaleString('en-IN')}</p>
+                        <p className="text-3xl font-black text-gray-900">₹{redemptions.reduce((acc, r) => acc + r.discountAmount, 0).toLocaleString('en-IN')}</p>
                     </div>
                     <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm relative overflow-hidden">
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Limit Used</p>
@@ -807,7 +807,7 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
                                     {isSingleVendor ? 'Trekker Redemptions' : 'Recent Users'}
                                 </h3>
                                 <p className="text-xs text-gray-500 mt-0.5">
-                                    {isSingleVendor ? `Activity for ${coupon.config.requestedByVendorName || 'Vendor'}` : 'Latest redemptions by customers'}
+                                    {isSingleVendor ? `Activity for ${coupon.config?.requestedByVendorName || 'Vendor'}` : 'Latest redemptions by customers'}
                                 </p>
                             </div>
                             <button 
@@ -876,27 +876,27 @@ const CouponDetailView: React.FC<CouponDetailViewProps> = ({ coupon, allRedempti
                         <div className="flex justify-between items-center">
                             <span className="text-sm text-gray-500 font-medium">Value</span>
                             <span className="text-lg font-bold text-emerald-600">
-                                {coupon.mode === 'PERCENTAGE' ? `${coupon.config.discountValue}% OFF` : `₹${coupon.config.discountValue}`}
+                                {coupon.mode === 'PERCENTAGE' ? `${coupon.config?.discountValue}% OFF` : `₹${coupon.config?.discountValue}`}
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center">
                             <span className="text-sm text-gray-500 font-medium">Max Cap</span>
-                            <span className="text-sm font-bold text-gray-900">₹{coupon.config.maxDiscount || 'UNLIMITED'}</span>
+                            <span className="text-sm font-bold text-gray-900">₹{coupon.config?.maxDiscount || 'UNLIMITED'}</span>
                         </div>
 
                         <div className="flex justify-between items-center">
                             <span className="text-sm text-gray-500 font-medium">Min Order</span>
-                            <span className="text-sm font-bold text-gray-900">{coupon.config.minOrderValue ? `₹${coupon.config.minOrderValue}` : '-'}</span>
+                            <span className="text-sm font-bold text-gray-900">{coupon.config?.minOrderValue ? `₹${coupon.config.minOrderValue}` : '-'}</span>
                         </div>
                         
                         {/* Trek Specific Info Block */}
-                        {coupon.config.specificTrekName && (
+                        {coupon.config?.specificTrekName && (
                              <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 mt-2">
                                  <p className="text-[10px] font-bold text-blue-600 uppercase mb-1 flex items-center gap-1">
                                      <MapPin size={10}/> Limited To
                                  </p>
-                                 <p className="text-sm font-bold text-gray-900">{coupon.config.specificTrekName}</p>
+                                 <p className="text-sm font-bold text-gray-900">{coupon.config?.specificTrekName}</p>
                              </div>
                         )}
                         

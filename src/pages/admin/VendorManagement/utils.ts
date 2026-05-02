@@ -2,6 +2,23 @@
 import { Vendor, VendorStatus, TrekStatus, Customer, Cancellation, Trek } from '../../../Type/vendorManagementTypes';
 
 export const getCredibilityBreakdown = (vendor: Vendor) => {
+    // BUG FIX #22: Check if vendor has no ratings and no disputes - return 0 score
+    // Handle case where rating, disputes, and cancellations are undefined or empty
+    const hasRating = vendor.rating && vendor.rating.average && vendor.rating.average > 0;
+    const hasDisputes = vendor.disputes && Array.isArray(vendor.disputes) && vendor.disputes.length > 0;
+    const hasCancellations = vendor.cancellations && Array.isArray(vendor.cancellations) && vendor.cancellations.length > 0;
+    
+    if (!hasRating && !hasDisputes && !hasCancellations) {
+        return {
+            score: 0,
+            components: {
+                rating: { score: 0, contribution: 0, raw: 0 },
+                disputes: { score: 0, contribution: 0, avgDays: 0, penalty: false },
+                cancellations: { score: 0, contribution: 0, count: 0 }
+            }
+        };
+    }
+
     // 1. Rating Score (R) - 60% Weight
     const avgRating = vendor.rating?.average || 0;
     let rScore = 1.0;
@@ -9,6 +26,7 @@ export const getCredibilityBreakdown = (vendor: Vendor) => {
     else if (avgRating >= 4.1) rScore = 4.0;
     else if (avgRating >= 3.6) rScore = 3.0;
     else if (avgRating >= 3.0) rScore = 2.0;
+    else if (avgRating === 0) rScore = 0;  // No ratings = 0 score
     
     const rContribution = rScore * 0.60;
 
@@ -35,7 +53,7 @@ export const getCredibilityBreakdown = (vendor: Vendor) => {
     
     const avgResolutionDays = disputes.length > 0 ? totalDays / disputes.length : 0;
     
-    let dScore = 5 - (avgResolutionDays * 0.35);
+    let dScore = disputes.length === 0 ? 0 : 5 - (avgResolutionDays * 0.35);
     
     const hasLongUnresolved = disputes.some(d => {
         if (d.status === 'Pending') {
@@ -49,21 +67,21 @@ export const getCredibilityBreakdown = (vendor: Vendor) => {
     });
     
     if (hasLongUnresolved) dScore -= 1;
-    dScore = Math.max(1, Math.min(dScore, 5));
+    dScore = Math.max(0, Math.min(dScore, 5));
     
     const dContribution = dScore * 0.25;
 
     // 3. Cancellation Impact Score (C) - 15% Weight
     const vendorCancellations = (vendor.cancellations || []).filter(c => c.type === 'Vendor').length;
-    let cScore = 5 - (vendorCancellations * 0.5);
-    cScore = Math.max(1, Math.min(cScore, 5));
+    let cScore = vendorCancellations === 0 ? 0 : 5 - (vendorCancellations * 0.5);
+    cScore = Math.max(0, Math.min(cScore, 5));
     
     const cContribution = cScore * 0.15;
 
     const totalScore = parseFloat((rContribution + dContribution + cContribution).toFixed(2));
 
     return {
-        score: isNaN(totalScore) ? 1.0 : Math.min(5, Math.max(0, totalScore)),
+        score: isNaN(totalScore) ? 0 : Math.min(5, Math.max(0, totalScore)),
         components: {
             rating: { score: rScore, contribution: rContribution, raw: avgRating },
             disputes: { score: dScore, contribution: dContribution, avgDays: avgResolutionDays, penalty: hasLongUnresolved },

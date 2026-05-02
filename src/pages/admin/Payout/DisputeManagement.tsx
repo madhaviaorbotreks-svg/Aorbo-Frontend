@@ -2,6 +2,7 @@
 import React from 'react';
 import { TBR, TBRStatus, PayoutRecord, PayoutStatus, Vendor } from '../../../Type/PayoutTypes';
 import { formatFullTimestamp } from '../../../lib/util/formatters';
+import { apiAdmin } from '../../../lib/api';
 
 interface DisputeManagementProps {
   tbrs: TBR[];
@@ -16,27 +17,20 @@ const DisputeManagement: React.FC<DisputeManagementProps> = ({ tbrs, setTbrs, se
 
   const handleResolve = async (tbr: TBR, winner: 'VENDOR', immediate: boolean = false) => {
     try {
-      // Updated by Krishna - Use correct admin API endpoint
-      const response = await fetch(`/api/admin/tbrs/${tbr.id}/resolve-dispute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ winner, immediate })
-      });
-
-      const result = await response.json();
-      
-      // Updated by Krishna - Better error handling
-      if (response.ok && result.success) {
+      const result = await apiAdmin.post(`/api/admin/payouts/tbrs/${tbr.id}/resolve-dispute`, { winner, immediate });
+      if (result.success) {
         alert(result.message);
         await reloadData();
-      } else if (response.status === 404) {
-        alert(`TBR ${tbr.id} not found in database. This may be test data. Please use real TBR IDs from your database.`);
       } else {
         alert(`Failed to resolve dispute: ${result.message || result.error || 'Unknown error'}`);
       }
-    } catch (error) {
-      console.error("Dispute resolution error:", error);
-      alert("An error occurred while resolving the dispute. Please check the backend connectivity.");
+    } catch (error: any) {
+      if (error?.status === 404) {
+        alert(`TBR ${tbr.id} not found in database. This may be test data. Please use real TBR IDs from your database.`);
+      } else {
+        console.error("Dispute resolution error:", error);
+        alert("An error occurred while resolving the dispute. Please check the backend connectivity.");
+      }
     }
   };
 

@@ -195,6 +195,12 @@ export default function Bookings() {
                         Completed
                     </Badge>
                 );
+            case "ongoing":
+                return (
+                    <Badge className="bg-orange-100 text-orange-800 border-orange-200">
+                        Ongoing
+                    </Badge>
+                );
             case "cancelled":
                 return (
                     <Badge className="bg-red-100 text-red-800 border-red-200">
@@ -519,7 +525,7 @@ export default function Bookings() {
                                                 </td>
                                                 <td className="p-4 text-center">
                                                     {getStatusBadge(
-                                                        trek.status
+                                                        trek.trek_status || trek.status
                                                     )}
                                                 </td>
                                                 <td className="p-4 text-center">

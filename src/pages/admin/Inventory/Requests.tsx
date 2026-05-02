@@ -1,12 +1,12 @@
 
 import React, { useState } from 'react';
 import { VendorRequest } from '../../../Type/inventoryTypes';
-import PendingRequests from './PendingRequests';
+import BatchCancellationRequests from './BatchCancellationRequests';
 import DecisionHistory from './DecisionHistory';
 
 interface RequestsProps {
-  pendingRequests: VendorRequest[];
-  decisionHistory: VendorRequest[];
+  pendingRequests: any[]; // Batch cancellation requests
+  decisionHistory: any[]; // Changed to any[] to handle both VendorRequest and BatchCancellationRequest
   onApprove: (id: string) => void;
   onReject: (id: string, reason: string) => void;
 }
@@ -30,8 +30,8 @@ const Requests: React.FC<RequestsProps> = ({
               : 'text-gray-400 hover:text-gray-600 hover:bg-gray-50'
           }`}
         >
-          <i className={`fas fa-hourglass-half mr-2 ${subTab === 'pending' ? 'animate-pulse' : ''}`}></i>
-          Pending Review ({pendingRequests.length})
+          <i className={`fas fa-ban mr-2 ${subTab === 'pending' ? 'animate-pulse' : ''}`}></i>
+          Cancellation Requests ({pendingRequests.length})
         </button>
         <button
           onClick={() => setSubTab('history')}
@@ -48,7 +48,7 @@ const Requests: React.FC<RequestsProps> = ({
 
       <div className="transition-opacity duration-300">
         {subTab === 'pending' ? (
-          <PendingRequests 
+          <BatchCancellationRequests 
             requests={pendingRequests} 
             onApprove={onApprove} 
             onReject={onReject} 

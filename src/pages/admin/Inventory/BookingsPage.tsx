@@ -4,7 +4,7 @@ import { bookingService } from '../../../lib/inventaryServices/bookingService';
 import { tbrService } from '../../../lib/inventaryServices/tbrService';
 
 interface BookingsPageProps {
-  tbr: TBR;
+  tbr: TBR | null;
   onBack: () => void;
   onCancelBooking: (
     tbrId: string,
@@ -59,14 +59,17 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
 
   const activeBookings = useMemo(() => {
     if (!tbr.bookings) return [];
-    const filtered = tbr.bookings.filter(b => b.status === 'Active');
+    // Filter for active bookings: confirmed or pending (not cancelled or completed)
+    const filtered = tbr.bookings.filter(b => 
+      b.status === 'confirmed' || b.status === 'pending'
+    );
     console.log('Active Bookings Filtered:', filtered.length, filtered);
     return filtered;
   }, [tbr.bookings]);
 
   const cancelledBookings = useMemo(() => {
     if (!tbr.bookings) return [];
-    const filtered = tbr.bookings.filter(b => b.status === 'Cancelled');
+    const filtered = tbr.bookings.filter(b => b.status === 'cancelled');
     console.log('Cancelled Bookings Filtered:', filtered.length, filtered);
     return filtered;
   }, [tbr.bookings]);
@@ -122,11 +125,9 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
         totalComm: Number(fs.totalComm) || 0,
         totalPF: Number(fs.totalPF) || 0,
         gstComm: Number(fs.gstComm) || 0,
-        gstPF: Number(fs.gstPF) || 0,
         gstBase: Number(fs.gstBase) || 0,
-        tcs: Number(fs.tcs) || 0,
         tds: Number(fs.tds) || 0,
-        totalTaxes: (Number(fs.gstComm) || 0) + (Number(fs.gstPF) || 0) + (Number(fs.gstBase) || 0) + (Number(fs.tcs) || 0) + (Number(fs.tds) || 0),
+        totalTaxes: (Number(fs.gstComm) || 0) + (Number(fs.gstBase) || 0) + (Number(fs.tds) || 0),
       };
     }
 
@@ -134,7 +135,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
       activePaid: 0, activeSlots: 0,
       cancelledPaid: 0, cancelledSlots: 0,
       activePlatShare: 0, cancelledPlatShare: 0,
-      gstComm: 0, gstPF: 0, tcs: 0, tds: 0, totalTaxes: 0, gstBase: 0,
+      gstComm: 0, tds: 0, totalTaxes: 0, gstBase: 0,
       activePayout: 0, cancelledPayout: 0,
       refundsIssued: 0,
       totalComm: 0, totalPF: 0,
@@ -148,16 +149,14 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
     if (!tbr.bookings) return s;
 
     tbr.bookings.forEach(b => {
-      const isCancelled = b.status === 'Cancelled';
+      const isCancelled = b.status === 'cancelled';
       // Use realizedTotalPaid for KPIs so they reflect full collection (e.g. 15k)
       const amtPaid = Number(b.realizedTotalPaid || b.totalPaid || 0);
       const slots = Number(b.slots || 0);
       const comm = Number(b.comm10 || 0);
       const pf = Number(b.pf || 0);
       const gComm = Number(b.getComm18 || 0);
-      const gPF = Number(b.getPF5 || 0);
       const gBase = Number(b.gst5 || 0);
-      const tcs = Number(b.tcs1 || 0);
       const tds = Number(b.tds1 || 0);
       const avail = Number(b.availableAmount || 0);
 
@@ -169,9 +168,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
         s.totalPF += pf;
 
         s.gstComm += gComm;
-        s.gstPF += gPF;
         s.gstBase += gBase;
-        s.tcs += tcs;
         s.tds += tds;
         s.activePayout += Number(b.vendorShare || 0);
         s.vendorShare += Number(b.vendorShare || 0);
@@ -186,16 +183,14 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
         s.totalPF += pf;
 
         s.gstComm += gComm;
-        s.gstPF += gPF;
         s.gstBase += gBase;
-        s.tcs += tcs;
         s.tds += tds;
         s.cancelledPayout += Number(b.vendorShare || 0);
         s.cancelledAvailable += avail;
       }
     });
 
-    s.totalTaxes = s.gstComm + s.gstPF + s.gstBase + s.tcs + s.tds;
+    s.totalTaxes = s.gstComm + s.gstBase + s.tds;
 
     return s;
   }, [tbr.bookings]);
@@ -307,7 +302,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
               <div className="bg-slate-50 p-6 rounded-[1.5rem] border border-slate-100 flex justify-between items-center">
                 <div>
                   <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Booking ID</span>
-                  <span className="font-black text-indigo-600 text-lg tracking-tight">{modalData.booking.id}</span>
+                  <span className="font-black text-indigo-600 text-lg tracking-tight">{modalData.booking.bookingNumber || modalData.booking.id}</span>
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] font-black text-slate-400 uppercase block mb-1">Primary Ledger</span>
@@ -459,7 +454,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
           <div>
             <h2 className="text-2xl font-black text-slate-800 tracking-tight">Ledger Operations</h2>
             <div className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em] mt-2 flex items-center gap-2">
-              <span className="text-indigo-600">{tbr.id}</span>
+              <span className="text-indigo-600">{tbr.tbrId || tbr.id}</span>
               <span className="w-1 h-1 rounded-full bg-slate-300"></span>
               <span>{tbr.trekName}</span>
             </div>
@@ -529,14 +524,6 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
               <span className="font-black">₹{stats.gstBase.toLocaleString()}</span>
             </div>
             <div className="flex justify-between text-[11px] font-bold text-slate-600">
-              <span>GST PF (5%)</span>
-              <span className="font-black">₹{stats.gstPF.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between text-[11px] font-bold text-slate-600">
-              <span>TCS (1%)</span>
-              <span className="font-black">₹{stats.tcs.toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between text-[11px] font-bold text-slate-600">
               <span>TDS (1%)</span>
               <span className="font-black">₹{stats.tds.toLocaleString()}</span>
             </div>
@@ -575,7 +562,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
             <thead className="bg-slate-50/50 border-b border-slate-200">
               <tr className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
                 <th className="px-5 py-5 sticky left-0 bg-slate-50 z-10 border-r border-slate-100">Booking ID / Time</th>
-                <th className="px-5 py-5">Transaction ID</th>
+                <th className="px-5 py-5">Razorpay Payment ID</th>
                 <th className="px-5 py-5">Traveller Details</th>
                 <th className="px-5 py-5">Sub-Traveller Details</th>
                 <th className="px-5 py-5">Slots</th>
@@ -596,8 +583,6 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
                 <th className="px-5 py-5 text-right">Comm 10% (₹)</th>
 
                 <th className="px-5 py-5 text-right">GST Comm 18%</th>
-                <th className="px-5 py-5 text-right">GST PF 5%</th>
-                <th className="px-5 py-5 text-right">TCS 1%</th>
                 <th className="px-5 py-5 text-right">TDS 1%</th>
                 <th className="px-5 py-5 text-right font-black">Taxes (₹)</th>
                 <th className="px-5 py-5 text-right font-black text-rose-600">Vendor Share (₹)</th>
@@ -610,10 +595,15 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
               {activeBookings.map(b => (
                 <tr key={b.id} className="hover:bg-slate-50 transition-colors group text-[11px] font-bold">
                   <td className="px-5 py-6 sticky left-0 z-10 bg-white border-r border-slate-100 group-hover:bg-slate-50 min-w-[180px]">
-                    <div className="text-indigo-600 font-black tracking-tight text-sm">{b.id}</div>
+                    <div className="text-indigo-600 font-black tracking-tight text-sm">{b.bookingNumber || b.id}</div>
                     <div className="text-[10px] text-slate-400 font-medium mt-1 leading-tight">{b.date}</div>
                   </td>
-                  <td className="px-5 py-6 font-mono text-[10px] text-slate-500 whitespace-pre-wrap">{b.transactionIds || '-'}</td>
+                  <td className="px-5 py-6 font-mono text-[10px] text-slate-500 whitespace-pre-wrap">
+                    {b.razorpayPaymentId
+                      ? <span className="text-emerald-700 font-black">{b.razorpayPaymentId}</span>
+                      : <span className="text-slate-300">-</span>
+                    }
+                  </td>
                   <td className="px-5 py-6">
                     <div className="text-slate-800">{b.travellerName}</div>
                     <div className="text-[10px] text-emerald-600 font-black">{b.travellerId}</div>
@@ -640,8 +630,6 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
                   <td className="px-5 py-6 text-right text-emerald-600">{renderMoney(b.comm10)}</td>
 
                   <td className="px-5 py-6 text-right text-amber-600">₹{(b.getComm18 || 0).toFixed(2)}</td>
-                  <td className="px-5 py-6 text-right text-amber-600">₹{(b.getPF5 || 0).toFixed(2)}</td>
-                  <td className="px-5 py-6 text-right text-indigo-500">₹{(b.tcs1 || 0).toFixed(2)}</td>
                   <td className="px-5 py-6 text-right text-indigo-500">₹{(b.tds1 || 0).toFixed(2)}</td>
                   <td className="px-5 py-6 text-right font-black text-amber-800">{renderMoney(b.taxes)}</td>
                   <td className="px-5 py-6 text-right font-black text-rose-600">{renderMoney(b.vendorShare)}</td>
@@ -685,7 +673,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
               <tr className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
                 <th className="px-5 py-5 sticky left-0 bg-white z-10 border-r border-slate-100">CXL ID / Time</th>
                 <th className="px-5 py-5">Booking ID / Time</th>
-                <th className="px-5 py-5">Transaction ID</th>
+                <th className="px-5 py-5">Razorpay Payment ID</th>
                 <th className="px-5 py-5">Traveller Details</th>
                 <th className="px-5 py-5">Sub Traveller</th>
                 <th className="px-5 py-5">Slots</th>
@@ -709,9 +697,7 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
                 <th className="px-5 py-5 text-right font-black text-rose-700 bg-rose-50/40">Deduction Amount (₹)</th>
                 <th className="px-5 py-5 text-right">Comm 10% (₹)</th>
                 <th className="px-5 py-5 text-right text-amber-600">GST Comm 18%</th>
-                <th className="px-5 py-5 text-right text-amber-600">GST PF 5%</th>
-                <th className="px-5 py-5 text-center">TCS</th>
-                <th className="px-5 py-5 text-center">TDS</th>
+                <th className="px-5 py-5 text-center">TDS 1%</th>
                 <th className="px-5 py-5 text-right font-black">Taxes (₹)</th>
                 <th className="px-5 py-5 text-right font-black text-rose-900">Vendor Share (₹)</th>
                 <th className="px-5 py-5">Support Ticket</th>
@@ -726,10 +712,15 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
                     <div className="text-[10px] text-slate-400 font-medium mt-1 leading-tight">{b.date}</div>
                   </td>
                   <td className="px-5 py-6 text-slate-500 font-black min-w-[180px]">
-                    <div className="text-sm">{b.id}</div>
+                    <div className="text-sm">{b.bookingNumber || b.id}</div>
                     <div className="text-[10px] mt-1 font-medium leading-tight">{b.date}</div>
                   </td>
-                  <td className="px-5 py-6 font-mono text-[10px] text-slate-500 whitespace-pre-wrap">{b.transactionIds || '-'}</td>
+                  <td className="px-5 py-6 font-mono text-[10px] text-slate-500 whitespace-pre-wrap">
+                    {b.razorpayPaymentId
+                      ? <span className="text-emerald-700 font-black">{b.razorpayPaymentId}</span>
+                      : <span className="text-slate-300">-</span>
+                    }
+                  </td>
                   <td className="px-5 py-6 text-slate-800">
                     <div>{b.travellerName}</div>
                     <div className="text-[10px] text-emerald-600 font-black">{b.travellerId}</div>
@@ -760,8 +751,6 @@ const BookingsPage: React.FC<BookingsPageProps> = ({ tbr, onBack, onCancelBookin
 
                   <td className="px-5 py-6 text-right font-bold text-slate-600">{renderMoney(b.comm10)}</td>
                   <td className="px-5 py-6 text-right font-black text-amber-600">₹{(b.getComm18 || 0).toFixed(2)}</td>
-                  <td className="px-5 py-6 text-right text-amber-600">₹{(b.getPF5 || 0).toFixed(2)}</td>
-                  <td className="px-5 py-6 text-right text-indigo-500">₹{(b.tcs1 || 0).toFixed(2)}</td>
                   <td className="px-5 py-6 text-right text-indigo-500">₹{(b.tds1 || 0).toFixed(2)}</td>
 
                   <td className="px-5 py-6 text-right font-black text-amber-800">{renderMoney(b.taxes)}</td>

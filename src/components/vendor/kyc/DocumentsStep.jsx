@@ -6,14 +6,15 @@ import { Upload, Check, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { apiVendor } from "@/lib/api";
 
-const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
+const DocumentsStep = ({ data, updateData, onNext, onPrev, businessEntity }) => {
     const [uploadedFiles, setUploadedFiles] = useState({
         panCard: null,
         idProof: null,
         cancelledCheque: null,
+        business_logo: null,
         gstinCertificate: null,
         msmeCertificate: null,
-        shopEstablishment: null,
+        labourLicense: null, // BUGFIX [VR-3]: Replaced shopEstablishment with labourLicense
         businessLicense: null,
         insurancePolicy: null,
         experienceCertificate: null,
@@ -322,8 +323,8 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                 console.log(key, value);
             }
 
-            // Use the same API call as Test No Auth (without authentication)
-            const response = await apiVendor.testDocumentsStep(formData);
+            // BUG #11 FIX: Changed from testDocumentsStep to saveDocumentsStep — was calling unauthenticated test endpoint, now calls real authenticated /vendor/kyc/documents endpoint
+            const response = await apiVendor.saveDocumentsStep(formData);
 
             if (response.success) {
                 toast.success("Documents step completed successfully!");
@@ -339,12 +340,15 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
         }
     };
 
+    // BUG #13 FIX: shopEstablishment is now only required for Proprietorship Firm and Partnership Firm — Individual/Freelancer does not need it
+    const shopEstablishmentRequired = ["Proprietorship Firm", "Partnership Firm"].includes(businessEntity);
+
     // Check if all required documents are uploaded
     const isFormValid = Boolean(
         uploadedFiles.panCard &&
             uploadedFiles.idProof &&
             uploadedFiles.cancelledCheque &&
-            uploadedFiles.shopEstablishment
+            (shopEstablishmentRequired ? uploadedFiles.labourLicense : true) // BUGFIX [VR-3]: Replaced shopEstablishment with labourLicense
     );
 
     // Debug form validation
@@ -353,12 +357,12 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
     console.log("panCard:", uploadedFiles.panCard);
     console.log("idProof:", uploadedFiles.idProof);
     console.log("cancelledCheque:", uploadedFiles.cancelledCheque);
-    console.log("shopEstablishment:", uploadedFiles.shopEstablishment);
+    console.log("labourLicense:", uploadedFiles.labourLicense); // BUGFIX [VR-3]: Replaced shopEstablishment with labourLicense
     console.log("isFormValid:", isFormValid);
     console.log("panCard exists:", !!uploadedFiles.panCard);
     console.log("idProof exists:", !!uploadedFiles.idProof);
     console.log("cancelledCheque exists:", !!uploadedFiles.cancelledCheque);
-    console.log("shopEstablishment exists:", !!uploadedFiles.shopEstablishment);
+    console.log("labourLicense exists:", !!uploadedFiles.labourLicense); // BUGFIX [VR-3]: Replaced shopEstablishment with labourLicense
 
     const documentFields = [
         {
@@ -380,6 +384,13 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             required: true,
         },
         {
+            field: "business_logo",
+            label: "Business Logo",
+            description: "Company or brand logo for your profile",
+            required: true,
+            imageOnly: true, // BUGFIX [VR-3]: Added businessLogo upload with accept="image/*"
+        },
+        {
             field: "gstinCertificate",
             label: "GSTIN Certificate",
             description: "GST registration certificate (if applicable)",
@@ -393,11 +404,12 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
             required: false,
         },
         {
-            field: "shopEstablishment",
-            label: "Shop & Establishment License",
+            field: "labourLicense", // BUGFIX [VR-3]: Replaced shopEstablishment with labourLicense
+            // BUG #13 FIX: required is now dynamic — only true for Proprietorship Firm and Partnership Firm
+            label: "Labour License",
             description:
-                "Shop & Establishment license or Labour license document",
-            required: true,
+                "Labour license or Shop & Establishment document",
+            required: shopEstablishmentRequired,
         },
     ];
 
@@ -696,7 +708,7 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                                         e
                                                     )
                                                 }
-                                                accept=".pdf,.jpg,.jpeg,.png"
+                                                accept={doc.imageOnly ? "image/*" : ".pdf,.jpg,.jpeg,.png"} // BUGFIX [VR-3]: Use image/* for businessLogo
                                                 className="hidden"
                                             />
                                             <Button
@@ -737,12 +749,24 @@ const DocumentsStep = ({ data, updateData, onNext, onPrev }) => {
                                     className="space-y-4 flex flex-col h-full"
                                 >
                                     <div className="flex items-center gap-3">
+                                        {/* BUG #13 FIX: Label and badge are now conditional based on businessEntity */}
                                         <Label className="text-lg font-bold text-green-100">
-                                            {doc.label} *
+                                            {doc.label}{" "}
+                                            {shopEstablishmentRequired ? (
+                                                <span className="text-red-400">*</span>
+                                            ) : (
+                                                <span className="text-gray-400">(Optional)</span>
+                                            )}
                                         </Label>
-                                        <span className="px-3 py-1 bg-red-500/20 text-red-200 text-sm rounded-full border border-red-400">
-                                            Mandatory
-                                        </span>
+                                        {shopEstablishmentRequired ? (
+                                            <span className="px-3 py-1 bg-red-500/20 text-red-200 text-sm rounded-full border border-red-400">
+                                                Mandatory
+                                            </span>
+                                        ) : (
+                                            <span className="px-3 py-1 bg-blue-500/20 text-blue-200 text-sm rounded-full border border-blue-400">
+                                                Optional
+                                            </span>
+                                        )}
                                     </div>
                                     <p className="text-sm text-green-200">
                                         {doc.description}

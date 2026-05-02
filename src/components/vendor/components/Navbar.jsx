@@ -13,8 +13,11 @@ const Navbar = ({ onPartnerSignupClick,onLogin }) => {
             TrekVendor<span className="text-green-600">Pro</span>
           </span> */}
           <img
-          src='https://www.aorbotreks.com/static/images/updated_logo.webp'
-          className='w-50 h-10'/>
+          // FIX: was loading from external URL https://www.aorbotreks.com/static/images/updated_logo.webp
+          // which is unavailable/broken — replaced with local /aorbo-logo.svg from the public folder
+          src='/aorbo-logo.svg'
+          alt='Aorbo Treks'
+          className='w-auto h-10'/>
         </div>
 
         <nav className="hidden md:flex items-center space-x-8 text-sm font-medium text-slate-600">

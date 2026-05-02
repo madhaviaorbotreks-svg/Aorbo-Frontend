@@ -43,7 +43,6 @@ export interface TBR {
   commission_gst_final: number;
   platform_fee_final: number;
   tds_final: number;
-  tcs_final: number;
   cancellation_deduction_final: number;
   vendor_share_final: number;
   platform_share_final: number;

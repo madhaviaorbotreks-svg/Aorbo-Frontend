@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { X, Search, Filter, ShieldCheck, MapPin } from 'lucide-react';
 import { Vendor } from '../../../Type/CouponTypes';
-import { MOCK_VENDORS } from './constants';
 
 interface VendorSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedIds: string[];
   onConfirm: (vendors: Vendor[]) => void;
+  vendors: Vendor[];
 }
 
-const VendorSelectionModal: React.FC<VendorSelectionModalProps> = ({ isOpen, onClose, selectedIds, onConfirm }) => {
+const VendorSelectionModal: React.FC<VendorSelectionModalProps> = ({ isOpen, onClose, selectedIds, onConfirm, vendors }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterRegion, setFilterRegion] = useState('');
   const [filterTier, setFilterTier] = useState('');
@@ -18,12 +18,12 @@ const VendorSelectionModal: React.FC<VendorSelectionModalProps> = ({ isOpen, onC
 
   if (!isOpen) return null;
 
-  const filteredVendors = MOCK_VENDORS.filter(v => {
+  const filteredVendors = vendors.filter(v => {
     if (searchTerm && !v.name.toLowerCase().includes(searchTerm.toLowerCase())) return false;
     if (filterRegion && !v.region.toLowerCase().includes(filterRegion.toLowerCase())) return false;
     if (filterTier && v.tier !== filterTier) return false;
     return true;
-  }).sort((a, b) => b.credibilityScore - a.credibilityScore);
+  });
 
   const toggleSelection = (id: string) => {
     if (tempSelected.includes(id)) {
@@ -34,8 +34,8 @@ const VendorSelectionModal: React.FC<VendorSelectionModalProps> = ({ isOpen, onC
   };
 
   const handleConfirm = () => {
-    const vendors = MOCK_VENDORS.filter(v => tempSelected.includes(v.id));
-    onConfirm(vendors);
+    const selected = vendors.filter(v => tempSelected.includes(v.id));
+    onConfirm(selected);
     onClose();
   };
 

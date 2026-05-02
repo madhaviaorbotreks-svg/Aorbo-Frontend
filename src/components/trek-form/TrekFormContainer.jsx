@@ -55,7 +55,7 @@ import {
 } from "@/lib/trekApiTransformer";
 
 const TrekFormContent = () => {
-    const { formData, validationErrors } = useTrekForm();
+    const { formData, validationErrors, setValidationErrors } = useTrekForm();
     const { validateForm } = useTrekFormValidation();
     const navigate = useNavigate();
 
@@ -91,7 +91,8 @@ const TrekFormContent = () => {
             !!formData.title?.trim(),
             !!formData.destination_id,
             (formData.selectedCities?.length ?? 0) >= 1,
-            !!formData.captain_id?.trim()
+            !!formData.captain_id?.trim(),
+            (formData.selectedBoardingPoints?.length ?? 0) >= 1 // Added boarding points check
         ];
         const completed = fields.filter(Boolean).length;
         const total = fields.length;
@@ -101,6 +102,7 @@ const TrekFormContent = () => {
         if (!formData.destination_id) missing.push("Destination");
         if (!formData.selectedCities?.length) missing.push("Cities");
         if (!formData.captain_id) missing.push("Captain");
+        if (!formData.selectedBoardingPoints?.length) missing.push("Boarding Points");
 
         return {
             completed,
@@ -110,8 +112,8 @@ const TrekFormContent = () => {
                 completed === total
                     ? "Completed"
                     : completed > 0
-                    ? "In Progress"
-                    : "Not Started",
+                        ? "In Progress"
+                        : "Not Started",
             debugInfo: { missing },
         };
     };
@@ -134,8 +136,8 @@ const TrekFormContent = () => {
                 completed === 5
                     ? "Completed"
                     : completed > 2
-                    ? "In Progress"
-                    : "Not Started",
+                        ? "In Progress"
+                        : "Not Started",
         };
     };
 
@@ -156,8 +158,8 @@ const TrekFormContent = () => {
                     formData.selectedBoardingPoints.length > 0;
                 const cityBoardingPoints = formData.selectedBoardingPoints
                     ? formData.selectedBoardingPoints.filter(
-                          (bp) => bp.cityId === stage.city_id
-                      )
+                        (bp) => bp.cityId === stage.city_id
+                    )
                     : [];
                 const hasRelevantBoardingPoints =
                     cityBoardingPoints.length > 0 || hasBoardingPoints;
@@ -187,8 +189,8 @@ const TrekFormContent = () => {
                 completedStages.length === stages.length && stages.length > 0
                     ? "Completed"
                     : completedStages.length > 0
-                    ? "In Progress"
-                    : "Not Started",
+                        ? "In Progress"
+                        : "Not Started",
         };
     };
 
@@ -200,9 +202,9 @@ const TrekFormContent = () => {
         const completionPercentage =
             accommodations.length > 0
                 ? Math.round(
-                      (completedAccommodations.length / accommodations.length) *
-                          100
-                  )
+                    (completedAccommodations.length / accommodations.length) *
+                    100
+                )
                 : 0;
 
         return {
@@ -211,18 +213,18 @@ const TrekFormContent = () => {
             percentage: completionPercentage,
             status:
                 completedAccommodations.length === accommodations.length &&
-                accommodations.length > 0
+                    accommodations.length > 0
                     ? "Completed"
                     : completedAccommodations.length > 0
-                    ? "In Progress"
-                    : "Not Started",
+                        ? "In Progress"
+                        : "Not Started",
         };
     };
 
     const getInclusionsStatus = () => {
         const hasInclusions =
             (formData.selectedInclusions?.length || 0) +
-                (formData.customInclusions?.length || 0) >
+            (formData.customInclusions?.length || 0) >
             0;
         return {
             completed: hasInclusions ? 1 : 0,
@@ -235,7 +237,7 @@ const TrekFormContent = () => {
     const getActivitiesStatus = () => {
         const hasActivities =
             (formData.selectedActivities?.length || 0) +
-                (formData.customActivities?.length || 0) >
+            (formData.customActivities?.length || 0) >
             0;
         return {
             completed: hasActivities ? 1 : 0,
@@ -282,8 +284,8 @@ const TrekFormContent = () => {
                 completedSections === totalSections
                     ? "Completed"
                     : completedSections > 0
-                    ? "In Progress"
-                    : "Not Started",
+                        ? "In Progress"
+                        : "Not Started",
         };
     };
 
@@ -312,8 +314,26 @@ const TrekFormContent = () => {
         }
     };
 
-    // Custom accordion handler for auto-collapse behavior (from original)
+    // BUG FIX: Locked Stages & Routes section — access is now
+    // restricted until Dates & Pricing section is fully completed.
     const handleAccordionChange = (newValue) => {
+        // Check if user is trying to open the stages section
+        const isOpeningStages =
+            newValue.includes("stages") && !activeAccordion.includes("stages");
+
+        if (isOpeningStages) {
+            const datesPricingStatus = getDatesPricingStatus();
+            if (datesPricingStatus.status !== "Completed") {
+                toast.error(
+                    "Please complete Dates & Pricing before configuring Stages & Routes."
+                );
+                // Remove stages from the new value so it doesn't open
+                const filtered = newValue.filter((v) => v !== "stages");
+                setActiveAccordion(filtered);
+                return;
+            }
+        }
+
         // If opening a new section, collapse the current one
         if (newValue.length > 0) {
             const newSection = newValue[newValue.length - 1]; // Get the latest opened section
@@ -376,6 +396,21 @@ const TrekFormContent = () => {
         const optimizedPayload = transformTrekFormToApiPayload(formData);
         const validation = validateTrekPayload(optimizedPayload);
         if (!validation.isValid) {
+            // BUG FIX: Added validation to ensure Inclusions field is
+            // required before trek creation is allowed. Trek creation is
+            // now blocked if Inclusions are empty.
+            // BUG FIX: Added validation to ensure Exclusions field is
+            // required before trek creation is allowed. Trek creation is
+            // now blocked if Exclusions are empty.
+            // Push errors into context so inline UI error messages appear in each section.
+            setValidationErrors(validation.errors);
+            // BUG FIX: Added inline error messages and field highlighting
+            // for empty red star (*) marked fields. Auto-scroll applied
+            // to the first empty required field on submission attempt.
+            setTimeout(() => {
+                const firstError = document.querySelector('[id$="-error"], .border-red-500');
+                if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
             toast.error(
                 `Validation failed: ${Object.values(validation.errors)[0]}`
             );
@@ -417,7 +452,7 @@ const TrekFormContent = () => {
                     const endDate = new Date(startDate);
                     endDate.setDate(
                         startDate.getDate() +
-                            (optimizedPayload.duration_days || 1) // - 1
+                        (optimizedPayload.duration_days || 1) // - 1
                     );
 
                     const batchId = `temp_batch_${batchIndex + 1}`;
@@ -451,8 +486,7 @@ const TrekFormContent = () => {
                                 batch_id: batchId,
                                 date_time:
                                     stage.date_time ||
-                                    `${batch.start_date} ${
-                                        stage.time || "12:00"
+                                    `${batch.start_date} ${stage.time || "12:00"
                                     } ${stage.ampm || "PM"}`,
                             })
                         );
@@ -479,7 +513,7 @@ const TrekFormContent = () => {
                 batches: batches,
                 status: "active",
             };
-            
+
             console.log('Full finalPayload:', finalPayload);
 
             // Single API call for complete trek creation using unified API
@@ -491,22 +525,22 @@ const TrekFormContent = () => {
                 if (summary) {
                     const createdItems = [
                         summary.trekStagesCreated > 0 &&
-                            `${summary.trekStagesCreated} stages`,
+                        `${summary.trekStagesCreated} stages`,
                         summary.accommodationsCreated > 0 &&
-                            `${summary.accommodationsCreated} accommodations`,
+                        `${summary.accommodationsCreated} accommodations`,
                         summary.itineraryItemsCreated > 0 &&
-                            `${summary.itineraryItemsCreated} itinerary days`,
+                        `${summary.itineraryItemsCreated} itinerary days`,
                         summary.trekImagesCreated > 0 &&
-                            `${summary.trekImagesCreated} images`,
+                        `${summary.trekImagesCreated} images`,
                         summary.batchesCreated > 0 &&
-                            `${summary.batchesCreated} batches`,
+                        `${summary.batchesCreated} batches`,
                     ].filter(Boolean);
 
                     const successMessage =
                         createdItems.length > 0
                             ? `Trek created successfully with ${createdItems.join(
-                                  ", "
-                              )}!`
+                                ", "
+                            )}!`
                             : "Trek created successfully!";
 
                     toast.success(successMessage);
@@ -516,7 +550,23 @@ const TrekFormContent = () => {
 
                 navigate("/vendor/treks");
             } else {
-                toast.error(response.message || "Failed to submit trek");
+                // Handle specific backend error codes from dates/pricing validation
+                const errorCode = response.error_code;
+                if (errorCode === 'PAST_DATES_NOT_ALLOWED') {
+                    toast.error("These dates are in the past. Please select future dates.");
+                } else if (errorCode === 'LEAD_TIME_VIOLATION') {
+                    toast.error(`Trek must be created at least 20 days in advance. Earliest date: ${response.minimumDate || ''}`);
+                } else if (errorCode === 'DATE_WINDOW_EXCEEDED') {
+                    toast.error(`You can only select dates between ${response.minimumDate || ''} and ${response.maximumDate || ''} (30-day window).`);
+                } else if (errorCode === 'MONTHLY_LIMIT_EXCEEDED') {
+                    toast.error(`You've reached the 10 trek limit for ${response.month || 'this month'}. Remove dates in that month or choose another month.`);
+                } else if (errorCode === 'DUPLICATE_TREK') {
+                    toast.error(`You already have a trek to this destination from the same cities on ${response.duplicateInfo?.existingStartDate || 'that date'}. Edit that trek instead.`);
+                } else if (errorCode === 'INVALID_DISCOUNT') {
+                    toast.error("Discount cannot exceed 10% or ₹500.");
+                } else {
+                    toast.error(response.message || "Failed to submit trek");
+                }
             }
         } catch (error) {
             // Enhanced error handling
@@ -528,7 +578,8 @@ const TrekFormContent = () => {
                 const firstError = error.response.data.validationErrors[0];
                 toast.error(`Validation error: ${firstError.msg}`);
             } else {
-                toast.error("Failed to submit trek. Please try again.");
+                const backendMsg = error?.response?.data?.message || error?.message;
+                toast.error(backendMsg ? `Trek creation failed: ${backendMsg}` : "Failed to submit trek. Please try again.");
             }
         } finally {
             setIsSubmitting(false);
@@ -572,8 +623,8 @@ const TrekFormContent = () => {
                         percentage === 100
                             ? "Completed"
                             : percentage > 0
-                            ? "In Progress"
-                            : "Not Started",
+                                ? "In Progress"
+                                : "Not Started",
                     percentage: percentage,
                 };
             case "media":
@@ -585,23 +636,12 @@ const TrekFormContent = () => {
                     percentage: formData.media?.length > 0 ? 100 : 0,
                 };
             case "policies":
-                const hasRules = formData.trekking_rules?.trim()?.length >= 10;
-                const hasProtocols =
-                    formData.emergency_protocols?.trim()?.length >= 10;
+                // ISSUE FIX: trekking_rules and emergency_protocols are now optional
+                // Only cancellation_policy_id is required for 100% completion
                 const hasCancellation = formData.cancellation_policy_id;
-                const completedPolicies = [
-                    hasRules,
-                    hasProtocols,
-                    hasCancellation,
-                ].filter(Boolean).length;
                 return {
-                    status:
-                        completedPolicies === 3
-                            ? "Completed"
-                            : completedPolicies > 0
-                            ? "In Progress"
-                            : "Not Started",
-                    percentage: Math.round((completedPolicies / 3) * 100),
+                    status: hasCancellation ? "Completed" : "Not Started",
+                    percentage: hasCancellation ? 100 : 0,
                 };
             case "review":
                 // Review section status based on overall completion
@@ -772,9 +812,10 @@ const TrekFormContent = () => {
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 <Accordion
-                    type="multiple"
-                    value={activeAccordion}
-                    onValueChange={handleAccordionChange}
+                    type="single"
+                    collapsible
+                    value={activeAccordion[0]}
+                    onValueChange={(value) => handleAccordionChange(value ? [value] : [])}
                     className="space-y-4"
                 >
                     {sections.map((section) => {
@@ -782,11 +823,18 @@ const TrekFormContent = () => {
                         const IconComponent = section.icon;
                         const SectionComponent = section.component;
 
+                        // BUG FIX: Locked Stages & Routes section — access is now
+                        // restricted until Dates & Pricing section is fully completed.
+                        const isStagesLocked =
+                            section.key === "stages" &&
+                            getDatesPricingStatus().status !== "Completed";
+
                         return (
-                            <Card key={section.key}>
+                            <Card key={section.key} className={isStagesLocked ? "opacity-70" : ""}>
                                 <AccordionItem
                                     value={section.key}
                                     className="border-0"
+                                    disabled={isStagesLocked}
                                 >
                                     <AccordionTrigger className="text-lg font-semibold px-6 py-4 hover:no-underline">
                                         <div className="flex items-center justify-between w-full">
@@ -798,6 +846,11 @@ const TrekFormContent = () => {
                                                         {section.required && (
                                                             <span className="text-red-500 text-sm">
                                                                 *
+                                                            </span>
+                                                        )}
+                                                        {isStagesLocked && (
+                                                            <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                                                🔒 Complete Dates & Pricing first
                                                             </span>
                                                         )}
                                                     </div>
@@ -828,7 +881,20 @@ const TrekFormContent = () => {
                                             </div>
                                         </div>
                                     </AccordionTrigger>
-                                    <AccordionContent className="px-6 pb-6 pt-2">
+                                    <AccordionContent
+                                        className="px-6 pb-6 pt-2"
+                                        // FIX: Added forceMount — without this, AccordionContent unmounts TrekStagesSection
+                                        // when the user collapses it or opens a different section. This means the useEffect
+                                        // in TrekStagesSection that watches selectedBoardingPoints never fires because the
+                                        // component doesn't exist in the DOM. With forceMount, all sections stay mounted
+                                        // so their useEffects react immediately to context changes (e.g. boarding point selection).
+                                        forceMount
+                                        // FIX: Hide visually when not active using style — forceMount keeps it in DOM
+                                        // but we still need to hide it so the UI looks correct
+                                        style={{
+                                            display: activeAccordion[0] === section.key ? undefined : "none"
+                                        }}
+                                    >
                                         <SectionComponent />
                                     </AccordionContent>
                                 </AccordionItem>

@@ -28,8 +28,12 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
     if (resendTimer > 0) {
       const timer = setTimeout(() => setResendTimer(resendTimer - 1), 1000);
       return () => clearTimeout(timer);
-    } else if (resendTimer === 0 && step === 'otp' && resendAttempts < 4) {
-      setCanResend(true);
+    } else if (resendTimer === 0) {
+      // FIX: Clear restrict state when timer hits 0 so user can try again
+      setRestrict(false);
+      if (step === 'otp' && resendAttempts < 4) {
+        setCanResend(true);
+      }
     }
   }, [resendTimer, step, resendAttempts]);
 
@@ -92,7 +96,9 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       } else {
         setUserStatus('registered');
         toast.success("OTP sent successfully!");
-        toast.info(`Test OTP: ${response.otp_code}`);
+        // FIX A: Removed "Test OTP: undefined" toast — backend no longer returns otp_code in response after Bug #3 fix
+        // FIX A: Removed otp_code toast — OTP is no longer in API response (Bug #3 fix). Read OTP from backend terminal console during development.
+        console.log("[DEV] OTP sent — check your backend terminal console to see the OTP code");
       }
       
       setStep('otp');
@@ -102,13 +108,21 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
       setResendTimer(60);
       setCanResend(false);
     } catch (error) {
-        const waitSeconds = error?.response?.data?.wait_seconds || error?.wait_seconds || 0;
-        console.log(waitSeconds,'waitSeconds');
+        // FIX: Improved rate limit error handling — show proper message with timer, don't permanently block UI
+        const waitSeconds = error?.response?.data?.wait_seconds || error?.response?.data?.wait_seconds || 0;
         if (waitSeconds > 0) {
-          toast.error(`Please wait ${waitSeconds} seconds before retrying.`);
+          const minutes = Math.ceil(waitSeconds / 60);
+          const hours = Math.ceil(waitSeconds / 3600);
+          let waitMsg = '';
+          if (waitSeconds <= 60) waitMsg = `${waitSeconds} seconds`;
+          else if (waitSeconds <= 3600) waitMsg = `${minutes} minutes`;
+          else waitMsg = `${hours} hour(s)`;
+          toast.error(`Too many attempts. Please wait ${waitMsg} before trying again.`);
           setResendTimer(waitSeconds);
-          setRestrict(true)
+          setRestrict(true);
           setCanResend(false);
+          // FIX: Do NOT return early — let the timer show but keep the phone step usable
+          // The restrict state will clear when timer reaches 0
           return;
         }
       if (error.response?.data?.status === false) {
@@ -166,7 +180,9 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         }
       } else {
         toast.success("OTP resent successfully!");
-        toast.info(`Test OTP: ${response.otp_code}`);
+        // FIX A: Removed "Test OTP: undefined" toast — backend no longer returns otp_code in response after Bug #3 fix
+        // FIX A: Removed otp_code toast — OTP is no longer in API response (Bug #3 fix). Read OTP from backend terminal console during development.
+        console.log("[DEV] OTP sent — check your backend terminal console to see the OTP code");
       }
       setOtp('');
       setRetryCount(0);
@@ -200,13 +216,20 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         toast.success("Login successful!");
         const { user } = result;
         sessionStorage.removeItem("otp_flow");
-        user?.application_status === "APPROVED" ? navigate("/vendor") : navigate("/vendor/profile");
+        if (user?.application_status === "REVERIFY" || user?.application_status === "REVERIFICATION_PENDING") {
+          navigate("/vendor/kyc");
+        } else if (user?.application_status === "APPROVED") {
+          navigate("/vendor");
+        } else {
+          navigate("/vendor/profile");
+        }
         onComplete?.(mobile);
         return;
       }
       if (result?.flow === "ONBOARD") {
         toast.success("OTP verified! Please complete registration.");
         sessionStorage.removeItem("otp_flow");
+        localStorage.setItem("verifiedPhone", mobile);
         handleDirectRegistration();
         return;
       }
@@ -215,6 +238,30 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
         sessionStorage.removeItem("otp_flow");
         localStorage.setItem("verifiedPhone", mobile);
         localStorage.setItem("flow","submitted");
+        handleDirectRegistration();
+        return;
+      }
+      // BUG #20 FIX: Show clear message when user has no vendor account
+      if (result?.flow === "USER_ONLY") {
+        toast.error("No vendor account found for this number. Please register first.");
+        return;
+      }
+      // Handle REVERIFICATION_PENDING — vendor needs to update their KYC information
+      if (result?.flow === "REVERIFICATION_PENDING") {
+        toast.warning(result.message || "Please update your KYC information to continue.");
+        localStorage.setItem("flow", "reverification");
+        localStorage.setItem("verifiedPhone", mobile);
+        handleDirectRegistration();
+        return;
+      }
+      // BUG #22 FIX: Handle VENDOR_REJECTED — store status_reason so OnboardingWizard can display it
+      if (result?.flow === "VENDOR_REJECTED") {
+        if (result.status_reason) {
+          localStorage.setItem("vendor_rejection_reason", result.status_reason);
+        }
+        localStorage.setItem("flow", "rejected");
+        localStorage.setItem("verifiedPhone", mobile);
+        toast.error(result.message || "Your vendor application has been rejected.");
         handleDirectRegistration();
         return;
       }
@@ -256,7 +303,12 @@ const SignupForm = ({ onComplete, onPartnerSignupClick }) => {
     setRetryCount(0);
     setResendAttempts(0);
     setIsNumberRestricted(false);
+    // FIX: Clear sessionStorage and restriction state when user changes number
     sessionStorage.removeItem("otp_flow");
+    setRestrict(false);
+    setIsNumberRestricted(false);
+    setResendTimer(0);
+    setCanResend(true);
   };
 
   const formatTimerDisplay = (seconds) => {

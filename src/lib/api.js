@@ -5,11 +5,21 @@
 //     DEV: import.meta.env.DEV,
 // });
 
-// Temporarily hardcode the correct URL for testing
+// FIX: API URL configuration for local network sharing
+// In DEV mode: uses Vite proxy (empty string = relative URL, goes through proxy)
+// The proxy in vite.config.js forwards /api to the backend
+// VITE_BACKEND_URL in .env controls where the proxy forwards to
 const API_BASE_URL =
-    import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+    import.meta.env.DEV && import.meta.env.MODE === 'development'
+        ? "" // Uses Vite proxy — proxy target is set in vite.config.js via VITE_BACKEND_URL
+        : (import.meta.env.VITE_API_BASE_URL || "https://api.aorbotreks.co.in");
 
-console.log("🔍 Final API_BASE_URL:", API_BASE_URL);
+console.log("🔍 Final API_BASE_URL:", API_BASE_URL || "(using Vite proxy)");
+console.log("🔍 Environment check:", {
+    DEV: import.meta.env.DEV,
+    MODE: import.meta.env.MODE,
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL
+});
 
 // Helper function to make API calls
 export const apiCall = async (endpoint, options = {}) => {
@@ -46,12 +56,38 @@ export const apiCall = async (endpoint, options = {}) => {
 
     try {
         const response = await fetch(url, config);
-        const data = await response.json();
+        
+        // Check if response is JSON before parsing
+        const contentType = response.headers.get("content-type");
+        let data;
+        
+        if (contentType && contentType.includes("application/json")) {
+            data = await response.json();
+        } else {
+            // Handle non-JSON responses (HTML, text, etc.)
+            const text = await response.text();
+            
+            // If we get HTML instead of JSON, it's likely a 404 or login page
+            if (text.includes("<!DOCTYPE") || text.includes("<html")) {
+                const error = new Error("Authentication required. Please log in to access this resource.");
+                error.response = { status: response.status, isHtml: true };
+                throw error;
+            }
+            
+            // Try to parse as JSON anyway, in case content-type is wrong
+            try {
+                data = JSON.parse(text);
+            } catch (parseError) {
+                const error = new Error(`Invalid response format: ${response.status} ${response.statusText}`);
+                error.response = { status: response.status, text };
+                throw error;
+            }
+        }
 
         if (!response.ok) {
             const error = new Error(
-                data.message ||
-                data.error ||
+                data?.message ||
+                data?.error ||
                 `HTTP error! status: ${response.status}`
             );
             // Preserve the full response data for better error handling
@@ -61,6 +97,14 @@ export const apiCall = async (endpoint, options = {}) => {
 
         return data;
     } catch (error) {
+        // BUGFIX [AV-4]: Auto-logout when JWT expires — clear tokens and redirect to /login on 401
+        if (error.response?.status === 401 || error.response?.isHtml) {
+            localStorage.removeItem("aorboToken"); // BUGFIX [AV-4]: Clear auth token on 401
+            localStorage.removeItem("tempToken"); // BUGFIX [AV-4]: Clear temp token on 401
+            if (typeof window !== "undefined" && window.location.pathname !== "/vendor/login" && window.location.pathname !== "/admin/login") {
+                window.location.href = "/admin/login"; // Redirect to admin login for admin panel
+            }
+        }
         console.error("❌ API call failed:", error);
         throw error;
     }
@@ -135,6 +179,17 @@ export const apiAdmin = {
 
     // User endpoints
     getUsers: () => apiCall("/api/admin/users"),
+
+    // Vendor Management endpoints
+    getVendors: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/vendors${queryString ? `?${queryString}` : ""}`);
+    },
+    updateVendorStatus: (id, status, reason) =>
+        apiCall(`/api/admin/vendors/${id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status, reason }),
+        }),
     getUserById: (id) => apiCall(`/api/admin/users/${id}`),
     createUser: (userData) =>
         apiCall("/api/admin/users", {
@@ -167,6 +222,27 @@ export const apiAdmin = {
             }`
         );
     },
+    // Support Dashboard endpoints
+    getSupportUsersByRole: (roleId) => apiCall(`/api/admin/support/${roleId}`),
+    getSupportReport: (id, params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/support/get_report/${id}${qs ? `?${qs}` : ""}`);
+    },
+    getSupportTeamReport: (id, params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/support/get_teamreport/${id}${qs ? `?${qs}` : ""}`);
+    },
+    getSupportTicket: (id) => apiCall(`/api/admin/support/get_ticket/${id}`),
+    addSupportTicketComment: (issue_id, comment) =>
+        apiCall(`/api/admin/support/add_comment/${issue_id}`, {
+            method: "POST",
+            body: JSON.stringify({ comment }),
+        }),
+    updateSupportTicketStatus: (id, status) =>
+        apiCall(`/api/admin/support/update_status/${id}`, {
+            method: "PUT",
+            body: JSON.stringify({ status }),
+        }),
     getUserSupportTickets: (id) =>
         apiCall(`/api/admin/users/${id}/support-tickets`),
     getUserReviews: (id) =>
@@ -186,23 +262,25 @@ export const apiAdmin = {
             method: "DELETE",
         }),
 
-    // Vendor endpoints
-    getVendors: () => apiCall("/api/admin/vendors"),
-    getVendorById: (id) => apiCall(`/api/admin/vendors/${id}`),
-    createVendor: (vendorData) =>
-        apiCall("/api/admin/vendors", {
-            method: "POST",
-            body: JSON.stringify(vendorData),
-        }),
-    updateVendor: (id, vendorData) =>
-        apiCall(`/api/admin/vendors/${id}`, {
+    // Reviews endpoints (Global Admin view)
+    getAdminReviews: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/reviews${queryString ? `?${queryString}` : ""}`);
+    },
+    getVendorReviewDirectory: () => apiCall("/api/admin/reviews/vendor_reviews"),
+    getVendorTrekReviewsAdmin: (vendorId) => apiCall(`/api/admin/reviews/vendor_reviews/${vendorId}`),
+
+    // BUG #31 FIX: Added vendor request API methods — were missing, causing Approvals page to have no data
+    getPendingVendorRequests: () => apiCall("/api/admin/vendor-requests/pending"),
+    approveVendorRequest: (id, data) =>
+        apiCall(`/api/admin/vendor-requests/${id}/approve`, {
             method: "PUT",
-            body: JSON.stringify(vendorData),
+            body: JSON.stringify(data),
         }),
-    updateVendorStatus: (id, status) =>
-        apiCall(`/api/admin/vendors/${id}/status`, {
-            method: "PATCH",
-            body: JSON.stringify({ status }),
+    rejectVendorRequest: (id, data) =>
+        apiCall(`/api/admin/vendor-requests/${id}/reject`, {
+            method: "PUT",
+            body: JSON.stringify(data),
         }),
 
     // Trek endpoints
@@ -391,6 +469,94 @@ export const apiAdmin = {
             method: "PUT",
             body: JSON.stringify({ status, notes, refund_transaction_id }),
         }),
+
+    // Customer Refund endpoints (Finance section)
+    getCustomerRefunds: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(
+            `/api/admin/customer-refunds${queryString ? `?${queryString}` : ""}`
+        );
+    },
+    getCustomerRefundById: (id) => apiCall(`/api/admin/customer-refunds/${id}`),
+    updateCustomerRefundStatus: (id, status, notes, refund_transaction_id) =>
+        apiCall(`/api/admin/customer-refunds/${id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status, notes, refund_transaction_id }),
+        }),
+
+    // Crash analytics
+    getCrashReports: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/crash-reports${qs ? `?${qs}` : ""}`);
+    },
+    getCrashStats: () => apiCall("/api/admin/crash-reports/stats"),
+    getCrashReportById: (id) => apiCall(`/api/admin/crash-reports/${id}`),
+    resolveCrashReport: (id, notes) =>
+        apiCall(`/api/admin/crash-reports/${id}/resolve`, {
+            method: "PUT",
+            body: JSON.stringify({ notes }),
+        }),
+    deleteCrashReport: (id) =>
+        apiCall(`/api/admin/crash-reports/${id}`, { method: "DELETE" }),
+
+    // Payouts
+    getPayouts: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/payouts${qs ? `?${qs}` : ""}`);
+    },
+    runPayoutCycle: () =>
+        apiCall("/api/admin/payouts/run-cycle", { method: "POST" }),
+    processInstantPayout: (data) =>
+        apiCall("/api/admin/payouts/instant-payout", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+
+    // TBRs
+    getTBRs: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/payouts/tbrs${qs ? `?${qs}` : ""}`);
+    },
+    getTBRById: (id) => apiCall(`/api/admin/payouts/tbrs/${id}`),
+
+    // TBR Change Request endpoints
+    getPendingTbrChangeRequests: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/tbr-change-requests/pending${queryString ? `?${queryString}` : ""}`);
+    },
+    getAllTbrChangeRequests: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/tbr-change-requests${queryString ? `?${queryString}` : ""}`);
+    },
+    getTbrChangeRequestById: (id) => apiCall(`/api/admin/tbr-change-requests/${id}`),
+    processTbrChangeRequest: (id, data) =>
+        apiCall(`/api/admin/tbr-change-requests/${id}/process`, {
+            method: "PUT",
+            body: JSON.stringify(data),
+        }),
+
+    // Vendor support (also available via apiVendorSupport export)
+    getVendorSupportTickets: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/vendor-support/tickets${qs ? `?${qs}` : ""}`);
+    },
+    assignSupportAgent: (ticketId, agentId) =>
+        apiCall(`/api/admin/vendor-support/tickets/${ticketId}/assign`, {
+            method: "PUT",
+            body: JSON.stringify({ agentId }),
+        }),
+    updateSupportTicketStatus: (ticketId, status, notes) =>
+        apiCall(`/api/admin/vendor-support/tickets/${ticketId}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status, notes }),
+        }),
+    getSupportAgents: () => apiCall("/api/admin/vendor-support/agents"),
+
+    // Withdrawals
+    getWithdrawals: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/withdrawals${qs ? `?${qs}` : ""}`);
+    },
 };
 
 // Vendor API methods (for vendor panel)
@@ -466,39 +632,43 @@ export const apiVendor = {
             body: JSON.stringify(profileData),
         }),
 
-    // Analytics endpoints
-    getDashboardAnalytics: () => apiCall("/api/vendor/analytics/dashboard"),
+    // Badge endpoints
+    getTrekBadge: (trekId) => apiCall(`/api/vendor/badges/trek/${trekId}`),
+    getMyTrekBadges: () => apiCall("/api/vendor/badges/my-treks"),
+
+    // Analytics endpoints (renamed to /stats to avoid ad blocker blocking)
+    getDashboardAnalytics: () => apiCall("/api/vendor/stats/dashboard"),
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/revenue${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/bookings${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/customers${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getTrekAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/treks${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/stats/treks${queryString ? `?${queryString}` : ""}`
         );
     },
     getRealTimeAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/realtime${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/realtime${queryString ? `?${queryString}` : ""
             }`
         );
     },
@@ -513,6 +683,17 @@ export const apiVendor = {
     getBookingById: (id) => apiCall(`/api/vendor/bookings/${id}`),
     getBatchDetails: (batchId) => apiCall(`/api/vendor/bookings/batch/${batchId}`),
     getBatchCancellations: (batchId) => apiCall(`/api/vendor/bookings/batch/${batchId}/cancellations`),
+    
+    // TBR Change Request endpoints
+    submitTbrChangeRequest: (batchId, data) =>
+        apiCall(`/api/vendor/tbr-change-requests/${batchId}`, {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    getVendorTbrChangeRequests: (params = {}) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/tbr-change-requests${queryString ? `?${queryString}` : ""}`);
+    },
     deleteBooking: (id) =>
         apiCall(`/api/vendor/bookings/${id}`, {
             method: "DELETE",
@@ -707,23 +888,28 @@ export const apiVendor = {
         }),
     // Boarding Points
     getBoardingPoints: (params = {}) =>
-        apiCall("/api/vendor/locations/boarding-points", { params }),
+        apiCall("/api/vendor/boarding-points", { params }),
     getBoardingPointsByCity: (cityId) =>
-        apiCall(`/api/vendor/locations/cities/${cityId}/boarding-points`),
+        apiCall(`/api/vendor/boarding-points/city/${cityId}`),
     getBoardingPointById: (id) =>
-        apiCall(`/api/vendor/locations/boarding-points/${id}`),
+        apiCall(`/api/vendor/boarding-points/${id}`),
     createBoardingPoint: (boardingPointData) =>
-        apiCall("/api/vendor/locations/boarding-points", {
+        apiCall("/api/vendor/boarding-points", {
+            method: "POST",
+            body: JSON.stringify(boardingPointData),
+        }),
+    createBoardingPointFromMap: (boardingPointData) =>
+        apiCall("/api/vendor/boarding-points/from-map", {
             method: "POST",
             body: JSON.stringify(boardingPointData),
         }),
     updateBoardingPoint: (id, boardingPointData) =>
-        apiCall(`/api/vendor/locations/boarding-points/${id}`, {
+        apiCall(`/api/vendor/boarding-points/${id}`, {
             method: "PUT",
             body: JSON.stringify(boardingPointData),
         }),
     deleteBoardingPoint: (id) =>
-        apiCall(`/api/vendor/locations/boarding-points/${id}`, {
+        apiCall(`/api/vendor/boarding-points/${id}`, {
             method: "DELETE",
         }),
 
@@ -901,7 +1087,7 @@ export const apiVendor = {
     getBadges: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/admin/badges${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/badges${queryString ? `?${queryString}` : ""}`
         );
     },
 
@@ -947,18 +1133,6 @@ export const apiVendor = {
             body: JSON.stringify(paymentData),
         }),
 
-    // Trek endpoints
-    createTrek: (trekData) =>
-        apiCall("/api/vendor/treks", {
-            method: "POST",
-            body: JSON.stringify(trekData),
-        }),
-    updateTrek: (id, trekData) =>
-        apiCall(`/api/vendor/treks/${id}`, {
-            method: "PUT",
-            body: JSON.stringify(trekData),
-        }),
-    getTrekById: (id) => apiCall(`/api/vendor/treks/${id}`),
     updateBatch: (batchId, batchData) =>
         apiCall(`/api/vendor/treks/batches/${batchId}`, {
             method: "PUT",
@@ -1052,6 +1226,13 @@ export const apiVendor = {
             body: JSON.stringify(data),
         }),
 
+    // ISSUE #13 FIX: New endpoint — returns monthly batch count for a vendor+destination.
+    // Used by the DatesPricingSection quota counter to show "6/10 slots used".
+    getMonthlyTrekCount: (params) => {
+        const queryString = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/treks/monthly-count?${queryString}`);
+    },
+
     // Batch cancellation request endpoint
     requestBatchCancellation: (batchId, data) =>
         apiCall(`/api/vendor/treks/batch/${batchId}/request-cancellation`, {
@@ -1117,36 +1298,36 @@ export const apiVendor = {
             method: "POST",
         }),
 
-    // Analytics endpoints
-    getDashboardAnalytics: () => apiCall("/api/vendor/analytics/dashboard"),
+    // Analytics endpoints (renamed to /stats to avoid ad blocker blocking)
+    getDashboardAnalytics: () => apiCall("/api/vendor/stats/dashboard"),
     getRevenueAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/revenue${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/revenue${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getBookingAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/bookings${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/bookings${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getCustomerAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/customers${queryString ? `?${queryString}` : ""
+            `/api/vendor/stats/customers${queryString ? `?${queryString}` : ""
             }`
         );
     },
     getTrekAnalytics: (params = {}) => {
         const queryString = new URLSearchParams(params).toString();
         return apiCall(
-            `/api/vendor/analytics/treks${queryString ? `?${queryString}` : ""}`
+            `/api/vendor/stats/treks${queryString ? `?${queryString}` : ""}`
         );
     },
-    getRealTimeAnalytics: () => apiCall("/api/vendor/analytics/realtime"),
+    getRealTimeAnalytics: () => apiCall("/api/vendor/stats/realtime"),
 
     // Wallet endpoints
     getLockedBalanceDetails: () => apiCall("/api/vendor/wallet/locked-balance-details"),
@@ -1254,9 +1435,22 @@ export const apiVendor = {
             headers["Authorization"] = `Bearer ${tempToken}`;
         }
 
+        // FIX: Inject the verified phone number into the request body.
+        // The backend's saveBankDetailsStep requires a "phone" field to look up the vendor record.
+        // Previously the phone was never sent, causing "Phone number required to identify vendor" error.
+        // Read from both keys to support both the VendorRegistration flow ("registrationPhone")
+        // and the SignupForm flow ("verifiedPhone").
+        const phone =
+            localStorage.getItem("verifiedPhone") ||
+            localStorage.getItem("registrationPhone");
+        const bodyWithPhone = {
+            ...formData,
+            phone: phone || undefined,
+        };
+
         return fetch(`${API_BASE_URL}/api/vendor/kyc/bank-details`, {
             method: "POST",
-            body: JSON.stringify(formData),
+            body: JSON.stringify(bodyWithPhone),
             headers: headers,
         }).then(async (response) => {
             const data = await response.json();
@@ -1344,10 +1538,13 @@ export const apiVendor = {
             body: JSON.stringify(data),
         })
     },
-    submitKYC: () =>
-        apiCall("/api/vendor/kyc/submit", {
+    submitKYC: (phone) => {
+        const body = phone && typeof phone === 'object' ? phone : { phone };
+        return apiCall("/api/vendor/kyc/submit", {
             method: "POST",
-        }),
+            body: JSON.stringify(body),
+        });
+    },
     removeDocument: (data) =>
         apiCall("/api/vendor/kyc/remove-document", {
             method: "POST",
@@ -1917,8 +2114,73 @@ export const apiV1 = {
     getKYCStatus: (userId) =>
         apiCall(`/api/vendor/registration/kyc-status/${userId}`),
 
+    // Support / Chat endpoints (vendor)
+    createSupportTicket: (data) =>
+        apiCall("/api/vendor/support/tickets", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    getSupportTickets: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/support/tickets${qs ? `?${qs}` : ""}`);
+    },
+    getSupportTicketById: (id) => apiCall(`/api/vendor/support/tickets/${id}`),
+    getSupportMessages: (agentId) => apiCall(`/api/vendor/support/messages/${agentId}`),
 
+    // Crash reporting (vendor web panel)
+    submitCrashReport: (data) =>
+        apiCall("/api/vendor/crash-reports", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
+    getCrashReports: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/crash-reports${qs ? `?${qs}` : ""}`);
+    },
 
+    // Device token registration
+    registerDeviceToken: (device_token) =>
+        apiCall("/api/vendor/device-token/register", {
+            method: "POST",
+            body: JSON.stringify({ device_token }),
+        }),
+    removeDeviceToken: () =>
+        apiCall("/api/vendor/device-token/remove", { method: "DELETE" }),
+
+    // Notifications
+    getNotifications: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/vendor/notifications${qs ? `?${qs}` : ""}`);
+    },
+
+    // Convenience alias used by Withdrawals.jsx
+    requestWithdrawal: (data) =>
+        apiCall("/api/vendor/wallet/withdrawal-request", {
+            method: "POST",
+            body: JSON.stringify(data),
+        }),
 };
 
 export default apiVendor;
+
+// Admin vendor-support API
+export const apiVendorSupport = {
+    getTickets: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/vendor-support/tickets${qs ? `?${qs}` : ""}`);
+    },
+    getTicketById: (id) => apiCall(`/api/admin/vendor-support/tickets/${id}`),
+    assignAgent: (id, agentId) =>
+        apiCall(`/api/admin/vendor-support/tickets/${id}/assign`, {
+            method: "PUT",
+            body: JSON.stringify({ agent_id: agentId }),
+        }),
+    updateStatus: (id, status, notes) =>
+        apiCall(`/api/admin/vendor-support/tickets/${id}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ status, resolution_notes: notes }),
+        }),
+    getAgents: () => apiCall("/api/admin/vendor-support/agents"),
+    getMessages: (vendorUserId, agentId) =>
+        apiCall(`/api/admin/vendor-support/messages/${vendorUserId}/${agentId}`),
+};

@@ -45,5 +45,16 @@ export const liveService = {
     },
     getLiveDashboardData: (id='' ) => {
         return apiCall(`/api/admin/assign_task/count_task/${id}`)
-    }
+    },
+    // Vendor support (admin side)
+    getVendorSupportTickets: (params = {}) => {
+        const qs = new URLSearchParams(params).toString();
+        return apiCall(`/api/admin/vendor-support/tickets${qs ? `?${qs}` : ""}`);
+    },
+    assignAgentToTicket: (ticketId, agentId) =>
+        apiCall(`/api/admin/vendor-support/tickets/${ticketId}/assign`, {
+            method: "PUT",
+            body: JSON.stringify({ agent_id: agentId }),
+        }),
+    getSupportAgents: () => apiCall("/api/admin/vendor-support/agents"),
 };

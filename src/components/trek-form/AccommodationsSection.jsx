@@ -127,7 +127,7 @@ const AccommodationsSection = () => {
             </Alert>
 
             {(!formData.duration_nights || formData.duration_nights === 0) &&
-            (!formData.duration_days || formData.duration_days === 0) ? (
+                (!formData.duration_days || formData.duration_days === 0) ? (
                 <Card>
                     <CardContent className="p-6 text-center">
                         <Bed className="h-12 w-12 mx-auto text-gray-400 mb-4" />
@@ -158,18 +158,18 @@ const AccommodationsSection = () => {
                                         </CardTitle>
                                         {(formData.accommodations?.length ||
                                             0) > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    removeAccommodation(index)
-                                                }
-                                                className="text-red-600 hover:bg-red-50"
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </Button>
-                                        )}
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        removeAccommodation(index)
+                                                    }
+                                                    className="text-red-600 hover:bg-red-50"
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            )}
                                     </div>
                                 </CardHeader>
                                 <CardContent>
@@ -195,14 +195,14 @@ const AccommodationsSection = () => {
                                             {validationErrors[
                                                 `accommodations.${index}.location`
                                             ] && (
-                                                <p className="text-red-500 text-xs mt-1">
-                                                    {
-                                                        validationErrors[
+                                                    <p className="text-red-500 text-xs mt-1">
+                                                        {
+                                                            validationErrors[
                                                             `accommodations.${index}.location`
-                                                        ]
-                                                    }
-                                                </p>
-                                            )}
+                                                            ]
+                                                        }
+                                                    </p>
+                                                )}
                                         </div>
 
                                         <div>
@@ -240,14 +240,14 @@ const AccommodationsSection = () => {
                                             {validationErrors[
                                                 `accommodations.${index}.type`
                                             ] && (
-                                                <p className="text-red-500 text-xs mt-1">
-                                                    {
-                                                        validationErrors[
+                                                    <p className="text-red-500 text-xs mt-1">
+                                                        {
+                                                            validationErrors[
                                                             `accommodations.${index}.type`
-                                                        ]
-                                                    }
-                                                </p>
-                                            )}
+                                                            ]
+                                                        }
+                                                    </p>
+                                                )}
                                         </div>
                                     </div>
                                 </CardContent>

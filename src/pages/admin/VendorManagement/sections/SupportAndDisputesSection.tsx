@@ -97,7 +97,7 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
                                             <div className="text-[10px] text-slate-400 font-medium mt-1">{d.supportTicketDateTime}</div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <div className="text-xs font-bold text-slate-800">{d.bookingId}</div>
+                                            <div className="text-xs font-bold text-slate-800">{typeof d.bookingId === 'object' ? (d.bookingId as any)?.id || (d.bookingId as any)?.booking_id || 'N/A' : d.bookingId}</div>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="text-xs font-black text-slate-700 font-mono">{d.tbrId}</div>
@@ -107,7 +107,7 @@ export const SupportAndDisputesSection: React.FC<SupportAndDisputesSectionProps>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-600 font-medium">{d.category}</td>
                                         <td className="px-6 py-4 whitespace-nowrap">
-                                            <Badge className={getStatusColor(d.status)}>{d.status}</Badge>
+                                            <Badge className={getStatusColor(d.status || 'Pending')}>{d.status || 'Pending'}</Badge>
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <button 

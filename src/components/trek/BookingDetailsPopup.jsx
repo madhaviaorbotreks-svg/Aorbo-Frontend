@@ -236,6 +236,7 @@ const BookingDetailsPopup = ({ tbrId, isOpen, onClose }) => {
                                                         <TableHead className="min-w-[120px]">Age / Gender</TableHead>
                                                         <TableHead className="min-w-[120px]">Contact</TableHead>
                                                         <TableHead className="w-[80px] text-center">Slots</TableHead>
+                                                        <TableHead className="min-w-[100px]">Discount</TableHead>
                                                         <TableHead className="min-w-[120px]">Payment Status</TableHead>
                                                         <TableHead className="min-w-[120px] text-right">Paid / Total</TableHead>
                                                         <TableHead className="min-w-[100px] text-right">Remaining</TableHead>
@@ -268,15 +269,45 @@ const BookingDetailsPopup = ({ tbrId, isOpen, onClose }) => {
                                                                 </Badge>
                                                             </TableCell>
                                                             <TableCell>
+                                                                {booking.hasDiscount ? (
+                                                                    <div className="text-sm">
+                                                                        <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                                                                            {formatCurrency(booking.totalDiscount)} OFF
+                                                                        </Badge>
+                                                                        {booking.couponCode && (
+                                                                            <div className="text-xs text-gray-500 mt-1">
+                                                                                {booking.couponCode}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                ) : (
+                                                                    <span className="text-xs text-gray-400">No discount</span>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell>
                                                                 <Badge variant={getPaymentStatusVariant(booking.paymentStatus)}>
                                                                     {booking.paymentStatus.charAt(0).toUpperCase() + booking.paymentStatus.slice(1)}
                                                                 </Badge>
                                                             </TableCell>
                                                             <TableCell className="text-right">
                                                                 <div className="text-sm">
-                                                                    <div className="font-medium text-green-600">
-                                                                        {formatCurrency(booking.paidAmount)}
-                                                                    </div>
+                                                                    {booking.hasDiscount ? (
+                                                                        <>
+                                                                            <div className="text-gray-400 line-through text-xs">
+                                                                                {formatCurrency(booking.originalPrice)}
+                                                                            </div>
+                                                                            <div className="font-medium text-green-600">
+                                                                                {formatCurrency(booking.paidAmount)}
+                                                                            </div>
+                                                                            <div className="text-xs text-orange-600">
+                                                                                -{formatCurrency(booking.totalDiscount)} off
+                                                                            </div>
+                                                                        </>
+                                                                    ) : (
+                                                                        <div className="font-medium text-green-600">
+                                                                            {formatCurrency(booking.paidAmount)}
+                                                                        </div>
+                                                                    )}
                                                                     <div className="text-gray-500">
                                                                         / {formatCurrency(booking.totalAmount)}
                                                                     </div>

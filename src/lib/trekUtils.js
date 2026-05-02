@@ -52,6 +52,30 @@ export const getTrekImageUrl = (imageName) => {
 };
 
 /**
+ * Normalize trek stage data from backend format to consistent frontend format
+ * Handles field name inconsistencies between backend and frontend
+ * @param {Object} stage - Trek stage from backend
+ * @returns {Object} Normalized trek stage
+ */
+export const normalizeTrekStage = (stage) => {
+    if (!stage) return null;
+    
+    return {
+        id: stage.id,
+        stageName: stage.stage_name || stage.stageName || '',
+        destination: stage.destination || '',
+        cityName: stage.city?.name || stage.city?.cityName || stage.cityName || '',
+        dateTime: stage.date_time || stage.dateTime || '',
+        transport: stage.means_of_transport || stage.transport || 'none',
+        isBoardingPoint: stage.is_boarding_point || stage.isBoardingPoint || false,
+        latitude: stage.latitude || stage.city?.latitude || null,
+        longitude: stage.longitude || stage.city?.longitude || null,
+        // Keep original data for reference
+        _original: stage
+    };
+};
+
+/**
  * Format trek data for API submission
  * @param {Object} trekData - Raw trek form data
  * @param {Array} inclusions - Inclusions array

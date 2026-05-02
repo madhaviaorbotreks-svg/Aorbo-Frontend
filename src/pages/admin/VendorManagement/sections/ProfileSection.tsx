@@ -78,10 +78,10 @@ const LoginHistoryModal: React.FC<LoginHistoryModalProps> = ({ vendorId, onClose
                                     logList.map((log) => (
                                         <tr key={log.id}>
                                             <td className="px-6 py-4 text-sm text-slate-600">
-                                                {formatDateTime(log.created_at)}
+                                                {formatDateTime(log.timestamp)}
                                             </td>
                                             <td className="px-6 py-4 text-sm font-mono text-slate-600">
-                                                {log.last_ip || "N/A"}
+                                                {"N/A"}
                                             </td>
                                         </tr>
                                     ))
@@ -135,7 +135,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
     const [adminNotes, setAdminNotes] = useState(vendor.adminNotes || '');
     const [editableVendor, setEditableVendor] = useState<Vendor>(vendor);
   const documents = [
-      {key:"Labour License",value: vendor?.business_license_path},
+      {key:"Labour License",value: vendor?.labour_license_path},
       {key:"Business Logo",value: vendor?.business_logo},
       { key: "PAN Card", value: vendor?.pan_card_path},
       {key: "ID Proof (Aadhar/Passport)",value: vendor?.id_proof_path},
@@ -153,7 +153,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
         case BusinessEntity.LLP:
         return [{key:"Cert. of Incorporation",value: vendor?.insurance_policy_path}, {key: "Board Resolution",value: vendor?.experience_certificate_path}];
         default:
-        return [{key:"Labour License",value: vendor?.business_license_path}];
+        return [{key:"Labour License",value: vendor?.labour_license_path}];
     }
     };
     const entityDocs = getRequiredEntityDocs(vendor?.business_entity);
@@ -242,12 +242,48 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({ vendor, onSuspen
 
     const breakdown = getCredibilityBreakdown(vendor);
     const scoreColor = breakdown.score >= 4.0 ? 'text-emerald-600' : breakdown.score >= 2.5 ? 'text-amber-600' : 'text-rose-600';
-const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.env.VITE_IMAGE_URL): string | null => {
+const getDocumentUrl = (path: string | undefined): string | null => {
   if (!path) return null;
   
-  // Remove /var/www/html/ prefix and add base URL
-  const cleanPath = path.replace(/^\/var\/www\/html\//, '');
-  return `${baseUrl}${cleanPath}`;
+  // If path already starts with http/https, return as is
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path;
+  }
+  
+  // Get base URL from environment variable
+  const baseUrl = import.meta.env.VITE_IMAGE_URL || 'https://api.aorbotreks.co.in';
+  
+  // Clean the path - remove various prefixes that might be present
+  let cleanPath = path
+    .replace(/^\/var\/www\/html\//, '')
+    .replace(/^\/var\/www\//, '')
+    .replace(/^html\//, '')
+    .replace(/^public\//, '')
+    .replace(/^uploads\//, '')
+    .replace(/^storage\//, '');
+  
+  // Ensure path starts with /storage/ for document serving
+  if (!cleanPath.startsWith('/storage/')) {
+    // If it doesn't start with storage/, assume it's in documents folder
+    if (!cleanPath.startsWith('storage/')) {
+      cleanPath = `/storage/documents/${cleanPath}`;
+    } else {
+      cleanPath = `/${cleanPath}`;
+    }
+  }
+  
+  // Get auth token from localStorage
+  const token = localStorage.getItem('aorboToken');
+  
+  // Construct final URL
+  const url = `${baseUrl}${cleanPath}`;
+  
+  // Add token for authentication (required for /storage/documents)
+  if (token) {
+    return `${url}?token=${encodeURIComponent(token)}`;
+  }
+  
+  return url;
 };
   return (
     <>
@@ -376,19 +412,35 @@ const getDocumentUrl = (path: string | undefined, baseUrl: string = import.meta.
                           <CardContent className="space-y-3">
                       {allDocuments.map(({ key, value }) => {
                                   const docUrl = getDocumentUrl(value);
+                                  const isPdf = value?.toLowerCase().includes('.pdf');
+                                  const isImage = value ? /\.(jpg|jpeg|png|gif|webp)$/i.test(value.toLowerCase()) : false;
 
                                   return (
                                       <div key={key} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 hover:bg-slate-100 transition-colors">
-                                          <span className="text-sm font-medium text-slate-700">{key}</span>
+                                          <div className="flex items-center space-x-2">
+                                              <span className="text-sm font-medium text-slate-700">{key}</span>
+                                              {isPdf && <span className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded">PDF</span>}
+                                              {isImage && <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">IMG</span>}
+                                          </div>
                                           {docUrl ? (
                                               <a
                                                   href={docUrl}
                                                   target="_blank"
                                                   rel="noopener noreferrer"
                                                   className="flex items-center text-sm font-semibold text-indigo-600 hover:text-indigo-700 hover:underline group"
+                                                  onClick={(e) => {
+                                                      // Add click tracking for debugging
+                                                      console.log('Document clicked:', {
+                                                          key,
+                                                          originalPath: value,
+                                                          finalUrl: docUrl,
+                                                          isPdf,
+                                                          isImage
+                                                      });
+                                                  }}
                                               >
                                                   <DownloadIcon className="w-4 h-4 mr-1 group-hover:translate-y-[-1px] transition-transform" />
-                                                  View
+                                                  {isPdf ? 'View PDF' : 'View'}
                                               </a>
                                           ) : (
                                               <span className="text-xs text-slate-400 font-medium italic">Not Provided</span>

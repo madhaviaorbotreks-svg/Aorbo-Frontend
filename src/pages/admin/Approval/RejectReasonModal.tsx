@@ -7,6 +7,8 @@ interface RejectReasonModalProps {
   onConfirm: (reason: string) => void;
   vendorName?: string;
   vendorId?: string;
+  // BUGFIX [AV-17]: Replaced fake constructed email with real vendor email prop.
+  vendorEmail?: string;
   trekTitle?: string;
 }
 
@@ -16,6 +18,8 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
   onConfirm,
   vendorName = 'Vendor',
   vendorId,
+  // BUGFIX [AV-17]: Replaced fake constructed email with real vendor email prop.
+  vendorEmail,
   trekTitle = 'Trek Listing'
 }) => {
   const [reason, setReason] = useState('');
@@ -37,8 +41,9 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
     setReason(prev => prev ? `${prev}\n${tag}` : tag);
   };
 
-  // Generate a mock email slug for the vendor
-  const vendorEmail = `${vendorName.toLowerCase().replace(/\s+/g, '.')}@vendor.example.com`;
+  // BUGFIX [AV-17]: Replaced fake constructed email with real vendor email prop.
+  // Previously: `${vendorName.toLowerCase().replace(/\s+/g, '.')}@vendor.example.com`
+  const displayEmail = vendorEmail || '(email not available)';
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
@@ -103,7 +108,7 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
                     <span>approvals@trekadmin.com</span>
                     
                     <span className="text-right text-slate-400">To:</span>
-                    <span>{vendorName} {vendorId && <span className="text-slate-400">({vendorId})</span>} &lt;{vendorEmail}&gt;</span>
+                    <span>{vendorName} {vendorId && <span className="text-slate-400">({vendorId})</span>} &lt;{displayEmail}&gt;</span>
                     
                     <span className="text-right text-slate-400">Subject:</span>
                     <span className="text-slate-900 font-bold">Action Required: Trek Listing Rejection - {trekTitle}</span>

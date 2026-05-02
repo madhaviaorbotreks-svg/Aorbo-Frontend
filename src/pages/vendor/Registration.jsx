@@ -1,22 +1,14 @@
 import React from 'react';
 
+// BUG #33 FIX: Replaced empty placeholder with proper Coming Soon page
 const Registration = () => {
     return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-            <div className="max-w-md w-full space-y-8">
-                <div>
-                    <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        Vendor Registration
-                    </h2>
-                    <p className="mt-2 text-center text-sm text-gray-600">
-                        Complete your vendor registration process
-                    </p>
-                </div>
-                <div className="bg-white p-8 rounded-lg shadow-md">
-                    <p className="text-center text-gray-600">
-                        Registration form will be implemented here.
-                    </p>
-                </div>
+            <div className="max-w-md w-full text-center p-8 bg-white rounded-lg shadow-md">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">Registration</h2>
+                <p className="text-gray-500">
+                    This section is coming soon. If you need to register as a vendor, please use the onboarding flow from the login page.
+                </p>
             </div>
         </div>
     );

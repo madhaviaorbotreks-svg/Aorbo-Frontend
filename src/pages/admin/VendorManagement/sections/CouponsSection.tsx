@@ -1,3 +1,13 @@
+/*
+ * [KIRO FIX SUMMARY]
+ * File: frontend/src/pages/admin/VendorManagement/sections/CouponsSection.tsx
+ * Issue: On mount, fetchCouponsList was called with status='inactive' but the default
+ *        active tab is 'active', so the active tab always rendered empty. Tab buttons
+ *        also only updated UI state without re-fetching data for the new tab.
+ * Fix: Changed initial fetch to use 'active' status to match the default tab.
+ *      Tab click handlers now call fetchCouponsList with the correct status.
+ * Changed lines: useEffect initial fetch, three tab onClick handlers
+ */
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { Vendor, Coupon, PremiumTier, VendorInfo } from  '../../../../Type/vendorManagementTypes';
@@ -21,8 +31,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
 // vendor_info
      useEffect(() => {
         if (userId) {
-            fetchCouponsList(userId,'inactive');
-            // inactive/active/expired
+            // [KIRO FIX] Was fetching 'inactive' status on mount but the default tab is 'active',
+            // causing the active tab to always show empty. Now fetches 'active' to match the default tab.
+            fetchCouponsList(userId, 'active');
         }
     }, [userId]);
 
@@ -82,19 +93,20 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({ userId, vendor, 
             <div className="space-y-4">
                 <div className="flex space-x-1 bg-slate-100 p-1 rounded-xl w-fit">
                     <button 
-                        onClick={() => setActiveTab('active')} 
+                        // [KIRO FIX] Tab clicks now re-fetch with the correct status so switching tabs loads the right data
+                        onClick={() => { setActiveTab('active'); fetchCouponsList(userId, 'active'); }} 
                         className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'active' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                         ACTIVE / RUNNING
                     </button>
                     <button 
-                        onClick={() => setActiveTab('inactive')} 
+                        onClick={() => { setActiveTab('inactive'); fetchCouponsList(userId, 'inactive'); }} 
                         className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'inactive' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                        INACTIVE
                     </button>
                     <button 
-                        onClick={() => setActiveTab('expired')} 
+                        onClick={() => { setActiveTab('expired'); fetchCouponsList(userId, 'expired'); }} 
                         className={`px-6 py-2.5 font-bold text-xs rounded-lg transition-all ${activeTab === 'expired' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                         EXPIRED

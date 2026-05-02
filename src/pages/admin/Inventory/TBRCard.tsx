@@ -3,7 +3,6 @@ import {
   X,
   Eye,
   ListCheck,
-  CheckCircle2,
   XCircle,
   RefreshCw,
   Lock,
@@ -11,8 +10,7 @@ import {
   ExternalLink,
   MapPin,
   Shield,
-  Star,
-  Check
+  Star
 } from 'lucide-react';
 import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
@@ -111,11 +109,6 @@ const TBRCard: React.FC<TBRCardProps> = ({
   const isRejected =
     tbr?.cancellationRequestStatus === CancellationRequestStatus.REJECTED;
 
-  const isPending =
-    tbr?.vendorRequestBadge === 'CANCELLATION REQUEST' &&
-    !isApproved &&
-    !isRejected;
-
   const isLocked =
     Boolean(tbr?.isCancelled) ||
     isApproved ||
@@ -185,20 +178,11 @@ const TBRCard: React.FC<TBRCardProps> = ({
   /* -------------------------------------------------- */
   /* ACTIONS */
   /* -------------------------------------------------- */
-  const handleApprove = async () => {
-    setIsProcessing(true);
-    try {
-      await onApproveCancellation();
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   const handleRejectSubmit = async () => {
     if (!rejectReason.trim()) return;
     setIsProcessing(true);
     try {
-      await onRejectCancellation(rejectReason.trim());
+      onRejectCancellation(rejectReason.trim());
       setShowRejectModal(false);
       setRejectReason('');
     } finally {
@@ -211,24 +195,24 @@ const TBRCard: React.FC<TBRCardProps> = ({
   /* -------------------------------------------------- */
   return (
     <>
-      <div className="bg-white border rounded-[1.5rem] p-6 mb-8 border-slate-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer group hover:border-indigo-100/50 relative overflow-hidden">
+      <div className="bg-white border rounded-xl p-5 mb-5 border-slate-100 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer group hover:border-indigo-100/50 relative overflow-hidden">
         {/* Decorative Gradient Background on Hover */}
-        <div className="absolute inset-0 bg-gradient-to-r from-indigo-50/0 via-indigo-50/30 to-purple-50/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-indigo-50/0 via-indigo-50/20 to-purple-50/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
-        <div className="flex flex-col xl:flex-row gap-8 relative z-10">
+        <div className="flex flex-col lg:flex-row gap-5 relative z-10">
 
           {/* 1. LEFT COLUMN: STATUS & REFERENCE */}
-          <div className="min-w-[200px] xl:w-[220px] flex flex-col space-y-6 border-r border-slate-50 pr-6">
+          <div className="min-w-[160px] lg:w-[180px] flex flex-col space-y-3 border-r border-slate-50 pr-5">
 
             {/* Status Pill */}
-            <div className={`self-start text-[10px] font-black uppercase text-white px-4 py-1.5 rounded-full tracking-wide ${getStatusColor(status)}`}>
+            <div className={`self-start text-[10px] font-bold uppercase text-white px-3 py-1 rounded-full tracking-wide ${getStatusColor(status)}`}>
               {status}
             </div>
 
             {/* Reference */}
             <div>
-              <p className="text-[9px] uppercase font-black text-slate-400 tracking-widest mb-1">TBR ID</p>
-              <p className="text-sm font-black text-slate-800">#{tbr?.tbrId ?? '—'}</p>
+              <p className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mb-1">TBR ID</p>
+              <p className="text-sm font-bold text-slate-800">#{tbr?.tbrId ?? '—'}</p>
             </div>
 
             {/* Bookings Status */}
@@ -236,24 +220,24 @@ const TBRCard: React.FC<TBRCardProps> = ({
               {!isLocked ? (
                 <div className="flex items-center space-x-2 text-emerald-600">
                   <Unlock size={12} />
-                  <span className="text-[10px] font-black uppercase tracking-wide">Open For Bookings</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide">Open</span>
                 </div>
               ) : (
                 <div className="flex items-center space-x-2 text-rose-500">
                   <Lock size={12} />
-                  <span className="text-[10px] font-black uppercase tracking-wide">Bookings Locked</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wide">Locked</span>
                 </div>
               )}
             </div>
 
             {/* Approval Info */}
-            <div className="pt-4 border-t border-slate-50">
-              <p className="text-[9px] uppercase font-bold text-slate-400 mb-0.5">Approved By</p>
-              <p className="text-[10px] font-bold text-slate-600">
-                {tbr?.approvedBy?.name || 'Admin User'} <span className="text-slate-400 font-normal">({tbr?.approvedBy?.id || 'ADM-001'})</span>
+            <div className="pt-3 border-t border-slate-50">
+              <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">Approved By</p>
+              <p className="text-[10px] font-medium text-slate-600">
+                {tbr?.approvedBy?.name || tbr?.approved_by_name || 'Admin'} <span className="text-slate-400 font-normal">({tbr?.approvedBy?.id || tbr?.approved_by_id || 'ADM-001'})</span>
               </p>
-              <p className="text-[9px] uppercase font-bold text-slate-400 mt-2 mb-0.5">Approved On</p>
-              <p className="text-[10px] font-bold text-slate-600">{formatDate(tbr?.createdAt) || 'Jan 30 2026, 10:29 AM'}</p>
+              <p className="text-[9px] uppercase font-bold text-slate-400 mt-2 mb-1">Approved On</p>
+              <p className="text-[10px] font-medium text-slate-600">{formatDate(tbr?.approved_at || tbr?.approvedAt || tbr?.createdAt || tbr?.created_at) || 'N/A'}</p>
             </div>
 
           </div>
@@ -263,64 +247,72 @@ const TBRCard: React.FC<TBRCardProps> = ({
 
             {/* Header */}
             <div>
-              <div className="flex items-center flex-wrap gap-3 mb-2">
-                <h3 className="text-xl font-black text-slate-900">{tbr?.trekName}</h3>
-
-                {/* Badges - Limit to 1 */}
-                {tbr?.badges && tbr.badges.length > 0 && tbr.badges.slice(0, 1).map((badge: any, idx: number) => {
-                  const name = typeof badge === 'string' ? badge : badge.name;
-                  const color = typeof badge === 'string' ? '#3B82F6' : (badge.color || '#3B82F6');
-                  return (
-                    <span key={idx} className="text-[9px] font-black text-white px-2 py-0.5 rounded uppercase" style={{ backgroundColor: color }}>
-                      {name}
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center flex-wrap gap-2.5">
+                  <h3 className="text-xl font-bold text-slate-900 leading-tight">{tbr?.trekName}</h3>
+                  
+                  {/* CTA Badge */}
+                  {tbr?.badge && (
+                    <span 
+                      className="text-[9px] font-bold text-white px-2.5 py-1 rounded uppercase tracking-wide shadow-sm"
+                      style={{ backgroundColor: tbr.badge.color || '#3B82F6' }}
+                      title={tbr.badge.description}
+                    >
+                      {tbr.badge.name}
                     </span>
-                  );
-                })}
-
-                {/* Request Badges */}
-                {tbr?.vendorRequestBadge === 'CANCELLATION REQUEST' && (
-                  <span className="bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded uppercase">CANCELLATION REQUEST</span>
-                )}
-                {tbr?.vendorRequestBadge === 'EDIT REQUEST' && (
-                  <span className="bg-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded uppercase">EDIT REQUEST</span>
-                )}
+                  )}
+                </div>
+                
+                {/* Request Status Badges */}
+                <div className="flex flex-col gap-1.5">
+                  {tbr?.vendorRequestBadge === 'CANCELLATION REQUEST' && (
+                    <span className="bg-rose-500 text-white text-[9px] font-bold px-2.5 py-1 rounded uppercase tracking-wide">
+                      CANCEL REQ
+                    </span>
+                  )}
+                  {tbr?.vendorRequestBadge === 'EDIT REQUEST' && (
+                    <span className="bg-amber-500 text-white text-[9px] font-bold px-2.5 py-1 rounded uppercase tracking-wide">
+                      EDIT REQ
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Location */}
-              <div className="flex items-center text-xs font-bold text-slate-500 mb-6">
-                <MapPin size={14} className="text-indigo-500 mr-1" />
-                <span>{tbr?.destination || 'Destination'}</span>
+              <div className="flex items-center text-sm font-medium text-slate-600 mb-4">
+                <MapPin size={14} className="text-indigo-500 mr-2" />
+                <span className="font-medium">{tbr?.destination || 'Destination'}</span>
                 <span className="mx-2 text-slate-300">•</span>
-                <span className="text-slate-400 uppercase">SOURCE: {sourceLocation || 'Not Specified'}</span>
+                <span className="text-slate-500 text-xs">From {sourceLocation || 'Multiple Cities'}</span>
               </div>
             </div>
 
             {/* Timings & Policies Row */}
-            <div className="flex items-start gap-12 bg-slate-50/50 p-5 rounded-2xl border border-slate-100">
+            <div className="flex items-start gap-6 bg-slate-50/50 p-4 rounded-lg border border-slate-100">
               {/* Dates */}
-              <div className="flex items-center gap-8">
+              <div className="flex items-center gap-5">
                 <div>
-                  <p className="text-[9px] uppercase font-black text-slate-400 mb-1">Departure</p>
-                  <p className="text-xs font-bold text-slate-800">{formatJustDate(tbr?.departureTime)}, <span className="text-slate-500">{formatJustTime(tbr?.departureTime)}</span></p>
+                  <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">Departure</p>
+                  <p className="text-[11px] font-medium text-slate-800">{formatJustDate(tbr?.departureTime)}, <span className="text-slate-500">{formatJustTime(tbr?.departureTime)}</span></p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] uppercase font-black text-slate-400 mb-1">Arrival</p>
-                  <p className="text-xs font-bold text-slate-800">{formatJustDate(tbr?.arrivalTime)}, <span className="text-slate-500">{formatJustTime(tbr?.arrivalTime)}</span></p>
+                  <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">Arrival</p>
+                  <p className="text-[11px] font-medium text-slate-800">{formatJustDate(tbr?.arrivalTime)}, <span className="text-slate-500">{formatJustTime(tbr?.arrivalTime)}</span></p>
                 </div>
 
                 {/* Slots Indicator */}
-                <div className="hidden xl:block text-right">
-                  <p className="text-[9px] uppercase font-black text-slate-400 mb-1">Slots</p>
-                  <p className="text-xs font-black text-slate-800">
-                    <span className="text-emerald-600">{tbr?.availableSlots ?? '-'}</span> <span className="text-slate-300">/</span> {tbr?.totalSlots ?? '-'}
+                <div className="text-right">
+                  <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">Slots</p>
+                  <p className="text-[11px] font-bold text-slate-800">
+                    <span className="text-emerald-600">{tbr?.booked_slots ?? tbr?.bookedSlots ?? 0}</span> <span className="text-slate-300">/</span> {tbr?.capacity ?? tbr?.totalSlots ?? 0}
                   </p>
                 </div>
               </div>
 
               {/* Policy */}
-              <div className="pl-8 border-l border-slate-200">
-                <p className="text-[9px] uppercase font-black text-slate-400 mb-1">Policy</p>
-                <div className="flex items-center font-bold text-xs">
+              <div className="pl-5 border-l border-slate-200">
+                <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">Policy</p>
+                <div className="flex items-center font-medium text-[11px]">
                   <Shield size={14} className="mr-1.5 text-indigo-500" />
                   <span className={(tbr?.cancellationPolicy || '').toUpperCase().includes('FLEXIBLE') ? 'text-indigo-600' : 'text-blue-600'}>
                     {tbr?.cancellationPolicy || 'STANDARD'}
@@ -330,32 +322,46 @@ const TBRCard: React.FC<TBRCardProps> = ({
             </div>
 
             {/* Operator Info */}
-            <div className="mt-6 flex items-center space-x-3">
-              {/* Trek Thumbnail / Operator Logo Area - Using Trek Image as primary visual */}
-              <div className="w-10 h-10 rounded-lg bg-slate-200 overflow-hidden shrink-0">
+            <div className="mt-4 flex items-center space-x-3">
+              {/* Operator Logo */}
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-100 to-purple-100 overflow-hidden shrink-0 flex items-center justify-center border border-white shadow-sm">
                 {tbr?.operator?.logo ? (
-                <img
-                  src={normalizeImagePath(tbr?.operator?.logo)}
-                  className="w-full h-full object-cover"
-                  alt="Operator Logo"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              ) : null}
-              <div className="w-10 h-10 rounded-lg bg-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                {!tbr?.operator?.logo && (
-                  <span className="text-sm font-bold text-slate-600">
-                    {(tbr?.operator?.name || 'Unknown Operator').charAt(0).toUpperCase()}
+                  <img
+                    src={normalizeImagePath(tbr?.operator?.logo) || ''}
+                    className="w-full h-full object-cover"
+                    alt="Operator Logo"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      const nextEl = e.currentTarget.nextElementSibling as HTMLElement;
+                      if (nextEl) nextEl.style.display = 'flex';
+                    }}
+                  />
+                ) : null}
+                <div className={`w-full h-full flex items-center justify-center ${tbr?.operator?.logo ? 'hidden' : 'flex'}`}>
+                  <span className="text-sm font-bold text-indigo-600">
+                    {(tbr?.operator?.name || tbr?.vendor?.user?.name || 'Unknown').charAt(0).toUpperCase()}
                   </span>
-                )}
+                </div>
               </div>
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase text-slate-900">{tbr?.operator?.name || 'Unknown Operator'}</p>
-                <div className="flex items-center space-x-1 bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[9px] font-bold w-fit mt-0.5">
-                  <Star size={10} fill="currentColor" />
-                  <span>4.1</span>
+              
+              {/* Operator Details */}
+              <div className="flex-1">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <p className="text-sm font-bold text-slate-900">
+                    {tbr?.operator?.businessName || tbr?.vendor?.business_name || tbr?.operator?.name || tbr?.vendor?.user?.name || 'Unknown Operator'}
+                  </p>
+                  <div className="flex items-center space-x-1 bg-amber-100 text-amber-700 px-2 py-1 rounded text-[9px] font-bold">
+                    <Star size={9} fill="currentColor" />
+                    <span>{tbr?.operator?.credibilityScore || tbr?.operator?.score || '4.1'}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                  <span className="font-medium">
+                    {tbr?.operator?.name || tbr?.vendor?.user?.name || 'N/A'}
+                  </span>
+                  <span className="font-mono bg-slate-100 px-2 py-1 rounded text-[9px] font-bold text-slate-700">
+                    {tbr?.operator?.vin_id || tbr?.vendor?.vin_id || tbr?.operator?.id || tbr?.vendor?.id || 'N/A'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -363,16 +369,16 @@ const TBRCard: React.FC<TBRCardProps> = ({
           </div>
 
           {/* 3. RIGHT COLUMN: PRICE & ACTIONS */}
-          <div className="min-w-[180px] xl:w-[220px] flex flex-col justify-between border-l border-slate-50 pl-6 h-full">
+          <div className="min-w-[150px] lg:w-[170px] flex flex-col justify-between border-l border-slate-50 pl-5 h-full">
 
             {/* Price */}
-            <div className="mb-8">
-              <p className="text-[9px] uppercase font-black text-slate-400 mb-1">PRICE</p>
-              {hasDiscount && <span className="text-[11px] font-black text-emerald-600 uppercase tracking-tight mb-2 inline-block leading-none">{discountLabel}</span>}
-              <div className="flex items-center space-x-3">
-                <span className="text-2xl font-black text-slate-900 tracking-tighter">₹{discountedPrice.toLocaleString()}</span>
+            <div className="mb-4">
+              <p className="text-[9px] uppercase font-bold text-slate-400 mb-1">PRICE</p>
+              {hasDiscount && <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-tight mb-1.5 inline-block leading-none">{discountLabel}</span>}
+              <div className="flex items-center space-x-2.5">
+                <span className="text-xl font-bold text-slate-900 tracking-tight">₹{discountedPrice.toLocaleString()}</span>
                 {hasDiscount && (
-                  <span className="text-sm font-bold text-slate-400 line-through decoration-slate-300/80">
+                  <span className="text-sm font-medium text-slate-400 line-through decoration-slate-300/80">
                     ₹{originalPrice.toLocaleString()}
                   </span>
                 )}
@@ -380,11 +386,11 @@ const TBRCard: React.FC<TBRCardProps> = ({
             </div>
 
             {/* Actions */}
-            <div className="flex flex-col gap-3">
-              <button onClick={onViewDetails} className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-sm transition-all focus:ring-4 focus:ring-indigo-100">
+            <div className="flex flex-col gap-2.5">
+              <button onClick={onViewDetails} className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] flex items-center justify-center space-x-2 shadow-sm transition-all focus:ring-2 focus:ring-indigo-100">
                 <Eye size={14} /> <span>DETAILS</span>
               </button>
-              <button onClick={onViewBookings} className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-sm transition-all focus:ring-4 focus:ring-slate-100">
+              <button onClick={onViewBookings} className="w-full py-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] flex items-center justify-center space-x-2 shadow-sm transition-all focus:ring-2 focus:ring-slate-100">
                 <ListCheck size={14} /> <span>BOOKINGS</span>
               </button>
 
@@ -392,16 +398,16 @@ const TBRCard: React.FC<TBRCardProps> = ({
               {!isLocked && (status === TrekStatus.UPCOMING || status === TrekStatus.ONGOING) && (
                 <button
                   onClick={() => setShowCancelModal(true)}
-                  className="w-full py-2.5 rounded-xl bg-rose-50 border border-rose-100 hover:bg-rose-600 hover:text-white text-rose-600 font-bold text-xs flex items-center justify-center space-x-2 transition-all"
+                  className="w-full py-2.5 rounded-lg bg-rose-50 border border-rose-100 hover:bg-rose-600 hover:text-white text-rose-600 font-bold text-[11px] flex items-center justify-center space-x-2 transition-all"
                 >
-                  <XCircle size={14} /> <span>CANCEL TREK</span>
+                  <XCircle size={14} /> <span>CANCEL</span>
                 </button>
               )}
 
               {/* View Request - Only if badge exists */}
               {(tbr?.vendorRequestBadge === 'CANCELLATION REQUEST' || tbr?.vendorRequestBadge === 'EDIT REQUEST') && (
-                <button onClick={onViewRequest} className="w-full py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-xs flex items-center justify-center space-x-2 shadow-sm transition-all">
-                  <ExternalLink size={14} /> <span>VIEW REQUEST</span>
+                <button onClick={onViewRequest} className="w-full py-2.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-[11px] flex items-center justify-center space-x-2 shadow-sm transition-all">
+                  <ExternalLink size={14} /> <span>VIEW REQ</span>
                 </button>
               )}
 

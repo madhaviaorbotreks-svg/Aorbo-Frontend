@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { initCrashReporter } from "@/lib/crashReporter";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
     Home,
     Map,
@@ -34,6 +36,10 @@ const VendorLayout = () => {
     const navigate = useNavigate();
     const location = useLocation();
 
+    useEffect(() => {
+        initCrashReporter('vendor');
+    }, []);
+
     const handleLogout = async () => {
         try{
             if (user?.role === "vendor") {
@@ -65,12 +71,12 @@ const VendorLayout = () => {
             isActive("/vendor/settings") ||
             isActive("/vendor/profile") ||
             isActive("/vendor/edit-details") ||
-            isActive("/vendor/kyc") ||
-            isActive("/vendor/withdrawals")
+            isActive("/vendor/kyc")
         );
     };
 
     return (
+        <ErrorBoundary screenName="vendor_layout">
         <div className="flex min-h-screen">
             <div
                 className="fixed inset-0 z-20 bg-black/50 lg:hidden"
@@ -87,11 +93,8 @@ const VendorLayout = () => {
             >
                 <div className="flex h-16 items-center justify-center px-4 bg-aorbo-teal">
                     <Link to="/vendor" className="flex items-center gap-2">
-                        <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
-                            <span className="text-black font-bold text-lg">
-                                A
-                            </span>
-                        </div>
+                        {/* BUGFIX [AV-30]: Replaced placeholder icon with actual Aorbo Treks logo. */}
+                        <img src="/aorbo-logo.svg" alt="Aorbo Treks" className="h-9 w-auto" />
                         <span className="text-xl font-bold">Aorbo Treks</span>
                     </Link>
                 </div>
@@ -303,30 +306,7 @@ const VendorLayout = () => {
                                     <span>Update (KYC)</span>
                                 </Link>
                                  */}
-                                { user?.application_status !== "REVERIFY" && user?.application_status !== "KYC_UPDATE_PENDING" && <>
-                                <Link
-                                    to="/vendor/coupons"
-                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
-                                        isActive("/vendor/coupons")
-                                            ? "bg-white bg-opacity-20 text-white"
-                                            : "text-white hover:bg-white hover:bg-opacity-10"
-                                    }`}
-                                >
-                                    <Gift className="mr-3 h-4 w-4" />
-                                    <span>Manage Coupons</span>
-                                </Link>
-                                <Link
-                                    to="/vendor/withdrawals"
-                                    className={`group flex items-center px-4 py-2 rounded-md transition-all text-sm ${
-                                        isActive("/vendor/withdrawals")
-                                            ? "bg-white bg-opacity-20 text-white"
-                                            : "text-white hover:bg-white hover:bg-opacity-10"
-                                    }`}
-                                >
-                                    <CreditCard className="mr-3 h-4 w-4" />
-                                    <span>Withdrawals</span>
-                                </Link>
-                                </>}
+
                             </div>
                         )}
                     </div>
@@ -402,6 +382,7 @@ const VendorLayout = () => {
                 </main>
             </div>
         </div>
+        </ErrorBoundary>
     );
 };
 

@@ -108,16 +108,16 @@ const getRequiredDocs = (entity) => {
         { id: 'cancelledCheque', label: 'Cancelled Cheque / Passbook', required: true }
     ];
     switch (entity) {
-        case 'Individual/Freelancer': 
+        case 'Individual/Freelancer':
             return common;
-        case 'Proprietorship Firm': 
+        case 'Proprietorship Firm':
             return [...common, { id: 'shopEstablishment', label: 'Shop & Est. License', required: true }];
-        case 'Partnership Firm': 
+        case 'Partnership Firm':
             return [...common, { id: 'shopEstablishment', label: 'Shop License', required: true }];
         case 'Private Limited Company':
-        case 'LLP': 
+        case 'LLP':
             return [...common, { id: 'insurancePolicy', label: 'Cert. of Incorporation', required: true }, { id: 'experienceCertificate', label: 'Board Resolution (Optional)', required: false }];
-        default: 
+        default:
             return common;
     }
 };
@@ -155,7 +155,8 @@ const Kyc = () => {
         // Documents
         documents: {
             businessLicense: { file: null, uploaded: false, verified: "pending", path: "" },
-            buisness_logo: { file: null, uploaded: false, verified: "pending", path: "" },
+            // BUG #14 FIX: Fixed typo in field name
+            business_logo: { file: null, uploaded: false, verified: "pending", path: "" },
             panCard: { file: null, uploaded: false, verified: "pending", path: "" },
             idProof: { file: null, uploaded: false, verified: "pending", path: "" },
             cancelledCheque: { file: null, uploaded: false, verified: "pending", path: "" },
@@ -230,7 +231,8 @@ const Kyc = () => {
                         verified: vendor.business_license_verified ? "verified" : "pending",
                         path: vendor.business_license_path || ""
                     },
-                    buisness_logo: {
+                    // BUG #14 FIX: Fixed typo in field name
+                    business_logo: {
                         file: null,
                         uploaded: isValidFile(vendor.business_logo),
                         verified: vendor.business_logo_verified ? "verified" : "pending",
@@ -373,9 +375,12 @@ const Kyc = () => {
             formData.append('user_id', String(kycData.user_id));
             formData.append('business_name', kycData.business_name || '');
             formData.append('business_address', kycData.business_address || '');
-            formData.append('application_status', kycData.application_status || 'NEW');
-            formData.append('kyc_status', kycData.kyc_status || 'pending');
-            formData.append('status_reason', kycData.status_reason || '');
+            // BUG #25 FIX: Removed application_status, kyc_status, status_reason from vendor self-update FormData
+            // Vendors must not be able to set their own application/kyc status or status_reason
+            // BUGFIX [AV-18]: Set REVERIFICATION_UPDATED on resubmission.
+            if (kycData.application_status?.toUpperCase() === 'REVERIFICATION_PENDING') {
+                formData.append('application_status', 'REVERIFICATION_UPDATED');
+            }
             formData.append('account_holder_name', kycData.account_holder_name || '');
             formData.append('bank_name', kycData.bank_name || '');
             formData.append('ifsc_code', kycData.ifsc_code || '');
@@ -402,7 +407,17 @@ const Kyc = () => {
         }
     };
 
-    const getStatusBadge = (status) => {
+    const getStatusBadge = (status, applicationStatus) => {
+        // If vendor is approved, show as verified regardless of individual document status
+        if (applicationStatus === "APPROVED") {
+            return (
+                <Badge className="bg-green-100 text-green-800">
+                    <CheckCircle className="w-3 h-3 mr-1" />
+                    Verified
+                </Badge>
+            );
+        }
+        
         switch (status) {
             case "verified":
                 return (
@@ -485,7 +500,7 @@ const Kyc = () => {
         } else if (field === "panNumber") {
             value = value.toUpperCase();
         }
-        
+
         handleInputChange(field, value);
     };
     // Bank Dropdown Component
@@ -586,111 +601,110 @@ const Kyc = () => {
         );
     }
 
-    const DocumentCard = ({ docInfo, documentData, isEditing, handleFileChange, openDocument, getStatusBadge }) => {
+    const DocumentCard = ({ docInfo, documentData, isEditing, handleFileChange, openDocument, getStatusBadge, applicationStatus }) => {
         const { id: key, required } = docInfo;
         const uploaded = documentData?.uploaded;
         return (
             <div className="border rounded-lg p-4">
-            <div className="flex items-start justify-between mb-3">
-                <div>
-                <h4 className="font-medium">{docInfo.label}</h4>
-                {/* <p className="text-sm text-gray-600">{doc.description}</p> */}
+                <div className="flex items-start justify-between mb-3">
+                    <div>
+                        <h4 className="font-medium">{docInfo.label}</h4>
+                        {/* <p className="text-sm text-gray-600">{doc.description}</p> */}
 
-                <Badge
-                    variant={required ? "destructive" : "outline"}
-                    className={`text-xs mt-1 ${
-                    !required
-                        ? "bg-amber-50 text-amber-800 border-amber-300"
-                        : ""
-                    }`}
-                >
-                    {required ? "Required" : "Optional"}
-                </Badge>
-                </div>
-
-                {getStatusBadge(documentData?.verified || "pending")}
-            </div>
-            {uploaded ? (
-                <div className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
-                <div className="flex items-center gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600" />
-                    <span className="text-sm text-green-800">
-                    Document uploaded
-                    </span>
-                </div>
-
-                <div className="flex gap-1">
-                    <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8"
-                    onClick={() => openDocument(documentData.path)}
-                    >
-                    <Eye className="w-3 h-3" />
-                    </Button>
-
-                    {isEditing && (
-                    <>
-                        <input
-                        id={`file-upload-${key}`}
-                        type="file"
-                        className="hidden"
-                        accept=".jpg,.jpeg,.png,.pdf"
-                        onChange={(e) => handleFileChange(e, key)}
-                        />
-                        <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8"
-                        onClick={() =>
-                            document
-                            .getElementById(`file-upload-${key}`)
-                            .click()
-                        }
+                        <Badge
+                            variant={required ? "destructive" : "outline"}
+                            className={`text-xs mt-1 ${!required
+                                    ? "bg-amber-50 text-amber-800 border-amber-300"
+                                    : ""
+                                }`}
                         >
-                        <Upload className="w-3 h-3" />
-                        </Button>
-                    </>
-                    )}
-                </div>
-                </div>
-            ) : (
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
-                <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                <p className="text-sm text-gray-600 mb-2">
-                    Upload {docInfo.label}
-                </p>
+                            {required ? "Required" : "Optional"}
+                        </Badge>
+                    </div>
 
-                {isEditing ? (
-                    <>
-                    <input
-                        id={`file-upload-${key}`}
-                        type="file"
-                        className="hidden"
-                        accept=".jpg,.jpeg,.png,.pdf"
-                        onChange={(e) => handleFileChange(e, key)}
-                    />
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex items-center gap-2"
-                        onClick={() =>
-                        document
-                            .getElementById(`file-upload-${key}`)
-                            .click()
-                        }
-                    >
-                        <Camera className="w-3 h-3" />
-                        Choose File
-                    </Button>
-                    </>
-                ) : (
-                    <p className="text-sm text-gray-500">
-                    {required ? "Required" : "Optional"}
-                    </p>
-                )}
+                    {getStatusBadge(documentData?.verified || "pending", applicationStatus)}
                 </div>
-            )}
+                {uploaded ? (
+                    <div className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
+                        <div className="flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-green-600" />
+                            <span className="text-sm text-green-800">
+                                Document uploaded
+                            </span>
+                        </div>
+
+                        <div className="flex gap-1">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8"
+                                onClick={() => openDocument(documentData.path)}
+                            >
+                                <Eye className="w-3 h-3" />
+                            </Button>
+
+                            {isEditing && (
+                                <>
+                                    <input
+                                        id={`file-upload-${key}`}
+                                        type="file"
+                                        className="hidden"
+                                        accept=".jpg,.jpeg,.png,.pdf"
+                                        onChange={(e) => handleFileChange(e, key)}
+                                    />
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8"
+                                        onClick={() =>
+                                            document
+                                                .getElementById(`file-upload-${key}`)
+                                                .click()
+                                        }
+                                    >
+                                        <Upload className="w-3 h-3" />
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
+                        <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 mb-2">
+                            Upload {docInfo.label}
+                        </p>
+
+                        {isEditing ? (
+                            <>
+                                <input
+                                    id={`file-upload-${key}`}
+                                    type="file"
+                                    className="hidden"
+                                    accept=".jpg,.jpeg,.png,.pdf"
+                                    onChange={(e) => handleFileChange(e, key)}
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="flex items-center gap-2"
+                                    onClick={() =>
+                                        document
+                                            .getElementById(`file-upload-${key}`)
+                                            .click()
+                                    }
+                                >
+                                    <Camera className="w-3 h-3" />
+                                    Choose File
+                                </Button>
+                            </>
+                        ) : (
+                            <p className="text-sm text-gray-500">
+                                {required ? "Required" : "Optional"}
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
         );
     };
@@ -792,7 +806,8 @@ const Kyc = () => {
                             <b className={`text-sm mt-1 border rounded px-2 py-1`}>
                                 Application Status: {kycData?.application_status?.toUpperCase() || "-"}
                             </b>
-                            {kycData?.application_status?.toUpperCase()=== "REVERIFY" && <p className={`text-sm mt-1 px-2 py-1 border-red-500`}>
+                            {/* BUG #27 FIX: Changed "REVERIFY" to "REVERIFICATION_PENDING" to match the actual enum value returned by the backend */}
+                            {kycData?.application_status?.toUpperCase() === "REVERIFICATION_PENDING" && <p className={`text-sm mt-1 px-2 py-1 border-red-500`}>
                                 Status Reason: {kycData?.status_reason?.toUpperCase() || "-"}
                             </p>}
                         </div>
@@ -918,45 +933,45 @@ const Kyc = () => {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <Label htmlFor="businessName">Business Name</Label>
-                            <Input
-                                id="businessName"
-                                value={kycData.business_name}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        "business_name",
-                                        e.target.value
-                                    )
-                                }
-                                disabled={!isEditing}
-                                className="mt-1"
-                            />
-                        </div>
-                        <div>
-                            <Label htmlFor="businessEntity">
-                                Business Entity
-                            </Label>
-                            <select
-                                id="businessEntity"
-                                value={kycData.businessEntity}
-                                onChange={(e) =>
-                                    handleInputChange(
-                                        "businessEntity",
-                                        e.target.value
-                                    )
-                                }
-                                disabled
-                                // disabled={!isEditing}
-                                className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500  appearance-none bg-none">
-                                <option value="">Select Entity</option>
-                                <option value="Individual/Freelancer">Individual/Freelancer</option>
-                                <option value="Proprietorship Firm">Proprietorship Firm</option>
-                                <option value="Partnership Firm">Partnership Firm</option>
-                                <option value="LLP">LLP</option>
-                                <option value="Private Limited Company">Private Limited Company</option>
-                            </select>
-                        </div>
+                            <div>
+                                <Label htmlFor="businessName">Business Name</Label>
+                                <Input
+                                    id="businessName"
+                                    value={kycData.business_name}
+                                    onChange={(e) =>
+                                        handleInputChange(
+                                            "business_name",
+                                            e.target.value
+                                        )
+                                    }
+                                    disabled={!isEditing}
+                                    className="mt-1"
+                                />
+                            </div>
+                            <div>
+                                <Label htmlFor="businessEntity">
+                                    Business Entity
+                                </Label>
+                                <select
+                                    id="businessEntity"
+                                    value={kycData.businessEntity}
+                                    onChange={(e) =>
+                                        handleInputChange(
+                                            "businessEntity",
+                                            e.target.value
+                                        )
+                                    }
+                                    // BUG #28 FIX: Changed from always-disabled to conditionally disabled based on isEditing state
+                                    disabled={!isEditing}
+                                    className="mt-1 block w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500  appearance-none bg-none">
+                                    <option value="">Select Entity</option>
+                                    <option value="Individual/Freelancer">Individual/Freelancer</option>
+                                    <option value="Proprietorship Firm">Proprietorship Firm</option>
+                                    <option value="Partnership Firm">Partnership Firm</option>
+                                    <option value="LLP">LLP</option>
+                                    <option value="Private Limited Company">Private Limited Company</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
@@ -1273,17 +1288,18 @@ const Kyc = () => {
                     )} */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {[
-                            { id: "businessLicense", label:'Labour License', required: true },
-                            { id: "buisness_logo", label: 'Business Logo', required: true },
+                            { id: "businessLicense", label: 'Labour License', required: true },
+                            // BUG #14 FIX: Fixed typo in field name
+                            { id: "business_logo", label: 'Business Logo', required: true },
                             ...(kycData.businessEntity
-                            ? getRequiredDocs(kycData.businessEntity)
-                            : []),
+                                ? getRequiredDocs(kycData.businessEntity)
+                                : []),
                             { id: "msmeCertificate", label: 'MSME Certificate (Optional)', required: false },
                             { id: "gstinCertificate", label: 'GSTIN Certificate (Optional)', required: false },
                         ].map((docInfo) => {
                             const key = docInfo.id;
                             if (!key) return null;
-                            return ( <DocumentCard key={key} docInfo={docInfo} documentData={kycData.documents[key]} isEditing={isEditing} handleFileChange={handleFileChange} openDocument={openDocument} getStatusBadge={getStatusBadge}/> );
+                            return (<DocumentCard key={key} docInfo={docInfo} documentData={kycData.documents[key]} isEditing={isEditing} handleFileChange={handleFileChange} openDocument={openDocument} getStatusBadge={getStatusBadge} applicationStatus={kycData.application_status} />);
                         })}
                     </div>
                 </CardContent>

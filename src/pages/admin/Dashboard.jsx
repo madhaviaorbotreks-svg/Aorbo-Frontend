@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
     Users,
@@ -6,7 +6,7 @@ import {
     Calendar,
     BarChart,
     ArrowUp,
-    ArrowDown,
+    Loader2,
 } from "lucide-react";
 import {
     Card,
@@ -24,126 +24,62 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-
-// Mock data
-const vendorsData = [
-    {
-        id: 1,
-        name: "Mountain Explorers",
-        joinDate: "Jan 15, 2025",
-        treks: 5,
-        revenue: "₹145,000",
-        status: "Active",
-    },
-    {
-        id: 2,
-        name: "Adventure Beyond",
-        joinDate: "Feb 3, 2025",
-        treks: 3,
-        revenue: "₹87,500",
-        status: "Active",
-    },
-    {
-        id: 3,
-        name: "Trails & Peaks",
-        joinDate: "Mar 10, 2025",
-        treks: 2,
-        revenue: "₹62,000",
-        status: "Pending",
-    },
-    {
-        id: 4,
-        name: "Himalayan Journeys",
-        joinDate: "Mar 22, 2025",
-        treks: 0,
-        revenue: "₹0",
-        status: "Under Review",
-    },
-];
-
-const treksData = [
-    {
-        id: 1,
-        name: "Dandeli Adventure Trek",
-        vendor: "Mountain Explorers",
-        bookings: 42,
-        revenue: "₹126,000",
-        rating: 4.8,
-    },
-    {
-        id: 2,
-        name: "Gokarna Beach Trek",
-        vendor: "Adventure Beyond",
-        bookings: 35,
-        revenue: "₹105,000",
-        rating: 4.5,
-    },
-    {
-        id: 3,
-        name: "Vibhuti Waterfalls Trek",
-        vendor: "Mountain Explorers",
-        bookings: 19,
-        revenue: "₹38,000",
-        rating: 4.7,
-    },
-    {
-        id: 4,
-        name: "Kudremukh Peak Trek",
-        vendor: "Trails & Peaks",
-        bookings: 28,
-        revenue: "₹78,400",
-        rating: 4.6,
-    },
-];
-
-const bookingsData = [
-    {
-        id: "TBR5678",
-        customer: "Rahul Sharma",
-        trek: "Dandeli Adventure Trek",
-        vendor: "Mountain Explorers",
-        date: "May 25, 2025",
-        amount: "₹6,000",
-        status: "Confirmed",
-    },
-    {
-        id: "TBR5679",
-        customer: "Priya Patel",
-        trek: "Gokarna Beach Trek",
-        vendor: "Adventure Beyond",
-        date: "Jun 10, 2025",
-        amount: "₹9,000",
-        status: "Confirmed",
-    },
-    {
-        id: "TBR5680",
-        customer: "Ankit Gupta",
-        trek: "Vibhuti Waterfalls Trek",
-        vendor: "Mountain Explorers",
-        date: "Jun 18, 2025",
-        amount: "₹3,000",
-        status: "Pending",
-    },
-    {
-        id: "TBR5681",
-        customer: "Neha Singh",
-        trek: "Kudremukh Peak Trek",
-        vendor: "Trails & Peaks",
-        date: "Jul 05, 2025",
-        amount: "₹5,600",
-        status: "Refund Requested",
-    },
-];
+import { apiAdmin } from "@/lib/api";
+import { toast } from "sonner";
 
 const AdminDashboard = () => {
-    const [timeframe, setTimeframe] = useState("month");
+    const [loading, setLoading] = useState(true);
+    const [summary, setSummary] = useState(null);
+    const [vendorStats, setVendorStats] = useState(null);
+    const [recentBookings, setRecentBookings] = useState([]);
+    const [topVendors, setTopVendors] = useState([]);
+
+    useEffect(() => {
+        fetchDashboardData();
+    }, []);
+
+    const fetchDashboardData = async () => {
+        setLoading(true);
+        try {
+            const [summaryRes, vendorStatsRes, bookingsRes, vendorsRes] = await Promise.allSettled([
+                apiAdmin.get("/api/admin/bookings/summary"),
+                apiAdmin.get("/api/admin/vendors/statistics"),
+                apiAdmin.get("/api/admin/bookings/active"),
+                apiAdmin.get("/api/admin/vendors"),
+            ]);
+
+            if (summaryRes.status === "fulfilled") setSummary(summaryRes.value?.data);
+            if (vendorStatsRes.status === "fulfilled") setVendorStats(vendorStatsRes.value?.data?.overview);
+            if (bookingsRes.status === "fulfilled") {
+                setRecentBookings((bookingsRes.value?.data || []).slice(0, 5));
+            }
+            if (vendorsRes.status === "fulfilled") {
+                setTopVendors((vendorsRes.value?.data?.vendors || []).slice(0, 5));
+            }
+        } catch (e) {
+            toast.error("Failed to load dashboard data");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const fmt = (n) => n != null ? Number(n).toLocaleString("en-IN") : "—";
+    const fmtCurrency = (n) => n != null ? `₹${fmt(n)}` : "—";
+
+    const statusClass = (s) => {
+        s = (s || "").toLowerCase();
+        if (s === "confirmed" || s === "active") return "bg-green-100 text-green-800";
+        if (s === "pending") return "bg-yellow-100 text-yellow-800";
+        return "bg-red-100 text-red-800";
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-64">
+                <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+            </div>
+        );
+    }
 
     return (
         <div>
@@ -154,97 +90,58 @@ const AdminDashboard = () => {
                         Welcome back, Admin. Here's what's happening.
                     </p>
                 </div>
-                <div className="mt-4 lg:mt-0">
-                    <Select value={timeframe} onValueChange={setTimeframe}>
-                        <SelectTrigger className="w-[180px]">
-                            <SelectValue placeholder="Select timeframe" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="week">Last 7 days</SelectItem>
-                            <SelectItem value="month">Last 30 days</SelectItem>
-                            <SelectItem value="quarter">
-                                Last 90 days
-                            </SelectItem>
-                            <SelectItem value="year">Last 12 months</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Total Bookings
-                        </CardTitle>
+                        <CardTitle className="text-sm font-medium">Total Bookings</CardTitle>
                         <Calendar className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">124</div>
-                        <div className="flex items-center pt-1 text-sm">
-                            <ArrowUp className="mr-1 h-4 w-4 text-green-600" />
-                            <span className="text-green-600 mr-2">12%</span>
-                            <span className="text-muted-foreground">
-                                from last {timeframe}
-                            </span>
-                        </div>
+                        <div className="text-2xl font-bold">{fmt(summary?.totalBookings)}</div>
+                        <p className="text-xs text-muted-foreground pt-1">
+                            {fmt(summary?.confirmedBookings)} confirmed · {fmt(summary?.cancelledBookings)} cancelled
+                        </p>
                     </CardContent>
                 </Card>
 
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Total Revenue
-                        </CardTitle>
+                        <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
                         <span className="text-lg font-semibold text-muted-foreground">₹</span>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">₹347,500</div>
-                        <div className="flex items-center pt-1 text-sm">
-                            <ArrowUp className="mr-1 h-4 w-4 text-green-600" />
-                            <span className="text-green-600 mr-2">18%</span>
-                            <span className="text-muted-foreground">
-                                from last {timeframe}
-                            </span>
-                        </div>
+                        <div className="text-2xl font-bold">{fmtCurrency(summary?.totalRevenue)}</div>
+                        <p className="text-xs text-muted-foreground pt-1">
+                            Collected: {fmtCurrency(summary?.totalCollected)}
+                        </p>
                     </CardContent>
                 </Card>
 
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Active Vendors
-                        </CardTitle>
+                        <CardTitle className="text-sm font-medium">Active Vendors</CardTitle>
                         <Users className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">24</div>
-                        <div className="flex items-center pt-1 text-sm">
-                            <ArrowUp className="mr-1 h-4 w-4 text-green-600" />
-                            <span className="text-green-600 mr-2">8%</span>
-                            <span className="text-muted-foreground">
-                                from last {timeframe}
-                            </span>
-                        </div>
+                        <div className="text-2xl font-bold">{fmt(vendorStats?.active_vendors)}</div>
+                        <p className="text-xs text-muted-foreground pt-1">
+                            {fmt(vendorStats?.pending_vendors)} pending review
+                        </p>
                     </CardContent>
                 </Card>
 
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                        <CardTitle className="text-sm font-medium">
-                            Active Treks
-                        </CardTitle>
-                        <Map className="h-4 w-4 text-muted-foreground" />
+                        <CardTitle className="text-sm font-medium">Total Travelers</CardTitle>
+                        <BarChart className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">156</div>
-                        <div className="flex items-center pt-1 text-sm">
-                            <ArrowDown className="mr-1 h-4 w-4 text-red-600" />
-                            <span className="text-red-600 mr-2">3%</span>
-                            <span className="text-muted-foreground">
-                                from last {timeframe}
-                            </span>
-                        </div>
+                        <div className="text-2xl font-bold">{fmt(summary?.totalTravelers)}</div>
+                        <p className="text-xs text-muted-foreground pt-1">
+                            Platform fees: {fmtCurrency(summary?.totalPlatformFees)}
+                        </p>
                     </CardContent>
                 </Card>
             </div>
@@ -253,15 +150,12 @@ const AdminDashboard = () => {
                 <Card>
                     <CardHeader>
                         <CardTitle>Recent Bookings</CardTitle>
-                        <CardDescription>
-                            Latest booking activities
-                        </CardDescription>
+                        <CardDescription>Latest confirmed booking activities</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Booking ID</TableHead>
                                     <TableHead>Customer</TableHead>
                                     <TableHead>Trek</TableHead>
                                     <TableHead>Amount</TableHead>
@@ -269,28 +163,24 @@ const AdminDashboard = () => {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {bookingsData.map((booking) => (
+                                {recentBookings.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                            No recent bookings
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                                {recentBookings.map((booking) => (
                                     <TableRow key={booking.id}>
                                         <TableCell className="font-medium">
-                                            {booking.id}
+                                            {booking.customer?.name || "—"}
                                         </TableCell>
                                         <TableCell>
-                                            {booking.customer}
+                                            {booking.batch?.trek?.title || "—"}
                                         </TableCell>
-                                        <TableCell>{booking.trek}</TableCell>
-                                        <TableCell>{booking.amount}</TableCell>
+                                        <TableCell>{fmtCurrency(booking.final_amount)}</TableCell>
                                         <TableCell>
-                                            <span
-                                                className={`px-2 py-1 rounded-full text-xs ${
-                                                    booking.status ===
-                                                    "Confirmed"
-                                                        ? "bg-green-100 text-green-800"
-                                                        : booking.status ===
-                                                          "Pending"
-                                                        ? "bg-yellow-100 text-yellow-800"
-                                                        : "bg-red-100 text-red-800"
-                                                }`}
-                                            >
+                                            <span className={`px-2 py-1 rounded-full text-xs ${statusClass(booking.status)}`}>
                                                 {booking.status}
                                             </span>
                                         </TableCell>
@@ -300,9 +190,7 @@ const AdminDashboard = () => {
                         </Table>
                         <div className="mt-4">
                             <Button asChild variant="outline">
-                                <Link to="/admin/bookings">
-                                    View All Bookings
-                                </Link>
+                                <Link to="/admin/bookings">View All Bookings</Link>
                             </Button>
                         </div>
                     </CardContent>
@@ -310,111 +198,65 @@ const AdminDashboard = () => {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Top Performing Treks</CardTitle>
-                        <CardDescription>
-                            Treks with highest bookings and revenue
-                        </CardDescription>
+                        <CardTitle>Vendor Overview</CardTitle>
+                        <CardDescription>Recent vendor accounts</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Trek Name</TableHead>
                                     <TableHead>Vendor</TableHead>
-                                    <TableHead>Bookings</TableHead>
-                                    <TableHead>Revenue</TableHead>
-                                    <TableHead>Rating</TableHead>
+                                    <TableHead>KYC</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {treksData.map((trek) => (
-                                    <TableRow key={trek.id}>
-                                        <TableCell className="font-medium">
-                                            {trek.name}
+                                {topVendors.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                            No vendors found
                                         </TableCell>
-                                        <TableCell>{trek.vendor}</TableCell>
-                                        <TableCell>{trek.bookings}</TableCell>
-                                        <TableCell>{trek.revenue}</TableCell>
-                                        <TableCell>⭐ {trek.rating}</TableCell>
+                                    </TableRow>
+                                )}
+                                {topVendors.map((vendor) => (
+                                    <TableRow key={vendor.id}>
+                                        <TableCell className="font-medium">
+                                            {vendor.business_name || vendor.user?.name || "—"}
+                                        </TableCell>
+                                        <TableCell>
+                                            <span className={`px-2 py-1 rounded-full text-xs ${
+                                                vendor.kyc_status === "completed"
+                                                    ? "bg-green-100 text-green-800"
+                                                    : vendor.kyc_status === "rejected"
+                                                    ? "bg-red-100 text-red-800"
+                                                    : "bg-yellow-100 text-yellow-800"
+                                            }`}>
+                                                {vendor.kyc_status || "pending"}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <span className={`px-2 py-1 rounded-full text-xs ${statusClass(vendor.status)}`}>
+                                                {vendor.status || "—"}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link to={`/admin/vendorManagement`}>View</Link>
+                                            </Button>
+                                        </TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
                         </Table>
                         <div className="mt-4">
                             <Button asChild variant="outline">
-                                <Link to="/admin/treks">View All Treks</Link>
+                                <Link to="/admin/vendorManagement">View All Vendors</Link>
                             </Button>
                         </div>
                     </CardContent>
                 </Card>
             </div>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Vendor Performance</CardTitle>
-                    <CardDescription>
-                        Overview of vendor activities and revenue
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Vendor Name</TableHead>
-                                <TableHead>Join Date</TableHead>
-                                <TableHead>Active Treks</TableHead>
-                                <TableHead>Revenue</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {vendorsData.map((vendor) => (
-                                <TableRow key={vendor.id}>
-                                    <TableCell className="font-medium">
-                                        {vendor.name}
-                                    </TableCell>
-                                    <TableCell>{vendor.joinDate}</TableCell>
-                                    <TableCell>{vendor.treks}</TableCell>
-                                    <TableCell>{vendor.revenue}</TableCell>
-                                    <TableCell>
-                                        <span
-                                            className={`px-2 py-1 rounded-full text-xs ${
-                                                vendor.status === "Active"
-                                                    ? "bg-green-100 text-green-800"
-                                                    : vendor.status ===
-                                                      "Pending"
-                                                    ? "bg-yellow-100 text-yellow-800"
-                                                    : "bg-gray-100 text-gray-800"
-                                            }`}
-                                        >
-                                            {vendor.status}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                        >
-                                            <Link
-                                                to={`/admin/vendors/${vendor.id}`}
-                                            >
-                                                View Details
-                                            </Link>
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    <div className="mt-4">
-                        <Button asChild variant="outline">
-                            <Link to="/admin/vendors">View All Vendors</Link>
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
         </div>
     );
 };

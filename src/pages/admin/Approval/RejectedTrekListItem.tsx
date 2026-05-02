@@ -1,6 +1,7 @@
 import React from 'react'; 
-import { Star, MapPin, AlertCircle, Crown } from 'lucide-react';
+import { MapPin, AlertCircle } from 'lucide-react';
 import { Trek } from '../../../../types';
+import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
 
 interface RejectedTrekListItemProps {
   trek: Trek;
@@ -8,31 +9,37 @@ interface RejectedTrekListItemProps {
 }
 
 export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek, onClick }) => {
-  const { vendor, base_price, trek_status, trek_stages, destinationData, captain } = trek;
+  const { vendor, base_price, trek_stages, destinationData, admin_notes, reviewedByAdmin } = trek;
 
-  const departureStage = trek_stages.find(stage => stage.is_boarding_point);
-  const returnStage = trek_stages[trek_stages.length - 1];
 
-  const departureDate = departureStage ? new Date(departureStage.date_time) : new Date();
-  const returnDate = returnStage ? new Date(returnStage.date_time) : new Date();
+
+  const departureStage = trek_stages?.find(stage => stage.is_boarding_point);
+  const returnStage = trek_stages?.[trek_stages.length - 1];
+
+  const departureDate = departureStage && departureStage.date_time ? new Date(departureStage.date_time) : new Date();
+  const returnDate = returnStage && returnStage.date_time ? new Date(returnStage.date_time) : new Date();
 
   const formatTime = (date: Date) =>
-    new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date);
+    new Intl.DateTimeFormat('en-IN', { 
+      hour: '2-digit', 
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true 
+    }).format(date);
 
   const formatDateShort = (date: Date) =>
     new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric' }).format(date);
 
-  const formatDateTime = (isoString?: string) => {
-    if (!isoString) return 'N/A';
-    return new Date(isoString).toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
 
-  const vendorInfo = vendor.company_info ? JSON.parse(vendor.company_info) : {};
+
+  // Extract vendor information - use business_name directly, not company_info
+  const vendorName = vendor?.business_name || 'Unknown Vendor';
+  const vendorLogo = vendor?.business_logo ? normalizeImagePath(vendor.business_logo) : null;
+  const vendorVinId = vendor?.vin_id || 'N/A';
+  
+  // Extract rejection information
+  const rejectionReason = admin_notes || 'No reason provided';
+  const rejectedByName = reviewedByAdmin?.name || 'Unknown Admin';
 
   return (
     <div
@@ -42,19 +49,31 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
       {/* Col 1-2: Vendor */}
       <div className="col-span-2 flex items-center space-x-3">
         <div className="relative flex-shrink-0">
-          <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-500 text-sm font-bold">
-            {vendorInfo.company_name?.[0] || 'V'}
+          <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold overflow-hidden">
+            {vendorLogo ? (
+              <img 
+                src={vendorLogo} 
+                alt={vendorName} 
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  // Fallback to initials if image fails to load
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              vendorName.charAt(0).toUpperCase() || 'V'
+            )}
           </div>
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <h4
               className="font-bold text-slate-800 truncate text-sm group-hover:text-rose-700 transition-colors"
-              title={vendorInfo.company_name}
+              title={vendorName}
             >
-              {vendorInfo.company_name || 'Unknown Vendor'}
+              {vendorName}
             </h4>
-            <span className="text-[10px] text-slate-400 font-mono">({vendor.vin_id})</span>
+            <span className="text-[10px] text-slate-400 font-mono">({vendorVinId})</span>
           </div>
         </div>
       </div>
@@ -69,10 +88,14 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
         </h3>
       </div>
 
-      {/* Col 5: Trek ID */}
+      {/* Col 5: Policy */}
       <div className="col-span-1">
-        <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
-          {trek.batches[0].tbr_id}
+        <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded w-fit border ${
+          (trek as any)?.cancellation_policy?.title?.toLowerCase().includes('flexible') || trek?.cancellation_policy_id === 1
+            ? 'text-blue-600 bg-blue-50 border-blue-100' 
+            : 'text-slate-500 bg-slate-50 border-slate-200'
+        }`}>
+          {(trek as any)?.cancellation_policy?.title || (trek?.cancellation_policy_id == 1 ? 'Flexible' : 'Standard')}
         </span>
       </div>
 
@@ -102,22 +125,26 @@ export const RejectedTrekListItem: React.FC<RejectedTrekListItemProps> = ({ trek
 
       {/* Col 9: Price */}
       <div className="col-span-1">
-        <span className="font-bold text-slate-800 text-sm">₹{parseFloat(base_price).toLocaleString()}</span>
+        <span className="font-bold text-slate-800 text-sm">₹{parseFloat(base_price || '0').toLocaleString()}</span>
       </div>
 
-      {/* Col 10-11: Trek Status */}
+      {/* Col 10-11: Rejection Reason */}
       <div className="col-span-2">
         <div className="flex items-start text-xs text-rose-800 bg-rose-50 p-2.5 rounded-lg border border-rose-100 group-hover:bg-rose-100/50 group-hover:border-rose-200 transition-colors">
           <AlertCircle size={14} className="mr-2 mt-0.5 flex-shrink-0 text-rose-600" />
-          <p className="line-clamp-2 leading-relaxed font-medium">{trek_status.toUpperCase()}</p>
+          <p className="line-clamp-2 leading-relaxed font-medium" title={rejectionReason}>
+            {rejectionReason}
+          </p>
         </div>
       </div>
 
-      {/* Col 12: Captain */}
+      {/* Col 12: Rejected By */}
       <div className="col-span-1 text-right">
         <div className="flex flex-col items-end">
-          <span className="text-xs font-bold text-slate-800 truncate max-w-full">{captain?.name}</span>
-          <span className="text-[10px] text-slate-400 font-mono mb-0.5">({captain?.id})</span>
+          <span className="text-[10px] text-slate-400 uppercase tracking-wide mb-0.5">Admin</span>
+          <span className="text-xs font-bold text-slate-800 truncate max-w-full" title={rejectedByName}>
+            {rejectedByName}
+          </span>
         </div>
       </div>
     </div>

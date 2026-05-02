@@ -28,7 +28,7 @@ const InclusionsSection = () => {
 
     const { formData, updateField, validationErrors } = useTrekForm();
 
-    
+
 
     // Local state
 
@@ -50,7 +50,7 @@ const InclusionsSection = () => {
 
     const [exclusionSearchLoading, setExclusionSearchLoading] = useState(false);
 
-    
+
 
     // Modal states
 
@@ -67,7 +67,7 @@ const InclusionsSection = () => {
     const [newlyCreatedExclusionName, setNewlyCreatedExclusionName] = useState(null);
     const [newlyCreatedInclusionName, setNewlyCreatedInclusionName] = useState(null);
 
-    
+
 
     // Fetch available inclusions and exclusions on mount
 
@@ -79,7 +79,7 @@ const InclusionsSection = () => {
 
                 setLoading(true);
 
-                
+
 
                 // Fetch inclusions
 
@@ -91,7 +91,7 @@ const InclusionsSection = () => {
 
                 }
 
-                
+
 
                 // Fetch exclusions
 
@@ -278,7 +278,7 @@ const InclusionsSection = () => {
 
         let updatedInclusions;
 
-        
+
 
         if (checked) {
 
@@ -290,7 +290,7 @@ const InclusionsSection = () => {
 
         }
 
-        
+
 
         updateField('selectedInclusions', updatedInclusions);
 
@@ -336,7 +336,7 @@ const InclusionsSection = () => {
 
         const currentCustomInclusions = formData.customInclusions || [];
 
-        
+
 
         // Check if already exists in local state
 
@@ -378,11 +378,11 @@ const InclusionsSection = () => {
 
                 }
 
-                
+
                 // ✅ Add the ID to selectedInclusions, not the text to customInclusions
                 const inclusionId = response.data.id;
                 const currentSelected = formData.selectedInclusions || [];
-                
+
                 // Only add if not already selected
                 if (!currentSelected.includes(inclusionId)) {
                     const updatedSelected = [...currentSelected, inclusionId];
@@ -392,7 +392,7 @@ const InclusionsSection = () => {
 
                 setCustomInclusionInput('');
 
-                
+
 
                 // Refresh available inclusions to include the new one
 
@@ -401,7 +401,7 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
-                    
+
                     // Set the newly created inclusion name for auto-selection
                     // setNewlyCreatedInclusionName(input.trim());
 
@@ -481,11 +481,11 @@ const InclusionsSection = () => {
 
                 }
 
-                
+
                 // ✅ Add the ID to selectedInclusions, not the text
                 const inclusionId = response.data.id;
                 const currentSelected = formData.selectedInclusions || [];
-                
+
                 // Only add if not already selected
                 if (!currentSelected.includes(inclusionId)) {
                     const updatedSelected = [...currentSelected, inclusionId];
@@ -500,13 +500,13 @@ const InclusionsSection = () => {
                 if (inclusionsResponse.success) {
 
                     setAvailableInclusions(inclusionsResponse.data || []);
-                    
+
                     // Set the newly created inclusion name for auto-selection
                     // setNewlyCreatedInclusionName(newInclusion.trim());
 
                 }
 
-                
+
 
                 setNewInclusion('');
 
@@ -570,7 +570,7 @@ const InclusionsSection = () => {
 
                 }
 
-                
+
 
                 // Refresh exclusions list
 
@@ -579,13 +579,13 @@ const InclusionsSection = () => {
                 if (exclusionsResponse.success) {
 
                     setAvailableExclusions(exclusionsResponse.data || []);
-                    
-                // Set the newly created exclusion name for auto-selection
-                setNewlyCreatedExclusionName(newExclusion.trim());
+
+                    // Set the newly created exclusion name for auto-selection
+                    setNewlyCreatedExclusionName(newExclusion.trim());
 
                 }
 
-                
+
 
                 setNewExclusion('');
 
@@ -647,7 +647,7 @@ const InclusionsSection = () => {
 
         const currentCustomExclusions = formData.customExclusions || [];
 
-        
+
 
         // Check if already exists in local state
 
@@ -689,7 +689,7 @@ const InclusionsSection = () => {
 
                 }
 
-                
+
 
                 // Add to local state
 
@@ -699,7 +699,7 @@ const InclusionsSection = () => {
 
                 setCustomExclusionInput('');
 
-                
+
 
                 // Refresh available exclusions to include the new one
 
@@ -886,7 +886,6 @@ const InclusionsSection = () => {
         <div className="space-y-8">
 
             {/* Validation Error Alert */}
-
             {validationErrors.inclusions && (
 
                 <Alert className="border-red-200 bg-red-50">
@@ -896,6 +895,25 @@ const InclusionsSection = () => {
                     <AlertDescription className="text-red-800">
 
                         <p>{validationErrors.inclusions}</p>
+
+                    </AlertDescription>
+
+                </Alert>
+
+            )}
+
+            {/* BUG FIX: Added validation to ensure Exclusions field is
+                required before trek creation is allowed. Trek creation is
+                now blocked if Exclusions are empty. */}
+            {validationErrors.exclusions && (
+
+                <Alert className="border-red-200 bg-red-50">
+
+                    <AlertCircle className="h-4 w-4 text-red-600" />
+
+                    <AlertDescription className="text-red-800">
+
+                        <p>{validationErrors.exclusions}</p>
 
                     </AlertDescription>
 
@@ -1037,7 +1055,7 @@ const InclusionsSection = () => {
 
                                     </div>
 
-                                    
+
 
                                     {/* Search Results - show below the input */}
 
@@ -1118,7 +1136,7 @@ const InclusionsSection = () => {
 
                                     )}
 
-                                    
+
 
                                     {/* Add New Inclusion Button - only show when no search results found */}
 
@@ -1152,7 +1170,7 @@ const InclusionsSection = () => {
 
                                     )}
 
-                                    
+
 
                                     {/* Show message when search results exist */}
 
@@ -1414,7 +1432,7 @@ const InclusionsSection = () => {
 
                                     </div>
 
-                                    
+
 
                                     {/* Search Results - show below the input */}
 
@@ -1500,7 +1518,7 @@ const InclusionsSection = () => {
 
                                     )}
 
-                                    
+
 
                                     {/* Add New Exclusion Button - only show when no search results found */}
 
@@ -1534,7 +1552,7 @@ const InclusionsSection = () => {
 
                                     )}
 
-                                    
+
 
                                     {/* Show message when search results exist */}
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
     Check, ChevronRight, ChevronLeft, UploadCloud, FileText,
     AlertCircle, Save, Building2, User, Landmark, FileCheck,
@@ -83,11 +84,17 @@ const isFileTypeAllowed = (file, isImageOnly = false) => {
 };
 
 const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
+    const navigate = useNavigate();
     const [status, setStatus] = useState("onboarding");
+    // BUG #22 FIX: Added statusReason state to display real rejection reason from backend
+    const [statusReason, setStatusReason] = useState(null);
     useEffect(() => {
         const flow = localStorage.getItem("flow");
         const verifiedPhone = localStorage.getItem("verifiedPhone");
         setStatus(verifiedPhone == mobileNumber ? flow : "onboarding");
+        // BUG #22 FIX: Load stored rejection reason on mount
+        const storedReason = localStorage.getItem("vendor_rejection_reason");
+        if (storedReason) setStatusReason(storedReason);
     }, [mobileNumber]);
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
@@ -253,19 +260,69 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     }, [documents, isInitialized]);
 
     useEffect(() => {
-        const ifscCode = formData.ifsc.toUpperCase();
+        const ifscCode = formData.ifsc?.toUpperCase() || '';
         if (ifscCode.length === 11) {
             const fetchBank = async () => {
-                setIsFetchingBank(true);
-                setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
-                setIsFetchingBank(false);
+                // BUG #24 FIX: Actually call the Razorpay IFSC API — was clearing fields but never fetching
+                try {
+                    setIsFetchingBank(true);
+                    setFormData(prev => ({ ...prev, bankName: 'Fetching...', branchName: '' }));
+                    const response = await fetch(`https://ifsc.razorpay.com/${ifscCode}`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        setFormData(prev => ({
+                            ...prev,
+                            bankName: data.BANK || '',
+                            branchName: data.BRANCH || ''
+                        }));
+                    } else {
+                        setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
+                    }
+                } catch (err) {
+                    setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
+                } finally {
+                    setIsFetchingBank(false);
+                }
             };
-            const timer = setTimeout(fetchBank, 500);
+            const timer = setTimeout(fetchBank, 600);
             return () => clearTimeout(timer);
         } else {
             setFormData(prev => ({ ...prev, bankName: '', branchName: '' }));
         }
     }, [formData.ifsc]);
+
+    // BUG #30 FIX: Added 30-second status polling on submission screen — vendor now auto-redirects when admin approves/rejects
+    useEffect(() => {
+        // Only poll when showing the submitted/under-review screen
+        if (status !== 'submitted') return;
+
+        const vendorPhone = mobileNumber || localStorage.getItem("verifiedPhone");
+        if (!vendorPhone) return;
+
+        const pollInterval = setInterval(async () => {
+            try {
+                const result = await apiVendor.getKYCStatus({ phone: vendorPhone });
+                if (result?.application_status === 'APPROVED') {
+                    clearInterval(pollInterval);
+                    navigate('/vendor');
+                } else if (result?.application_status === 'REJECTED') {
+                    clearInterval(pollInterval);
+                    setStatus('rejected');
+                    setStatusReason(result.status_reason || '');
+                    if (result.status_reason) {
+                        localStorage.setItem("vendor_rejection_reason", result.status_reason);
+                    }
+                } else if (result?.application_status === 'REVERIFICATION_PENDING') {
+                    clearInterval(pollInterval);
+                    navigate('/vendor/kyc');
+                }
+            } catch (err) {
+                // Silent fail — keep polling
+            }
+        }, 10000); // Poll every 10 seconds
+
+        return () => clearInterval(pollInterval); // Cleanup on unmount
+    }, [status, mobileNumber]);
 
     const validateCity = (value) => {
         if (!value) return '';
@@ -396,7 +453,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     const handleFileChange = async (e, docId) => {
         if (e.target.files && e.target.files[0]) {
             const originalFile = e.target.files[0];
-            const isImageOnly = docId === 'buisness_logo';
+            const isImageOnly = docId === 'business_logo';
             if (!isFileTypeAllowed(originalFile, isImageOnly)) {
                 if (isImageOnly) {
                     toast.error("Only JPEG, JPG, PNG and WebP image formats are allowed for logo");
@@ -503,7 +560,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                 return true;
             case 2:
                 if (!documents.businessLicense) { toast.error("Labour License is required"); return false; }
-                if (!documents.buisness_logo) { toast.error("Business Logo is required"); return false; }
+                if (!documents.business_logo) { toast.error("Business Logo is required"); return false; }
                 if (!documents.panCard) { toast.error("PAN Card is required"); return false; }
                 if (!documents.idProof) { toast.error("ID Proof is required"); return false; }
                 if (!documents.cancelledCheque) { toast.error("Cancelled Cheque / Passbook is required"); return false; }
@@ -542,7 +599,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         try {
             const personalData = {
                 fullName: formData.fullName.trim(), email: formData.email.trim(),
-                mobile: localStorage.getItem("verifiedPhone") || "+91 98765 43210",
+                mobile: localStorage.getItem("verifiedPhone") || mobileNumber || "",
                 address: formData.address.trim(), city: formData.city.trim(), state: formData.state.trim(), pincode: formData.pincode,
             };
             const businessData = {
@@ -579,9 +636,9 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
             console.log('✅ Personal & Business data saved successfully');
             toast.success('Personal and business data saved');
 
-            // ========== API CALL 2: Upload Documents ==========
-            console.log('📤 Calling testDocumentsStep...');
-            const response2 = await apiVendor.testDocumentsStep(formDataUpload);
+            // BUG FIX: Changed from testDocumentsStep to saveDocumentsStep — was calling unauthenticated test endpoint
+            console.log('📤 Calling saveDocumentsStep...');
+            const response2 = await apiVendor.saveDocumentsStep(formDataUpload);
 
             if (!response2.success) {
                 throw new Error(response2.message || 'Failed to upload documents');
@@ -591,7 +648,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
             // ========== API CALL 3: Submit KYC ==========
             console.log('🔐 Calling submitKYC...');
-            const response3 = await apiVendor.submitKYC();
+            const response3 = await apiVendor.submitKYC(localStorage.getItem("verifiedPhone") || personalData.mobile);
             if (!response3.success) { throw new Error(response3.message || 'Failed to submit KYC'); }
             toast.success('Application submitted successfully!');
             setStatus('submitted');
@@ -608,7 +665,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
         const file = documents[id];
         const isImage = file?.type.startsWith('image/');
         const isProcessing = processingDocs.includes(id);
-        const isBusinessLogo = id === 'buisness_logo';
+        const isBusinessLogo = id === 'business_logo';
         const acceptFormats = isBusinessLogo ? ".jpg,.jpeg,.png,.webp" : ".jpg,.jpeg,.png,.webp,.pdf";
         const supportedFormats = isBusinessLogo ? "JPEG, JPG, PNG, WebP" : "JPEG, JPG, PNG, WebP, PDF";
 
@@ -660,7 +717,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
 
     const getDocLabel = (key) => {
         const labels = {
-            businessLicense: 'Labour License', buisness_logo: 'Business Logo', msmeCertificate: 'MSME Certificate',
+            businessLicense: 'Labour License', business_logo: 'Business Logo', msmeCertificate: 'MSME Certificate',
             gstinCertificate: 'GSTIN Certificate', panCard: 'PAN Card', idProof: 'ID Proof', cancelledCheque: 'Cancelled Cheque / Passbook',
             shopEstablishment: 'Shop License', insurancePolicy: 'Incorporation Cert', experienceCertificate: 'Board Resolution'
         };
@@ -694,7 +751,8 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         Reason for Rejection
                     </h4>
                     <p className="text-sm text-red-700 leading-relaxed">
-                        We were unable to verify your business identity. The business name on your PAN card does not match the name on the provided shop license. Please ensure all documents belong to the same entity.
+                        {/* BUG #22 FIX: Replaced hardcoded rejection text with real status_reason from backend */}
+                        {statusReason || "Please contact support for the specific reason."}
                     </p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -945,7 +1003,7 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {renderUploadField('businessLicense', 'Labour License', true)}
-                            {renderUploadField('buisness_logo', 'Business Logo', true)}
+                            {renderUploadField('business_logo', 'Business Logo', true)}
                             {getRequiredDocs(formData.businessEntity).map((doc) => renderUploadField(doc.id, doc.label, doc.required))}
                             {renderUploadField('msmeCertificate', 'MSME Certificate (Optional)', false)}
                             {renderUploadField('gstinCertificate', 'GSTIN Certificate (Optional)', false)}
@@ -1208,4 +1266,4 @@ const OnboardingWizard = ({ mobileNumber, setMobileNumber }) => {
     );
 };
 
-export default OnboardingWizard;
+export default OnboardingWizard;  

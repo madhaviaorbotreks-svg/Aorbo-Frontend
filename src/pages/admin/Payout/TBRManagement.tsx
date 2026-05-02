@@ -23,12 +23,27 @@ const TBRManagement: React.FC<TBRManagementProps> = ({ tbrs, vendors, reloadData
 
   const selectedCycleEnd = useMemo(() => getEndOfCycle(selectedCycleStart), [selectedCycleStart]);
 
-  const getVendorDetails = (vendorId: string) => vendors.find(v => v.id === vendorId);
+  // Safety check: ensure vendors is always an array with additional validation
+  const vendorsList = useMemo(() => {
+    if (!vendors) return [];
+    if (Array.isArray(vendors)) return vendors;
+    // If vendors is an object with a data property that's an array
+    if (typeof vendors === 'object' && 'data' in vendors && Array.isArray(vendors.data)) {
+      return vendors.data;
+    }
+    console.warn('Vendors is not an array:', vendors);
+    return [];
+  }, [vendors]);
+  
+  const getVendorDetails = (vendorId: string) => {
+    if (!vendorId || vendorsList.length === 0) return undefined;
+    return vendorsList.find(v => v?.id === vendorId);
+  };
 
   const downloadAuditTrailCSV = () => {
     const headers = [
       'TBR ID', 'Trek Name', 'Vendor ID', 'Vendor Name', 'Vendor Email', 'Vendor Contact',
-      'Bank Account', 'IFSC Code', 'Status', 'Vendor Share Amount', 'TDS Amount', 'TCS Amount',
+      'Bank Account', 'IFSC Code', 'Status', 'Vendor Share Amount', 'TDS Amount',
       'Net Amount', 'Booking Time', 'Departure Time', 'Arrival Time', 'Settlement Ready Date',
       'Slots', 'Base Fare', 'GST', 'Commission', 'Platform Fee', 'Dispute Ticket ID', 'Failure Reason',
       'Instant Payout Reason', 'Instant Payout Authorized By', 'Instant Payout Date',
@@ -38,18 +53,17 @@ const TBRManagement: React.FC<TBRManagementProps> = ({ tbrs, vendors, reloadData
     const csvData = filteredTBRs.map(tbr => {
       const vendor = getVendorDetails(tbr.vendor_id);
       return {
-        'TBR ID': tbr.id,
-        'Trek Name': tbr.trek_name,
-        'Vendor ID': tbr.vendor_id,
-        'Vendor Name': tbr.vendor_name,
+        'TBR ID': tbr.id || '',
+        'Trek Name': tbr.trek_name || '',
+        'Vendor ID': tbr.vendor_id || '',
+        'Vendor Name': tbr.vendor_name || '',
         'Vendor Email': vendor?.email || '',
         'Vendor Contact': vendor?.contact_number || '',
-        'Bank Account': vendor?.bank_details.account_number || '',
-        'IFSC Code': vendor?.bank_details.ifsc_code || '',
+        'Bank Account': vendor?.bank_details?.account_number || '',
+        'IFSC Code': vendor?.bank_details?.ifsc_code || '',
         'Status': tbr.booking_status,
         'Vendor Share Amount': tbr.vendor_share_final,
         'TDS Amount': tbr.tds_final,
-        'TCS Amount': tbr.tcs_final,
         'Net Amount': tbr.vendor_share_final - tbr.tds_final,
         'Booking Time': tbr.booking_time,
         'Departure Time': tbr.departure_datetime,
@@ -335,7 +349,7 @@ const TBRManagement: React.FC<TBRManagementProps> = ({ tbrs, vendors, reloadData
         </div>
         <div className="bg-white/5 px-8 py-4 rounded-2xl border border-white/10 shadow-inner">
           <span className="text-[10px] font-black text-rose-400 uppercase tracking-widest block mb-1 text-right">Tax Pool Retention (2%)</span>
-          <span className="text-2xl font-black text-white">₹{filteredTBRs.reduce((sum, t) => sum + (t.tds_final + t.tcs_final), 0).toLocaleString()}</span>
+          <span className="text-2xl font-black text-white">₹{filteredTBRs.reduce((sum, t) => sum + t.tds_final, 0).toLocaleString()}</span>
         </div>
       </div>
     </div>

@@ -6,11 +6,7 @@ import { Header } from './VendorManagement/Header';
 import { Toast, ToastType } from './VendorManagement/ui/Toast';
 import { calculateCredibilityScore } from './VendorManagement/utils';
 import { Vendor, VendorStatus, Pagination } from '../../Type/vendorManagementTypes';
-import { apiVendorManagement } from '../../lib/vendorManaService';
-// import { fetchVendors } from './VendorManagement/mockData';
-
-// 🔒 BACKEND SERVICE (COMMENTED FOR NOW)
-// import { VendorService } from '@/services/vendor.service';
+import { apiAdmin } from '../../lib/api';
 const AdminVendorManagement = () => {
   const [currentView, setCurrentView] = useState<'dashboard'>('dashboard');
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
@@ -32,25 +28,61 @@ useEffect(() => {
 
   const fetchVendors = async (page: number = 1, pageSize: number = pagination.pageSize) => {
     try {
-      const response = await apiVendorManagement.getVendorManagementList({
+      console.log('🔄 fetchVendors called with:', { page, pageSize });
+      
+      const response = await apiAdmin.getVendors({
         page,
         limit: pageSize,
-        status: "APPROVED"
       });
-      setVendors(response?.data || []);
+      
+      console.log('✅ API Response:', {
+        vendorCount: response?.data?.vendors?.length,
+        pagination: response?.data?.pagination
+      });
+      
+      // Map snake_case backend fields to camelCase frontend fields
+      const mappedVendors = (response?.data?.vendors || []).map((vendor: any) => ({
+        ...vendor,
+        // Map snake_case to camelCase
+        createdAt: vendor.created_at || vendor.createdAt,
+        updatedAt: vendor.updated_at || vendor.updatedAt,
+        vinId: vendor.vin_id || vendor.vinId,
+        userId: vendor.user_id || vendor.userId,
+        businessName: vendor.business_name || vendor.businessName,
+        businessType: vendor.business_type || vendor.businessType,
+        businessEntity: vendor.business_entity || vendor.businessEntity,
+        businessAddress: vendor.business_address || vendor.businessAddress,
+        creditScore: Number(vendor.credibility_score || vendor.creditScore || 0),
+        // Ensure vin_id is available for display
+        vin_id: vendor.vin_id || vendor.vinId,
+        // Preserve original fields for compatibility
+        created_at: vendor.created_at,
+        updated_at: vendor.updated_at,
+        // Map OperatorDetails from user object
+        OperatorDetails: vendor.OperatorDetails || {
+          operatorName: vendor.user?.name || vendor.OperatorDetails?.operatorName || '',
+          operatorMobile: vendor.user?.phone || vendor.OperatorDetails?.operatorMobile || '',
+          operatorEmail: vendor.user?.email || vendor.OperatorDetails?.operatorEmail || '',
+        },
+      }));
+      
+      setVendors(mappedVendors);
       setPagination(prev => ({
         ...prev,
-        ...(response?.pagination || {}),
+        totalRecords: response?.data?.pagination?.total_count || 0,
+        totalPages: response?.data?.pagination?.total_pages || 0,
+        currentPage: response?.data?.pagination?.current_page || 1,
         pageSize,
       }));
     } catch (error) {
-      console.error('API fetch failed');
+      console.error('API fetch failed', error);
       setVendors([]);
     }
   };
 
   const handlePageChange = (page: number, pageSize?: number) => {
     const newSize = pageSize ?? pagination.pageSize;
+    console.log('📄 handlePageChange called:', { page, pageSize: newSize });
     fetchVendors(page, newSize);
   };
   const [toast, setToast] = useState<{
@@ -80,86 +112,47 @@ useEffect(() => {
   };
 
   /* =========================
-     MOCK ACTION HANDLERS
+     🔒 BACKEND ACTION HANDLERS
      ========================= */
 
-  const handleSuspendVendors = (
-    vendorIds: string[],
-    reason: string,
-    days: number
-  ) => {
-    const newVendors = vendors.map(v =>
-      vendorIds.includes(v.id)
-        ? { ...v, status: VendorStatus.Suspended }
-        : v
-    );
-
-    setVendors(newVendors);
-
-    if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
-      setSelectedVendor(prev =>
-        prev ? { ...prev, status: VendorStatus.Suspended } : null
-      );
-    }
-
-    showToast(`Successfully suspended ${vendorIds.length} vendor(s).`);
-  };
-
-  const handleBanVendors = (vendorIds: string[]) => {
-    const newVendors = vendors.map(v =>
-      vendorIds.includes(v.id)
-        ? { ...v, status: VendorStatus.Banned }
-        : v
-    );
-
-    setVendors(newVendors);
-
-    if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
-      setSelectedVendor(prev =>
-        prev ? { ...prev, status: VendorStatus.Banned } : null
-      );
-    }
-
-    // showToast(`Successfully banned ${vendorIds.length} vendor(s).`, 'error');
-  };
-
-  const handleActivateVendors = (vendorIds: string[]) => {
-    const newVendors = vendors.map(v =>
-      vendorIds.includes(v.id)
-        ? { ...v, status: VendorStatus.Active }
-        : v
-    );
-
-    setVendors(newVendors);
-
-    if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
-      setSelectedVendor(prev =>
-        prev ? { ...prev, status: VendorStatus.Active } : null
-      );
-    }
-
-    showToast(`Successfully reactivated ${vendorIds.length} vendor(s).`);
-  };
-
-  /* =========================
-     🔒 BACKEND VERSION (READY)
-     ========================= */
-  /*
   const handleSuspendVendors = async (vendorIds: string[], reason: string, days: number) => {
-    await VendorService.suspend(vendorIds, reason, days);
-    setVendors(await VendorService.getAll());
+    try {
+        await Promise.all(vendorIds.map(id => apiAdmin.updateVendorStatus(id, 'suspended', reason)));
+        showToast(`Successfully suspended ${vendorIds.length} vendor(s).`);
+        fetchVendors(pagination.currentPage);
+        if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
+            setSelectedVendor(prev => prev ? { ...prev, status: VendorStatus.Suspended } : null);
+        }
+    } catch (error) {
+        showToast('Failed to suspend vendor(s).', 'error');
+    }
   };
 
   const handleBanVendors = async (vendorIds: string[]) => {
-    await VendorService.ban(vendorIds);
-    setVendors(await VendorService.getAll());
+    try {
+        await Promise.all(vendorIds.map(id => apiAdmin.updateVendorStatus(id, 'suspended', 'Banned by admin')));
+        showToast(`Successfully banned ${vendorIds.length} vendor(s).`);
+        fetchVendors(pagination.currentPage);
+        if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
+            setSelectedVendor(prev => prev ? { ...prev, status: VendorStatus.Suspended } : null); // mapped to suspended
+        }
+    } catch (error) {
+        showToast('Failed to ban vendor(s).', 'error');
+    }
   };
 
   const handleActivateVendors = async (vendorIds: string[]) => {
-    await VendorService.activate(vendorIds);
-    setVendors(await VendorService.getAll());
+    try {
+        await Promise.all(vendorIds.map(id => apiAdmin.updateVendorStatus(id, 'active', 'Reactivated by admin')));
+        showToast(`Successfully reactivated ${vendorIds.length} vendor(s).`);
+        fetchVendors(pagination.currentPage);
+        if (selectedVendor && vendorIds.includes(selectedVendor.id)) {
+            setSelectedVendor(prev => prev ? { ...prev, status: VendorStatus.Active } : null);
+        }
+    } catch (error) {
+        showToast('Failed to reactivate vendor(s).', 'error');
+    }
   };
-  */
 
   const handleUpdateVendor = (updatedVendor: Vendor) => {
     const vendorWithScore = {

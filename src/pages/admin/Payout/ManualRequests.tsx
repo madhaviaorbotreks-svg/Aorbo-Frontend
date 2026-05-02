@@ -2,6 +2,7 @@
 import React from 'react';
 import { ManualWithdrawalRequest, TBR, TBRStatus, PayoutRecord, PayoutStatus, Vendor } from '../../../Type/PayoutTypes';
 import { formatFullTimestamp } from '../../../lib/util/formatters';
+import { apiAdmin } from '../../../lib/api';
 
 interface ManualRequestsProps {
   requests: ManualWithdrawalRequest[];
@@ -14,17 +15,13 @@ interface ManualRequestsProps {
 }
 
 const ManualRequests: React.FC<ManualRequestsProps> = ({ requests, setRequests, tbrs, setTbrs, setPayoutHistory, vendors, reloadData }) => {
-  const pendingRequests = requests.filter(r => r.status === 'PENDING');
+  // Safety check: ensure requests is an array
+  const requestsArray = Array.isArray(requests) ? requests : [];
+  const pendingRequests = requestsArray.filter(r => r.status === 'PENDING' || r.status === 'pending');
 
   const handleApprove = async (req: ManualWithdrawalRequest) => {
     try {
-      // Updated by Krishna - Use correct admin API endpoint
-      const response = await fetch(`/api/admin/withdrawals/${req.id}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      const result = await response.json();
+      const result = await apiAdmin.put(`/api/admin/withdrawals/${req.id}/approve`, {});
       if (result.success) {
         alert("Withdrawal authorized successfully.");
         await reloadData();
@@ -39,13 +36,7 @@ const ManualRequests: React.FC<ManualRequestsProps> = ({ requests, setRequests, 
 
   const handleDeny = async (requestId: string) => {
     try {
-      // Updated by Krishna - Use correct admin API endpoint
-      const response = await fetch(`/api/admin/withdrawals/${requestId}/reject`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      const result = await response.json();
+      const result = await apiAdmin.put(`/api/admin/withdrawals/${requestId}/reject`, { rejection_reason: 'Rejected by admin' });
       if (result.success) {
         alert("Request rejected.");
         await reloadData();

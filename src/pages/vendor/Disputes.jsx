@@ -614,7 +614,9 @@ export default function Disputes() {
                                                 <Calendar className="h-3 w-3" />
                                                 <span>
                                                     {formatDateSafe(
-                                                        selectedDispute.booking_info?.booking_date,
+                                                        // FIX: Use trek_start_date (actual trek date from batch) — booking_date was booking.created_at which is the booking creation time, not the trek date
+                                                        // Fallback to booking_date if trek_start_date is not available
+                                                        selectedDispute.booking_info?.trek_start_date || selectedDispute.booking_info?.booking_date,
                                                         "en-IN"
                                                     )}
                                                 </span>

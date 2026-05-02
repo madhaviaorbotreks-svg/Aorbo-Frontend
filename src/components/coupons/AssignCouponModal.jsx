@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmationModal } from "./ConfirmationModal";
 import { Calendar, MapPin, AlertTriangle, Users, Lock } from "lucide-react";
+import { apiVendor } from "@/lib/api";
 
 export function AssignCouponModal({
   open,
@@ -42,40 +43,26 @@ export function AssignCouponModal({
   const fetchTreks = async () => {
     try {
       setFetchingTreks(true);
-      // Mock data for now - replace with actual API call
-      const mockTreks = [
-        {
-          id: 1,
-          vendor_id: vendorId,
-          name: "Himalayan Base Camp Trek",
-          departure_date: "2025-06-15",
-          status: "active",
-          bookings_started: true,
-          created_at: "2025-01-01T00:00:00Z",
-          updated_at: "2025-01-01T00:00:00Z",
-        },
-        {
-          id: 2,
-          vendor_id: vendorId,
-          name: "Annapurna Circuit Trek",
-          departure_date: "2025-07-20",
-          status: "active",
-          bookings_started: false,
-          created_at: "2025-01-01T00:00:00Z",
-          updated_at: "2025-01-01T00:00:00Z",
-        },
-        {
-          id: 3,
-          vendor_id: vendorId,
-          name: "Everest Base Camp Trek",
-          departure_date: "2025-08-10",
-          status: "active",
-          bookings_started: true,
-          created_at: "2025-01-01T00:00:00Z",
-          updated_at: "2025-01-01T00:00:00Z",
-        },
-      ];
-      setTreks(mockTreks);
+      const response = await apiVendor.get('/api/vendor/treks');
+      const data = response.data || response;
+      const treksData = data.data || data || [];
+      
+      // Fetch batches for each trek to show batch information
+      const treksWithBatches = await Promise.all(
+        treksData.map(async (trek) => {
+          try {
+            const batchResponse = await apiVendor.get(`/api/vendor/treks/${trek.id}/batches`);
+            const batchData = batchResponse.data || batchResponse;
+            const batches = batchData.data || batchData || [];
+            return { ...trek, batches };
+          } catch (error) {
+            console.error(`Error fetching batches for trek ${trek.id}:`, error);
+            return { ...trek, batches: [] };
+          }
+        })
+      );
+      
+      setTreks(treksWithBatches);
     } catch (error) {
       console.error("Error fetching treks:", error);
       toast({
@@ -90,8 +77,11 @@ export function AssignCouponModal({
 
   const fetchAssignedCouponsCount = async () => {
     try {
-      // Mock data - replace with actual API call
-      setAssignedCouponsCount(1);
+      const response = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+      const data = response.data || response;
+      const coupons = data.data || data || [];
+      const assignedCount = coupons.filter(c => c.assigned_trek_id).length;
+      setAssignedCouponsCount(assignedCount);
     } catch (error) {
       console.error("Error fetching assigned coupons count:", error);
     }
@@ -108,7 +98,8 @@ export function AssignCouponModal({
     }
 
     // Check vendor restrictions before showing confirmation
-    if (vendorType === "normal" && assignedCouponsCount >= 1 && coupon.status === "available") {
+    // For normal vendors: max 1 coupon total (not per trek, but total assigned coupons)
+    if (vendorType === "normal" && assignedCouponsCount >= 1 && !coupon.assigned_trek_id) {
       toast({
         title: "Assignment Limit Reached",
         description: "Normal vendors can only assign 1 coupon at a time. Please unassign an existing coupon first.",
@@ -124,21 +115,10 @@ export function AssignCouponModal({
     setLoading(true);
 
     try {
-      // Mock API call - replace with actual implementation
-      // const response = await fetch("/api/coupons/assign", {
-      //   method: "POST",
-      //   headers: {
-      //     "Content-Type": "application/json",
-      //   },
-      //   body: JSON.stringify({
-      //     coupon_id: coupon.id,
-      //     trek_id: Number.parseInt(selectedTrekId),
-      //     vendor_id: vendorId,
-      //   }),
-      // });
-
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Use the actual API endpoint
+      const response = await apiVendor.post(`/api/vendor/coupons/${coupon.id}/assign`, {
+        trek_id: Number.parseInt(selectedTrekId)
+      });
 
       toast({
         title: "Success",
@@ -158,11 +138,21 @@ export function AssignCouponModal({
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+    if (!dateString) return "No date";
+    
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) {
+        return "No date";
+      }
+      return date.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    } catch (error) {
+      return "No date";
+    }
   };
 
   const formatDiscountValue = (type, value) => {
@@ -173,11 +163,19 @@ export function AssignCouponModal({
   };
 
   const getAvailableTreks = () => {
+    // For normal vendors: show treks that don't have any coupons assigned by this vendor
+    // For premium vendors: show treks that have less than 3 coupons assigned by this vendor
+    // Always show the trek if it's the one currently assigned to this coupon (for reassignment)
+    
     return treks.filter((trek) => {
-      // Don't show treks that already have coupons assigned (unless it's the current coupon being reassigned)
-      if (trek.assigned_coupon_id && trek.assigned_coupon_id !== coupon.id) {
-        return false;
+      // If this is a reassignment, always show the currently assigned trek
+      if (coupon.assigned_trek_id && coupon.assigned_trek_id === trek.id) {
+        return true;
       }
+      
+      // Count how many coupons this vendor has already assigned to this trek
+      // This would need to be fetched from the backend, but for now we'll allow all treks
+      // The backend will enforce the rules when the assignment is attempted
       return true;
     });
   };
@@ -187,7 +185,7 @@ export function AssignCouponModal({
 
   // Check if we can assign more coupons based on vendor type
   const canAssignMore = () => {
-    if (coupon.status === "assigned") return true; // Reassignment is always allowed
+    if (coupon.assigned_trek_id) return true; // Reassignment is always allowed
     if (vendorType === "premium") return assignedCouponsCount < 15; // Premium can have up to 15
     return assignedCouponsCount < 1; // Normal can have only 1
   };
@@ -199,10 +197,10 @@ export function AssignCouponModal({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Lock className="h-5 w-5" />
-              {coupon.status === "assigned" ? "Reassign Coupon" : "Assign Coupon"}
+              {coupon.assigned_trek_id ? "Reassign Coupon" : "Assign Coupon"}
             </DialogTitle>
             <DialogDescription>
-              {coupon.status === "assigned"
+              {coupon.assigned_trek_id
                 ? "Move this coupon to a different trek. The current assignment will be removed."
                 : "Select a trek to assign this coupon to. Once assigned, the coupon will be locked to that trek."}
             </DialogDescription>
@@ -252,7 +250,7 @@ export function AssignCouponModal({
             </div>
 
             {/* Current Assignment (if reassigning) */}
-            {coupon.status === "assigned" && coupon.assigned_trek_name && (
+            {coupon.assigned_trek_id && coupon.assigned_trek_name && (
               <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg">
                 <div className="flex items-center gap-2 mb-2">
                   <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -313,22 +311,34 @@ export function AssignCouponModal({
                     <SelectValue placeholder="Choose a trek to assign coupon to" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableTreks.map((trek) => (
-                      <SelectItem key={trek.id} value={trek.id.toString()}>
-                        <div className="flex items-center justify-between w-full">
-                          <span className="font-medium">{trek.name}</span>
-                          <div className="flex items-center gap-2 ml-4">
-                            <Calendar className="h-3 w-3" />
-                            <span className="text-xs">{formatDate(trek.departure_date)}</span>
-                            {trek.bookings_started && (
-                              <Badge variant="outline" className="text-xs">
-                                Bookings Started
-                              </Badge>
+                    {availableTreks.map((trek) => {
+                      const batchCount = trek.batches?.length || 0;
+                      const nextBatch = trek.batches?.[0];
+                      
+                      return (
+                        <SelectItem key={trek.id} value={trek.id.toString()}>
+                          <div className="flex flex-col w-full">
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium">{trek.title || trek.name || `Trek #${trek.id}`}</span>
+                              {trek.status && (
+                                <Badge variant="outline" className="text-xs ml-2">
+                                  {trek.status}
+                                </Badge>
+                              )}
+                            </div>
+                            {batchCount > 0 && (
+                              <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                                <Calendar className="h-3 w-3" />
+                                <span>{batchCount} batch{batchCount > 1 ? 'es' : ''} available</span>
+                                {nextBatch?.start_date && (
+                                  <span>• Next: {formatDate(nextBatch.start_date)}</span>
+                                )}
+                              </div>
                             )}
                           </div>
-                        </div>
-                      </SelectItem>
-                    ))}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               )}
@@ -344,24 +354,50 @@ export function AssignCouponModal({
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Name:</span>
-                    <span className="font-medium">{selectedTrek.name}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Departure:</span>
-                    <span>{formatDate(selectedTrek.departure_date)}</span>
+                    <span className="font-medium">{selectedTrek.title || selectedTrek.name || `Trek #${selectedTrek.id}`}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Status:</span>
                     <div className="flex items-center gap-2">
                       <Badge variant={selectedTrek.status === "active" ? "secondary" : "outline"}>
-                        {selectedTrek.status}
+                        {selectedTrek.status || "unknown"}
                       </Badge>
-                      {selectedTrek.bookings_started && (
-                        <Badge variant="outline" className="text-xs">
-                          Bookings Started
-                        </Badge>
-                      )}
                     </div>
+                  </div>
+                  {selectedTrek.batches && selectedTrek.batches.length > 0 && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Available Batches:</span>
+                        <span className="font-medium">{selectedTrek.batches.length}</span>
+                      </div>
+                      <div className="mt-2 pt-2 border-t">
+                        <span className="text-xs text-muted-foreground">Upcoming Dates:</span>
+                        <div className="mt-1 space-y-1">
+                          {selectedTrek.batches.slice(0, 3).map((batch, index) => (
+                            <div key={batch.id || index} className="flex items-center gap-2 text-xs">
+                              <Calendar className="h-3 w-3 text-muted-foreground" />
+                              <span>{formatDate(batch.start_date)}</span>
+                              {batch.available_slots !== undefined && (
+                                <span className="text-muted-foreground">
+                                  ({batch.available_slots} slots)
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                          {selectedTrek.batches.length > 3 && (
+                            <div className="text-xs text-muted-foreground">
+                              +{selectedTrek.batches.length - 3} more batch{selectedTrek.batches.length - 3 > 1 ? 'es' : ''}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+                <div className="mt-3 pt-3 border-t">
+                  <div className="flex items-start gap-2 text-xs text-blue-600">
+                    <AlertTriangle className="h-3 w-3 mt-0.5" />
+                    <span>This coupon will apply to ALL batches of this trek</span>
                   </div>
                 </div>
               </div>
@@ -376,7 +412,7 @@ export function AssignCouponModal({
               onClick={handleAssignClick}
               disabled={!selectedTrekId || !canAssignMore() || availableTreks.length === 0}
             >
-              {coupon.status === "assigned" ? "Reassign Coupon" : "Assign Coupon"}
+              {coupon.assigned_trek_id ? "Reassign Coupon" : "Assign Coupon"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -386,7 +422,7 @@ export function AssignCouponModal({
         <ConfirmationModal
           open={confirmationOpen}
           onOpenChange={setConfirmationOpen}
-          action={coupon.status === "assigned" ? "reassign" : "assign"}
+          action={coupon.assigned_trek_id ? "reassign" : "assign"}
           coupon={coupon}
           trek={selectedTrek}
           onConfirm={handleConfirmAssign}

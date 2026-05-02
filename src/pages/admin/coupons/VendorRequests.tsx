@@ -4,6 +4,27 @@ import { generateCouponDescription } from '../../../lib/geminiService';
 import { Check, X, AlertTriangle, ShieldCheck, ShieldAlert, Loader2, Filter, History, MapPin, Calendar, Tag, FileText } from 'lucide-react';
 import ConfirmationModal from './ConfirmationModal';
 
+// Placeholder function for vendor request analysis
+const analyzeVendorRequest = async (vendorName: string, reason: string, vendorTier: string) => {
+  // Simulate API call delay
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  
+  // Simple scoring logic based on vendor tier and reason length
+  let score = 50;
+  if (vendorTier === 'PLATINUM') score += 30;
+  else if (vendorTier === 'GOLD') score += 20;
+  else score += 10;
+  
+  if (reason.length > 50) score += 10;
+  if (reason.toLowerCase().includes('special') || reason.toLowerCase().includes('event')) score += 15;
+  
+  return {
+    score: Math.min(score, 100),
+    analysis: `Analysis for ${vendorName}: ${vendorTier} tier vendor with ${reason.length > 50 ? 'detailed' : 'brief'} justification. ${score > 70 ? 'Low risk profile.' : 'Moderate risk - review recommended.'}`,
+    recommendedAction: score > 70 ? 'APPROVE' : 'REVIEW'
+  };
+};
+
 interface VendorRequestsProps {
     requests: VendorRequest[];
     onApprove: (request: VendorRequest) => void;
@@ -17,6 +38,9 @@ const VendorRequests: React.FC<VendorRequestsProps> = ({ requests, onApprove, on
 
   // Reject Confirmation State
   const [rejectConfirm, setRejectConfirm] = useState<{isOpen: boolean, id: string | null}>({isOpen: false, id: null});
+
+  // Ensure requests is always an array
+  const safeRequests = Array.isArray(requests) ? requests : [];
 
   const handleAnalyze = async (req: VendorRequest) => {
     setAnalyzingId(req.id);
@@ -42,7 +66,7 @@ const VendorRequests: React.FC<VendorRequestsProps> = ({ requests, onApprove, on
       onApprove(req);
   };
 
-  const filteredRequests = requests.filter(r => showHistory ? (r.status === 'APPROVED' || r.status === 'REJECTED') : r.status === 'PENDING');
+  const filteredRequests = safeRequests.filter(r => showHistory ? (r.status === 'APPROVED' || r.status === 'REJECTED') : r.status === 'PENDING');
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden h-full flex flex-col">

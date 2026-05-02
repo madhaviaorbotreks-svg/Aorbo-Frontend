@@ -61,13 +61,8 @@ const ProfileKYC = () => {
                 >
                     ← Back
                 </button>
-                <button
-                    onClick={() => setCurrentStep(prev => prev + 1)}
-                    disabled={currentStep === steps.length}
-                    className="px-5 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                    Next →
-                </button>
+                {/* FIX: Removed "Next →" button — KYC is the last page in the profile section, no page exists after it.
+                    The button was non-functional (disabled when currentStep === steps.length but still visible and confusing). */}
             </div>
         </div>
     );

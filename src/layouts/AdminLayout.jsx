@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { initCrashReporter } from "@/lib/crashReporter";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
     Menu, Home, Users, Map, Calendar, BarChart, Settings, LogOut, Wallet,
     Percent, Building2, MapPin, CreditCard, MessageSquare, Headphones, Shield,
     Server, ChevronDown, LayoutDashboard, CheckSquare, FileClock, ChevronRight,
-    Activity, FileX, Image, Vault, BarChart3, ShieldAlert,
+    Activity, FileX, Image, Vault, BarChart3, ShieldAlert, ExternalLink, FileEdit,
 } from "lucide-react";
 import {
     Collapsible, CollapsibleContent, CollapsibleTrigger,
@@ -17,6 +19,10 @@ const AdminLayout = () => {
     const [expandedMenus, setExpandedMenus] = useState([]);
     const location = useLocation();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        initCrashReporter('admin');
+    }, []);
 
     const menuItems = [
         {
@@ -60,7 +66,16 @@ const AdminLayout = () => {
                         { title: "Audit Logs", path: "/admin/trekApprovals?id=audit", icon: FileClock },
                     ]
                 },
-                { id: "inventory", title: "Trek Inventory", icon: Map, path: "/admin/inventory" },
+                {
+                    id: "inventory",
+                    title: "Trek Inventory",
+                    icon: Map,
+                    path: "/admin/inventory",
+                    subItems: [
+                        { title: "TBR Management", path: "/admin/inventory", icon: Map },
+                        { title: "Change Requests", path: "/admin/inventory/tbr-change-requests", icon: FileEdit },
+                    ]
+                },
             ]
         },
         {
@@ -95,10 +110,11 @@ const AdminLayout = () => {
                         { title: "Premium Elite", path: "/admin/coupons?id=premium", icon: Percent },
                         { title: "Influencers", path: "/admin/coupons?id=influencer", icon: Users },
                         { title: "Audit Logs", path: "/admin/coupons?id=audit", icon: FileClock },
+                        { title: "Visual Customization", path: "/admin/coupons?id=customize", icon: Image },
                         { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
                     ],
                 },
-                { title: "Customer Refund", path: "/admin/users", icon: Building2 },
+                { title: "Customer Refund", path: "/admin/finance/customer-refund", icon: Building2 },
                 { title: "Omani faq Management", path: "/admin/OmniFAQ", icon: Building2 }
             ]
         },
@@ -173,6 +189,15 @@ const AdminLayout = () => {
         //     path: "/admin/liveChat"
         // },
         { id: "supportDashboard", title: "Support Dashboard", icon: LayoutDashboard, path: "/admin/supportDashboard" },
+        { id: "vendorSupportChat", title: "Vendor Support Chat", icon: Headphones, path: "/admin/vendor-support-chat" },
+        {
+            id: "discoveryPanel",
+            title: "Discovery Panel",
+            icon: LayoutDashboard,
+            path: "/admin/discovery",
+            external: false,
+            subItems: [],
+        },
         // {
         //     id: "treks",
         //     title: "Trek Management",
@@ -245,44 +270,44 @@ const AdminLayout = () => {
         //         { title: "Global Settings", path: "/admin/coupons?id=settings", icon: Settings }
         //     ],
         // },
-        // {
-        //     id: "communications",
-        //     title: "Communications",
-        //     icon: MessageSquare,
-        //     path: "/admin/communications",
-        //     subItems: [
-        //         {
-        //             title: "Overview",
-        //             path: "/admin/communications",
-        //             icon: LayoutDashboard,
-        //         },
-        //         {
-        //             title: "Templates",
-        //             path: "/admin/communications/templates",
-        //             icon: Building2,
-        //         },
-        //         {
-        //             title: "Email Campaigns",
-        //             path: "/admin/communications/email",
-        //             icon: MessageSquare,
-        //         },
-        //         {
-        //             title: "Push Notifications",
-        //             path: "/admin/communications/push",
-        //             icon: Building2,
-        //         },
-        //         {
-        //             title: "Scheduled Messages",
-        //             path: "/admin/communications/scheduled",
-        //             icon: Calendar,
-        //         },
-        //         {
-        //             title: "Alerts",
-        //             path: "/admin/communications/alerts",
-        //             icon: Building2,
-        //         },
-        //     ],
-        // },
+        {
+            id: "communications",
+            title: "Communications",
+            icon: MessageSquare,
+            path: "/admin/communications",
+            subItems: [
+                {
+                    title: "Overview",
+                    path: "/admin/communications",
+                    icon: LayoutDashboard,
+                },
+                {
+                    title: "Templates",
+                    path: "/admin/communications/templates",
+                    icon: Building2,
+                },
+                {
+                    title: "Email Campaigns",
+                    path: "/admin/communications/email",
+                    icon: MessageSquare,
+                },
+                {
+                    title: "Push Notifications",
+                    path: "/admin/communications/push",
+                    icon: Building2,
+                },
+                {
+                    title: "Scheduled Messages",
+                    path: "/admin/communications/scheduled",
+                    icon: Calendar,
+                },
+                {
+                    title: "Alerts",
+                    path: "/admin/communications/alerts",
+                    icon: Building2,
+                },
+            ],
+        },
         // {
         //     id: "chats",
         //     title: "Customer Chats",
@@ -419,13 +444,16 @@ const AdminLayout = () => {
         //         },
         //     ],
         // },
-        // {
-        //     id: "analytics",
-        //     title: "Analytics",
-        //     icon: BarChart,
-        //     path: "/admin/analytics",
-        //     subItems: [],
-        // },
+        {
+            id: "analytics",
+            title: "Analytics & Status",
+            icon: BarChart,
+            path: "/admin/analytics",
+            subItems: [
+                { title: "Platform Overview", path: "/admin/analytics", icon: BarChart3 },
+                { title: "Crash Logs", path: "/admin/analytics/crashes", icon: ShieldAlert },
+            ],
+        },
         // {
         //     id: "banners",
         //     title: "Banner Management",
@@ -574,7 +602,8 @@ const AdminLayout = () => {
     };
 
     return (
-        <div className="flex min-h-screen">
+        <ErrorBoundary screenName="admin_layout">
+        <div className="flex h-screen overflow-hidden">
             <div
                 className="fixed inset-0 z-20 bg-black/50 lg:hidden"
                 onClick={() => setSidebarOpen(false)}
@@ -586,9 +615,8 @@ const AdminLayout = () => {
             >
                 <div className="flex h-16 items-center justify-center px-4 bg-gray-800 border-b border-gray-700">
                     <Link to="/admin" className="flex items-center gap-2">
-                        <div className="w-10 h-10 rounded-full bg-aorbo-yellow flex items-center justify-center">
-                            <span className="text-black font-bold text-lg">A</span>
-                        </div>
+                        {/* BUGFIX [AV-30]: Replaced placeholder icon with actual Aorbo Treks logo. */}
+                        <img src="/aorbo-logo.svg" alt="Aorbo Treks" className="h-9 w-auto" />
                         <span className="text-lg font-bold whitespace-nowrap">Aorbo Admin</span>
                     </Link>
                 </div>
@@ -676,6 +704,15 @@ const AdminLayout = () => {
                                         ))}
                                     </CollapsibleContent>
                                 </Collapsible>
+                            ) : item.external ? (
+                                <button
+                                    onClick={() => window.open(item.path, '_blank', 'noopener,noreferrer')}
+                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 rounded-md transition-colors duration-200 text-gray-100 hover:bg-gray-800"
+                                >
+                                    <item.icon className="h-5 w-5 flex-shrink-0" />
+                                    <span className="text-sm font-medium truncate">{item.title}</span>
+                                    <ExternalLink className="h-4 w-4 ml-auto flex-shrink-0" />
+                                </button>
                             ) : (
                                 <Link
                                     to={item.path}
@@ -721,11 +758,12 @@ const AdminLayout = () => {
                         </div>
                     </div>
                 </header>
-                <main className={`flex-1 bg-gray-50 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} min-h-[calc(100vh-4rem)]`}>
+                <main className={`flex-1 bg-gray-50 ${location.pathname === "/admin/vendors" ? "" : "p-4 lg:p-8"} overflow-y-auto`}>
                     <Outlet />
                 </main>
             </div>
         </div>
+        </ErrorBoundary>
     );
 };
 

@@ -137,3 +137,29 @@ export const formatDateWithTimezone = (dateString) => {
 };
 
 
+
+/**
+ * Format ISO date string for HTML inputs (date or datetime-local)
+ * Specifically handles stripping the 'Z' and milliseconds which cause browser warnings
+ * @param {string|Date} dateSource - ISO string or Date object
+ * @param {'date' | 'datetime-local'} type - Input type
+ * @returns {string} Formatted string compatible with input value
+ */
+export const formatDateForInput = (dateSource, type = 'date') => {
+    if (!dateSource) return "";
+    const date = new Date(dateSource);
+    if (isNaN(date.getTime())) return "";
+
+    const pad = (num) => String(num).padStart(2, "0");
+    const yyyy = date.getFullYear();
+    const mm = pad(date.getMonth() + 1);
+    const dd = pad(date.getDate());
+
+    if (type === "datetime-local") {
+        const hh = pad(date.getHours());
+        const min = pad(date.getMinutes());
+        return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    }
+
+    return `${yyyy}-${mm}-${dd}`;
+};

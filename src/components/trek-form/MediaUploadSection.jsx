@@ -10,7 +10,7 @@ import { useTrekForm } from '@/contexts/TrekFormContext';
 import { toast } from 'sonner';
 
 const MediaUploadSection = () => {
-    const { formData, updateField, validationErrors } = useTrekForm();
+    const { formData, updateField, validationErrors, clearFieldError } = useTrekForm();
     const fileInputRef = useRef();
 
     const MAX_FILES = 5;
@@ -74,17 +74,23 @@ const MediaUploadSection = () => {
 
             Promise.all(processFiles).then((processedFiles) => {
                 const updatedMedia = [...currentFiles, ...processedFiles];
-                
+
                 // If this is the first image, make it cover
                 if (currentFiles.length === 0 && processedFiles.length > 0) {
                     processedFiles[0].isCover = true;
                 }
 
                 updateField('media', updatedMedia);
+                
+                // Clear validation error when images are added
+                if (updatedMedia.length > 0 && validationErrors.media) {
+                    clearFieldError('media');
+                }
+                
                 toast.success(`${validFiles.length} image(s) added successfully`);
             });
         }
-    }, [formData.media, updateField]);
+    }, [formData.media, updateField, validationErrors.media, clearFieldError]);
 
     // Handle drag and drop
     const handleDrop = useCallback((e) => {
@@ -124,13 +130,13 @@ const MediaUploadSection = () => {
     // Set cover image
     const handleSetCover = (index) => {
         const updatedMedia = [...(formData.media || [])];
-        
+
         // Remove cover from all images
         updatedMedia.forEach(img => img.isCover = false);
-        
+
         // Set new cover
         updatedMedia[index].isCover = true;
-        
+
         updateField('media', updatedMedia);
         toast.success('Cover image updated');
     };
@@ -167,9 +173,8 @@ const MediaUploadSection = () => {
             </Alert>
 
             <div>
-                <Label className={`text-sm font-semibold ${
-                    validationErrors.media ? "text-red-600" : "text-gray-700"
-                }`}>
+                <Label className={`text-sm font-semibold ${validationErrors.media ? "text-red-600" : "text-gray-700"
+                    }`}>
                     Trek Images (Max 5) - At least 1 required
                     {validationErrors.media && (
                         <span className="ml-2 text-xs text-red-500 bg-red-50 px-2 py-1 rounded">
@@ -177,15 +182,14 @@ const MediaUploadSection = () => {
                         </span>
                     )}
                 </Label>
-                
+
                 <div className="mt-2 space-y-4">
                     {/* Image Upload Area */}
                     <div
-                        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-                            validationErrors.media
+                        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${validationErrors.media
                                 ? "border-red-300 bg-red-50 hover:border-red-500 hover:bg-red-100"
                                 : "border-pink-300 bg-gradient-to-br from-pink-50 to-rose-50 hover:border-pink-500 hover:bg-pink-100"
-                        }`}
+                            }`}
                         onDragOver={(e) => {
                             e.preventDefault();
                             e.currentTarget.classList.add("border-pink-500", "bg-pink-100");
@@ -201,9 +205,8 @@ const MediaUploadSection = () => {
                             handleFileSelect(files);
                         }}
                     >
-                        <Camera className={`h-12 w-12 mx-auto mb-4 ${
-                            validationErrors.media ? "text-red-500" : "text-pink-500"
-                        }`} />
+                        <Camera className={`h-12 w-12 mx-auto mb-4 ${validationErrors.media ? "text-red-500" : "text-pink-500"
+                            }`} />
                         <p className="text-sm font-medium text-gray-700">
                             Upload trek images (Maximum 5)
                         </p>
@@ -228,14 +231,14 @@ const MediaUploadSection = () => {
                                 ? "Maximum Images Reached"
                                 : "Choose Images"}
                         </label>
-                </div>
+                    </div>
 
-                {validationErrors.media && (
-                    <p className="text-sm text-red-500 flex items-center gap-1">
-                        <AlertCircle className="h-4 w-4" />
-                        {validationErrors.media}
-                    </p>
-                )}
+                    {validationErrors.media && (
+                        <p className="text-sm text-red-500 flex items-center gap-1">
+                            <AlertCircle className="h-4 w-4" />
+                            {validationErrors.media}
+                        </p>
+                    )}
 
                     {/* Selected Images Preview */}
                     {currentMedia.length > 0 && (
@@ -251,9 +254,8 @@ const MediaUploadSection = () => {
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                                 {currentMedia.map((image, index) => (
                                     <div key={index} className="relative group">
-                                        <div className={`aspect-square rounded-lg overflow-hidden border-2 ${
-                                            image.isCover ? "border-green-500 bg-green-50" : "border-gray-200"
-                                        }`}>
+                                        <div className={`aspect-square rounded-lg overflow-hidden border-2 ${image.isCover ? "border-green-500 bg-green-50" : "border-gray-200"
+                                            }`}>
                                             <img
                                                 src={image.preview}
                                                 alt={`Trek image ${index + 1}`}

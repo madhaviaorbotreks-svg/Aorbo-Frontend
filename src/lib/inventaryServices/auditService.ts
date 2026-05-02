@@ -8,12 +8,14 @@ export const auditService = {
      */
     getAuditLogs: async () => {
         // Filter by vendor-related modules only (exclude COUPON and BADGE)
-        const response = await api.get<{ logs: any[]; pagination: any }>(
+        // Note: Our backend returns { success: true, data: { logs: [], pagination: {} } }
+        const response: any = await api.get(
             '/audit-logs?module=VENDOR,BATCH,BOOKING,CANCELLATION'
         );
         
         // Transform backend format to frontend format
-        const transformedLogs: AuditEntry[] = (response.logs || []).map((log: any) => ({
+        const logsArray = response.data?.logs || response.logs || [];
+        const transformedLogs: AuditEntry[] = logsArray.map((log: any) => ({
             id: log.id,
             actionTime: log.timestamp,
             performer: {

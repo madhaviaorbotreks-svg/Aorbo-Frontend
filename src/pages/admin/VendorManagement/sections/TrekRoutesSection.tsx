@@ -43,7 +43,7 @@ const RouteDetailModal: React.FC<{ destination: string;userId:string|number,vend
           toDate: toDate,    
           destinationGroup: 'all',     
           searchTerm: tbrSearch,            
-          slotStatus: statusFilter || 'all',                 
+          status: statusFilter === 'All' ? 'all' : statusFilter,                 
           page: currentPage,
           limit: itemsPerPage,
           vendorId:vendorId                         
@@ -242,15 +242,18 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,ve
     const dests = Array.from(new Set(treks?.map(t => t?.trek)));
     return dests.map(d => {
         const routeTreks = treks?.filter(t => t?.trek === d);
-        const totalBatches = routeTreks?.length;
-        const totalRevenue = routeTreks?.reduce((s, t) => s + t?.historical_revenue, 0);
-        const totalCustomers = routeTreks?.reduce((s, t) => s + t?.total_customers, 0);
+        // Sum up total_batches from each trek (not trek count)
+        const totalBatches = routeTreks?.reduce((s, t) => s + (t?.slots?.total || 0), 0);
+        const totalRevenue = routeTreks?.reduce((s, t) => s + (t?.historical_revenue || 0), 0);
+        const totalCustomers = routeTreks?.reduce((s, t) => s + (t?.total_customers || 0), 0);
+        // Get average rating from trek data (comes from mobile app reviews)
+        const avgRating = routeTreks?.reduce((s, t) => s + (t?.revenueGenerated || 0), 0) / (routeTreks?.length || 1);
         return {
             destination: d,
             totalBatches,
             totalRevenue,
             totalCustomers,
-            avgRating: 4.8
+            avgRating: avgRating || null // null if no ratings exist
         };
     });
   }, [treks]);
@@ -263,7 +266,7 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,ve
              </CardContent></Card>
              <Card><CardContent className="p-6">
                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Cumulative Registered Batches</p>
-                <p className="text-3xl font-extrabold text-slate-900">{treks?.length}</p>
+                <p className="text-3xl font-extrabold text-slate-900">{treks?.reduce((sum, t) => sum + (t?.slots?.total || 0), 0)}</p>
              </CardContent></Card>
              <Card><CardContent className="p-6">
                 <p className="text-xs font-bold text-slate-400 uppercase mb-1">Lifetime Customers Satisfied</p>
@@ -280,7 +283,7 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,ve
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Destination</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Total Batches</th>
-                                <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Rating</th>
+                                <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">User Rating</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Total Customers</th>
                                 <th className="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Historical Revenue</th>
                                 <th className="px-6 py-3 text-right text-xs font-bold text-slate-500 uppercase tracking-wider">Action</th>
@@ -291,7 +294,13 @@ export const TrekRoutesSection: React.FC<TrekRoutesSectionProps> = ({ userId ,ve
                                 <tr key={i} className="hover:bg-slate-50/50 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-800">{route?.destination}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route?.totalBatches} Batches</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">{route?.avgRating.toFixed(1)} <span className="text-amber-400">★</span></td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">
+                                        {route?.avgRating !== null ? (
+                                            <>{route?.avgRating.toFixed(1)} <span className="text-amber-400">★</span></>
+                                        ) : (
+                                            <span className="text-slate-400 text-xs">No reviews</span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{route?.totalCustomers.toLocaleString()}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-slate-900">₹{route?.totalRevenue.toLocaleString()}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-right">

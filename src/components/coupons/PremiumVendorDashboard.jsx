@@ -18,34 +18,28 @@ export function PremiumVendorDashboard({ vendorId, onRefreshData }) {
   const fetchCustomRequests = async () => {
     try {
       setLoading(true);
-      // Mock data for now - replace with actual API call
-      const mockRequests = [
-        {
-          id: 1,
-          vendor_id: vendorId,
-          discount_type: "percentage",
-          discount_value: 25,
-          valid_from: "2025-06-01",
-          valid_until: "2025-08-31",
-          reason: "Summer promotion for mountain treks",
-          status: "submitted",
-          created_at: "2025-01-15T10:30:00Z",
-        },
-        {
-          id: 2,
-          vendor_id: vendorId,
-          discount_type: "flat",
-          discount_value: 100,
-          valid_from: "2025-07-01",
-          valid_until: "2025-09-30",
-          reason: "Group booking incentive",
-          status: "processed",
-          processed_at: "2025-01-20T14:15:00Z",
-          processed_by: 1,
-          created_at: "2025-01-18T09:45:00Z",
-        },
-      ];
-      setCustomRequests(mockRequests);
+      // Fetch all vendor coupons and filter for pending/rejected ones (requests)
+      const response = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+      const coupons = response.data || response;
+      const allCoupons = coupons.data || coupons || [];
+      
+      // Map coupons to the format expected by CustomCouponRequestList
+      // Custom requests are essentially coupons in pending or rejected state
+      const requests = allCoupons
+        .filter(c => c.approval_status === 'pending' || c.approval_status === 'rejected')
+        .map(c => ({
+          id: c.id,
+          vendor_id: c.vendor_id,
+          discount_type: c.discount_type,
+          discount_value: c.discount_value,
+          valid_from: c.valid_from,
+          valid_until: c.valid_until,
+          reason: c.description || "Custom request",
+          status: c.approval_status === 'pending' ? 'submitted' : (c.approval_status === 'approved' ? 'processed' : 'rejected'),
+          created_at: c.created_at,
+        }));
+        
+      setCustomRequests(requests);
     } catch (error) {
       console.error("Error fetching custom requests:", error);
     } finally {

@@ -51,7 +51,7 @@ export const PerformanceTable: React.FC<Props> = ({ title, data, onViewAgent }) 
           </thead>
           <tbody className="divide-y divide-slate-50">
             {filtered.map(a => (
-              <tr key={a.agent_id} className="hover:bg-blue-50/20 transition-colors group">
+              <tr key={a.assigned_to} className="hover:bg-blue-50/20 transition-colors group">
                 <td className={UI.td + " font-black text-blue-600"}>{a.assigned_to}</td>
                 <td className={UI.td + " font-black text-slate-800"}>{a.agent_name}</td>
                 <td className={UI.td + " text-center font-bold"}>{a.total_assigned}</td>

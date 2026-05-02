@@ -123,25 +123,36 @@ export const useBookings = () => {
             try {
                 setLoading(true);
                 setError(null);
-                
-                const response = await fetch('http://72.61.239.111:3003/api/admin/bookings/financial-summary');
-                
+
+                const token = localStorage.getItem('aorboToken') || localStorage.getItem('tempToken');
+                const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/tbrs`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
-                
+
                 const data = await response.json();
+
+                // Handle response format: { success: true, data: { tbrs: [...], pagination: {...} } }
+                let treksData = [];
                 
-                // Handle response format: { success: true, data: [...] }
-                const treksData = data.success ? data.data : (Array.isArray(data) ? data : []);
-                
-                if (Array.isArray(treksData)) {
-                    setTreks(treksData);
-                    console.log('✅ Trek bookings loaded from backend:', treksData.length);
+                if (data.success && data.data && Array.isArray(data.data.tbrs)) {
+                    treksData = data.data.tbrs;
+                } else if (data.success && Array.isArray(data.data)) {
+                    treksData = data.data;
+                } else if (Array.isArray(data)) {
+                    treksData = data;
                 } else {
                     console.error("Expected array from API but got:", data);
-                    setTreks([]);
+                    treksData = [];
                 }
+
+                setTreks(treksData);
+                console.log('✅ Trek bookings loaded from backend:', treksData.length);
             } catch (err: any) {
                 console.error("❌ Failed to fetch treks:", err);
                 setError(err.message || 'Failed to load trek bookings');
@@ -150,7 +161,7 @@ export const useBookings = () => {
                 setLoading(false);
             }
         };
-        
+
         fetchTreks();
     }, []);
 

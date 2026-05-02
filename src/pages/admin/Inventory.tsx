@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import AuditLog from './Inventory/AuditLog';
 import Requests from './Inventory/Requests';
@@ -24,21 +25,49 @@ import {
 } from '../../Type/inventoryTypes';
 
 const AdminInventory = () => {
+  const location = useLocation();
   const [view, setView] = useState<AppView>('inventory');
   const [selectedTbrId, setSelectedTbrId] = useState<string | null>(null);
   const [detailTbrId, setDetailTbrId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<InventoryFilters>({});
+
+  // Initialize filters with current week by default
+  const getDefaultDateRange = () => {
+    const now = new Date();
+    // Monday as start of week (1)
+    const day = now.getDay();
+    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+    const startOfWeek = new Date(now.setDate(diff));
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+
+    return {
+      startDate: startOfWeek.toISOString().split('T')[0],
+      endDate: endOfWeek.toISOString().split('T')[0]
+    };
+  };
+
+  const [filters, setFilters] = useState<InventoryFilters>(getDefaultDateRange());
+  const [isDefaultDateFilter, setIsDefaultDateFilter] = useState(true);
 
   const [tbrs, setTbrs] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [pendingRequests, setPendingRequests] = useState<VendorRequest[]>([]);
-  const [decisionHistory, setDecisionHistory] = useState<VendorRequest[]>([]);
+  const [decisionHistory, setDecisionHistory] = useState<any[]>([]);
   const [operators, setOperators] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
 
   // Helper to derive status (duplicated from TBRCard for filtering)
+  // BUG 23 & 26 FIX: Apply dynamic status calculation with approval status check
   const deriveStatus = (tbr: any) => {
+    // Check approval status first (Bug 26)
+    if (tbr.approval_status === 'pending') return 'PENDING';
+    if (tbr.approval_status === 'rejected') return 'REJECTED';
+    
+    // For approved treks, use dynamic status
     if (tbr.isCancelled) return 'CANCELLED';
     if (!tbr.departureTime || !tbr.arrivalTime) return 'UPCOMING';
     const now = new Date();
@@ -50,39 +79,91 @@ const AdminInventory = () => {
   };
 
   /* --------------------------------------------------
+   * FETCH DATA WITH FILTERS
+   * -------------------------------------------------- */
+  const fetchDataWithFilters = async (currentFilters?: InventoryFilters) => {
+    try {
+      setLoading(true);
+
+      // Use current filters if not provided
+      const filtersToUse = currentFilters || filters;
+
+      // Prepare filter parameters for backend
+      const tbrFilters = {
+        date_from: filtersToUse.startDate,
+        date_to: filtersToUse.endDate,
+        search: filtersToUse.tbrIdSearch,
+        vendor_id: filtersToUse.operatorId,
+        limit: 1000
+      };
+
+      console.log('🔍 Sending filters to backend:', tbrFilters);
+
+      const results = await Promise.allSettled([
+        tbrService.getTbrs(tbrFilters), // Pass filters to backend
+        vendorRequestService.getVendorRequests(),
+        auditService.getAuditLogs(),
+        operatorService.getOperators()
+      ]);
+
+      const [
+        fetchedTbrs,
+        fetchedRequests,
+        fetchedLogs,
+        fetchedOperators
+      ] = results.map(r => r.status === "fulfilled" ? r.value : null);
+
+      setTbrs(Array.isArray(fetchedTbrs) ? fetchedTbrs : []);
+      setPendingRequests(fetchedRequests || []);
+      setAuditLogs(fetchedLogs || []);
+      
+      console.log('📊 Inventory.tsx - fetchedOperators:', fetchedOperators);
+      console.log('📊 Inventory.tsx - fetchedOperators type:', typeof fetchedOperators);
+      console.log('📊 Inventory.tsx - fetchedOperators is array:', Array.isArray(fetchedOperators));
+      if (Array.isArray(fetchedOperators) && fetchedOperators.length > 0) {
+        console.log('📊 Inventory.tsx - First operator:', fetchedOperators[0]);
+      }
+      
+      setOperators(fetchedOperators || []);
+    } catch (err) {
+      console.error('Failed to fetch data with filters:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* --------------------------------------------------
    * INITIAL DATA LOAD
    * -------------------------------------------------- */
+  const fetchData = async () => {
+    await fetchDataWithFilters();
+  };
+
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-
-        const results = await Promise.allSettled([
-          tbrService.getTbrs(),
-          vendorRequestService.getVendorRequests(),
-          auditService.getAuditLogs(),
-          operatorService.getOperators()
-        ]);
-        const [
-          fetchedTbrs,
-          fetchedRequests,
-          fetchedLogs,
-          fetchedOperators
-        ] = results.map(r => r.status === "fulfilled" ? r.value : null);
-
-        setTbrs(Array.isArray(fetchedTbrs) ? fetchedTbrs : []);
-        setPendingRequests(fetchedRequests || []);
-        setAuditLogs(fetchedLogs || []);
-        setOperators(fetchedOperators || []);
-      } catch (err) {
-        console.error('Failed to fetch data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
   }, []);
+
+  // Refetch data when filters change
+  useEffect(() => {
+    console.log('🔍 Filters changed, refetching data...', filters);
+    fetchDataWithFilters(filters);
+  }, [filters.startDate, filters.endDate, filters.tbrIdSearch, filters.operatorId]);
+
+  // Debug log for filter changes
+  useEffect(() => {
+    console.log('🔍 Current filters state:', filters);
+  }, [filters]);
+
+  // Refresh data when navigating to inventory (e.g., after redirect from approval)
+  useEffect(() => {
+    if (location.pathname === '/admin/inventory') {
+      console.log('Navigated to inventory, refreshing data...');
+      fetchData();
+      // Don't reset filters - keep user's current selection
+      // setFilters(getDefaultDateRange()); // REMOVED - don't reset filters
+      // setTimelineAnchor(new Date()); // REMOVED - keep current timeline
+    }
+  }, [location.pathname]);
 
   // Deep Linking: Check URL for tbrId
   useEffect(() => {
@@ -108,7 +189,7 @@ const AdminInventory = () => {
         if (foundTbr) {
           console.log('App.tsx: Found Summary, Fetching Details for:', foundTbr.tbrId);
           // Fetch full details (bookings) before opening to ensure page isn't empty
-          tbrService.getTbrById(foundTbr.tbrId).then((detailedTbr:any) => {
+          tbrService.getTbrById(foundTbr.tbrId).then((detailedTbr: any) => {
             if (detailedTbr) {
               console.log('App.tsx: Details Fetched. Updating State.');
               setTbrs(prev => prev.map(t => t.tbrId === detailedTbr.tbrId ? detailedTbr : t));
@@ -116,7 +197,7 @@ const AdminInventory = () => {
             } else {
               console.error('App.tsx: Failed to fetch details for deep link.');
             }
-          }).catch((err:any) => console.error('App.tsx: Error fetching deep link details:', err));
+          }).catch((err: any) => console.error('App.tsx: Error fetching deep link details:', err));
         } else {
           console.warn('App.tsx: No matching TBR found for ID:', urlId);
         }
@@ -131,98 +212,123 @@ const AdminInventory = () => {
    * APPROVE REQUEST
    * -------------------------------------------------- */
   const handleApproveRequest = async (requestId: string) => {
-    const req = pendingRequests.find(r => r.id === requestId);
-    if (!req) return;
+    try {
+      const req = pendingRequests.find(r => r.id == requestId);
 
-    setTbrs(prev =>
-      prev.map(t =>
-        t.tbrId === req.tbrId
-          ? {
-            ...t,
-            isCancelled: req.type === RequestType.BATCH_CANCELLATION,
-            cancellationRequestStatus: CancellationRequestStatus.APPROVED,
-            vendorRequestBadge: null
+      if (!req) {
+        console.error('❌ Request not found with ID:', requestId);
+        return;
+      }
+
+      // Call API first
+      await vendorRequestService.approveRequest(requestId);
+
+      // Only update UI state if API call succeeds
+      setTbrs(prev =>
+        prev.map(t =>
+          t.tbrId === req.tbrId
+            ? {
+              ...t,
+              isCancelled: req.type === RequestType.BATCH_CANCELLATION,
+              cancellationRequestStatus: CancellationRequestStatus.APPROVED,
+              vendorRequestBadge: null
+            }
+            : t
+        )
+      );
+
+      const newAudit = await auditService.createAuditEntry({
+        tbr: { id: req.tbrId, name: req.serviceName },
+        action:
+          req.type === RequestType.BATCH_CANCELLATION
+            ? 'BATCH CANCELLATION APPROVED'
+            : 'EDIT REQUEST APPROVED',
+        reason: 'Approved by administrator',
+        performer: { id: 'ADM-0012', name: 'Admin User' }
+      });
+
+      setAuditLogs(prev => [newAudit, ...prev]);
+      setDecisionHistory(prev => [
+        {
+          ...req,
+          type: 'Batch Cancellation', // Add explicit type
+          actionStatus: 'Approved',
+          performedBy: {
+            id: 'ADM-0012',
+            name: 'Admin User',
+            at: new Date().toLocaleString()
           }
-          : t
-      )
-    );
+        },
+        ...prev
+      ]);
 
-    const newAudit = await auditService.createAuditEntry({
-      tbr: { id: req.tbrId, name: req.serviceName },
-      action:
-        req.type === RequestType.BATCH_CANCELLATION
-          ? 'BATCH CANCELLATION APPROVED'
-          : 'EDIT REQUEST APPROVED',
-      reason: 'Approved by administrator',
-      performer: { id: 'ADM-0012', name: 'Admin User' }
-    });
+      setPendingRequests(prev => prev.filter(r => r.id != requestId));
 
-    setAuditLogs(prev => [newAudit, ...prev]);
-    setDecisionHistory(prev => [
-      {
-        ...req,
-        actionStatus: 'Approved',
-        performedBy: {
-          id: 'ADM-0012',
-          name: 'Admin User',
-          at: new Date().toLocaleString()
-        }
-      },
-      ...prev
-    ]);
-
-    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
-    await vendorRequestService.approveRequest(requestId);
+    } catch (error) {
+      console.error('❌ Failed to approve request:', error);
+      alert('Failed to approve request. Please try again.');
+    }
   };
 
   /* --------------------------------------------------
    * REJECT REQUEST
    * -------------------------------------------------- */
   const handleRejectRequest = async (requestId: string, reason: string) => {
-    const req = pendingRequests.find(r => r.id === requestId);
-    if (!req) return;
+    try {
+      const req = pendingRequests.find(r => r.id == requestId);
+      if (!req) return;
 
-    setTbrs(prev =>
-      prev.map(t =>
-        t.tbrId === req.tbrId
-          ? {
-            ...t,
-            vendorRequestBadge: null,
-            cancellationRequestStatus:
-              req.type === RequestType.BATCH_CANCELLATION
-                ? CancellationRequestStatus.REJECTED
-                : t.cancellationRequestStatus
+      // Call API first
+      await vendorRequestService.rejectRequest(requestId, reason);
+
+      // Only update UI state if API call succeeds
+      setTbrs(prev =>
+        prev.map(t =>
+          t.tbrId === req.tbrId
+            ? {
+              ...t,
+              vendorRequestBadge: null,
+              cancellationRequestStatus:
+                req.type === RequestType.BATCH_CANCELLATION
+                  ? CancellationRequestStatus.REJECTED
+                  : t.cancellationRequestStatus
+            }
+            : t
+        )
+      );
+
+      const newAudit = await auditService.createAuditEntry({
+        tbr: { id: req.tbrId, name: req.serviceName },
+        action:
+          req.type === RequestType.BATCH_CANCELLATION
+            ? 'BATCH CANCELLATION REJECTED'
+            : 'EDIT REQUEST REJECTED',
+        reason,
+        performer: { id: 'ADM-0012', name: 'Admin User' }
+      });
+
+      setAuditLogs(prev => [newAudit, ...prev]);
+      setDecisionHistory(prev => [
+        {
+          ...req,
+          type: 'Batch Cancellation', // Add explicit type
+          actionStatus: 'Rejected',
+          performedBy: {
+            id: 'ADM-0012',
+            name: 'Admin User',
+            at: new Date().toLocaleString()
           }
-          : t
-      )
-    );
+        },
+        ...prev
+      ]);
 
-    const newAudit = await auditService.createAuditEntry({
-      tbr: { id: req.tbrId, name: req.serviceName },
-      action:
-        req.type === RequestType.BATCH_CANCELLATION
-          ? 'BATCH CANCELLATION REJECTED'
-          : 'EDIT REQUEST REJECTED',
-      reason,
-      performer: { id: 'ADM-0012', name: 'Admin User' }
-    });
+      setPendingRequests(prev => prev.filter(r => r.id != requestId));
 
-    setAuditLogs(prev => [newAudit, ...prev]);
-    setDecisionHistory(prev => [
-      {
-        ...req,
-        actionStatus: 'Rejected',
-        performedBy: {
-          id: 'ADM-0012',
-          name: 'Admin User',
-          at: new Date().toLocaleString()
-        }
-      },
-      ...prev
-    ]);
-
-    setPendingRequests(prev => prev.filter(r => r.id !== requestId));
-    await vendorRequestService.rejectRequest(requestId, reason);
+      console.log('✅ Request rejected successfully');
+    } catch (error) {
+      console.error('❌ Failed to reject request:', error);
+      alert('Failed to reject request. Please try again.');
+    }
   };
 
   /* --------------------------------------------------
@@ -234,82 +340,136 @@ const AdminInventory = () => {
     const newDate = new Date(timelineAnchor);
     newDate.setDate(newDate.getDate() + (direction === 'next' ? 7 : -7));
     setTimelineAnchor(newDate);
+
+    // Update filters to match the new week
+    const startOfWeek = new Date(newDate);
+    startOfWeek.setDate(newDate.getDate() - newDate.getDay());
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+
+    setFilters(prev => ({
+      ...prev,
+      startDate: startOfWeek.toISOString().split('T')[0],
+      endDate: endOfWeek.toISOString().split('T')[0]
+    }));
   };
 
+
   /* --------------------------------------------------
-   * FILTERED TBRs
+   * FILTERED TBRs - IMPROVED DATE FILTERING
    * -------------------------------------------------- */
   const filteredTbrs = useMemo(() => {
-    return tbrs.filter(t => {
-      // // 1️⃣ SEARCH FILTER - TBR ID or Trek Name
-      // if (filters.tbrIdSearch) {
-      //   const searchTerm = filters.tbrIdSearch.toLowerCase();
-      //   const matchesId = t.tbrId?.toLowerCase().includes(searchTerm);
-      //   const matchesName = t.trekName?.toLowerCase().includes(searchTerm);
-      //   if (!matchesId && !matchesName) {
-      //     return false;
-      //   }
-      // }
+    console.log('🔍 Filtering TBRs. Total TBRs:', tbrs.length);
+    // EMERGENCY DEBUG: Bypass all filtering temporarily
+    if (window.location.search.includes('debug=nofilter')) {
+      console.log('🚨 DEBUG MODE: All filters bypassed');
+      return tbrs; // Return all TBRs without filtering
+    }
 
-      // // 2️⃣ OPERATOR FILTER
-      // if (filters.operatorId) {
-      //   if (t.operator?.id !== filters.operatorId && t.vendor_id !== filters.operatorId) {
-      //     return false;
-      //   }
-      // }
+    console.log('🔍 Active Filters:', {
+      search: filters.tbrIdSearch,
+      operator: filters.operatorId,
+      status: statusFilter,
+      dateRange: filters.startDate || filters.endDate ? `${filters.startDate || 'any'} to ${filters.endDate || 'any'}` : 'none'
+    });
+    // DEBUG: Check for March TBRs specifically
+    const marchTbrs = tbrs.filter(t => {
+      const date = t.departureTime || t.start_date;
+      return date && (date.includes('2026-03') || date.startsWith('2026-03'));
+    });
+    console.log('🔍 March 2026 TBRs in data:', marchTbrs.length);
+    if (marchTbrs.length > 0) {
+      console.log('📋 March TBRs sample:', marchTbrs.slice(0, 3).map(t => ({
+        tbrId: t.tbrId,
+        trek: t.trekName || t.trek?.title,
+        date: t.departureTime || t.start_date
+      })));
+    }
 
-      // // 3️⃣ STATUS FILTER
-      // if (statusFilter !== 'ALL') {
-      //   const status = deriveStatus(t);
-      //   if (status !== statusFilter) {
-      //     return false;
-      //   }
-      // }
 
-      // // 4️⃣ DATE RANGE FILTER
-      // if (filters.startDate || filters.endDate) {
-      //   const departureDate = new Date(t.departureTime);
-      //   const departureTime = departureDate.getTime();
 
-      //   const startDate = filters.startDate ? new Date(filters.startDate).getTime() : 0;
-      //   const endDate = filters.endDate ? new Date(filters.endDate).getTime() : Infinity;
+    // DETAILED FILTER LOGGING
+    let passedFilters = 0;
+    let blockedBySearch = 0;
+    let blockedByOperator = 0;
+    let blockedByStatus = 0;
 
-      //   if (departureTime < startDate || departureTime > endDate) {
-      //     return false;
-      //   }
-      // }
+    const filtered = tbrs.filter(t => {
+      // Note: TBR ID / Trek Name search is now handled by backend via 'search' parameter
+      // Client-side filtering removed to avoid double-filtering issues
+      // Backend returns pre-filtered results based on search term
 
-      // 0. Timeline Filter (Week Cycle: Arrival Time within [Anchor, Anchor + 7 days))
-      if (t.arrivalTime) {
-        const arrival = new Date(t.arrivalTime).getTime();
-        const start = timelineAnchor.getTime();
-        const end = start + 7 * 24 * 60 * 60 * 1000;
-        if (arrival < start || arrival >= end) {
+      // 1. Operator Filter (handled by backend, but keep for consistency)
+      if (filters.operatorId) {
+        const operatorId = String(filters.operatorId);
+        // Based on debug output, TBRs have trek.vendor_id
+        // Check the correct path: t.trek?.vendor_id
+        const trekOperatorId = String(t.trek?.vendor_id || '');
+        
+        console.log('🔍 Operator filter check:', {
+          filterOperatorId: operatorId,
+          trekOperatorId: trekOperatorId,
+          tbrId: t.tbrId,
+          trekTitle: t.trek?.title || 'N/A',
+          operatorName: t.trek?.vendor?.business_name || 'N/A'
+        });
+        
+        if (trekOperatorId !== operatorId) {
+          blockedByOperator++;
           return false;
         }
-      } else {
-        // If no arrival time, maybe exclude? Or include? 
-        // Best to exclude if we are in a weekly view.
-        return false;
       }
 
-      // 1. Status Filter
+      // 2. Status Filter (client-side only)
       if (statusFilter !== 'ALL') {
         const status = deriveStatus(t);
-        if (status !== statusFilter) return false;
+        if (status !== statusFilter) {
+          blockedByStatus++;
+          return false;
+        }
       }
 
-      // Existing Filters (keep minimally if needed, but user said 'remove previous one', assuming strictly bar removal, keeping logic if other parts invoke it, but here we prioritize status)
-      // We will keep ID search as it's useful.
-      if (
-        filters.tbrIdSearch &&
-        !t.tbrId?.toLowerCase().includes(filters.tbrIdSearch.toLowerCase()) &&
-        !t.trekName?.toLowerCase().includes(filters.tbrIdSearch.toLowerCase())
-      ) {
-        return false;
-      }
+      // Note: Date filtering is handled by backend, removed from client-side
+      // Note: Search filtering is handled by backend, removed from client-side
+
+      passedFilters++;
       return true;
     });
+
+
+    // FILTER SUMMARY LOGGING
+    console.log('📊 Filter Summary:');
+    console.log('  Total TBRs processed:', tbrs.length);
+    console.log('  Passed all filters:', passedFilters);
+    console.log('  Blocked by operator:', blockedByOperator);
+    console.log('  Blocked by status:', blockedByStatus);
+    console.log('  Final filtered count:', filtered.length);
+    console.log('  Note: Search and date filtering handled by backend');
+    console.log('  Search term sent to backend:', filters.tbrIdSearch || 'none');
+
+    console.log('✅ Filtered TBRs count:', filtered.length);
+    if (filtered.length > 0) {
+      console.log('📋 Sample filtered TBRs:', filtered.slice(0, 3).map(t => ({
+        tbrId: t.tbrId,
+        trek: t.trekName || t.trek?.title,
+        departure: t.departureTime || t.start_date,
+        departureFormatted: (() => {
+          const date = t.departureTime || t.start_date;
+          return date ? new Date(date).toISOString().split('T')[0] : 'No date';
+        })()
+      })));
+    } else {
+      console.log('❌ No TBRs match current filters. Sample TBR dates:', tbrs.slice(0, 3).map(t => ({
+        tbrId: t.tbrId,
+        departure: t.departureTime || t.start_date,
+        filterStart: filters.startDate,
+        filterEnd: filters.endDate
+      })));
+    }
+    return filtered;
   }, [tbrs, filters, statusFilter, timelineAnchor]);
 
   /* --------------------------------------------------
@@ -356,19 +516,22 @@ const AdminInventory = () => {
                   <TBRCard
                     tbr={tbr}
                     onViewBookings={async () => {
+                      console.log('🔍 BOOKINGS: Button clicked for TBR:', tbr.tbrId);
                       try {
                         // Fetch detailed TBR with bookings
                         const res = await tbrService.getTbrById(tbr.tbrId);
-                        console.log('Fetched Detailed TBR:', res);
-                        console.log('Bookings in response:', res?.bookings);
-                        console.log('Bookings length:', res?.bookings?.length);
+                        console.log('📋 BOOKINGS: Fetched Detailed TBR:', res);
+                        console.log('📋 BOOKINGS: Bookings in response:', res?.bookings);
+                        console.log('📋 BOOKINGS: Bookings length:', res?.bookings?.length);
                         if (res) {
                           setTbrs(prev => prev.map(t => t.tbrId === tbr.tbrId ? res : t));
                           // Only set selected ID after data is updated
+                          console.log('📋 BOOKINGS: Setting selectedTbrId to:', tbr.tbrId);
                           setSelectedTbrId(tbr.tbrId);
+                          console.log('📋 BOOKINGS: selectedTbrId set successfully');
                         }
                       } catch (err) {
-                        console.error("Failed to fetch detailed TBR:", err);
+                        console.error("❌ BOOKINGS: Failed to fetch detailed TBR:", err);
                       }
                     }}
                     onViewDetails={async () => {
@@ -379,7 +542,7 @@ const AdminInventory = () => {
                         console.log('📋 Bookings in response:', res?.bookings);
                         console.log('📋 Bookings length:', res?.bookings?.length);
                         console.log('📋 Bookings type:', typeof res?.bookings, Array.isArray(res?.bookings));
-                        
+
                         if (res) {
                           setTbrs(prev => {
                             const updated = prev.map(t => {
@@ -432,35 +595,42 @@ const AdminInventory = () => {
         )}
 
         {selectedTbrId && (
-          <BookingsPage
-            tbr={tbrs.find(t => t.tbrId === selectedTbrId)}
-            onBack={() => setSelectedTbrId(null)}
-            onCancelBooking={async (tbrId, payload) => {
-              await bookingService.cancelBooking(tbrId, payload.bookingId, {
-                refundAmount: payload.refundAmount,
-                deductionAmount: payload.deductionAmount,
-                vendorShare: payload.vendorShare,
-                reason: payload.reason,
-                mode: payload.mode,
-                performerId: 'ADM-0012',
-                performerName: 'Admin User'
-              });
+          <>
+            {console.log('📋 BOOKINGS: Rendering BookingsPage for selectedTbrId:', selectedTbrId)}
+            {console.log('📋 BOOKINGS: Found TBR:', tbrs.find(t => t.tbrId === selectedTbrId))}
+            <BookingsPage
+              tbr={tbrs.find(t => t.tbrId === selectedTbrId) || null}
+              onBack={() => {
+                console.log('📋 BOOKINGS: Back button clicked, clearing selectedTbrId');
+                setSelectedTbrId(null);
+              }}
+              onCancelBooking={async (tbrId, payload) => {
+                await bookingService.cancelBooking(tbrId, payload.bookingId, {
+                  refundAmount: payload.refundAmount,
+                  deductionAmount: payload.deductionAmount,
+                  vendorShare: payload.vendorShare,
+                  reason: payload.reason,
+                  mode: payload.mode,
+                  performerId: 'ADM-0012',
+                  performerName: 'Admin User'
+                });
 
-              const updated = await tbrService.getTbrById(tbrId);
-              setTbrs(prev =>
-                prev.map(t => (t.tbrId === tbrId ? updated : t))
-              );
-            }}
-            onCancelBatch={async (tbrId, reason) => {
-              await tbrService.cancelBatch(tbrId, reason);
-              // Refresh full data to show cancelled status everywhere
-              const updated = await tbrService.getTbrById(tbrId);
-              setTbrs(prev =>
-                prev.map(t => (t.tbrId === tbrId ? updated : t))
-              );
-              // Optionally add audit log? cancelBatch backend already creates audit entries for each booking
-            }}
-          />
+                const updated = await tbrService.getTbrById(tbrId);
+                setTbrs(prev =>
+                  prev.map(t => (t.tbrId === tbrId ? updated : t))
+                );
+              }}
+              onCancelBatch={async (tbrId, reason) => {
+                await tbrService.cancelBatch(tbrId, reason);
+                // Refresh full data to show cancelled status everywhere
+                const updated = await tbrService.getTbrById(tbrId);
+                setTbrs(prev =>
+                  prev.map(t => (t.tbrId === tbrId ? updated : t))
+                );
+                // Optionally add audit log? cancelBatch backend already creates audit entries for each booking
+              }}
+            />
+          </>
         )}
 
         {view === 'requests' && (

@@ -73,17 +73,8 @@ const AuditLogsTab: React.FC<AuditLogsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Actions</div>
-              <div className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</div>
-            </div>
-            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-full">
-              <ClipboardList className="w-5 h-5" />
-            </div>
-        </div>
+      {/* 1. Statistics Cards - REMOVED TOTAL ACTIONS CARD */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Approvals</div>

@@ -23,6 +23,9 @@ export interface Message {
   sender_type: string | number;
   message_type: string | number;
   chat_id: string | number;
+  is_read?: boolean;
+  read_at?: Date;
+  file_url?: string;
 }
 
 export interface Ticket {

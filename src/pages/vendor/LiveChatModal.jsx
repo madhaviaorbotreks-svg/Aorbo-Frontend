@@ -21,9 +21,13 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     const fileInputRef = useRef(null);
     const messagesEndRef = useRef(null);
 
+    // Resolve agent ID — assigned_to can be an object {id, name} or a plain integer
+    const agentId = ticket?.assigned_to?.id ?? ticket?.assigned_to ?? null;
+    const agentName = ticket?.assigned_to?.name || ticket?.assignedUser?.name || "Support Agent";
+
     // Add missing function
     const generateChatId = () => {
-        return `chat_${vendorId}_${ticket?.assigned_to?.id || 'agent'}_${ticket?.ticket_id}`;
+        return `chat_${vendorId}_${agentId || 'agent'}_${ticket?.ticket_id}`;
     };
 
     // Debug connection status
@@ -40,13 +44,13 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
             });
         }
     }, [isOpen, vendorId, ticket]);
-    
-    // Add this function to LiveChatModal
+
     const testSocketConnection = async () => {
         const token = localStorage.getItem("aorboToken");
+        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
         // Test if server is reachable
         try {
-            const response = await fetch(`${API_BASE_URL.replace('ws://', 'http://').replace('wss://', 'https://')}/health`);
+            const response = await fetch(`${apiBaseUrl.replace('ws://', 'http://').replace('wss://', 'https://')}/health`);
             console.log('4. Server health check:', response.ok ? 'OK' : 'Failed');
         } catch (error) {
             console.error('4. Server health check failed:', error.message);
@@ -63,10 +67,10 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
             socketService.connect(token);
             // Check after 2 seconds
             setTimeout(() => {
-            console.log('7. Connection result after 2s:', {
-                connected: socketService.isConnected(),
-                socketId: socketService['socket']?.id
-            });
+                console.log('7. Connection result after 2s:', {
+                    connected: socketService.isConnected(),
+                    socketId: socketService['socket']?.id
+                });
             }, 2000);
         }
     };
@@ -75,63 +79,64 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         if (isOpen && vendorId && ticket) {
             const token = localStorage.getItem('aorboToken') || localStorage.getItem('access_token') || '';
             console.log('LiveChatModal - Initializing with:', { vendorId, ticketId: ticket.ticket_id, hasToken: !!token });
-            
+
             if (token) {
-            testServerConnection();
-            socketService.connect(token);
-            const setupListeners = () => {
-                // Listen for all message events
-                socketService.on('chat_message', handleNewMessage);
-                socketService.on('new_message', handleNewMessage);
-                socketService.on('message', handleNewMessage);
-                socketService.on('receive_attachment', handleIncomingAttachment);
-                // Other events
-                socketService.on('typing', handleTyping);
-                socketService.on('joined_room', handleUserJoined);
-                socketService.on('left_room', handleUserLeft);
-                
-                console.log('📡 Event listeners setup complete');
-            };
-            // Join room with proper chat ID
-            const joinChatRoom = () => {
-                const chatId = ticket.ticket_id || generateChatId();
-                console.log('🚪 Joining room:', chatId);
-                socketService.joinRoom(chatId);
-            };
-            // Setup listeners and join room after short delay
-            setTimeout(() => {
-                setupListeners();
-                joinChatRoom();
-                // Check connection status
-                const status = socketService.getConnectionStatus();
-                console.log('Connection status:', status);
-                setIsConnected(status.connected);
-                setConnectionStatus(status.connected ? 'connected' : 'disconnected');
-            }, 500);
-            // Cleanup function
-            return () => {
-                console.log('🧹 Cleaning up LiveChatModal socket listeners');
-                socketService.off('chat_message', handleNewMessage);
-                socketService.off('new_message', handleNewMessage);
-                socketService.off('message', handleNewMessage);
-                socketService.off('receive_attachment', handleIncomingAttachment);
-                socketService.off('typing', handleTyping);
-                socketService.off('joined_room', handleUserJoined);
-                socketService.off('left_room', handleUserLeft);
-                // Leave room
-                const chatId = ticket.ticket_id || generateChatId();
-                socketService.leaveRoom(chatId);
-            };
+                testServerConnection();
+                socketService.connect(token);
+                const setupListeners = () => {
+                    // Listen for all message events
+                    socketService.on('chat_message', handleNewMessage);
+                    socketService.on('new_message', handleNewMessage);
+                    socketService.on('message', handleNewMessage);
+                    socketService.on('receive_attachment', handleIncomingAttachment);
+                    // Other events
+                    socketService.on('typing', handleTyping);
+                    socketService.on('joined_room', handleUserJoined);
+                    socketService.on('left_room', handleUserLeft);
+
+                    console.log('📡 Event listeners setup complete');
+                };
+                // Join room with proper chat ID
+                const joinChatRoom = () => {
+                    const chatId = ticket.ticket_id || generateChatId();
+                    console.log('🚪 Joining room:', chatId);
+                    socketService.joinRoom(chatId);
+                };
+                // Setup listeners and join room after short delay
+                setTimeout(() => {
+                    setupListeners();
+                    joinChatRoom();
+                    // Check connection status
+                    const status = socketService.getConnectionStatus();
+                    console.log('Connection status:', status);
+                    setIsConnected(status.connected);
+                    setConnectionStatus(status.connected ? 'connected' : 'disconnected');
+                }, 500);
+                // Cleanup function
+                return () => {
+                    console.log('🧹 Cleaning up LiveChatModal socket listeners');
+                    socketService.off('chat_message', handleNewMessage);
+                    socketService.off('new_message', handleNewMessage);
+                    socketService.off('message', handleNewMessage);
+                    socketService.off('receive_attachment', handleIncomingAttachment);
+                    socketService.off('typing', handleTyping);
+                    socketService.off('joined_room', handleUserJoined);
+                    socketService.off('left_room', handleUserLeft);
+                    // Leave room
+                    const chatId = ticket.ticket_id || generateChatId();
+                    socketService.leaveRoom(chatId);
+                };
             }
         }
     }, [isOpen, vendorId, ticket]);
 
     const testServerConnection = async () => {
         try {
-            const testUrl = API_BASE_URL.replace('ws://', 'http://').replace('wss://', 'https://');
-            const response = await fetch(`${testUrl}health`, { 
-            method: 'GET',
-            headers: { 'Content-Type': 'application/json' }
+            const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+            const testUrl = apiBaseUrl.replace('ws://', 'http://').replace('wss://', 'https://');
+            const response = await fetch(`${testUrl}/health`, {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' }
             });
             console.log('Server health check:', response.ok ? '✅ OK' : '❌ Failed');
         } catch (error) {
@@ -158,78 +163,58 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         return () => clearInterval(interval);
     }, []);
 
-    // FIXED: Updated handleNewMessage to match SocketService data structure
+    // Handles incoming socket messages — backend emits flat { id, sender_id, receiver_id, message, ... }
     const handleNewMessage = (data) => {
-        console.log('New message received via socket (RAW DATA):', data);
-        const messageData = data.message || data;
-        const chatId = data.chat_id || data.chatId;
-        console.log('Processed message data:', { messageData, chatId });
-        const isSentByCurrentUser = messageData.sender_id == vendorId;
-        
-        // Check if message is for this chat
-        const isMessageForThisChat = 
-            (messageData.sender_id == ticket?.assigned_to?.id || messageData.sender_id == ticket?.assigned_to) && (messageData.receiver_id == vendorId);
-        
-        if (isMessageForThisChat) {
-            let senderType;
-            if (isSentByCurrentUser) {
-                senderType = 'vendor'; // This is the current user (vendor) sending
-            } else {
-                senderType = (messageData.sender_type === 'agent' || messageData.sender_type === 'admin') ? 'agent' : 'vendor';
-            }
-            const newMessageObj = {
-                id: Date.now(),
-                text: messageData.message || messageData.text || '',
-                sender: senderType,
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                type: messageData.message_type || 'text',
-                sender_id: messageData.sender_id,
-                receiver_id: messageData.receiver_id,
-                sender_type: messageData.sender_type,
-                message_type: messageData.message_type,
-                chat_id: chatId,
-                is_from_current_user: isSentByCurrentUser,
-                image_url: messageData.image_url || messageData.file_url
-            };
-            
-            console.log('Adding message to state:', newMessageObj);
-            setMessages(prev => [...prev, newMessageObj]);
-            
-            // Reset typing indicator if agent sent a message
-            if (messageData.sender_type === 'agent' || messageData.sender_type === 'admin') {
-                setAgentTyping(false);
-            }
-        } else {
-            console.log('Message not for this chat:', {
-                messageSender: messageData.sender_id,
-                currentUserId: vendorId,
-                messageReceiver: messageData.receiver_id,
-                agentId: ticket?.assigned_to?.id,
-                chatId: chatId,
-                expectedChatId: ticket?.ticket_id || generateChatId()
-            });
+        const isSentByCurrentUser = data.sender_id == vendorId;
+        const isMessageForThisChat =
+            (data.sender_id == agentId && data.receiver_id == vendorId) ||
+            (data.sender_id == vendorId && data.receiver_id == agentId);
+
+        if (!isMessageForThisChat) return;
+
+        const senderType = isSentByCurrentUser
+            ? 'vendor'
+            : (data.sender_type === 'agent' || data.sender_type === 'admin') ? 'agent' : 'vendor';
+
+        const newMessageObj = {
+            id: data.id || Date.now(),
+            text: data.message || data.text || '',
+            sender: senderType,
+            time: new Date(data.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            type: data.message_type || 'text',
+            sender_id: data.sender_id,
+            receiver_id: data.receiver_id,
+            sender_type: data.sender_type,
+            message_type: data.message_type,
+            is_from_current_user: isSentByCurrentUser,
+            image_url: data.file_url || data.attachment_url,
+        };
+
+        setMessages(prev => {
+            if (prev.some(m => m.id === newMessageObj.id)) return prev;
+            return [...prev, newMessageObj];
+        });
+
+        if (data.sender_type === 'agent' || data.sender_type === 'admin') {
+            setAgentTyping(false);
         }
     };
 
     const handleTyping = (data) => {
-        // console.log('Typing event received:', data);
-        // Check if typing is for this chat
-        if (data.chat_id === ticket?.ticket_id && data.sender_id === ticket?.assigned_to?.id) {
+        if (data.chat_id === ticket?.ticket_id && data.sender_id == agentId) {
             setAgentTyping(data.is_typing);
         }
     };
 
     const handleUserJoined = (data) => {
-        console.log('User joined room:', data);
-        if (data.user_id === ticket?.assigned_to?.id || data.userId === ticket?.assigned_to?.id) {
-            toast.info(`${ticket?.assigned_to?.name} joined the chat`);
+        if (data.user_id == agentId || data.userId == agentId) {
+            toast.info(`${agentName} joined the chat`);
         }
     };
 
     const handleUserLeft = (data) => {
-        console.log('User left room:', data);
-        if (data.user_id === ticket?.assigned_to?.id || data.userId === ticket?.assigned_to?.id) {
-            toast.warning(`${ticket?.assigned_to?.name} left the chat`);
+        if (data.user_id == agentId || data.userId == agentId) {
+            toast.warning(`${agentName} left the chat`);
         }
     };
 
@@ -284,18 +269,15 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         try {
             const response = await liveService.uploadAttachment(
                 vendorId,
-                ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                agentId || '',
                 selectedFile
             );
             if (response?.success) {
                 toast.success('Image uploaded successfully');
-                // Get the actual file URL from the response
                 const uploadedFileUrl = response?.newMessage?.file_url || '';
-                const fullImageUrl = imagePath(uploadedFileUrl);
-                // Send attachment via socket using sendAttachment method
                 const success = socketService.sendAttachment({
                     sender_id: vendorId,
-                    receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                    receiver_id: agentId || '',
                     file_url: uploadedFileUrl,
                     message_type: 'image'
                 });
@@ -334,17 +316,17 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                 type: 'text',
                 sender_id: vendorId,
-                receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                receiver_id: agentId || '',
                 sender_type: 'vendor',
                 message_type: 'text',
                 is_from_current_user: true
             };
-            
+
             setMessages(prev => [...prev, localMessage]);
 
             const success = socketService.sendMessage({
                 sender_id: vendorId,
-                receiver_id: ticket?.assigned_to?.id || ticket?.assigned_to || '',
+                receiver_id: agentId || '',
                 sender_type: 'vendor',
                 message: newMessage,
                 message_type: 'text'
@@ -355,7 +337,7 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
             } else {
                 console.log('Message sent successfully');
             }
-            
+
             setNewMessage('');
             sendTypingIndicator(false);
         }
@@ -367,17 +349,17 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         if (message.hasOwnProperty('is_from_current_user')) {
             return message.is_from_current_user ? 'right' : 'left';
         }
-        
+
         // Otherwise, compare sender_id with current vendorId
         if (message.sender_id == vendorId) {
             return 'right'; // Sent by current user
         }
-        
+
         // Check if sender is agent/admin
         if (message.sender_type === 'agent' || message.sender_type === 'admin') {
             return 'left'; // Received from agent
         }
-        
+
         // Default to left if we're not sure
         return 'left';
     };
@@ -410,10 +392,9 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
     };
 
     const handleIncomingAttachment = (data) => {
-        console.log('Incoming attachment received:', data);
-        const isForThisChat = 
-            (data.sender_id == ticket?.assigned_to?.id && data.receiver_id == vendorId) ||
-            (data.sender_id == vendorId && data.receiver_id == ticket?.assigned_to?.id);
+        const isForThisChat =
+            (data.sender_id == agentId && data.receiver_id == vendorId) ||
+            (data.sender_id == vendorId && data.receiver_id == agentId);
         if (!isForThisChat) return;
         // 🚫 prevent duplicate by ID
         setMessages(prev => {
@@ -441,9 +422,9 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
         return (
             <>
                 {message.image_url && (
-                    <img 
-                        src={message.image_url} 
-                        alt="Attachment" 
+                    <img
+                        src={message.image_url}
+                        alt="Attachment"
                         className="rounded-lg mb-2 max-w-full h-auto cursor-pointer hover:opacity-90 transition-opacity"
                         onClick={() => window.open(imagePath(message.image_url), '_blank')}
                     />
@@ -472,11 +453,10 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                         </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                        <span className={`text-xs px-2 py-1 rounded-full ${
-                            isConnected 
-                                ? 'bg-green-600/30 text-green-100' 
-                                : 'bg-red-600/30 text-red-100'
-                        }`}>
+                        <span className={`text-xs px-2 py-1 rounded-full ${isConnected
+                            ? 'bg-green-600/30 text-green-100'
+                            : 'bg-red-600/30 text-red-100'
+                            }`}>
                             {isConnected ? 'Connected' : 'Disconnected'}
                         </span>
                         <span className="text-xs text-blue-100 bg-blue-600/30 px-2 py-1 rounded-full">
@@ -492,11 +472,11 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                         <div className="flex items-center space-x-3">
                             <Avatar className="h-10 w-10 border-2 border-blue-200">
                                 <AvatarFallback className="bg-blue-100 text-blue-800">
-                                    {(ticket?.assigned_to?.name || "User").trim().charAt(0).toUpperCase()}
+                                    {agentName.trim().charAt(0).toUpperCase()}
                                 </AvatarFallback>
                             </Avatar>
                             <div>
-                                <p className="font-semibold text-gray-900">{ticket?.assigned_to?.name || "User"}</p>
+                                <p className="font-semibold text-gray-900">{agentName}</p>
                                 <p className="text-xs text-gray-500">
                                     {ticket?.issue_type === "technical_issue" ? "Technical" : "Account"} Support
                                 </p>
@@ -510,15 +490,14 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                             const direction = getMessageDirection(message);
                             const isFromCurrentUser = direction === 'right';
                             return (
-                                <div 
-                                    key={message.id} 
+                                <div
+                                    key={message.id}
                                     className={`flex ${isFromCurrentUser ? 'justify-end' : 'justify-start'}`}
                                 >
-                                    <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${
-                                        isFromCurrentUser
-                                            ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-br-none'
-                                            : 'bg-white shadow-lg border-gray-200 rounded-bl-none'
-                                    }`}>
+                                    <div className={`max-w-xs lg:max-w-md p-4 rounded-2xl shadow-sm border ${isFromCurrentUser
+                                        ? 'bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-br-none'
+                                        : 'bg-white shadow-lg border-gray-200 rounded-bl-none'
+                                        }`}>
                                         {renderMessageContent(message)}
                                     </div>
                                 </div>
@@ -545,9 +524,9 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                     {/* Image Preview */}
                     {imagePreview && (
                         <div className="mb-3 relative inline-block">
-                            <img 
-                                src={imagePreview} 
-                                alt="Preview" 
+                            <img
+                                src={imagePreview}
+                                alt="Preview"
                                 className="h-24 w-auto rounded-lg border-2 border-blue-200"
                             />
                             <button
@@ -560,27 +539,54 @@ const LiveChatModal = ({ isOpen, onClose, ticket, vendorId, vendorName }) => {
                     )}
                     {/* Quick Replies */}
                     <div className="flex flex-wrap gap-2 mb-2">
-                        <button
-                            type="button"
-                            className="px-3 py-1.5 bg-white/80 hover:bg-white border border-blue-200 hover:border-blue-300 text-xs text-blue-800 rounded-full shadow-sm hover:shadow-md transition-all duration-200 flex items-center gap-1"
-                            onClick={() => setNewMessage('Could you please share invoice?')}
-                        >
-                            Could you please share invoice?
-                        </button>
-                        <button
-                            type="button"
-                            className="px-3 py-1.5 bg-white/80 hover:bg-white border border-blue-200 hover:border-blue-300 text-xs text-blue-800 rounded-full shadow-sm hover:shadow-md transition-all duration-200 flex items-center gap-1"
-                            onClick={() => setNewMessage('Checking status please')}
-                        >
-                            Checking status please
-                        </button>
-                        <button
-                            type="button"
-                            className="px-3 py-1.5 bg-white/80 hover:bg-white border border-blue-200 hover:border-blue-300 text-xs text-blue-800 rounded-full shadow-sm hover:shadow-md transition-all duration-200 flex items-center gap-1"
-                            onClick={() => setNewMessage('Is there any report shipment?')}
-                        >
-                            Is there any report shipment?
-                        </button>
+                        {[
+                            'Could you please share the invoice?',
+                            'Checking your status, please wait.',
+                            'Your issue has been escalated.',
+                            'Please share your booking ID.',
+                            'We will resolve this within 24 hours.',
+                            'Your payment has been processed.',
+                            'Trek captain has been assigned.',
+                            'Please check your email for details.',
+                        ].map((reply) => (
+                            <button
+                                key={reply}
+                                type="button"
+                                className="px-3 py-1.5 bg-white/80 hover:bg-white border border-blue-200 hover:border-blue-300 text-xs text-blue-800 rounded-full shadow-sm hover:shadow-md transition-all duration-200"
+                                onClick={() => {
+                                    setNewMessage(reply);
+                                    // Auto-send after a brief tick so state updates first
+                                    setTimeout(() => {
+                                        if (!isConnected) return;
+                                        const success = socketService.sendMessage({
+                                            sender_id: vendorId,
+                                            receiver_id: agentId || '',
+                                            sender_type: 'vendor',
+                                            message: reply,
+                                            message_type: 'text',
+                                        });
+                                        if (success) {
+                                            setMessages(prev => [...prev, {
+                                                id: Date.now(),
+                                                text: reply,
+                                                sender: 'vendor',
+                                                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                                                type: 'text',
+                                                sender_id: vendorId,
+                                                receiver_id: agentId || '',
+                                                sender_type: 'vendor',
+                                                message_type: 'text',
+                                                is_from_current_user: true,
+                                            }]);
+                                            setNewMessage('');
+                                        }
+                                    }, 0);
+                                }}
+                                disabled={!isConnected || isUploading}
+                            >
+                                {reply}
+                            </button>
+                        ))}
                     </div>
 
                     <div className="flex items-end space-x-3">

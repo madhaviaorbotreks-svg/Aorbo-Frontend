@@ -161,7 +161,8 @@ const ReviewSubmitStep = ({ data, onEdit, onPrev, onComplete, updateData }) => {
     const handleSubmit = async () => {
         setIsSubmitting(true);
         try {
-            const response = await apiVendor.submitKYC();
+            const phone = localStorage.getItem("verifiedPhone");
+            const response = await apiVendor.submitKYC(phone);
 
             if (response.success) {
                 toast.success("Registration completed successfully! Your KYC is under review.");

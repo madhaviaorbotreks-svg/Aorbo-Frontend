@@ -233,8 +233,8 @@ const KycOnboarding = () => {
             localStorage.removeItem("registrationPhone");
             localStorage.removeItem("staticOTP");
             
-            // Show success message and redirect
-            toast.success("KYC submitted successfully! Please login to continue.");
+            // Show success message and redirect to login (account requires admin approval before login)
+            toast.success("Application submitted! Our team will review and activate your account within 24-48 hours.");
             setTimeout(() => {
                 navigate("/vendor/login");
             }, 2000);
@@ -246,7 +246,7 @@ const KycOnboarding = () => {
             case 1:
                 return <PersonalBusinessStep data={kycData} updateData={updateData} onNext={handleNext} />
             case 2:
-                return <DocumentsStep data={kycData} updateData={updateData} onNext={handleNext} onPrev={handlePrev} />
+                return <DocumentsStep data={kycData} updateData={updateData} onNext={handleNext} onPrev={handlePrev} businessEntity={kycData.business?.businessEntity} />
             case 3:
                 return <BankDetailsStep data={kycData} updateData={updateData} onNext={handleNext} onPrev={handlePrev} />
             case 4:
@@ -257,8 +257,8 @@ const KycOnboarding = () => {
                     <div className="min-h-screen bg-gradient-to-br from-green-900 to-green-800 flex items-center justify-center p-2 sm:p-4">
                         <Card className="max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl w-full p-4 sm:p-6 md:p-8 lg:p-12 bg-gradient-to-br from-green-800/95 to-emerald-700/95 backdrop-blur-sm border border-green-600/30 shadow-2xl shadow-green-900/50 rounded-2xl sm:rounded-3xl text-center">
                             <CheckCircle className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 text-emerald-400 mx-auto mb-4 sm:mb-6" />
-                            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2 sm:mb-3">KYC Submitted</h1>
-                            <p className="text-sm sm:text-base md:text-lg text-green-100 mb-6 sm:mb-8">You will receive an email notification once approved</p>
+                            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-white mb-2 sm:mb-3">Application Submitted</h1>
+                            <p className="text-sm sm:text-base md:text-lg text-green-100 mb-6 sm:mb-8">Your application has been submitted for review. You will receive a notification once approved by our team.</p>
                             <Button
                                 onClick={() => window.location.href = '/vendor/login'}
                                 className="bg-white text-green-800 hover:bg-green-100 font-semibold px-4 sm:px-6 md:px-8 py-2 sm:py-3 rounded-lg transition-colors text-sm sm:text-base"

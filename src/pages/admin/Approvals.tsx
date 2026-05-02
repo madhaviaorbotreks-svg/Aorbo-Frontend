@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Trek, Vendor, AgentAction } from '../../../types';
 import { Dashboard } from './Approval/Dashboard';
 import { Approvals } from './Approval/Approvals';
@@ -33,33 +33,23 @@ const AdminApprovals = () => {
     }
   }, [location.search]);
 
-  const renderContent = () => {
-    switch (currentView) {
-      case 'dashboard':
-        return <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} setIsLoading={setIsLoading} />;
-      case 'approvals':
-        return <Approvals setIsLoading={setIsLoading} />;
-      case 'audit':
-        return <GlobalAuditLogs setIsLoading={setIsLoading} />;
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-         <div className="flex flex-col items-center">
-             <Loader2 size={40} className="text-indigo-600 animate-spin mb-4" />
-             <h2 className="text-xl font-black text-slate-800 tracking-tight">TrekAdmin<span className="text-indigo-500">.</span></h2>
-             <p className="text-slate-400 text-sm mt-2">Loading resources...</p>
-         </div>
-      </div>
-    );
-  }
+  // Memoize setIsLoading to prevent unnecessary re-renders
+  const handleSetIsLoading = useCallback((loading: boolean | ((prev: boolean) => boolean)) => {
+    setIsLoading(loading);
+  }, []);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
       <main className="flex-1 relative">
-        {renderContent()}
+        {currentView === 'dashboard' && (
+          <Dashboard treks={treks} vendors={vendors} auditLogs={logs} onChangeView={setCurrentView} setIsLoading={handleSetIsLoading} />
+        )}
+        {currentView === 'approvals' && (
+          <Approvals setIsLoading={handleSetIsLoading} />
+        )}
+        {currentView === 'audit' && (
+          <GlobalAuditLogs setIsLoading={handleSetIsLoading} />
+        )}
       </main>
     </div>
   );

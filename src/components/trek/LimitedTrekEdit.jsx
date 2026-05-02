@@ -155,7 +155,8 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                         <Edit className="h-5 w-5 text-blue-600" />
                         <div>
                             <h2 className="text-xl font-semibold text-gray-900">
-                                Edit MTR Record - {trek.mtr_id}
+                                {/* BUGFIX [TBR-9]: Corrected modal header label from MTR ID to TBR ID. */}
+                                Edit TBR Record - {trek?.batchInfo?.tbrId || trek.mtr_id}
                             </h2>
                             <p className="text-sm text-gray-600">
                                 Update trek captain and accommodation details
@@ -195,6 +196,7 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                     </p>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
+                                    {/* BUGFIX [TBR-5]: Added disabled styling to captain display fields to clearly show they are read-only. */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <Label className="text-sm font-semibold text-gray-700">
@@ -211,8 +213,9 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                                                   formData.captain_id
                                                           )?.name || ""
                                                 }
-                                                className="mt-2 h-12 border-2 focus:border-blue-500"
+                                                className="mt-2 h-12 border-2 bg-gray-50 text-gray-600 cursor-not-allowed"
                                                 readOnly
+                                                disabled
                                             />
                                         </div>
                                         <div>
@@ -230,8 +233,9 @@ const LimitedTrekEdit = ({ trek, isOpen, onClose, onSuccess }) => {
                                                                   formData.captain_id
                                                           )?.phone || ""
                                                 }
-                                                className="mt-2 h-12 border-2 focus:border-blue-500"
+                                                className="mt-2 h-12 border-2 bg-gray-50 text-gray-600 cursor-not-allowed"
                                                 readOnly
+                                                disabled
                                             />
                                         </div>
                                     </div>

@@ -48,6 +48,7 @@ export interface Vendor {
   shop_establishment_path:string,
   application_status: string,
   business_logo: string,
+  labour_license_path: string,
   business_license_path: string,
   experience_certificate_path: string,
   insurance_policy_path: string,
@@ -371,7 +372,7 @@ export interface WalletBalance {
     "30days": AnalyticsPeriod;
   };
 }
-export interface Dispute {
+export interface DisputeData {
   id: string;
   dispute_id: string;
   booking_id: number;

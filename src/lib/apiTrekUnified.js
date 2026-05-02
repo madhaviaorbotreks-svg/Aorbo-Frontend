@@ -20,7 +20,9 @@ export const apiTrekUnified = {
                 title: trekData.title,
                 description: trekData.description || trekData.short_description || '',
                 destination_id: trekData.destination_id,
-                captain_id: trekData.captain_id || null,
+                captain_id: (trekData.captain_id && trekData.captain_id !== "none")
+                    ? parseInt(trekData.captain_id)
+                    : null,
                 city_ids: trekData.selectedCities || trekData.city_ids || [],
                 duration: trekData.duration,
                 duration_days: parseInt(trekData.duration_days),

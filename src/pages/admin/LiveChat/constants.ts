@@ -11,10 +11,15 @@ export const TIMEOUT_CHAT_DURATION_LIMIT = 4 * 60 * 1000; // 4 mins
 
 export const QUICK_REPLIES = [
   "Namaste! How can I assist you today?",
-  "Could you please share the invoice details?",
-  "I am checking your order status, please wait.",
-  "Is there anything else regarding this shipment?",
-  "Thank you for contacting support. Jai Hind."
+  "Could you please share your booking ID?",
+  "I am checking your issue, please wait a moment.",
+  "Your trek captain has been assigned. Please check your dashboard.",
+  "Your payment has been processed successfully.",
+  "Your KYC documents are under review. We will update you within 24 hours.",
+  "Please re-upload your documents with clear visibility.",
+  "Your payout has been initiated and will reflect in 2-3 business days.",
+  "Your trek has been approved and is now live on the platform.",
+  "Please contact us again if you face any further issues. Thank you!"
 ];
 
 export const MOCK_AGENT: AgentProfile = {

@@ -9,7 +9,8 @@ import AuditLogs from './ReviewsFeedback/AuditLogs';
 import { Review } from '../../Type/ReviewTypes';
 
 // 🟢 BACKEND API
-import { fetchReviews } from '../../lib/ReviewsFeedbackapi';
+import { apiAdmin } from '../../lib/api';
+import { ReviewStatus } from '../../Type/ReviewTypes';
 
 const AdminReviewsFeedback = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -19,23 +20,45 @@ const AdminReviewsFeedback = () => {
 console.log(currentId);
 
   /* ---------- DATA FETCH ---------- */
-  // useEffect(() => {
-  //   fetchReviews()
-  //     .then((data) => {
-  //       setReviews(data);
-  //     })
-  //     .catch((error) => {
-  //       console.error('Failed to load reviews:', error);
-  //     })
-  //     .finally(() => {
-  //       setLoading(false);
-  //     });
-  // }, []);
-    useEffect(() => {
-    setTimeout(() => {
-        setReviews(MOCK_REVIEWS);
+  useEffect(() => {
+    apiAdmin.getAdminReviews()
+      .then((res: any) => {
+        if (res?.data) {
+           const mappedReviews = res.data.map((r: any): Review => ({
+              id: r.id.toString(),
+              bookingId: 'N/A', // Mapped when booking joins are expanded if needed
+              trekId: r.trek?.id?.toString() || '',
+              trekName: r.trek?.title || 'Unknown Trek',
+              vendorId: r.trek?.vendor?.id?.toString() || '',
+              vendorName: r.trek?.vendor?.business_name || 'Unknown Vendor',
+              userId: r.customer?.id?.toString() || '',
+              user: {
+                 id: r.customer?.id?.toString() || '',
+                 name: r.customer?.name || 'Anonymous',
+                 email: r.customer?.email || '',
+                 avatar: 'https://picsum.photos/32/32', // Fallback
+                 status: 'ACTIVE',
+                 joinedDate: r.customer?.created_at || new Date().toISOString()
+              },
+              rating: r.rating_value || r.rating || 0,
+              content: r.content || '',
+              highlights: [], // Implement highlighting tags mapping later
+              status: r.status === 'PUBLISHED' ? ReviewStatus.PUBLISHED 
+                      : r.is_flagged ? ReviewStatus.VENDOR_FLAGGED 
+                      : ReviewStatus.PUBLISHED,
+              createdAt: r.created_at,
+              flagReason: r.is_flagged ? 'Flagged via system' : undefined,
+              auditLog: []
+           }));
+           setReviews(mappedReviews);
+        }
+      })
+      .catch((error: any) => {
+        console.error('Failed to load reviews:', error);
+      })
+      .finally(() => {
         setLoading(false);
-    }, 800);
+      });
   }, []);
 
   /* ---------- LOADER ---------- */

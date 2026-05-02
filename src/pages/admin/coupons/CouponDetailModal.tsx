@@ -2,17 +2,17 @@ import React, { useState } from 'react';
 import { X, TrendingUp, Users, ShoppingCart, Calendar, Tag, ShieldCheck, MapPin, DollarSign, ArrowLeft, Filter, Phone, Mail, Instagram, Youtube, Facebook, Twitter, ExternalLink, Map, Clock } from 'lucide-react';
 import { Coupon, Vendor } from '../../../Type/CouponTypes';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { MOCK_VENDORS } from './constants';
 
 interface CouponDetailModalProps {
   coupon: Coupon | null;
   onClose: () => void;
+  allVendors?: Vendor[];
 }
 
-// Mock Types for Detail Views
+// Types for Detail Views
 type ViewMode = 'SUMMARY' | 'FULL_LIST' | 'VENDOR_DETAIL';
 
-interface MockRedemption {
+interface RedemptionEntry {
   id: string;
   userId: string;
   userName: string;
@@ -23,43 +23,12 @@ interface MockRedemption {
   discountAmount: number;
 }
 
-// Helper to generate mock redemptions
-const generateMockRedemptions = (count: number, vendorId?: string): MockRedemption[] => {
-  const treks = ['Everest Base Camp', 'Kashmir Great Lakes', 'Hampta Pass', 'Kedarkantha Trek', 'Buran Ghati'];
-  const data: MockRedemption[] = [];
-  for(let i=0; i<count; i++) {
-    const v = vendorId ? MOCK_VENDORS.find(mv => mv.id === vendorId) : MOCK_VENDORS[Math.floor(Math.random() * MOCK_VENDORS.length)];
-    data.push({
-      id: `red_${Math.random().toString(36).substr(2, 5)}`,
-      userId: `USR${1000 + i}`,
-      userName: ['John Doe', 'Jane Smith', 'Rahul Gupta', 'Priya Singh', 'Mike Ross', 'Sarah Connor'][Math.floor(Math.random() * 6)],
-      date: new Date(Date.now() - Math.floor(Math.random() * 1000000000)).toLocaleString(),
-      trekName: treks[Math.floor(Math.random() * treks.length)],
-      vendorId: v?.id || 'v1',
-      vendorName: v?.name || 'Himalayan Explorers',
-      discountAmount: Math.floor(Math.random() * 500) + 100
-    });
-  }
-  return data;
-};
-
-// Mock chart data
-const mockTrendData = [
-    { name: 'Mon', value: 2400 },
-    { name: 'Tue', value: 1398 },
-    { name: 'Wed', value: 9800 },
-    { name: 'Thu', value: 3908 },
-    { name: 'Fri', value: 4800 },
-    { name: 'Sat', value: 3800 },
-    { name: 'Sun', value: 4300 },
-];
-
-const CouponDetailModal: React.FC<CouponDetailModalProps> = ({ coupon, onClose }) => {
+const CouponDetailModal: React.FC<CouponDetailModalProps> = ({ coupon, onClose, allVendors = [] }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('SUMMARY');
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
   
-  // Data State (Mocked)
-  const [redemptions] = useState<MockRedemption[]>(generateMockRedemptions(25));
+  // Data State (Starting empty, to be fetched or passed)
+  const [redemptions] = useState<RedemptionEntry[]>([]);
 
   if (!coupon) return null;
 
@@ -249,7 +218,7 @@ const CouponDetailModal: React.FC<CouponDetailModalProps> = ({ coupon, onClose }
                 <div 
                     key={v.id} 
                     onClick={() => {
-                        const vendorObj = MOCK_VENDORS.find(mv => mv.id === v.id);
+                        const vendorObj = (allVendors || []).find(mv => mv.id === v.id);
                         if(vendorObj) {
                             setSelectedVendor(vendorObj);
                             setViewMode('VENDOR_DETAIL');
@@ -369,7 +338,7 @@ const CouponDetailModal: React.FC<CouponDetailModalProps> = ({ coupon, onClose }
                     </h3>
                     <div className="h-64">
                          <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={mockTrendData}>
+                            <AreaChart data={[]}>
                                 <defs>
                                 <linearGradient id="colorUsage" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="5%" stopColor="#f97316" stopOpacity={0.1}/>

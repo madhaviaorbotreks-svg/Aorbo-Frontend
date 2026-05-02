@@ -97,13 +97,25 @@ const Support = () => {
         }
     }
 
-    const vendorId = vendorObj?.vendorId;
+    const vendorId = vendorObj?.vendorId;  // vendors.id — used for API calls
+    const vendorUserId = vendorObj?.id;     // users.id — used for socket routing
     const vendorName = vendorObj?.name;
     const vendorEmail = vendorObj?.email;
     const vendorPhone = vendorObj?.mobile || vendorObj?.company_info?.phone
     const handleCardClick = (source) => {
-        setSupportSource(source);
-        setShowSupportModal(true);
+        if (source === 'email') {
+            // Open email client with pre-filled details
+            const subject = encodeURIComponent('Support Request - Aorbo Treks');
+            const body = encodeURIComponent(`Hello Aorbo Support Team,\n\nVendor Name: ${vendorName}\nVendor Email: ${vendorEmail}\nVendor Phone: ${vendorPhone || 'N/A'}\n\n[Please describe your issue here]\n\nBest regards,\n${vendorName}`);
+            window.location.href = `mailto:support@aorbo.com?subject=${subject}&body=${body}`;
+        } else if (source === 'livechat') {
+            // Redirect to admin panel vendor support chat
+            // Open in new tab to admin vendor support chat
+            window.open('/admin/vendor-support-chat', '_blank');
+        } else {
+            setSupportSource(source);
+            setShowSupportModal(true);
+        }
     };
     const handleSubmitTicket = async (formData) => {
         const payload = {
@@ -121,8 +133,7 @@ const Support = () => {
         }
 
         return ticketResponse;
-    };
-    useEffect(() => {
+    };    useEffect(() => {
         fetchFAQData();
     }, []);
 
@@ -566,10 +577,10 @@ const Support = () => {
                 isOpen={showLiveChatModal}
                 onClose={() => {
                     setShowLiveChatModal(false);
-                    setLastTicketId(null);
+                    setLastTicket(null);
                 }}
                 ticket={lastTicket}
-                vendorId={vendorId}
+                vendorId={vendorUserId}
                 supportSource={supportSource}
                 vendorName={vendorName}
                 vendorEmail={vendorEmail}

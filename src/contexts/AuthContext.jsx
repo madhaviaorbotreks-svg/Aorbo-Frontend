@@ -1,7 +1,8 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import React, { createContext, useState, useContext, useEffect, useMemo } from "react";
 import { api, apiAdmin, apiVendor } from "@/lib/api";
 import { safeStorage } from "@/lib/storage";
 import { apiRole } from "../lib/roleService";
+import PropTypes from 'prop-types';
 
 const AuthContext = createContext(undefined);
 
@@ -146,9 +147,48 @@ export const AuthProvider = ({ children }) => {
                     isNewUser: true,
                     message: data.message || "OTP verified."
                 };
+            } else if (data.flow === "VENDOR_REJECTED") {
+                // BUG #19 FIX: Handle VENDOR_REJECTED flow — was falling to generic throw which showed "Invalid OTP" error to rejected vendors
+                return {
+                    flow: "VENDOR_REJECTED",
+                    message: data.message || "Your vendor application has been rejected.",
+                    status_reason: data.status_reason || null
+                };
+            } else if (data.flow === "VENDOR_INACTIVE") {
+                // BUG #19 FIX: Handle VENDOR_INACTIVE flow — was falling to generic throw
+                return {
+                    flow: "VENDOR_INACTIVE",
+                    message: data.message || "Vendor account is not active."
+                };
+            } else if (data.flow === "REVERIFICATION_PENDING") {
+                // BUG #19 FIX: Handle REVERIFICATION_PENDING flow
+                return {
+                    flow: "REVERIFICATION_PENDING",
+                    message: data.message || "Please update your KYC information.",
+                    status_reason: data.status_reason || null
+                };
+            } else if (data.flow === "USER_ONLY") {
+                // BUG #20 FIX: Handle USER_ONLY flow — phone exists as User but no Vendor record exists
+                // Was falling to generic throw giving user a confusing error with no guidance
+                return {
+                    flow: "USER_ONLY",
+                    message: data.message || "No vendor account found. Please complete registration.",
+                    user: data.user || null
+                };
             }
             throw new Error(data.message || "Invalid OTP response");
         } catch (err) {
+            if (err.response?.status === 403) {
+                // BUG #19 FIX: Handle 403 responses from backend for rejected/inactive vendors
+                const errorData = err.response.data;
+                if (errorData.flow) {
+                    return {
+                        flow: errorData.flow,
+                        message: errorData.message,
+                        status_reason: errorData.status_reason || null
+                    };
+                }
+            }
             throw err;
         } finally {
             setIsLoading(false);
@@ -294,7 +334,7 @@ export const AuthProvider = ({ children }) => {
         safeStorage.removeItem("verifiedPhone");
     };
 
-    const value = {
+    const value = useMemo(() => ({
         user,
         vendorProfile,
         isLoading,
@@ -317,11 +357,15 @@ export const AuthProvider = ({ children }) => {
         isVendor: () => user?.role === "vendor",
         hasVerifiedMobile: () => !!safeStorage.getItem("verifiedPhone"),
         getVerifiedMobile: () => safeStorage.getItem("verifiedPhone"),
-    };
+    }), [user, vendorProfile, isLoading, otpLoading]);
 
     return (
         <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
     );
+};
+
+AuthProvider.propTypes = {
+    children: PropTypes.node.isRequired
 };
 
 export const useAuth = () => {

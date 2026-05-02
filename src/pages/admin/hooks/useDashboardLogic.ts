@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Operator, AuditLogEntry, ActionType, ApplicationStatus } from '../../../../types';
+import { useState, useEffect } from 'react';
+import { Operator, ActionType, ApplicationStatus } from '../../../../types';
 import * as api from '../../../lib/vendor';
 import { mapVendorToOperator } from '../../../lib/mappers/operatorMapper';
 
@@ -13,10 +13,11 @@ export type Tab =
 
 /* ---------------- Helpers ---------------- */
 
-const statusByTab: Record<Tab, string | null> = {
+const statusByTab: Record<Tab, string | string[] | null> = {
   NEW: ApplicationStatus.NEW,
-  REVERIFICATION: 'REVERIFY',
-  VERIFICATION: 'APPROVED',
+  // BUGFIX [AV-26]: Query for both REVERIFY and REVERIFICATION_UPDATED.
+  REVERIFICATION: [ApplicationStatus.REVERIFICATION, ApplicationStatus.REVERIFICATION_UPDATED, ApplicationStatus.REVERIFICATION_PENDING],
+  VERIFICATION: ApplicationStatus.APPROVED,
   REJECTIONS: ApplicationStatus.REJECTED,
   KYC_UPDATES: ApplicationStatus.KYC_UPDATE_PENDING,
   AUDIT_LOGS: null
@@ -44,11 +45,75 @@ export const useDashboardLogic = () => {
     date: ''
   });
 
+  // BUG FIX #7: Add pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [pagination, setPagination] = useState({
+    current_page: 1,
+    total_pages: 1,
+    total_count: 0,
+    per_page: 10,
+    has_next: false,
+    has_prev: false
+  });
+
+  // BUG FIX #8.3: Add tab counts state to store counts for all tabs
+  const [tabCounts, setTabCounts] = useState<Record<Tab, number>>({
+    NEW: 0,
+    REVERIFICATION: 0,
+    VERIFICATION: 0,
+    REJECTIONS: 0,
+    KYC_UPDATES: 0,
+    AUDIT_LOGS: 0
+  });
+
   /* ---------------- Fetch Data ---------------- */
 
+  // BUG FIX #8.3: Fetch counts for all tabs on mount and after actions
   useEffect(() => {
+    fetchAllTabCounts();
+  }, []);
+
+  const fetchAllTabCounts = async () => {
+    try {
+      const counts: Record<Tab, number> = {
+        NEW: 0,
+        REVERIFICATION: 0,
+        VERIFICATION: 0,
+        REJECTIONS: 0,
+        KYC_UPDATES: 0,
+        AUDIT_LOGS: 0
+      };
+
+      // Fetch count for each tab (except AUDIT_LOGS which has its own stats)
+      for (const tab of Object.keys(statusByTab) as Tab[]) {
+        if (tab !== 'AUDIT_LOGS') {
+          const status = statusByTab[tab];
+          const result = await api.fetchOperators(status, '', 1, 1); // Fetch only 1 item to get count
+          counts[tab] = result.pagination.total_count;
+        }
+      }
+
+      // AUDIT_LOGS count comes from stats
+      const auditRes: any = await api.fetchAuditLogs();
+      counts.AUDIT_LOGS = auditRes.total_actions ?? 0;
+
+      setTabCounts(counts);
+    } catch (error) {
+      console.error('Error fetching tab counts:', error);
+    }
+  };
+
+  useEffect(() => {
+    // BUG FIX #7: Reset to page 1 when tab or search changes
+    setCurrentPage(1);
     fetchData();
   }, [activeTab, searchTerm]);
+
+  // BUG FIX #7: Fetch data when page changes
+  useEffect(() => {
+    fetchData();
+  }, [currentPage, itemsPerPage]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -64,16 +129,20 @@ export const useDashboardLogic = () => {
           rejected: res.total_rejected ?? 0,
         });
         const admins = new Set<string>();
-        Object.values(res.slots || {}).forEach((logs: any[]) => {
-          logs.forEach(log => {
-            if (log.user?.name) admins.add(log.user.name);
-          });
+        Object.values(res.slots || {}).forEach((logs: unknown) => {
+          if (Array.isArray(logs)) {
+            logs.forEach((log: any) => {
+              if (log.user?.name) admins.add(log.user.name);
+            });
+          }
         });
         setUniqueAdmins([...admins]);
       } else {
-        const status = statusByTab[activeTab] ?? undefined;
-        const data = await api.fetchOperators(status, searchTerm);
-        setOperators(data.map(mapVendorToOperator));
+        const status = statusByTab[activeTab as Tab] ?? undefined;
+        // BUG FIX #7: Pass pagination parameters to fetchOperators
+        const result = await api.fetchOperators(status, searchTerm, currentPage, itemsPerPage);
+        setOperators(result.operators.map(mapVendorToOperator));
+        setPagination(result.pagination);
       }
     } catch (e) {
       console.error(e);
@@ -87,8 +156,9 @@ export const useDashboardLogic = () => {
   const handleAction = async ( operatorId: string, type: ActionType, payload: any) => {
   try {
     const updated = await api.performOperatorAction(operatorId, type, payload);
-    setOperators(prev =>
-      prev.map(op => (op.id === updated.vendor_id ? updated : op))
+    setOperators((prev: Operator[]) =>
+      // BUGFIX [AV-23]: Normalized ID comparison to strings on both sides.
+      prev.map((op: Operator) => (String(op.userId) === String(updated.vendor_id) ? updated : op))
     );
     return true;
   } catch {
@@ -111,6 +181,15 @@ export const useDashboardLogic = () => {
     logFilters,
     setLogFilters,
     refetch: fetchData,
-    handleAction
+    handleAction,
+    // BUG FIX #7: Export pagination state and controls
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    setItemsPerPage,
+    pagination,
+    // BUG FIX #8.3: Export tab counts
+    tabCounts,
+    fetchAllTabCounts
   };
 };

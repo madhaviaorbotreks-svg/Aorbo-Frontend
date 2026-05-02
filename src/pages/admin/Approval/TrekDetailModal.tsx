@@ -3,12 +3,12 @@ import {
   X, Calendar, MapPin, Clock, Edit2, CheckCircle2, AlertTriangle, Save, Trash2, Plus, 
   BedDouble, List, Check, XCircle, Info, Tent, UserCog, Phone, Mail, Image as ImageIcon, 
   ChevronLeft, ChevronRight, History as HistoryIcon, ArrowLeft, Crown, Star, Users, 
-  FileClock, ShieldCheck
+  FileClock, ShieldCheck, Eye
 } from 'lucide-react';
 import { Trek, TrekStage as TrekStageAPI, RecurringBatch as RecurringBatchAPI } from '../../../../types';
 import { RejectReasonModal } from './RejectReasonModal';
 import { normalizeImagePath } from '../../../lib/mappers/operatorMapper';
-import { trekUpdate } from '../../../lib/approval';
+import { ImageViewerModal } from '../../../components/ImageViewerModal';
 
 // Internal types for the component (with camelCase properties)
 interface TrekStage {
@@ -50,12 +50,21 @@ type StringArrayKeys = {
 }[keyof Trek];
 
 export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose, onApprove, onReject }) => {
+  console.log('🎬 TrekDetailModal render called with trek:', trek ? { id: (trek as any).id, title: (trek as any).title, hasData: true } : null);
+  
   const [isEditing, setIsEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
+  // BUGFIX [AV-16]: Added isSubmitting state to prevent double-submit.
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [formData, setFormData] = useState<Trek | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imageViewer, setImageViewer] = useState<{ isOpen: boolean; url: string | null; title: string }>({
+    isOpen: false,
+    url: null,
+    title: ''
+  });
   const galleryRef = useRef<HTMLDivElement>(null);
 
   const parseDateTimeString = (dt: string): string => {
@@ -68,223 +77,371 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
         return new Date(`${datePart}T${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:00`).toISOString();
     } catch { return new Date().toISOString(); }
   };
-
-  const editTrek = async (id: string, data: any) => {
-    try {
-        const response = await trekUpdate(id, data);
-        if (!response?.success) {
-            throw new Error(response?.message || 'Update failed');
-        }
-        return response;
-    } catch (error) {
-        throw error;
-    }
-  };
   // Helper to map API response to Trek type
   const mapApiToTrek = (apiData: any): Trek => {
-    // Group trek stages by batch_id
-    const stagesByBatch: Record<number, TrekStage[]> = {};
-    
-    if (apiData.trek_stages) {
-      apiData.trek_stages.forEach((stage: any) => {
-        const batchId = stage.batch_id;
-        if (!stagesByBatch[batchId]) {
-          stagesByBatch[batchId] = [];
-        }
-        
-        stagesByBatch[batchId].push({
-          id: stage.id.toString(),
-          type: stage.stage_name === 'boarding' ? 'boarding' : 
-                stage.stage_name === 'return' ? 'return' : 'trek_point',
-          location: stage.destination,
-          time: parseDateTimeString(stage.date_time),
-          dayOffset: 0,
-          meansOfTransport: stage.means_of_transport,
-          city: stage.city?.cityName
-        });
-      });
-    }
-
-    // Create recurring batches from batches and their stages
-    const recurringBatches: RecurringBatch[] = (apiData.batches || []).map((batch: any) => ({
-      id: batch.tbr_id || `batch-${batch.id}`,
-      startDate: batch.start_date,
-      endDate: batch.end_date,
-      status: batch.available_slots > 0 ? 'open' : 'full',
-      capacity: batch.capacity,
-      bookedSlots: batch.booked_slots,
-      availableSlots: batch.available_slots,
-      stages: stagesByBatch[batch.id] || []
-    }));
-
-    // Map accommodations
-    const seen = new Set<string>();
-    const accommodations: string[] = [];
-    (apiData.accommodations ?? []).forEach((acc: any) => {
-        const key = `${acc.details?.night}-${acc.details?.location}-${acc.type}`;
-        if (!seen.has(key)) {
-            seen.add(key);
-            accommodations.push(`${acc.type} (Night ${acc.details?.night}, ${acc.details?.location})`);
-        }
-    });
-
-    // Parse vendor company info
-    let vendorInfo = {
-      companyName: '',
-      contactPerson: '',
-      phone: '',
-      email: '',
-      address: ''
-    };
-    
     try {
-      if (apiData.vendor?.company_info && typeof apiData.vendor.company_info === 'string') {
-        try { vendorInfo = JSON.parse(apiData.vendor.company_info); } catch {}
+      console.log('🔍 mapApiToTrek called with:', {
+        id: apiData.id,
+        mtr_id: apiData.mtr_id,
+        title: apiData.title,
+        trek_stages_count: apiData.trek_stages?.length || 0,
+        itinerary_items_count: apiData.itinerary_items?.length || 0,
+        accommodations_count: apiData.accommodations?.length || 0,
+        captain: !!apiData.captain,
+        vendor_phone: apiData.vendor?.phone,
+        batches_count: apiData.batches?.length || 0
+      });
+      
+      // Group trek stages by batch_id
+      const stagesByBatch: Record<number, TrekStage[]> = {};
+      
+      if (apiData.trek_stages) {
+        console.log('📍 Processing trek stages...');
+        apiData.trek_stages.forEach((stage: any) => {
+          const batchId = stage.batch_id;
+          if (!stagesByBatch[batchId]) {
+            stagesByBatch[batchId] = [];
+          }
+          
+          stagesByBatch[batchId].push({
+            id: stage.id.toString(),
+            type: stage.stage_name === 'boarding' ? 'boarding' : 
+                  stage.stage_name === 'return' ? 'return' : 'trek_point',
+            location: stage.destination,
+            time: parseDateTimeString(stage.date_time),
+            dayOffset: 0,
+            meansOfTransport: stage.means_of_transport,
+            city: stage.city?.cityName
+          });
+        });
+        console.log('✅ Trek stages processed:', Object.keys(stagesByBatch).length, 'batches');
       }
-    } catch (e) {
-      console.error('Error parsing company info:', e);
-    }
+      
+      console.log('📊 Stages by batch:', Object.keys(stagesByBatch).length, 'batches');
 
-    return {
-      id: apiData.mtr_id || apiData.id.toString(),
-      serviceName: apiData.title,
-      description: apiData.description,
-      destination: apiData.destinationData?.name || '',
-      destinationId: apiData.destination_id,
-      duration: apiData.duration,
-      durationDays: apiData.duration_days,
-      durationNights: apiData.duration_nights,
-      price: {
-        original: parseFloat(apiData.base_price) || 0,
-        discounted: apiData.has_discount 
-          ? (apiData.discount_type === 'percentage' 
-            ? parseFloat(apiData.base_price) * (1 - (parseFloat(apiData.discount_value) || 0) / 100)
-            : parseFloat(apiData.base_price) - (parseFloat(apiData.discount_value) || 0)
-          ) : parseFloat(apiData.base_price) || 0,
-        discountType: apiData.discount_type || 'fixed',
-        discountValue: parseFloat(apiData.discount_value) || 0
-      },
-      slots: {
-        total: apiData.max_participants || 0,
-        booked: 0,
-        available: apiData.max_participants || 0
-      },
-      status: apiData.trek_status === 'active' ? 'approved' : 
-              apiData.trek_status === 'pending' ? 'pending' : 'rejected',
-      submittedAt: apiData.createdAt,
-      bookingType: apiData.cancellation_policy?.title,
-      isRecurring: (apiData?.batches?.length ?? 0) > 1,
+      // Create recurring batches from batches and their stages
+      console.log('🎫 Creating recurring batches...');
+      const recurringBatches: RecurringBatch[] = (apiData.batches || []).map((batch: any) => ({
+        id: batch.tbr_id || `batch-${batch.id}`,
+        startDate: batch.start_date,
+        endDate: batch.end_date,
+        status: batch.available_slots > 0 ? 'open' : 'full',
+        capacity: batch.capacity,
+        bookedSlots: batch.booked_slots || 0,
+        availableSlots: batch.available_slots || batch.capacity,
+        stages: stagesByBatch[batch.id] || []
+      }));
+      
+      console.log('✅ Recurring batches created:', recurringBatches.length, recurringBatches.map(b => ({
+        id: b.id,
+        booked: b.bookedSlots,
+        capacity: b.capacity,
+        stages: b.stages.length
+      })));
 
-      // Vendor info from new structure
-      vendor: {
-        id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
-        name: apiData.vendor?.user?.name || vendorInfo.companyName || 'Unknown Vendor',
-        vin_id: apiData.vendor?.vin_id?.toString() || 'VEND-001',
-        business_logo: normalizeImagePath(apiData.vendor?.business_logo || ''),
-        business_name: apiData.vendor?.business_name || 'Unknown Vendor',
-        avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + (apiData.vendor?.user?.name || 'vendor'),
-        tier: 'Standard' as const,
-        isNew: false,
-        credibilityScore: 4.5,
-        contactEmail: apiData.vendor?.user?.email || vendorInfo.email,
-        contactPhone: apiData.vendor?.user?.phone || vendorInfo.phone
-      },
+      // Map accommodations
+      console.log('🏨 Processing accommodations...');
+      const seen = new Set<string>();
+      const accommodations: string[] = [];
+      (apiData.accommodations ?? []).forEach((acc: any) => {
+          const key = `${acc.details?.night}-${acc.details?.location}-${acc.type}`;
+          if (!seen.has(key)) {
+              seen.add(key);
+              accommodations.push(`${acc.type} (Night ${acc.details?.night}, ${acc.details?.location})`);
+          }
+      });
       
-      // Captain info
-      trekCaptain: apiData.captain ? {
-        name: apiData.captain.name,
-        phone: apiData.captain.phone,
-        email: apiData.captain.email
-      } : undefined,
-      
-      // Media
-      imageUrl: apiData.images?.find((img: any) => img.is_cover)?.url || 
-                apiData.images?.[0]?.url || 
-                'https://picsum.photos/800/400?random=trek',
-      images: apiData.images?.map((img: any) => img.url) || [],
-      videoUrl: undefined, // Not in response
-      
-      // Stages - use the first batch's stages or empty array
-      stages: recurringBatches[0]?.stages || [],
-      recurringBatches,
-      
-      // Arrays from new structure
-      inclusions: Array.isArray(apiData.inclusions) 
-        ? apiData.inclusions.map((inc: any) => typeof inc === 'string' ? inc : `Inclusion ${inc}`)
-        : ['Meals', 'Accommodation', 'Transport'],
-      inclusions_data: Array.isArray(apiData.inclusions_data)
-        ? apiData.inclusions_data.map((inc: any) => inc)
-        : [{id:1, name:'Meals'}, {id:2, name:'Accommodation'}, {id:3, name:'Transport'}],
-      exclusions: Array.isArray(apiData.exclusions) 
-        ? apiData.exclusions
-        : ['Airfare', 'Personal Equipment', 'Alcoholic Beverages'],
-      
-      activities_data: Array.isArray(apiData.activities_data)
-        ? Object.values(apiData.activities_data.reduce((acc: any, cur: any) => {
-                const category = cur.category_name || 'Others';
-                if (!acc[category]) { acc[category] = { category, items: [],};}
-                acc[category].items.push(cur.name);
-                return acc;
-            }, {}))
-        : [{  category: 'Default', items: ['Meals', 'Accommodation', 'Transport'] }],
+      console.log('✅ Accommodations:', accommodations.length, accommodations);
 
+      // Parse vendor company info
+      console.log('👤 Processing vendor info...');
+      let vendorInfo = {
+        companyName: '',
+        contactPerson: '',
+        phone: '',
+        email: '',
+        address: ''
+      };
       
-      accommodations,
+      try {
+        if (apiData.vendor?.company_info && typeof apiData.vendor.company_info === 'string') {
+          try { vendorInfo = JSON.parse(apiData.vendor.company_info); } catch {}
+        }
+      } catch (e) {
+        console.error('Error parsing company info:', e);
+      }
       
-      policies: [
-        apiData.trekking_rules || 'Follow company rules',
-        apiData.emergency_protocols || 'Emergency protocols to be followed',
-        apiData.organizer_notes // || 'Additional notes from organizer'
-      ].filter(Boolean),
-      
-      // Itinerary - create from duration
-      detailedItinerary: (apiData.itinerary_items ?? []).map((item: any, i: number) => ({
-        day: i + 1,
-        title: `Day ${i + 1}`,
-        description: Array.isArray(item.activities)
-            ? item.activities.map((a: string) => a.trim()).filter(Boolean)
-            : [],
-        })),
-      
-      // History/audit log
-      history: [{
-        modifiedAt: apiData.updatedAt,
-        modifiedBy: {
-          id: 'ADMIN-001',
-          name: 'System Admin'
+      console.log('✅ Vendor info:', {
+        business_name: apiData.vendor?.business_name,
+        vendor_phone: apiData.vendor?.phone,
+        user_phone: apiData.vendor?.user?.phone,
+        parsed_phone: vendorInfo.phone
+      });
+
+      console.log('🏗️ Building Trek object...');
+      const trekObject: Trek = {
+        id: apiData.id.toString(),
+        mtr_id: apiData.mtr_id || apiData.id.toString(),
+        serviceName: apiData.title,
+        description: apiData.description,
+        destination: apiData.destinationData?.name || '',
+        destinationId: apiData.destination_id,
+        duration: apiData.duration,
+        durationDays: apiData.duration_days,
+        durationNights: apiData.duration_nights,
+        price: {
+          original: parseFloat(apiData.base_price) || 0,
+          discounted: apiData.has_discount 
+            ? (apiData.discount_type === 'percentage' 
+              ? parseFloat(apiData.base_price) * (1 - (parseFloat(apiData.discount_value) || 0) / 100)
+              : parseFloat(apiData.base_price) - (parseFloat(apiData.discount_value) || 0)
+            ) : parseFloat(apiData.base_price) || 0,
+          discountType: apiData.discount_type || 'fixed',
+          discountValue: parseFloat(apiData.discount_value) || 0
         },
-        action: 'Initial Submission',
-        changes: ['Trek created and submitted for approval']
-      }],
+        slots: {
+          total: apiData.max_participants || 0,
+          booked: 0,
+          available: apiData.max_participants || 0
+        },
+        status: apiData.trek_status === 'active' ? 'approved' : 
+                apiData.trek_status === 'pending' ? 'pending' : 'rejected',
+        submittedAt: apiData.createdAt,
+        bookingType: apiData.cancellation_policy?.title,
+        isRecurring: true,
+        
+        // Vendor info from new structure
+        vendor: {
+          id: apiData.vendor?.user?.id?.toString() || 'VEND-001',
+          name: apiData.vendor?.user?.name || vendorInfo.companyName || 'Unknown Vendor',
+          vin_id: apiData.vendor?.vin_id?.toString() || 'VEND-001',
+          business_logo: normalizeImagePath(apiData.vendor?.business_logo || ''),
+          business_name: apiData.vendor?.business_name || 'Unknown Vendor',
+          avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + (apiData.vendor?.user?.name || 'vendor'),
+          tier: 'Standard' as const,
+          isNew: false,
+          credibilityScore: 4.5,
+          contactEmail: apiData.vendor?.user?.email || vendorInfo.email,
+          contactPhone: (() => {
+            // Try multiple sources in order of preference
+            const phone = apiData.vendor?.phone ||           // Direct vendor phone
+                          apiData.vendor?.user?.phone ||      // User phone
+                          vendorInfo.phone ||                 // Parsed company_info phone
+                          '';
+            
+            // Validate: reject placeholder values
+            if (!phone || phone === '00000000000' || phone === '0000000000' || phone.match(/^0+$/)) {
+              return undefined; // Return undefined for invalid phones
+            }
+            
+            return phone;
+          })()
+        },
+        
+        // Captain info
+        trekCaptain: apiData.captain ? {
+          name: apiData.captain.name,
+          phone: apiData.captain.phone,
+          email: apiData.captain.email
+        } : undefined,
+        
+        // Log captain info
+        ...(console.log('👨‍✈️ Trek Captain:', apiData.captain ? {
+          name: apiData.captain.name,
+          phone: apiData.captain.phone,
+          email: apiData.captain.email
+        } : 'Not provided'), {}),
+        
+        // Media
+        imageUrl: normalizeImagePath(apiData.images?.find((img: any) => img.is_cover)?.url || 
+                  apiData.images?.[0]?.url) || 
+                  'https://picsum.photos/800/400?random=trek',
+        images: (() => {
+          console.log('🖼️ Processing images:', {
+            raw_images: apiData.images,
+            count: apiData.images?.length || 0
+          });
+          
+          const processedImages = (apiData.images || [])
+            .map((img: any) => {
+              const normalized = normalizeImagePath(img.url);
+              console.log('  - Image:', img.url, '→', normalized);
+              return normalized;
+            })
+            .filter(Boolean);
+          
+          console.log('✅ Final images array:', processedImages.length, 'images');
+          return processedImages;
+        })(),
+        videoUrl: undefined, // Not in response
+        
+        // Stages - use the first batch's stages or empty array
+        stages: recurringBatches[0]?.stages || [],
+        recurringBatches,
+        
+        // Arrays from API — use the actual Trek model fields
+        inclusions: Array.isArray(apiData.inclusions) && apiData.inclusions.length > 0
+          ? apiData.inclusions.map((inc: any) => typeof inc === 'string' ? inc : String(inc))
+          : [],
+        inclusions_data: Array.isArray(apiData.inclusions_data) && apiData.inclusions_data.length > 0
+          ? apiData.inclusions_data.map((inc: any) => ({ 
+              id: inc.id || 0, 
+              name: inc.name || String(inc) 
+            }))
+          : [],
+        exclusions: Array.isArray(apiData.exclusions) && apiData.exclusions.length > 0
+          ? apiData.exclusions.map((exc: any) => typeof exc === 'string' ? exc : String(exc))
+          : [],
+
+        // activities_data comes from backend resolution of activity IDs
+        activities_data: Array.isArray(apiData.activities_data) && apiData.activities_data.length > 0
+          ? apiData.activities_data.map((act: any) => ({
+              id: act.id || 0,
+              name: act.name || String(act),
+              category: act.category || act.category_name || 'General'
+            }))
+          : [],
+
+        
+        accommodations,
+        
+        policies: [
+          apiData.trekking_rules || 'Follow company rules',
+          apiData.emergency_protocols || 'Emergency protocols to be followed',
+          apiData.organizer_notes // || 'Additional notes from organizer'
+        ].filter(Boolean),
+        
+        detailedItinerary: (apiData.itinerary_items ?? []).map((item: any, i: number) => ({
+          day: item.day || i + 1,
+          title: item.title || `Day ${item.day || i + 1}`,
+          description: Array.isArray(item.activities)
+              ? item.activities.map((a: string) => a.trim()).filter(Boolean)
+              : [],
+          })),
+        
+        // Log itinerary
+        ...(console.log('📅 Itinerary items:', apiData.itinerary_items?.length || 0), {}),
+        
+        // History/audit log
+        history: [{
+          modifiedAt: apiData.updatedAt,
+          modifiedBy: {
+            id: 'ADMIN-001',
+            name: 'System Admin'
+          },
+          action: 'Initial Submission',
+          changes: ['Trek created and submitted for approval']
+        }],
+        
+        // Rating info
+        rating: apiData.rating || 0,
+        ratingCount: apiData.ratingCount || 0,
+        categoryRatings: apiData.categoryRatings || {}
+      };
       
-      // Rating info
-      rating: apiData.rating || 0,
-      ratingCount: apiData.ratingCount || 0,
-      categoryRatings: apiData.categoryRatings || {}
-    };
+      console.log('✅ Trek object built successfully:', {
+        id: trekObject.id,
+        serviceName: trekObject.serviceName,
+        batches: trekObject.recurringBatches?.length,
+        stages: trekObject.stages?.length,
+        accommodations: trekObject.accommodations?.length
+      });
+      
+      return trekObject;
+    } catch (error) {
+      console.error('❌ Error in mapApiToTrek:', error);
+      console.error('Error stack:', (error as Error).stack);
+      console.error('API data that caused error:', apiData);
+      throw error; // Re-throw to be caught by useEffect
+    }
   };
 
   useEffect(() => {
+    console.log('🔄 TrekDetailModal useEffect triggered', { hasTrek: !!trek, trekId: trek?.id });
+    
     if (trek) {
-      // If trek is already in the correct format, use it
-      // Otherwise, map from API response
-      const dataToUse = 'mtr_id' in trek ? mapApiToTrek(trek) : trek;
-      
       try {
-        setFormData(structuredClone(dataToUse));
-      } catch (e) {
-        setFormData(JSON.parse(JSON.stringify(dataToUse)));
+        console.log('📋 Trek data received:', {
+          id: trek.id,
+          title: trek.title,
+          has_mtr_id: 'mtr_id' in trek,
+          mtr_id: (trek as any).mtr_id,
+          trek_stages: (trek as any).trek_stages?.length,
+          batches: (trek as any).batches?.length,
+          images: (trek as any).images?.length,
+          itinerary_items: (trek as any).itinerary_items?.length
+        });
+        
+        // If trek is already in the correct format, use it
+        // Otherwise, map from API response
+        const needsMapping = 'mtr_id' in trek;
+        console.log('🔍 Needs mapping:', needsMapping);
+        
+        let dataToUse;
+        if (needsMapping) {
+          console.log('🗺️ Calling mapApiToTrek...');
+          dataToUse = mapApiToTrek(trek);
+          console.log('✅ mapApiToTrek completed successfully');
+          console.log('📊 Mapped data:', {
+            images: dataToUse.images?.length,
+            detailedItinerary: dataToUse.detailedItinerary?.length,
+            recurringBatches: dataToUse.recurringBatches?.length
+          });
+        } else {
+          console.log('✅ Using trek data as-is');
+          dataToUse = trek;
+        }
+        
+        console.log('💾 Setting formData...');
+        try {
+          setFormData(structuredClone(dataToUse));
+          console.log('✅ formData set with structuredClone');
+        } catch (e) {
+          console.warn('⚠️ structuredClone failed, using JSON fallback:', e);
+          setFormData(JSON.parse(JSON.stringify(dataToUse)));
+          console.log('✅ formData set with JSON.parse/stringify');
+        }
+        
+        setIsEditing(false);
+        setShowHistory(false);
+        setShowVideoPlayer(false);
+        setError(null);
+        
+        console.log('✅ TrekDetailModal state initialized successfully');
+      } catch (error) {
+        console.error('❌ Error in TrekDetailModal useEffect:', error);
+        console.error('Error stack:', (error as Error).stack);
+        setError('Failed to load trek details: ' + (error as Error).message);
+        setFormData(null);
       }
-      setIsEditing(false);
-      setShowHistory(false);
-      setShowVideoPlayer(false);
-      setError(null);
     } else {
+      console.log('🚫 No trek provided, clearing formData');
       setFormData(null);
     }
   }, [trek]);
 
-  if (!trek || !formData) return null;
+  if (!trek) {
+    console.log('🚫 TrekDetailModal: No trek provided');
+    return null;
+  }
+
+  if (!formData) {
+    console.log('⏳ TrekDetailModal: Trek provided but formData not ready yet, showing loading...');
+    // Show loading modal while formData is being prepared
+    return (
+      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+          <div className="flex flex-col items-center justify-center space-y-4">
+            <div className="animate-spin w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full"></div>
+            <p className="text-lg font-semibold text-slate-700">Loading trek details...</p>
+            <p className="text-sm text-slate-500">Please wait while we prepare the information</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  console.log('✅ TrekDetailModal: Rendering modal for trek:', trek.id, trek.title || (trek as any).title);
 
   // --- Type-Safe Helpers ---
 
@@ -513,55 +670,28 @@ export const TrekDetailModal: React.FC<TrekDetailModalProps> = ({ trek, onClose,
     });
   };
 
-const saveChanges = async () => {
-    if (!formData?.serviceName.trim()) {
-        setError("Service name is required");
-        return;
-    }
-    try {
-        const apiPayload = {
-            title: formData.serviceName,
-            description: formData.description,
-            destination_id: formData.destinationId,
-            captain_id: formData.trekCaptain ? Number(trek.captain?.id) : undefined,
-            duration: formData.duration,
-            duration_days: formData.durationDays,
-            duration_nights: formData.durationNights,
-            base_price: formData.price.original,
-            max_participants: formData.slots.total,
-            has_discount: formData.price.discountValue > 0,
-            discount_type: formData.price.discountType,
-            discount_value: formData.price.discountValue,
-            cancellation_policy_id: (trek as any).cancellation_policy?.id,
-            badge_id: (trek as any).badge_id,
-            status: (trek as any).status,
-            trek_status: formData.status === 'approved' ? 'approved' 
-                       : formData.status === 'pending' ? 'pending' 
-                       : 'rejected',
-            // Arrays
-            inclusions: (trek as any).inclusions,          // keep original IDs
-            exclusions: formData.exclusions,
-            activities: (trek as any).activities,           // keep original IDs
-            // Policies
-            trekking_rules: formData.policies?.[0] || '',
-            emergency_protocols: formData.policies?.[1] || '',
-            organizer_notes: formData.policies?.[2] || '',
-        };
-        await editTrek((trek as any).id?.toString(), apiPayload);
-        const newHistory = [...(formData.history || [])];
-        newHistory.unshift({
-            modifiedAt: new Date().toISOString(),
-            modifiedBy: { id: "ADMIN-001", name: "Current Admin" },
-            action: "Manual Edit",
-            changes: ["Edited listing details"]
-        });
-        setFormData({ ...formData, history: newHistory });
-        setIsEditing(false);
-        setError(null);
-    } catch (err: any) {
-        setError(err?.message || "Failed to save changes. Please try again.");
-    }
-};
+  const saveChanges = async () => {
+      if (!formData?.serviceName.trim()) {
+          setError("Service name is required");
+          return;
+      }
+
+      setIsEditing(false);
+      
+      const newHistory = [...(formData.history || [])];
+      newHistory.unshift({
+          modifiedAt: new Date().toISOString(),
+          modifiedBy: { id: "CU-01", name: "Current Agent" },
+          action: "Manual Edit",
+          changes: ["Edited listing details"]
+      });
+      
+      const updatedTrek = {...formData, history: newHistory};
+      setFormData(updatedTrek);
+      
+      // In a real implementation, we would call onApprove/Update here to persist to backend
+      // But since the parent component handles 'Approve' separately, we keep local state synced.
+  };
 
   const formatDateTime = (isoString: string) => {
     if (!isoString) return 'N/A';
@@ -661,7 +791,16 @@ const saveChanges = async () => {
                                             </span>
                                         )}
                                     </div>
-                                    <p className="text-sm font-bold text-slate-800">{stage.location}</p>
+                                    <p className="text-sm font-bold text-slate-800">
+                                        {/* BUG FIX: Replace "Home Location" on return stage with boarding city */}
+                                        {stage.type === 'return' && (!stage.location || stage.location === 'Home Location' || stage.location === 'Return Location')
+                                            ? (() => {
+                                                // Find boarding stage from the current stages array
+                                                const boardingStage = stages.find((s: any) => s.type === 'boarding');
+                                                return boardingStage?.city || boardingStage?.location || stage.location || 'Return';
+                                              })()
+                                            : stage.location}
+                                    </p>
                                     {stage.city && (
                                         <p className="text-xs text-slate-500 mt-0.5">City: {stage.city}</p>
                                     )}
@@ -717,7 +856,7 @@ const saveChanges = async () => {
               }`}>
                 {formData.status}
               </span>
-              <span className="text-slate-400 text-xs font-mono">{formData.id}</span>
+              <span className="text-slate-400 text-xs font-mono">{formData.mtr_id || formData.id}</span>
             </div>
             {isEditing ? (
                  <input 
@@ -789,16 +928,39 @@ const saveChanges = async () => {
                                     <ChevronLeft size={20} />
                                 </button>
                                 <div ref={galleryRef} className="flex overflow-x-auto space-x-4 pb-4 snap-x scrollbar-hide px-1" style={{ scrollBehavior: 'smooth' }}>
-                                    {(formData.images || (formData.imageUrl ? [formData.imageUrl] : [])).map((img, idx) => (
-                                        <div key={idx} className="relative flex-shrink-0 snap-center">
-                                            <img src={ `${import.meta.env.VITE_API_BASE_URL}/${img}`} alt={`Gallery ${idx}`} className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100" />
+                                    {(() => {
+                                      const imagesToShow = (formData.images && formData.images.length > 0) ? formData.images : (formData.imageUrl ? [formData.imageUrl] : []);
+                                      console.log('🖼️ Gallery rendering:', {
+                                        'formData.images': formData.images,
+                                        'formData.images.length': formData.images?.length,
+                                        'formData.imageUrl': formData.imageUrl,
+                                        'imagesToShow': imagesToShow,
+                                        'imagesToShow.length': imagesToShow.length
+                                      });
+                                      return imagesToShow.map((img, idx) => (
+                                        <div key={idx} className="relative flex-shrink-0 snap-center group/img">
+                                            <img 
+                                              src={img} 
+                                              alt={`Gallery ${idx}`} 
+                                              className="h-48 w-72 object-cover rounded-xl shadow-md border-2 border-white ring-1 ring-slate-100 cursor-pointer transition-transform hover:scale-105" 
+                                              onClick={() => setImageViewer({ isOpen: true, url: img, title: `${formData.serviceName} - Image ${idx + 1}` })}
+                                            />
+                                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center rounded-xl">
+                                              <button
+                                                onClick={() => setImageViewer({ isOpen: true, url: img, title: `${formData.serviceName} - Image ${idx + 1}` })}
+                                                className="bg-white text-gray-900 text-xs px-4 py-2 rounded-full font-bold shadow-lg flex items-center hover:bg-gray-50"
+                                              >
+                                                <Eye className="w-3 h-3 mr-2" />
+                                                View Full
+                                              </button>
+                                            </div>
                                             {isEditing && (
                                                 <button onClick={() => handleImageRemove(idx)} className="absolute top-2 right-2 bg-rose-500 text-white p-1 rounded-full shadow-md hover:bg-rose-600 transition-colors">
                                                     <X size={14} />
                                                 </button>
                                             )}
                                         </div>
-                                    ))}
+                                    ))})()}
                                     {isEditing && (
                                         <div onClick={handleImageAdd} className="h-48 w-72 flex-shrink-0 rounded-xl border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 bg-white hover:bg-slate-50 cursor-pointer transition-colors snap-center shadow-sm">
                                             <Plus size={24} className="mb-2" />
@@ -824,8 +986,10 @@ const saveChanges = async () => {
                             {formData.isRecurring && formData.recurringBatches ? (
                                 <div className="relative group">
                                     <div className="flex overflow-x-auto space-x-4 pb-4 px-1 snap-x" style={{ scrollbarWidth: 'thin' }}>
-                                        {formData.recurringBatches.map((batch, idx) => (
-                                            <div key={batch.id} className="min-w-[420px] max-w-[420px] bg-white border border-slate-200 rounded-2xl p-5 shadow-sm snap-center flex flex-col relative shrink-0">
+                                        {formData.recurringBatches
+                                            .filter(batch => batch.stages && batch.stages.length > 0) // Only show batches with stages
+                                            .map((batch, idx) => (
+                                            <div key={batch.id} className="min-w-[340px] max-w-[340px] bg-white border border-slate-200 rounded-2xl p-5 shadow-sm snap-center flex flex-col relative shrink-0">
                                                 <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-2">
                                                     <div>
                                                         <span className="font-bold text-slate-700 text-sm">{batch.id}</span>
@@ -864,7 +1028,7 @@ const saveChanges = async () => {
                                                 </div>
                                                 <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl p-3">
                                                     <h4 className="text-[10px] font-bold text-slate-500 uppercase mb-3 flex items-center"><Clock size={10} className="mr-1"/> Itinerary Stages</h4>
-                                                    <div className="max-h-64 overflow-y-auto pr-1">{batch.stages ? renderStageList(batch.stages, idx) : <p className="text-xs text-slate-400 italic">No stages defined.</p>}</div>
+                                                    <div className="max-h-64 overflow-y-auto pr-1">{renderStageList(batch.stages, idx)}</div>
                                                 </div>
                                             </div>
                                         ))}
@@ -880,7 +1044,12 @@ const saveChanges = async () => {
                         </div>
 
                         {/* Detailed Itinerary */}
-                        {formData.detailedItinerary && (
+                        {formData.detailedItinerary && (() => {
+                            console.log('📅 Detailed Itinerary rendering:', {
+                                'formData.detailedItinerary': formData.detailedItinerary,
+                                'length': formData.detailedItinerary.length
+                            });
+                            return (
                             <div>
                                 <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center mb-6">
                                     <List size={14} className="mr-2 text-indigo-500" /> Itinerary
@@ -914,7 +1083,7 @@ const saveChanges = async () => {
                                     ))}
                                 </div>
                             </div>
-                        )}
+                        );})()}
 
                         {/* Accommodation */}
                         <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
@@ -934,7 +1103,7 @@ const saveChanges = async () => {
                                             ) : <span>{acc}</span>}
                                         </li>
                                     ))}
-                                    {/* {isEditing && <li><button onClick={() => addStringArrayItem('accommodations')} className="text-xs text-indigo-600 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Accommodation</button></li>} */}
+                                    {isEditing && <li><button onClick={() => addStringArrayItem('accommodations')} className="text-xs text-indigo-600 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Accommodation</button></li>}
                                 </ul>
                             ) : (
                                 <p className="text-sm text-slate-400 italic">No accommodation details provided</p>
@@ -960,7 +1129,7 @@ const saveChanges = async () => {
                                                 ) : <span>{item?.name}</span>}
                                             </li>
                                         ))}
-                                        {/* {isEditing && <li><button onClick={() => addStringArrayItem('inclusions')} className="text-xs text-emerald-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Inclusion</button></li>} */}
+                                        {isEditing && <li><button onClick={() => addStringArrayItem('inclusions')} className="text-xs text-emerald-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Inclusion</button></li>}
                                     </ul>
                                 </div>
                             )}
@@ -981,34 +1150,28 @@ const saveChanges = async () => {
                                                 ) : <span>{item}</span>}
                                             </li>
                                         ))}
-                                        {/* {isEditing && <li><button onClick={() => addStringArrayItem('exclusions')} className="text-xs text-rose-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Exclusion</button></li>} */}
+                                        {isEditing && <li><button onClick={() => addStringArrayItem('exclusions')} className="text-xs text-rose-700 font-bold flex items-center"><Plus size={14} className="mr-1" /> Add Exclusion</button></li>}
                                     </ul>
                                 </div>
                             )}
                         </div>
 
                         {/* Activities */}
-                        {formData.activities_data && (
+                        {formData.activities_data && formData.activities_data.length > 0 && (
                             <div>
                                 <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center mb-4">
                                     <Tent size={14} className="mr-2 text-indigo-500" /> Activities
                                 </h3>
-                                <div className="grid grid-cols-3 gap-4">
+                                <div className="flex flex-wrap gap-2">
                                     {formData.activities_data.map((act, actIdx) => (
-                                        <div key={actIdx} className="bg-white border border-slate-200 p-4 rounded-xl shadow-sm">
-                                            {isEditing ? (
-                                                <input value={act.category} onChange={(e) => updateActivityCat(actIdx, e.target.value)} className="w-full text-xs font-bold text-slate-500 uppercase mb-2 border border-slate-300 rounded px-1 bg-white" />
-                                            ) : <h5 className="text-xs font-bold text-slate-500 uppercase mb-2">{act.category}</h5>}
-                                            <div className="flex flex-col gap-2">
-                                                {act.items.map((item, itemIdx) => (
-                                                    isEditing ? (
-                                                        <div key={itemIdx} className="flex items-center space-x-1">
-                                                            <input value={item} onChange={(e) => updateActivityItem(actIdx, itemIdx, e.target.value)} className="flex-1 text-xs border border-slate-300 rounded px-1 py-0.5 bg-white" />
-                                                            <button onClick={() => removeActivityItem(actIdx, itemIdx)} className="text-rose-500"><X size={10}/></button>
-                                                        </div>
-                                                    ) : <span key={itemIdx} className="text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded-md inline-block">{item}</span>
-                                                ))}
-                                                {isEditing && <button onClick={() => addActivityItem(actIdx)} className="text-[10px] text-indigo-600 font-bold hover:underline text-left">+ Add Item</button>}
+                                        <div key={actIdx} className="bg-white border border-slate-200 px-4 py-2 rounded-xl shadow-sm">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-xs font-bold text-indigo-600">{act.name}</span>
+                                                {act.category && (
+                                                    <span className="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                                                        {act.category}
+                                                    </span>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -1193,7 +1356,11 @@ const saveChanges = async () => {
                             </div>
                             <div className="space-y-2 bg-white p-3 rounded-xl border border-slate-200">
                                 {formData.vendor.contactEmail && <div className="flex items-center text-xs text-slate-600"><Mail size={12} className="mr-2 text-slate-400" />{formData.vendor.contactEmail}</div>}
-                                {formData.vendor.contactPhone && <div className="flex items-center text-xs text-slate-600"><Phone size={12} className="mr-2 text-slate-400" />{formData.vendor.contactPhone}</div>}
+                                {formData.vendor.contactPhone ? (
+                                  <div className="flex items-center text-xs text-slate-600"><Phone size={12} className="mr-2 text-slate-400" />{formData.vendor.contactPhone}</div>
+                                ) : (
+                                  <div className="flex items-center text-xs text-slate-400 italic"><Phone size={12} className="mr-2" />Not provided</div>
+                                )}
                             </div>
                         </div>
 
@@ -1203,13 +1370,13 @@ const saveChanges = async () => {
                             <UserCog size={14} className="text-indigo-500" /> Trek Captain
                             </label>
                             {formData.trekCaptain ? (
-                                // isEditing ? (
-                                //     <div className="space-y-3">
-                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain.name} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain.phone} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                //         <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Email</label><input type="email" value={formData.trekCaptain.email || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, email: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
-                                //     </div>
-                                // ) : (
+                                isEditing ? (
+                                    <div className="space-y-3">
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Name</label><input type="text" value={formData.trekCaptain.name} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, name: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Phone</label><input type="text" value={formData.trekCaptain.phone} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, phone: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                        <div><label className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Email</label><input type="email" value={formData.trekCaptain.email || ''} onChange={(e) => setFormData({...formData, trekCaptain: { ...formData.trekCaptain!, email: e.target.value }})} className="w-full text-sm border border-slate-300 rounded px-2 py-1.5 bg-white" /></div>
+                                    </div>
+                                ) : (
                                     <div className="space-y-2">
                                         <div className="flex items-center space-x-3">
                                             <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 border border-indigo-100">
@@ -1228,7 +1395,7 @@ const saveChanges = async () => {
                                             </div>
                                         </div>
                                     </div>
-                                // )
+                                )
                             ) : (
                                 <p className="text-xs text-slate-400 italic flex items-center">
                                     <Info size={12} className="mr-1.5" /> No captain details provided
@@ -1247,10 +1414,27 @@ const saveChanges = async () => {
                             )}
                             {!isEditing && (
                                 <>
-                                    <button onClick={() => onApprove(trek.id, formData)} className="w-full flex items-center justify-center space-x-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all hover:-translate-y-0.5">
-                                        <CheckCircle2 size={18} /><span>Approve Listing</span>
+                                    <button
+                                        onClick={async () => {
+                                          // BUGFIX [AV-16]: Added isSubmitting state to prevent double-submit.
+                                          if (isSubmitting) return;
+                                          setIsSubmitting(true);
+                                          try {
+                                            await onApprove(trek.id, formData);
+                                          } finally {
+                                            setIsSubmitting(false);
+                                          }
+                                        }}
+                                        disabled={isSubmitting}
+                                        className="w-full flex items-center justify-center space-x-2 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-lg shadow-emerald-200 transition-all hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                                    >
+                                        <CheckCircle2 size={18} /><span>{isSubmitting ? 'Approving...' : 'Approve Listing'}</span>
                                     </button>
-                                    <button onClick={() => setShowRejectModal(true)} className="w-full flex items-center justify-center space-x-2 py-3 bg-white border-2 border-rose-100 hover:bg-rose-50 text-rose-600 rounded-xl font-bold transition-colors">
+                                    <button
+                                        onClick={() => { if (!isSubmitting) setShowRejectModal(true); }}
+                                        disabled={isSubmitting}
+                                        className="w-full flex items-center justify-center space-x-2 py-3 bg-white border-2 border-rose-100 hover:bg-rose-50 text-rose-600 rounded-xl font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
                                         <AlertTriangle size={18} /><span>Reject Listing</span>
                                     </button>
                                 </>
@@ -1313,10 +1497,19 @@ const saveChanges = async () => {
         <RejectReasonModal 
             isOpen={showRejectModal} 
             onClose={() => setShowRejectModal(false)} 
-            onConfirm={(reason) => { onReject(trek.id, reason); setShowRejectModal(false); onClose(); }} 
+            onConfirm={(reason) => { onReject(String(trek.id), reason); setShowRejectModal(false); onClose(); }} 
             vendorName={formData.vendor.name} 
             vendorId={formData.vendor.id}
+            vendorEmail={formData.vendor.contactEmail}
             trekTitle={formData.serviceName} 
+        />
+        
+        {/* Image Viewer Modal */}
+        <ImageViewerModal
+          isOpen={imageViewer.isOpen}
+          imageUrl={imageViewer.url}
+          title={imageViewer.title}
+          onClose={() => setImageViewer({ isOpen: false, url: null, title: '' })}
         />
       </div>
     </div>

@@ -68,87 +68,17 @@ const calculateRiskScore = (
   return parseFloat(weightedRisk.toFixed(2));
 };
 
-// Mock Data Generation
-const generateMockVendors = (count: number, targetScoreRange: [number, number]) => {
-  return Array.from({ length: count }, (_, i) => {
-    const id = `VEN-${1000 + i}`;
-    
-    // Generate base metrics tailored to try and hit the target score range roughly
-    const isHighTier = targetScoreRange[0] >= 4.0;
-    const isLowTier = targetScoreRange[1] <= 2.5;
-
-    let avgRating, totalRevenue, disputesCount, cancellationsCount, status;
-    let avgResolutionDays, vendorFaultCancellations;
-
-    // Status distribution
-    const statusRand = Math.random();
-    if (isLowTier) {
-        status = statusRand > 0.7 ? VendorStatus.Suspended : statusRand > 0.9 ? VendorStatus.Banned : VendorStatus.Active;
-    } else {
-        status = statusRand > 0.95 ? VendorStatus.Suspended : VendorStatus.Active;
-    }
-
-    if (isHighTier) {
-        // High Credibility Setup (R=5, D~5, C~5)
-        avgRating = parseFloat((Math.random() * (5.0 - 4.6) + 4.6).toFixed(2));
-        avgResolutionDays = Math.floor(Math.random() * 3); // 0-2 days
-        vendorFaultCancellations = 0;
-        
-        totalRevenue = Math.floor(Math.random() * 500000) + 600000; 
-        disputesCount = Math.floor(Math.random() * 1); // 0
-        cancellationsCount = Math.floor(Math.random() * 2); // Low total cancellations
-    } else if (isLowTier) {
-        // Low Credibility Setup (R=1-2, D~1.5, C~2)
-        avgRating = parseFloat((Math.random() * (3.5 - 2.0) + 2.0).toFixed(2));
-        avgResolutionDays = Math.floor(Math.random() * 10) + 10; // 10-20 days
-        vendorFaultCancellations = Math.floor(Math.random() * 5) + 4; // 4-9 faults
-        
-        totalRevenue = Math.floor(Math.random() * 250000) + 50000; 
-        disputesCount = Math.floor(Math.random() * 4) + 2; 
-        cancellationsCount = vendorFaultCancellations + Math.floor(Math.random() * 3); 
-    } else {
-        // Medium Credibility Setup
-        avgRating = parseFloat((Math.random() * (4.5 - 3.6) + 3.6).toFixed(2));
-        avgResolutionDays = Math.floor(Math.random() * 5) + 3; // 3-8 days
-        vendorFaultCancellations = Math.floor(Math.random() * 3) + 1; // 1-3 faults
-        
-        totalRevenue = Math.floor(Math.random() * 400000) + 150000; 
-        disputesCount = Math.floor(Math.random() * 2); 
-        cancellationsCount = vendorFaultCancellations + Math.floor(Math.random() * 2);
-    }
-
-    const calculatedCredibility = calculateCredibilityScore(avgRating, avgResolutionDays, vendorFaultCancellations);
-    const calculatedRisk = calculateRiskScore(disputesCount, cancellationsCount, status);
-
-    return {
-      id: id,
-      name: `Vendor ${1000 + i}`,
-      contactEmail: `vendor${1000 + i}@example.com`,
-      contactPhone: `+1 (555) ${Math.floor(100 + Math.random() * 900)}-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: status,
-      credibilityScore: calculatedCredibility,
-      riskScore: calculatedRisk,
-      avgRating: avgRating,
-      avgResolutionDays: avgResolutionDays,
-      vendorFaultCancellations: vendorFaultCancellations,
-      totalRevenue: totalRevenue,
-      disputesCount: disputesCount,
-      cancellationsCount: cancellationsCount,
-      lastLogin: new Date(new Date().setDate(new Date().getDate() - Math.floor(Math.random() * 90))),
-      totalTreks: Math.floor(Math.random() * 100),
-    };
-  });
-};
+// Removed generic mock generator as data is now live from apiAdmin.getVendors
 
 const INITIAL_SECTORS: Sector[] = [
   {
     id:'1',
     name: SectorName.High,
     currentCommission: 10,
-    validFrom: new Date('2025-08-18T00:00:00Z'),
-    validTo: new Date('2025-11-17T23:59:59Z'),
+    validFrom: new Date(),
+    validTo: new Date(),
     isLocked: true,
-    vendors: generateMockVendors(32, [4.0, 5.0]),
+    vendors: [],
     history: [],
   },
   {
@@ -158,17 +88,17 @@ const INITIAL_SECTORS: Sector[] = [
     validFrom: new Date(),
     validTo: new Date(),
     isLocked: false,
-    vendors: generateMockVendors(115, [2.5, 3.99]),
+    vendors: [],
     history: [],
   },
   {
     id:'3',
     name: SectorName.Low,
     currentCommission: 15,
-    validFrom: new Date('2025-11-18T00:00:00Z'),
-    validTo: new Date('2025-11-20T23:59:59Z'),
+    validFrom: new Date(),
+    validTo: new Date(),
     isLocked: true,
-    vendors: generateMockVendors(58, [0.0, 2.49]),
+    vendors: [],
     history: [],
   },
 ];
@@ -305,28 +235,58 @@ export default function VendorCommission() {
     // Tour State
     const [isTourOpen, setIsTourOpen] = useState(false);
     const [tourStepIndex, setTourStepIndex] = useState(0);
-    const fetchData = useCallback(async () => {
+      const fetchData = useCallback(async () => {
         try {
-          // Replace with your actual API service (apiVendorCommission)
-          const [sectorsData] = await Promise.all([
-            apiVendorCommission?.commissionList({}) // Your service method
+          const [sectorsData, vendorsResponse] = await Promise.all([
+            apiVendorCommission?.commissionList({}),
+            import('../../lib/api').then(m => m.apiAdmin.getVendors({ limit: 1000 }))
           ]);
+          
+          let allVendors = [];
+          if (vendorsResponse?.data?.vendors) {
+             // Map backend vendors to the frontend SectorVendor signature
+             allVendors = vendorsResponse.data.vendors.map((v: any) => ({
+                 id: v.id.toString(),
+                 name: v.business_name || v.user?.name || 'Unknown Vendor',
+                 contactEmail: v.user?.email || 'N/A',
+                 contactPhone: v.user?.phone || 'N/A',
+                 status: v.status.toLowerCase() === 'suspended' ? VendorStatus.Suspended : 
+                         v.status.toLowerCase() === 'banned' ? VendorStatus.Banned : VendorStatus.Active,
+                 credibilityScore: parseFloat(v.credibility_score) || 3.0,
+                 riskScore: 1.0, // Backend does not supply this directly yet
+                 avgRating: 4.0, // Assuming static fallback until dynamic ratings API hookup
+                 avgResolutionDays: 2,
+                 vendorFaultCancellations: 0,
+                 totalRevenue: parseFloat(v.statistics?.total_revenue || 0),
+                 disputesCount: 0,
+                 cancellationsCount: 0,
+                 lastLogin: new Date(v.updated_at),
+                 totalTreks: v.statistics?.trek_count || 0
+             }));
+          }
+
           if (sectorsData?.success && Array.isArray(sectorsData.data)) {
-            const mappedSectors = sectorsData.data.map((item: any): Sector => ({
-              id:item?.id,
-              name: item.sector_type as SectorName,
-              currentCommission: parseFloat(item.platform_commission),
-              validFrom: new Date(item.start_date),
-              validTo: new Date(item.end_date),
-              isLocked: item.status === 'LOCKED',
-              vendors: generateMockVendors(
-                item.sector_type === SectorName.Low ? 58 :
-                item.sector_type === SectorName.Medium ? 115 : 32,
-                item.sector_type === SectorName.High ? [4.0, 5.0] :
-                item.sector_type === SectorName.Medium ? [2.5, 3.99] : [0.0, 2.49]
-              ),
-              history: [],
-            }));
+            const mappedSectors = sectorsData.data.map((item: any): Sector => {
+              const sectorType = item.sector_type as SectorName;
+              
+              // Bucket live vendors based on their credibility score targeting logic
+              const sectorVendors = allVendors.filter(v => {
+                 if (sectorType === SectorName.High) return v.credibilityScore >= 4.0;
+                 if (sectorType === SectorName.Medium) return v.credibilityScore >= 2.5 && v.credibilityScore < 4.0;
+                 return v.credibilityScore < 2.5;
+              });
+
+              return {
+                id: item?.id,
+                name: sectorType,
+                currentCommission: parseFloat(item.platform_commission),
+                validFrom: new Date(item.start_date),
+                validTo: new Date(item.end_date),
+                isLocked: item.status === 'LOCKED',
+                vendors: sectorVendors,
+                history: [],
+              };
+            });
             setSectors(mappedSectors);
           }
         } catch (error) {

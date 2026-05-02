@@ -5294,6 +5294,11 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
 
 
+        // BUG FIX #17: Itinerary validation - must have at least one day
+        if (!formData.itineraryDays || formData.itineraryDays.length === 0) {
+            errors.itineraryDays = ["Please add day-wise itinerary details for all trek days"];
+        }
+
         // Itinerary validation
 
         const hasItineraryActivities = formData.itineraryDays.every((day) =>
@@ -17072,6 +17077,26 @@ const TrekForm = ({ mode = "create", trekId = null }) => {
 
                                                                                     </div>
 
+                                                                                </div>
+
+                                                                                {/* Mark as Boarding Point */}
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <input
+                                                                                        type="checkbox"
+                                                                                        id={`boarding-point-${stageIndex}`}
+                                                                                        checked={stage.is_boarding_point || false}
+                                                                                        onChange={(e) =>
+                                                                                            updateStageField(
+                                                                                                stageIndex,
+                                                                                                "is_boarding_point",
+                                                                                                e.target.checked
+                                                                                            )
+                                                                                        }
+                                                                                        className="w-4 h-4 rounded border-gray-300"
+                                                                                    />
+                                                                                    <Label htmlFor={`boarding-point-${stageIndex}`} className="text-sm font-medium cursor-pointer">
+                                                                                        Mark as Boarding Point
+                                                                                    </Label>
                                                                                 </div>
 
                                                                                 {/* Transportation */}

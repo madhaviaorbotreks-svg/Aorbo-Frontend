@@ -4,12 +4,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Lock, Calendar, Percent, DollarSign, Users, Zap, MoreHorizontal, Edit, Trash2, Eye } from "lucide-react";
+import { Lock, Calendar, Percent, DollarSign, Users, Zap, MoreHorizontal, Edit, Trash2, Eye, MessageSquare, XCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AssignCouponModal } from "./AssignCouponModal";
 import { EditCouponModal } from "./EditCouponModal";
 import { ViewCouponModal } from "./ViewCouponModal";
 import { ConfirmationModal } from "./ConfirmationModal";
+import { RequestChangesModal } from "./RequestChangesModal";
 import { apiVendor } from "@/lib/api";
 
 export const CouponTable = forwardRef(({
@@ -25,12 +26,13 @@ export const CouponTable = forwardRef(({
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [requestChangesModalOpen, setRequestChangesModalOpen] = useState(false);
   const [selectedCoupon, setSelectedCoupon] = useState(null);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [unassignLoading, setUnassignLoading] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
+  // DELETE functionality removed - vendors can only view and assign coupons
   const [refreshTrigger, setRefreshTrigger] = useState(0);
-  const { toast } = useToast();
+  const { toast} = useToast();
 
   useEffect(() => {
     fetchCoupons();
@@ -46,11 +48,17 @@ export const CouponTable = forwardRef(({
   const fetchCoupons = async () => {
     try {
       setLoading(true);
-      
-      // Use centralized API configuration
-      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${vendorId}`);
+
+      // Use /api/vendor/coupons/ (no vendorId needed — uses JWT auth)
+      // Falls back to vendorId param if provided
+      const endpoint = vendorId && vendorId !== 'undefined' && vendorId !== 'null'
+        ? `/api/vendor/coupons/vendor/${vendorId}`
+        : `/api/vendor/coupons/`;
+      console.log('[CouponTable] fetching:', endpoint, 'category:', category);
+      const data = await apiVendor.get(endpoint);
       let couponsData = data.data || data; // Handle both response formats
-      
+      console.log('[CouponTable] raw response count:', Array.isArray(couponsData) ? couponsData.length : 'not array', couponsData);
+
       // Filter based on category and status
       let filteredCoupons = couponsData;
       if (category !== "all") {
@@ -74,7 +82,7 @@ export const CouponTable = forwardRef(({
           return true;
         });
       }
-      
+
       if (status) {
         filteredCoupons = filteredCoupons.filter(coupon => {
           if (status === "available") {
@@ -124,20 +132,8 @@ export const CouponTable = forwardRef(({
 
     setUnassignLoading(true);
     try {
-      // Mock API call - replace with actual implementation
-      // const response = await fetch("/api/coupons/unassign", {
-      //   method: "POST",
-      //   headers: {
-      //     "Content-Type": "application/json",
-      //   },
-      //   body: JSON.stringify({
-      //     coupon_id: selectedCoupon.id,
-      //     vendor_id: vendorId,
-      //   }),
-      // });
-
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Use the actual API endpoint
+      await apiVendor.post(`/api/vendor/coupons/${selectedCoupon.id}/unassign`);
 
       toast({
         title: "Success",
@@ -187,40 +183,20 @@ export const CouponTable = forwardRef(({
     setViewModalOpen(true);
   };
 
-  const handleDelete = (couponId) => {
-    const coupon = coupons.find((c) => c.id === couponId);
-    if (coupon) {
-      setSelectedCoupon({ ...coupon, action: "delete" });
-      setConfirmationOpen(true);
-    }
+  const handleRequestChanges = (coupon) => {
+    setSelectedCoupon(coupon);
+    setRequestChangesModalOpen(true);
   };
 
-  const handleConfirmDelete = async () => {
-    if (!selectedCoupon) return;
-
-    setDeleteLoading(true);
-    try {
-      await apiVendor.delete(`/api/vendor/coupons/${selectedCoupon.id}`);
-      
-      toast({
-        title: "Success",
-        description: "Coupon deleted successfully",
-      });
-      setConfirmationOpen(false);
-      setSelectedCoupon(null);
-      fetchCoupons();
-      onDataChange?.();
-    } catch (error) {
-      console.error("Error deleting coupon:", error);
-      toast({
-        title: "Error",
-        description: "Failed to delete coupon",
-        variant: "destructive",
-      });
-    } finally {
-      setDeleteLoading(false);
-    }
+  const handleRequestChangesSuccess = () => {
+    setRequestChangesModalOpen(false);
+    setSelectedCoupon(null);
+    fetchCoupons();
+    onDataChange?.();
   };
+
+  // DELETE functionality removed - vendors can only view and assign coupons
+  // Only admins can delete coupons through the admin panel
 
   const getDiscountIcon = (type) => {
     switch (type) {
@@ -299,13 +275,13 @@ export const CouponTable = forwardRef(({
 
   const formatDate = (dateString) => {
     if (!dateString) return "No date";
-    
+
     const date = new Date(dateString);
-    
+
     if (isNaN(date.getTime())) {
       return "Invalid Date";
     }
-    
+
     return date.toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
@@ -316,12 +292,12 @@ export const CouponTable = forwardRef(({
   const formatDiscountValue = (type, value) => {
     // Convert value to number if it's a string
     const numericValue = typeof value === 'string' ? parseFloat(value) : value;
-    
+
     // Check if the value is a valid number
     if (isNaN(numericValue) || numericValue === null || numericValue === undefined) {
       return type === "percentage" ? "0%" : "₹0.00";
     }
-    
+
     if (type === "percentage") {
       return `${numericValue}%`;
     }
@@ -451,39 +427,36 @@ export const CouponTable = forwardRef(({
                       </DropdownMenuItem>
                       {!readonly && (
                         <>
-                          {coupon.status === "available" && (
-                            <DropdownMenuItem onClick={() => handleAssign(coupon)}>Assign to Trek</DropdownMenuItem>
-                          )}
-                          {coupon.status === "assigned" && (
+                          {/* Show Assign button for active, approved coupons that are not expired */}
+                          {coupon.status === "active" && coupon.approval_status === "approved" && !isExpired(coupon.valid_until) && (
                             <>
-                              <DropdownMenuItem onClick={() => handleAssign(coupon)}>Reassign to Trek</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleUnassign(coupon.id)}>
-                                Unassign Coupon
-                              </DropdownMenuItem>
+                              {!coupon.assigned_trek_id ? (
+                                <DropdownMenuItem onClick={() => handleAssign(coupon)}>
+                                  Assign to Trek
+                                </DropdownMenuItem>
+                              ) : (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleAssign(coupon)}>
+                                    Reassign to Trek
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleUnassign(coupon.id)}>
+                                    Unassign Coupon
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </>
                           )}
-                          {coupon.approval_status === "pending" && (
-                            <DropdownMenuItem onClick={() => handleEdit(coupon)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit Coupon
+                          {/* EDIT REMOVED - Vendors can only VIEW and ASSIGN coupons, not edit */}
+                          {/* Vendors can request changes for PREMIUM coupons only */}
+                          {coupon.coupon_category === "premium" && (
+                            <DropdownMenuItem onClick={() => handleRequestChanges(coupon)}>
+                              <MessageSquare className="mr-2 h-4 w-4" />
+                              Request Changes
                             </DropdownMenuItem>
                           )}
-                          {coupon.approval_status === "approved" && (
-                            <DropdownMenuItem onClick={() => handleEdit(coupon)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit Coupon
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem 
-                            onClick={() => handleDelete(coupon.id)}
-                            className="text-red-600 focus:text-red-600"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete Coupon
-                          </DropdownMenuItem>
                         </>
                       )}
-                      {coupon.status === "expired" && (
+                      {(readonly || isExpired(coupon.valid_until)) && (
                         <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
                       )}
                     </DropdownMenuContent>
@@ -523,14 +496,23 @@ export const CouponTable = forwardRef(({
         />
       )}
 
+      {selectedCoupon && requestChangesModalOpen && (
+        <RequestChangesModal
+          open={requestChangesModalOpen}
+          onOpenChange={setRequestChangesModalOpen}
+          coupon={selectedCoupon}
+          onSuccess={handleRequestChangesSuccess}
+        />
+      )}
+
       {selectedCoupon && (
         <ConfirmationModal
           open={confirmationOpen}
           onOpenChange={setConfirmationOpen}
           action={selectedCoupon.action || "unassign"}
           coupon={selectedCoupon}
-          onConfirm={selectedCoupon.action === "delete" ? handleConfirmDelete : handleConfirmUnassign}
-          loading={selectedCoupon.action === "delete" ? deleteLoading : unassignLoading}
+          onConfirm={handleConfirmUnassign}
+          loading={unassignLoading}
         />
       )}
     </>

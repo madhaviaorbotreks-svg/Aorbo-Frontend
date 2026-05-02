@@ -1,11 +1,14 @@
-
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Sparkles, RefreshCw, Eye, Check, AlertCircle, Instagram, Youtube, Facebook, Twitter, Plus, Trash2, Calendar, Clock, Users, MapPin, Copy, ExternalLink, CreditCard, Landmark, DollarSign, Percent, BarChart, Briefcase } from 'lucide-react';
-import { Coupon, CouponScope, DiscountMode, Vendor, SocialPlatform, SocialProfile, DiscountModeConfig, CommissionBasis, CommissionType, CommissionSlab } from '../../../Type/CouponTypes';
+import { X, Sparkles, RefreshCw, Check, AlertCircle, Plus, Trash2, Calendar, Clock, Users, MapPin, Copy, ExternalLink, CreditCard, Landmark, DollarSign, Percent, BarChart, Briefcase } from 'lucide-react';
+import { Coupon, CouponScope, Vendor, SocialPlatform, SocialProfile, DiscountModeConfig, CommissionSlab, DEFAULT_COUPON_STYLING } from '../../../Type/CouponTypes';
 import { generateCouponDescription } from '../../../lib/geminiService';
-import { MOCK_VENDORS } from './constants';
 import VendorSelectionModal from './VendorSelectionModal';
 import ConfirmationModal from './ConfirmationModal';
+import { CouponCustomization } from './CouponCustomization';
+import { CouponPreview } from './CouponPreview';
+import { DEFAULT_COUPON_CONFIG } from './constants';
+
+// DEFAULT_COUPON_CONFIG is now imported from ./constants
 
 interface CouponModalProps {
   isOpen: boolean;
@@ -16,9 +19,10 @@ interface CouponModalProps {
   isFromRequest?: boolean; 
   requestDetails?: { vendorId: string, vendorName: string, trekId?: string, trekName?: string };
   availableModes: DiscountModeConfig[];
+  allVendors: Vendor[];
 }
 
-const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, couponToEdit, onSave, isFromRequest, requestDetails, availableModes }) => {
+const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, couponToEdit, onSave, isFromRequest, requestDetails, availableModes, allVendors }) => {
   const [loadingAi, setLoadingAi] = useState(false);
   const [showVendorSelector, setShowVendorSelector] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -26,32 +30,33 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
   // Validation State
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   
+  // Influencer validation errors
+  const [influencerErrors, setInfluencerErrors] = useState({
+    name: '',
+    mobile: '',
+    email: ''
+  });
+  
   // Refs for auto-focusing
   const fieldRefs = useRef<Record<string, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null>>({});
   
   // Internal Confirmation State
   const [showConfirm, setShowConfirm] = useState(false);
 
-  // Form State
   const [formData, setFormData] = useState<Partial<Coupon>>({
     code: '',
     description: '',
     scope: scope,
     mode: 'PERCENTAGE',
     validFrom: '',
-    validTill: undefined,
-    totalUsageLimit: undefined,
+    validTill: '',
+    targetCondition: 'NONE',
+    totalUsageLimit: '' as any,
     userLimit: 1, 
     autoApply: false,
     config: {
-      discountValue: undefined as any,
-      commissionBasis: 'BOOKING_BEFORE_DISCOUNT',
-      commissionType: 'PERCENTAGE',
-      payoutRules: {
-          releaseOnCompletion: true,
-          reverseOnCancel: true,
-          lockInDays: 7
-      }
+      ...DEFAULT_COUPON_CONFIG,
+      styling: DEFAULT_COUPON_STYLING
     }
   });
 
@@ -76,33 +81,62 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
 
   useEffect(() => {
     if (couponToEdit) {
+      // Type assertion for legacy database fields that may not be in type definition
+      const couponData = couponToEdit as any;
+      
+      // Normalize field names — API returns snake_case, modal uses camelCase
+      const validFrom = couponToEdit.validFrom || couponToEdit.valid_from || '';
+      const validTill = couponToEdit.validTill || couponToEdit.valid_until || '';
+      const totalUsageLimit = couponToEdit.totalUsageLimit ?? couponData.max_uses ?? '';
+      const discountValue = couponToEdit.config?.discountValue ?? couponData.discount_value ?? '';
+
       setFormData({
+          ...formData,
           ...couponToEdit,
-          validFrom: couponToEdit.validFrom ? couponToEdit.validFrom.slice(0, 16) : '',
-          validTill: couponToEdit.validTill ? couponToEdit.validTill.slice(0, 16) : undefined
+          // Map snake_case DB fields to camelCase modal fields
+          mode: couponToEdit.mode || couponData.discount_type || 'PERCENTAGE',
+          validFrom: validFrom ? String(validFrom).slice(0, 16) : '',
+          validTill: validTill ? String(validTill).slice(0, 16) : '',
+          totalUsageLimit: totalUsageLimit as any,
+          targetCondition: couponToEdit.targetCondition || 'NONE',
+          autoApply: !!couponToEdit.autoApply,
+          config: {
+            ...DEFAULT_COUPON_CONFIG,
+            ...couponToEdit.config,
+            discountValue: (discountValue ?? '') as any,
+            maxDiscount: (couponToEdit.config?.maxDiscount ?? couponData.max_discount_amount ?? '') as any,
+            minOrderValue: (couponToEdit.config?.minOrderValue ?? couponData.min_amount ?? '') as any,
+            payoutRules: {
+                ...DEFAULT_COUPON_CONFIG.payoutRules,
+                ...(couponToEdit.config?.payoutRules || {})
+            } as any,
+            styling: {
+                ...DEFAULT_COUPON_STYLING,
+                ...(couponToEdit.config?.styling || {})
+            } as any
+          }
       });
-      setNoExpiry(!couponToEdit.validTill);
+      setNoExpiry(!validTill);
       
       if (couponToEdit.scope === 'SPECIAL' && couponToEdit.targetVendorIds) {
-        const vendors = MOCK_VENDORS.filter(v => couponToEdit.targetVendorIds?.includes(v.id));
-        setSelectedVendors(vendors);
+        const selected = (allVendors || []).filter(v => couponToEdit.targetVendorIds?.includes(v.id));
+        setSelectedVendors(selected);
       }
       if (couponToEdit.config?.influencerSocials) {
         setSocials(couponToEdit.config.influencerSocials);
       }
       
-      // Load Bank/UPI
       if (couponToEdit.scope === 'INFLUENCER') {
           setBankDetails({
-              bankName: couponToEdit.config.bankName || '',
-              accountHolder: couponToEdit.config.bankAccountHolder || '',
-              accountNumber: couponToEdit.config.bankAccountNumber || '',
-              confirmAccountNumber: couponToEdit.config.bankAccountNumber || '',
-              ifsc: couponToEdit.config.bankIfsc || ''
+              bankName: couponToEdit.config?.bankName || '',
+              accountHolder: couponToEdit.config?.bankAccountHolder || '',
+              accountNumber: couponToEdit.config?.bankAccountNumber || '',
+              confirmAccountNumber: couponToEdit.config?.bankAccountNumber || '',
+              ifsc: couponToEdit.config?.bankIfsc || ''
           });
-          setUpiId(couponToEdit.config.upiId || '');
+          setUpiId(couponToEdit.config?.upiId || '');
           
-          if(couponToEdit.config.commissionSlabs) {
+          if(couponToEdit.config?.commissionSlabs) {
               setCommissionSlabs(couponToEdit.config.commissionSlabs);
           }
       }
@@ -114,35 +148,24 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
         scope: scope,
         mode: availableModes.length > 0 ? availableModes[0].id : 'PERCENTAGE',
         validFrom: '',
-        validTill: undefined,
-        totalUsageLimit: undefined,
+        validTill: '' as any,
+        totalUsageLimit: '' as any,
         userLimit: 1,
         autoApply: false,
-        config: {
-          discountValue: undefined as any,
-          commissionBasis: 'BOOKING_BEFORE_DISCOUNT',
-          commissionType: 'PERCENTAGE',
-          payoutRules: { releaseOnCompletion: true, reverseOnCancel: true, lockInDays: 7 }
-        }
+        config: DEFAULT_COUPON_CONFIG
       });
     } else {
-      // Clean Slate
       setFormData({
         code: '',
         description: '',
         scope: scope,
         mode: availableModes.length > 0 ? availableModes[0].id : 'PERCENTAGE',
         validFrom: '',
-        validTill: undefined,
-        totalUsageLimit: undefined,
+        validTill: '' as any,
+        totalUsageLimit: '' as any,
         userLimit: 1,
         autoApply: false,
-        config: {
-          discountValue: undefined as any,
-          commissionBasis: 'BOOKING_BEFORE_DISCOUNT',
-          commissionType: 'PERCENTAGE',
-          payoutRules: { releaseOnCompletion: true, reverseOnCancel: true, lockInDays: 7 }
-        }
+        config: DEFAULT_COUPON_CONFIG
       });
       setNoExpiry(true);
       setSelectedVendors([]);
@@ -162,8 +185,43 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
       const newErrors: Record<string, boolean> = {};
       if (!formData.code) newErrors.code = true;
       if (!formData.description) newErrors.description = true;
-      if (!formData.validFrom) newErrors.validFrom = true;
-      if (!noExpiry && !formData.validTill) newErrors.validTill = true;
+      
+      // Enhanced date validation
+      if (!formData.validFrom) {
+          newErrors.validFrom = true;
+      } else {
+          const validFromDate = new Date(formData.validFrom);
+          const now = new Date();
+          const currentYear = now.getFullYear();
+          
+          // Check if it's a future date
+          if (validFromDate <= now) {
+              newErrors.validFrom = true;
+          }
+          
+          // Check year range
+          if (validFromDate.getFullYear() < currentYear || validFromDate.getFullYear() > 2030) {
+              newErrors.validFrom = true;
+          }
+      }
+      
+      if (!noExpiry && !formData.validTill) {
+          newErrors.validTill = true;
+      } else if (!noExpiry && formData.validTill) {
+          const validTillDate = new Date(formData.validTill);
+          const validFromDate = formData.validFrom ? new Date(formData.validFrom) : new Date();
+          
+          // Check if end date is after start date
+          if (validTillDate <= validFromDate) {
+              newErrors.validTill = true;
+          }
+          
+          // Check year range
+          if (validTillDate.getFullYear() > 2030) {
+              newErrors.validTill = true;
+          }
+      }
+      
       if (!formData.config?.discountValue) newErrors.discountValue = true;
       if (!formData.totalUsageLimit) newErrors.totalUsageLimit = true;
       
@@ -175,6 +233,36 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
       
       // Influencer Validation
       if (scope === 'INFLUENCER') {
+          // Validate influencer name
+          if (!formData.config?.influencerName || !formData.config.influencerName.trim()) {
+              newErrors.influencerName = true;
+              setInfluencerErrors(prev => ({...prev, name: 'Influencer name is required'}));
+          } else if (!/^[A-Za-z\s]+$/.test(formData.config.influencerName)) {
+              newErrors.influencerName = true;
+              setInfluencerErrors(prev => ({...prev, name: 'Only alphabetic characters and spaces are allowed'}));
+          }
+          
+          // Validate mobile number
+          if (!formData.config?.influencerMobile) {
+              newErrors.influencerMobile = true;
+              setInfluencerErrors(prev => ({...prev, mobile: 'Mobile number is required'}));
+          } else if (formData.config.influencerMobile.length !== 10) {
+              newErrors.influencerMobile = true;
+              setInfluencerErrors(prev => ({...prev, mobile: 'Must be exactly 10 digits'}));
+          }
+          
+          // Validate email
+          if (!formData.config?.influencerEmail) {
+              newErrors.influencerEmail = true;
+              setInfluencerErrors(prev => ({...prev, email: 'Email address is required'}));
+          } else {
+              const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+              if (!emailRegex.test(formData.config.influencerEmail)) {
+                  newErrors.influencerEmail = true;
+                  setInfluencerErrors(prev => ({...prev, email: 'Invalid email format'}));
+              }
+          }
+          
           // Bank/UPI Check
           const hasUpi = !!upiId;
           const hasFullBank = !!(bankDetails.bankName && bankDetails.accountHolder && bankDetails.accountNumber && bankDetails.ifsc);
@@ -287,11 +375,17 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
   };
 
   const performSave = () => {
-    onSave({
-        ...formData, 
+    // Sanitize data before sending to API
+    const sanitizedData = {
+        ...formData,
+        totalUsageLimit: (formData.totalUsageLimit as any) === '' ? null : Number(formData.totalUsageLimit),
+        validTill: noExpiry ? null : (formData.validTill || null),
         targetVendorIds: selectedVendors.map(v => v.id),
         config: { 
-            ...formData.config, 
+            ...(formData.config || DEFAULT_COUPON_CONFIG), 
+            discountValue: (formData.config?.discountValue as any) === '' ? 0 : Number(formData.config?.discountValue),
+            maxDiscount: ((formData.config?.maxDiscount as any) === '' || formData.config?.maxDiscount === undefined) ? null : Number(formData.config?.maxDiscount),
+            minOrderValue: ((formData.config?.minOrderValue as any) === '' || formData.config?.minOrderValue === undefined) ? null : Number(formData.config?.minOrderValue),
             influencerSocials: socials,
             ...(scope === 'INFLUENCER' ? {
                 bankName: bankDetails.bankName,
@@ -308,7 +402,9 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 specificTrekName: requestDetails?.trekName
             } : {})
         }
-    });
+    };
+
+    onSave(sanitizedData);
     setShowConfirm(false);
   };
 
@@ -323,8 +419,9 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
         return (
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700">Target Condition</label>
-              <select 
+              <label htmlFor="targetCondition" className="block text-sm font-medium text-gray-700">Target Condition</label>
+                <select 
+                id="targetCondition"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
                 value={formData.targetCondition || 'NONE'}
                 onChange={(e) => setFormData({...formData, targetCondition: e.target.value as any})}
@@ -352,9 +449,29 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
       case 'NORMAL':
         return (
            <div className="grid grid-cols-2 gap-4">
+            {/* Assign to specific vendor */}
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Assign to Vendor <span className="text-xs text-gray-400">(optional — leave blank for all vendors)</span>
+              </label>
+              <select
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+                value={(formData as any).vendor_id || ''}
+                onChange={(e) => setFormData({...formData, vendor_id: e.target.value || null} as any)}
+              >
+                <option value="">— All Vendors (no restriction) —</option>
+                {(allVendors || []).map((v: any) => (
+                  <option key={v.id} value={v.id}>{v.name || v.business_name || `Vendor #${v.id}`}</option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-400 mt-1">
+                If a vendor is selected, this coupon will appear in their panel.
+              </p>
+            </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Vendor Limit Freq</label>
+              <label htmlFor="vendorLimitFreq" className="block text-sm font-medium text-gray-700">Vendor Limit Freq</label>
               <select 
+                id="vendorLimitFreq"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
                 value={formData.config?.vendorFrequency || 'MONTHLY'}
                 onChange={(e) => setFormData({...formData, config: {...formData.config!, vendorFrequency: e.target.value as any}})}
@@ -366,10 +483,11 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
              <div>
               <label className="block text-sm font-medium text-gray-700">Max Uses Per Vendor</label>
               <input 
+                id="vendorLimit"
                 type="number" 
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
                 value={formData.config?.vendorLimit || 5}
-                onChange={(e) => setFormData({...formData, config: {...formData.config!, vendorLimit: parseInt(e.target.value)}})}
+                onChange={(e) => setFormData({...formData, config: {...formData.config!, vendorLimit: Number.parseInt(e.target.value)}})}
               />
             </div>
            </div>
@@ -377,8 +495,8 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
       case 'SPECIAL':
         return (
           <div className="col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Targeted Vendors <span className="text-red-500">*</span></label>
-            <div className="flex items-center gap-3 mb-2">
+            <label htmlFor="targeted-vendors" className="block text-sm font-medium text-gray-700 mb-2">Targeted Vendors <span className="text-red-500">*</span></label>
+            <div id="targeted-vendors" className="flex items-center gap-3 mb-2">
                  <button 
                     onClick={() => setShowVendorSelector(true)}
                     className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-bold hover:bg-black transition-colors"
@@ -405,6 +523,7 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 onClose={() => setShowVendorSelector(false)}
                 selectedIds={selectedVendors.map(v => v.id)}
                 onConfirm={(vendors) => setSelectedVendors(vendors)}
+                vendors={allVendors}
             />
           </div>
         );
@@ -425,8 +544,9 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
              
              {(formData.config?.specificTrekName || requestDetails?.trekName) && (
                 <div className="col-span-2">
-                    <label className="block text-sm font-medium text-gray-700">Specific Trek (Locked)</label>
+                    <label htmlFor="specific-trek" className="block text-sm font-medium text-gray-700">Specific Trek (Locked)</label>
                     <input 
+                        id="specific-trek"
                         type="text" 
                         disabled 
                         value={formData.config?.specificTrekName || requestDetails?.trekName || ''}
@@ -460,37 +580,142 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
           <div className="space-y-4">
              <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700">Influencer Name</label>
+                  <label htmlFor="influencer-name" className="block text-sm font-medium text-gray-700">Influencer Name <span className="text-red-500">*</span></label>
                   <input 
+                    id="influencer-name"
                     type="text" 
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+                    className={`mt-1 block w-full rounded-md shadow-sm p-2 border ${influencerErrors.name ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300'}`}
                     value={formData.config?.influencerName || ''}
-                    onChange={(e) => setFormData({...formData, config: {...formData.config!, influencerName: e.target.value}})}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      // Only allow alphabetic characters and spaces
+                      if (value === '' || /^[A-Za-z\s]+$/.test(value)) {
+                        setFormData({...formData, config: {...formData.config!, influencerName: value}});
+                        setInfluencerErrors({...influencerErrors, name: ''});
+                      } else {
+                        setInfluencerErrors({...influencerErrors, name: 'Only alphabetic characters and spaces are allowed'});
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const value = e.target.value.trim();
+                      if (!value) {
+                        setInfluencerErrors({...influencerErrors, name: 'Influencer name is required'});
+                      } else if (!/^[A-Za-z\s]+$/.test(value)) {
+                        setInfluencerErrors({...influencerErrors, name: 'Only alphabetic characters and spaces are allowed'});
+                      } else {
+                        setInfluencerErrors({...influencerErrors, name: ''});
+                      }
+                    }}
+                    pattern="[A-Za-z\s]+"
+                    title="Only alphabetic characters allowed"
                   />
+                  {influencerErrors.name && (
+                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} />
+                      {influencerErrors.name}
+                    </p>
+                  )}
+                  {!influencerErrors.name && (
+                    <p className="text-xs text-gray-400 mt-1">Only alphabetic characters and spaces allowed</p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Mobile No</label>
+                  <label htmlFor="influencer-mobile" className="block text-sm font-medium text-gray-700">Mobile No <span className="text-red-500">*</span></label>
                   <input 
+                    id="influencer-mobile"
                     type="tel" 
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
-                    placeholder="+91 98765 43210"
+                    className={`mt-1 block w-full rounded-md shadow-sm p-2 border ${influencerErrors.mobile ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300'}`}
+                    placeholder="9876543210"
                     value={formData.config?.influencerMobile || ''}
-                    onChange={(e) => setFormData({...formData, config: {...formData.config!, influencerMobile: e.target.value}})}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, ''); // Remove non-digits
+                      if (value.length <= 10) {
+                        setFormData({...formData, config: {...formData.config!, influencerMobile: value}});
+                        if (value.length === 10) {
+                          setInfluencerErrors({...influencerErrors, mobile: ''});
+                        } else if (value.length > 0) {
+                          setInfluencerErrors({...influencerErrors, mobile: 'Must be exactly 10 digits'});
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const value = e.target.value;
+                      if (!value) {
+                        setInfluencerErrors({...influencerErrors, mobile: 'Mobile number is required'});
+                      } else if (value.length !== 10) {
+                        setInfluencerErrors({...influencerErrors, mobile: 'Must be exactly 10 digits'});
+                      } else {
+                        setInfluencerErrors({...influencerErrors, mobile: ''});
+                      }
+                    }}
+                    maxLength={10}
+                    pattern="\d{10}"
+                    title="Must be exactly 10 digits"
                   />
+                  {influencerErrors.mobile && (
+                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} />
+                      {influencerErrors.mobile}
+                    </p>
+                  )}
+                  {!influencerErrors.mobile && (
+                    <p className="text-xs text-gray-400 mt-1">Must be exactly 10 digits</p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Email Address</label>
+                  <label htmlFor="influencer-email" className="block text-sm font-medium text-gray-700">Email Address <span className="text-red-500">*</span></label>
                   <input 
+                    id="influencer-email"
                     type="email" 
-                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+                    className={`mt-1 block w-full rounded-md shadow-sm p-2 border ${influencerErrors.email ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-gray-300'}`}
                     placeholder="influencer@example.com"
                     value={formData.config?.influencerEmail || ''}
-                    onChange={(e) => setFormData({...formData, config: {...formData.config!, influencerEmail: e.target.value}})}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      setFormData({...formData, config: {...formData.config!, influencerEmail: value}});
+                      
+                      // Real-time email validation
+                      if (value) {
+                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                        if (!emailRegex.test(value)) {
+                          setInfluencerErrors({...influencerErrors, email: 'Invalid email format'});
+                        } else {
+                          setInfluencerErrors({...influencerErrors, email: ''});
+                        }
+                      } else {
+                        setInfluencerErrors({...influencerErrors, email: ''});
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const value = e.target.value.trim();
+                      if (!value) {
+                        setInfluencerErrors({...influencerErrors, email: 'Email address is required'});
+                      } else {
+                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                        if (!emailRegex.test(value)) {
+                          setInfluencerErrors({...influencerErrors, email: 'Invalid email format'});
+                        } else {
+                          setInfluencerErrors({...influencerErrors, email: ''});
+                        }
+                      }
+                    }}
+                    pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
+                    title="Must be a valid email address"
                   />
+                  {influencerErrors.email && (
+                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
+                      <AlertCircle size={12} />
+                      {influencerErrors.email}
+                    </p>
+                  )}
+                  {!influencerErrors.email && (
+                    <p className="text-xs text-gray-400 mt-1">Valid email format required</p>
+                  )}
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700">Address</label>
+                  <label htmlFor="influencer-address" className="block text-sm font-medium text-gray-700">Address</label>
                   <input 
+                    id="influencer-address"
                     type="text" 
                     className="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
                     placeholder="123 Creator St, Mumbai"
@@ -538,14 +763,15 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                     <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-100 mb-4">
                         {formData.config?.commissionType === 'PERCENTAGE' && (
                              <div>
-                                 <label className="block text-sm font-bold text-indigo-900 mb-1">Commission %</label>
+                                 <label htmlFor="commission-percent" className="block text-sm font-bold text-indigo-900 mb-1">Commission %</label>
                                  <div className="relative">
                                      <input 
+                                        id="commission-percent"
                                         type="number"
                                         className={`w-full rounded-md border-indigo-200 shadow-sm p-2 pl-3 pr-8 text-sm ${errors.commissionValue ? 'border-red-500' : ''}`}
                                         placeholder="e.g. 10"
                                         value={formData.config?.commissionValue || ''}
-                                        onChange={(e) => setFormData({...formData, config: {...formData.config!, commissionValue: parseFloat(e.target.value)}})}
+                                        onChange={(e) => setFormData({...formData, config: {...formData.config!, commissionValue: Number.parseFloat(e.target.value)}})}
                                      />
                                      <Percent size={14} className="absolute right-3 top-3 text-indigo-400"/>
                                  </div>
@@ -565,7 +791,7 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                                         className={`w-full rounded-md border-indigo-200 shadow-sm p-2 pl-8 text-sm ${errors.commissionValue ? 'border-red-500' : ''}`}
                                         placeholder="e.g. 500"
                                         value={formData.config?.commissionValue || ''}
-                                        onChange={(e) => setFormData({...formData, config: {...formData.config!, commissionValue: parseFloat(e.target.value)}})}
+                                        onChange={(e) => setFormData({...formData, config: {...formData.config!, commissionValue: Number.parseFloat(e.target.value)}})}
                                      />
                                  </div>
                              </div>
@@ -577,11 +803,11 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                                 <div className="space-y-2">
                                     {commissionSlabs.map((slab, idx) => (
                                         <div key={idx} className="flex gap-2 items-center">
-                                            <input type="number" placeholder="From" className="w-20 rounded border-gray-200 text-xs p-1" value={slab.from} onChange={e => handleUpdateSlab(idx, 'from', parseInt(e.target.value))}/>
+                                            <input type="number" placeholder="From" className="w-20 rounded border-gray-200 text-xs p-1" value={slab.from} onChange={e => handleUpdateSlab(idx, 'from', Number.parseInt(e.target.value))}/>
                                             <span className="text-gray-400 text-xs">-</span>
-                                            <input type="number" placeholder="To" className="w-20 rounded border-gray-200 text-xs p-1" value={slab.to || ''} onChange={e => handleUpdateSlab(idx, 'to', e.target.value ? parseInt(e.target.value) : null)}/>
+                                            <input type="number" placeholder="To" className="w-20 rounded border-gray-200 text-xs p-1" value={slab.to || ''} onChange={e => handleUpdateSlab(idx, 'to', e.target.value ? Number.parseInt(e.target.value) : null)}/>
                                             <span className="text-gray-400 text-xs">=</span>
-                                            <input type="number" placeholder="%" className="w-16 rounded border-gray-200 text-xs p-1 font-bold text-indigo-600" value={slab.value} onChange={e => handleUpdateSlab(idx, 'value', parseFloat(e.target.value))}/>
+                                            <input type="number" placeholder="%" className="w-16 rounded border-gray-200 text-xs p-1 font-bold text-indigo-600" value={slab.value} onChange={e => handleUpdateSlab(idx, 'value', Number.parseFloat(e.target.value))}/>
                                             <button onClick={() => handleRemoveSlab(idx)} className="text-red-400 hover:text-red-600"><X size={14}/></button>
                                         </div>
                                     ))}
@@ -614,13 +840,22 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                             <label className="text-xs text-gray-700">Reverse on cancel</label>
                         </div>
                         <div className="col-span-2">
-                            <label className="text-xs font-bold text-gray-500 uppercase">Lock-in Period (Days)</label>
+                            <label htmlFor="lockInDays" className="text-xs font-bold text-gray-500 uppercase">Lock-in Period (Days)</label>
                             <input 
+                                id="lockInDays"
                                 type="number" 
                                 className="mt-1 w-24 rounded-md border-gray-300 shadow-sm p-1 text-sm"
+                                min="0"
+                                max="365"
                                 value={formData.config?.payoutRules?.lockInDays ?? 7}
-                                onChange={(e) => setFormData({...formData, config: {...formData.config!, payoutRules: {...formData.config!.payoutRules!, lockInDays: parseInt(e.target.value)}}})}
+                                onChange={(e) => {
+                                  const value = Number.parseInt(e.target.value);
+                                  if (value >= 0 && value <= 365) {
+                                    setFormData({...formData, config: {...formData.config!, payoutRules: {...formData.config!.payoutRules!, lockInDays: value}}});
+                                  }
+                                }}
                             />
+                            <p className="text-[10px] text-gray-400 mt-1">Must be between 0 and 365 days</p>
                         </div>
                     </div>
                 </div>
@@ -635,49 +870,99 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 
                 <div className="grid grid-cols-2 gap-3 mb-4">
                      <div className="col-span-2">
-                         <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Bank Name</label>
+                         <label htmlFor="bankName" className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Bank Name</label>
                          <input 
+                            id="bankName"
                             type="text" 
                             className="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
                             placeholder="HDFC Bank"
                             value={bankDetails.bankName}
-                            onChange={(e) => setBankDetails({...bankDetails, bankName: e.target.value})}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              // Only allow alphabetic characters and spaces
+                              if (value === '' || /^[A-Za-z\s]+$/.test(value)) {
+                                setBankDetails({...bankDetails, bankName: value});
+                              }
+                            }}
+                            pattern="[A-Za-z\s]+"
+                            title="Only alphabetic characters allowed"
                          />
+                         <p className="text-[10px] text-gray-400 mt-1">Only alphabetic characters allowed</p>
                      </div>
                      <div>
-                         <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Account Holder</label>
+                         <label htmlFor="accountHolder" className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Account Holder</label>
                          <input 
+                            id="accountHolder"
                             type="text" 
                             className="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
                             value={bankDetails.accountHolder}
-                            onChange={(e) => setBankDetails({...bankDetails, accountHolder: e.target.value})}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              // Only allow alphabetic characters and spaces
+                              if (value === '' || /^[A-Za-z\s]+$/.test(value)) {
+                                setBankDetails({...bankDetails, accountHolder: value});
+                              }
+                            }}
+                            pattern="[A-Za-z\s]+"
+                            title="Only alphabetic characters allowed"
                          />
+                         <p className="text-[10px] text-gray-400 mt-1">Only alphabetic characters allowed</p>
                      </div>
                      <div>
-                         <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">IFSC Code</label>
+                         <label htmlFor="ifscCode" className="text-[10px] font-bold text-gray-500 uppercase block mb-1">IFSC Code</label>
                          <input 
+                            id="ifscCode"
                             type="text" 
                             className="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm uppercase"
                             value={bankDetails.ifsc}
-                            onChange={(e) => setBankDetails({...bankDetails, ifsc: e.target.value.toUpperCase()})}
+                            onChange={(e) => {
+                              const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); // Only alphanumeric
+                              if (value.length <= 11) {
+                                setBankDetails({...bankDetails, ifsc: value});
+                              }
+                            }}
+                            maxLength={11}
+                            pattern="[A-Z0-9]{11}"
+                            title="Must be exactly 11 alphanumeric characters"
                          />
+                         <p className="text-[10px] text-gray-400 mt-1">Must be exactly 11 characters</p>
                      </div>
                      <div>
-                         <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Account Number</label>
+                         <label htmlFor="accountNumber" className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Account Number</label>
                          <input 
+                            id="accountNumber"
                             type="password" 
                             className="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
                             value={bankDetails.accountNumber}
-                            onChange={(e) => setBankDetails({...bankDetails, accountNumber: e.target.value})}
+                            onChange={(e) => {
+                              const value = e.target.value.replace(/\D/g, ''); // Remove non-digits
+                              if (value.length <= 14) {
+                                setBankDetails({...bankDetails, accountNumber: value});
+                              }
+                            }}
+                            maxLength={14}
+                            pattern="\d{14}"
+                            title="Must be exactly 14 digits"
                          />
+                         <p className="text-[10px] text-gray-400 mt-1">Must be exactly 14 digits</p>
                      </div>
                      <div>
-                         <label className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Confirm Acc No.</label>
+                         <label htmlFor="confirmAccNo" className="text-[10px] font-bold text-gray-500 uppercase block mb-1">Confirm Acc No.</label>
                          <input 
+                            id="confirmAccNo"
                             type="text" 
                             className={`w-full rounded-md border shadow-sm p-2 text-sm ${errors.confirmAccountNumber ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300'}`}
                             value={bankDetails.confirmAccountNumber}
-                            onChange={(e) => setBankDetails({...bankDetails, confirmAccountNumber: e.target.value})}
+                            onChange={(e) => {
+                              const value = e.target.value.replace(/\D/g, ''); // Remove non-digits
+                              if (value.length <= 14) {
+                                setBankDetails({...bankDetails, confirmAccountNumber: value});
+                                setErrors(prev => ({...prev, confirmAccountNumber: false}));
+                              }
+                            }}
+                            maxLength={14}
+                            pattern="\d{14}"
+                            title="Must match account number exactly"
                          />
                          {errors.confirmAccountNumber && <p className="text-[10px] text-red-500 mt-1">Numbers must match exactly</p>}
                      </div>
@@ -686,9 +971,10 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 <div className="border-t border-gray-200 pt-3">
                     <div className="flex items-center gap-2 mb-1">
                         <CreditCard size={14} className="text-gray-500"/>
-                        <label className="text-xs font-bold text-gray-700 uppercase">UPI ID (Optional)</label>
+                        <label htmlFor="upiId" className="text-xs font-bold text-gray-700 uppercase">UPI ID (Optional)</label>
                     </div>
                     <input 
+                        id="upiId"
                         type="text" 
                         placeholder="username@okicici"
                         className="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
@@ -703,8 +989,9 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 <label className="block text-sm font-bold text-gray-700 mb-2">Social Media Channels</label>
                 <div className="flex flex-col md:flex-row gap-2 mb-3 items-end">
                     <div className="flex-1 w-full">
-                        <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 block">Platform</label>
+                        <label htmlFor="activePlatform" className="text-[10px] text-gray-500 font-bold uppercase mb-1 block">Platform</label>
                         <select 
+                            id="activePlatform"
                             value={activePlatform}
                             onChange={(e) => setActivePlatform(e.target.value as SocialPlatform)}
                             className="w-full rounded-md border-gray-300 shadow-sm p-2 text-sm border focus:ring-blue-500"
@@ -716,8 +1003,9 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                         </select>
                     </div>
                     <div className="flex-[1.5] w-full">
-                        <label className="text-[10px] text-gray-500 font-bold uppercase mb-1 block">Profile ID / Handle</label>
+                        <label htmlFor="tempHandle" className="text-[10px] text-gray-500 font-bold uppercase mb-1 block">Profile ID / Handle</label>
                         <input 
+                            id="tempHandle"
                             type="text"
                             placeholder="@handle"
                             value={tempHandle}
@@ -775,31 +1063,58 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
     }
   };
 
-  return (
+  const previewStyling = {
+    ...DEFAULT_COUPON_STYLING,
+    ...(formData.config?.styling || {}),
+    colors: {
+      ...DEFAULT_COUPON_STYLING.colors,
+      ...(formData.config?.styling?.colors || {})
+    },
+    dimensions: {
+      ...DEFAULT_COUPON_STYLING.dimensions,
+      ...(formData.config?.styling?.dimensions || {})
+    }
+  };
+
+    return (
     <>
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-        <div className="bg-white rounded-2xl w-full max-w-5xl h-[90vh] flex overflow-hidden shadow-2xl animate-fade-in">
+        <div className="fixed inset-0 bg-black/50 flex items-start lg:items-center justify-center z-50 p-2 sm:p-4 backdrop-blur-sm overflow-y-auto">
+        <div className="bg-white rounded-2xl w-full max-w-6xl my-4 lg:my-0 lg:h-[92vh] flex flex-col lg:flex-row overflow-hidden shadow-2xl animate-fade-in relative min-h-[500px]">
+            {/* Global Close Button */}
+            <button 
+                onClick={onClose}
+                className="absolute top-6 right-6 text-gray-400 hover:text-orange-600 z-50 transition-colors p-2 hover:bg-orange-50 rounded-full"
+                title="Close Modal"
+            >
+                <X size={24} />
+            </button>
             
-            {/* Left Side: Form */}
-            <div className="w-2/3 p-8 overflow-y-auto">
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-900">
-                {couponToEdit ? 'Edit Coupon' : isFromRequest ? 'Approve & Create Coupon' : `Create ${scope === 'NORMAL' ? 'Standard' : scope.charAt(0) + scope.slice(1).toLowerCase()} Coupon`}
-                </h2>
-            </div>
+            {/* Left Side: Form Content Section (Scrollable) */}
+            <div className="flex-1 flex flex-col min-h-0 h-full border-r border-gray-100 overflow-hidden relative">
+                <div className="p-8 flex-1 overflow-y-auto scroll-smooth">
+                    <div className="flex justify-between items-center mb-8 pr-12">
+                        <div>
+                            <h2 className="text-2xl font-black text-gray-900 tracking-tight">
+                                {couponToEdit ? 'Edit Coupon' : isFromRequest ? 'Approve & Create Coupon' : `Create ${scope === 'NORMAL' ? 'Standard' : scope.charAt(0) + scope.slice(1).toLowerCase()} Coupon`}
+                            </h2>
+                            <p className="text-sm text-gray-500 mt-1">Configure your discount settings and visual appearance</p>
+                        </div>
+                    </div>
 
             <div className="space-y-6">
                 {/* Core Fields */}
                 <div className="grid grid-cols-2 gap-6">
                 <div className="col-span-1">
-                    <label className="block text-sm font-medium text-gray-700">Coupon Code <span className="text-red-500">*</span></label>
+                    <label htmlFor="couponCode" className="block text-sm font-medium text-gray-700">Coupon Code <span className="text-red-500">*</span></label>
                     <div className="mt-1 flex rounded-md shadow-sm">
                     <input
-                        ref={el => fieldRefs.current['code'] = el}
+                        id="couponCode"
+                        ref={el => { fieldRefs.current['code'] = el; }}
                         type="text"
+                        maxLength={10}
                         className={`flex-1 rounded-l-md border p-2 focus:ring-blue-500 focus:border-blue-500 block w-full min-w-0 sm:text-sm uppercase tracking-wider font-mono font-bold ${errors.code ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300'}`}
                         placeholder="SUMMER2025"
-                        value={formData.code}
+                        value={formData.code || ''}
                         onChange={(e) => {
                              setFormData({...formData, code: e.target.value.toUpperCase()});
                              if(e.target.value) setErrors(prev => ({...prev, code: false}));
@@ -814,13 +1129,15 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                     </button>
                     </div>
                     {errors.code && <p className="text-red-500 text-xs mt-1">Code is required</p>}
+                    <p className="text-xs text-gray-400 mt-1">Maximum 10 characters</p>
                 </div>
 
                 <div className="col-span-1">
-                    <label className="block text-sm font-medium text-gray-700">Discount Mode</label>
+                    <label htmlFor="discountMode" className="block text-sm font-medium text-gray-700">Discount Mode</label>
                     <select
+                    id="discountMode"
                     className="mt-1 block w-full pl-3 pr-10 py-2 text-base border border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
-                    value={formData.mode}
+                    value={formData.mode || 'PERCENTAGE'}
                     onChange={(e) => setFormData({...formData, mode: e.target.value})}
                     >
                      {availableModes.map(mode => (
@@ -830,23 +1147,16 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 </div>
 
                 <div className="col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label htmlFor="couponDescription" className="block text-sm font-medium text-gray-700 mb-1">
                     Description <span className="text-red-500">*</span>
-                    <button 
-                        onClick={handleAiDescription}
-                        disabled={loadingAi}
-                        className="ml-2 text-xs text-blue-600 hover:text-blue-800 font-medium inline-flex items-center"
-                    >
-                        <Sparkles size={12} className="mr-1" />
-                        {loadingAi ? 'Generating...' : 'AI Generate'}
-                    </button>
                     </label>
                     <textarea
-                    ref={el => fieldRefs.current['description'] = el}
+                    id="couponDescription"
+                    ref={el => { fieldRefs.current['description'] = el; }}
                     rows={2}
                     className={inputClass('description')}
                     placeholder="Enter a description for the user..."
-                    value={formData.description}
+                    value={formData.description || ''}
                     onChange={(e) => {
                         setFormData({...formData, description: e.target.value});
                         if(e.target.value) setErrors(prev => ({...prev, description: false}));
@@ -856,7 +1166,7 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                 </div>
 
                 <div className="col-span-1">
-                    <label className="block text-sm font-medium text-gray-700">Discount Value <span className="text-red-500">*</span></label>
+                    <label htmlFor="discountValueInput" className="block text-sm font-medium text-gray-700">Discount Value <span className="text-red-500">*</span></label>
                     <div className="mt-1 relative rounded-md shadow-sm">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <span className="text-gray-500 sm:text-sm">
@@ -864,71 +1174,133 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                         </span>
                     </div>
                     <input
-                        ref={el => fieldRefs.current['discountValue'] = el}
+                        id="discountValueInput"
+                        ref={el => { fieldRefs.current['discountValue'] = el; }}
                         type="number"
+                        step={formData.mode === 'PERCENTAGE' ? '1' : 'any'}
+                        max={formData.mode === 'FLAT' ? '1000' : '100'}
                         className={`focus:ring-blue-500 focus:border-blue-500 block w-full pl-7 pr-12 sm:text-sm border rounded-md p-2 ${errors.discountValue ? 'border-red-500 ring-1 ring-red-500' : 'border-gray-300'}`}
-                        placeholder="0.00"
+                        placeholder={formData.mode === 'PERCENTAGE' ? '10' : '500'}
                         value={formData.config?.discountValue ?? ''} // Show empty if undefined
                         onChange={(e) => {
-                            setFormData({...formData, config: {...formData.config!, discountValue: parseFloat(e.target.value)}});
+                            const value = e.target.value === '' ? '' : Number.parseFloat(e.target.value);
+                            // Validate percentage (no decimals, max 100) and flat amount (max 1000)
+                            if (formData.mode === 'PERCENTAGE' && value !== '' && !Number.isInteger(Number(value))) {
+                                alert('Percentage discount must be a whole number (no decimals)');
+                                return;
+                            }
+                            if (formData.mode === 'PERCENTAGE' && value !== '' && Number(value) > 100) {
+                                alert('Percentage discount cannot exceed 100%');
+                                return;
+                            }
+                            if (formData.mode === 'FLAT' && value !== '' && Number(value) > 1000) {
+                                alert('Flat discount amount cannot exceed ₹1000');
+                                return;
+                            }
+                            setFormData({...formData, config: {...formData.config!, discountValue: value as any}});
                             if(e.target.value) setErrors(prev => ({...prev, discountValue: false}));
                         }}
                     />
                     </div>
                      {errors.discountValue && <p className="text-red-500 text-xs mt-1">Value is required</p>}
+                     {formData.mode === 'PERCENTAGE' && <p className="text-xs text-gray-400 mt-1">Must be a whole number (no decimals), max 100%</p>}
+                     {formData.mode === 'FLAT' && <p className="text-xs text-gray-400 mt-1">Maximum ₹1000</p>}
                 </div>
 
                 <div className="col-span-1">
-                    <label className="block text-sm font-medium text-gray-700">
+                    <label htmlFor="maxDiscountOrMinOrder" className="block text-sm font-medium text-gray-700">
                     {formData.mode === 'PERCENTAGE' ? 'Max Discount (₹)' : 'Min Order Value (₹)'}
                     </label>
                     <input
+                        id="maxDiscountOrMinOrder"
                         type="number"
+                        max={formData.mode === 'PERCENTAGE' ? '1000' : undefined}
                         className="mt-1 focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border border-gray-300 rounded-md p-2"
                         value={formData.mode === 'PERCENTAGE' ? (formData.config?.maxDiscount ?? '') : (formData.config?.minOrderValue ?? '')}
                         onChange={(e) => {
-                        const val = parseFloat(e.target.value);
+                        const val = Number.parseFloat(e.target.value);
                         if (formData.mode === 'PERCENTAGE') {
+                            if (val > 1000) {
+                                alert('Maximum discount cannot exceed ₹1000');
+                                return;
+                            }
                             setFormData({...formData, config: {...formData.config!, maxDiscount: val}});
                         } else {
                             setFormData({...formData, config: {...formData.config!, minOrderValue: val}});
                         }
                         }}
                     />
+                    {formData.mode === 'PERCENTAGE' && <p className="text-xs text-gray-400 mt-1">Maximum ₹1000</p>}
                 </div>
                 </div>
 
                 <div className="border-t border-gray-200 pt-6">
-                <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-4">Scope Specific Logic</h3>
+                <h3 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-4 flex items-center gap-2">
+                  <div className="w-1 h-3 bg-orange-500 rounded-full"></div> Scope Specific Logic
+                </h3>
                 {renderSpecificFields()}
                 </div>
 
                 <div className="border-t border-gray-200 pt-6 grid grid-cols-2 gap-6">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700">Valid From <span className="text-red-500">*</span></label>
+                    <label htmlFor="validFrom" className="block text-sm font-medium text-gray-700">Valid From <span className="text-red-500">*</span></label>
                     <div className="mt-1 flex items-center gap-2">
                         <Calendar size={16} className="text-gray-400"/>
                         <input 
-                        ref={el => fieldRefs.current['validFrom'] = el}
+                        id="validFrom"
+                        ref={el => { fieldRefs.current['validFrom'] = el; }}
                         type="datetime-local"
+                        min={new Date().toISOString().slice(0, 16)}
+                        max="2030-12-31T23:59"
                         className={inputClass('validFrom')}
-                        value={formData.validFrom}
+                        value={formData.validFrom || ''}
                         onChange={(e) => {
+                            const selectedDate = new Date(e.target.value);
+                            const now = new Date();
+                            
+                            // Validate future date
+                            if (selectedDate <= now) {
+                                setErrors(prev => ({...prev, validFrom: true}));
+                                return;
+                            }
+                            
+                            // Validate year range (current year to 2030)
+                            const selectedYear = selectedDate.getFullYear();
+                            const currentYear = now.getFullYear();
+                            if (selectedYear < currentYear || selectedYear > 2030) {
+                                setErrors(prev => ({...prev, validFrom: true}));
+                                return;
+                            }
+                            
                             setFormData({...formData, validFrom: e.target.value});
-                            if(e.target.value) setErrors(prev => ({...prev, validFrom: false}));
+                            setErrors(prev => ({...prev, validFrom: false}));
+                        }}
+                        onBlur={(e) => {
+                            // Additional validation on blur for manual input
+                            const value = e.target.value;
+                            if (value) {
+                                const selectedDate = new Date(value);
+                                const now = new Date();
+                                
+                                if (selectedDate <= now || selectedDate.getFullYear() > 2030) {
+                                    setErrors(prev => ({...prev, validFrom: true}));
+                                    e.target.focus();
+                                }
+                            }
                         }}
                         />
                     </div>
-                     {errors.validFrom && <p className="text-red-500 text-xs mt-1">Start date is required</p>}
+                     {errors.validFrom && <p className="text-red-500 text-xs mt-1">Start date must be a future date (current year to 2030)</p>}
+                     <p className="text-xs text-gray-400 mt-1">Must be a future date (current year to 2030)</p>
                 </div>
                 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 flex justify-between">
+                    <label htmlFor="validTill" className="block text-sm font-medium text-gray-700 flex justify-between">
                         <span>Valid Till <span className="text-red-500">*</span></span>
                         <label className="flex items-center gap-2 text-xs font-normal text-gray-500 cursor-pointer">
-                            <input type="checkbox" checked={noExpiry} onChange={(e) => {
+                            <input type="checkbox" checked={!!noExpiry} onChange={(e) => {
                                 setNoExpiry(e.target.checked);
-                                if(e.target.checked) setFormData({...formData, validTill: undefined});
+                                if(e.target.checked) setFormData({...formData, validTill: ''});
                                 setErrors(prev => ({...prev, validTill: false}));
                             }} className="rounded text-blue-600"/>
                             No Expiry (Infinity)
@@ -937,29 +1309,64 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                     <div className="mt-1 flex items-center gap-2">
                         <Calendar size={16} className={noExpiry ? 'text-gray-200' : 'text-gray-400'}/>
                         <input 
-                        ref={el => fieldRefs.current['validTill'] = el}
+                        id="validTill"
+                        ref={el => { fieldRefs.current['validTill'] = el; }}
                         type="datetime-local"
+                        min={formData.validFrom || new Date().toISOString().slice(0, 16)}
+                        max="2030-12-31T23:59"
                         disabled={noExpiry}
                         className={`block w-full rounded-md shadow-sm p-2 border sm:text-sm ${noExpiry ? 'bg-gray-100 text-gray-400 cursor-not-allowed border-gray-300' : errors.validTill ? 'border-red-500 ring-1 ring-red-500 animate-shake' : 'border-gray-300'}`}
                         value={formData.validTill || ''}
                         onChange={(e) => {
+                            const selectedDate = new Date(e.target.value);
+                            const startDate = formData.validFrom ? new Date(formData.validFrom) : new Date();
+                            
+                            // Validate that end date is after start date
+                            if (selectedDate <= startDate) {
+                                setErrors(prev => ({...prev, validTill: true}));
+                                return;
+                            }
+                            
+                            // Validate year range (current year to 2030)
+                            const selectedYear = selectedDate.getFullYear();
+                            const currentYear = new Date().getFullYear();
+                            if (selectedYear < currentYear || selectedYear > 2030) {
+                                setErrors(prev => ({...prev, validTill: true}));
+                                return;
+                            }
+                            
                             setFormData({...formData, validTill: e.target.value});
-                            if(e.target.value) setErrors(prev => ({...prev, validTill: false}));
+                            setErrors(prev => ({...prev, validTill: false}));
+                        }}
+                        onBlur={(e) => {
+                            // Additional validation on blur for manual input
+                            const value = e.target.value;
+                            if (value && !noExpiry) {
+                                const selectedDate = new Date(value);
+                                const startDate = formData.validFrom ? new Date(formData.validFrom) : new Date();
+                                
+                                if (selectedDate <= startDate || selectedDate.getFullYear() > 2030) {
+                                    setErrors(prev => ({...prev, validTill: true}));
+                                    e.target.focus();
+                                }
+                            }
                         }}
                         />
                     </div>
-                    {errors.validTill && <p className="text-red-500 text-xs mt-1">End date is required</p>}
+                    {errors.validTill && <p className="text-red-500 text-xs mt-1">End date must be after start date (current year to 2030)</p>}
+                    <p className="text-xs text-gray-400 mt-1">Must be after start date (current year to 2030)</p>
                 </div>
 
                 <div className="col-span-1">
-                    <label className="block text-sm font-medium text-gray-700">Global Total Usage Limit <span className="text-red-500">*</span></label>
+                    <label htmlFor="totalUsageLimit" className="block text-sm font-medium text-gray-700">Global Total Usage Limit <span className="text-red-500">*</span></label>
                     <input 
-                    ref={el => fieldRefs.current['totalUsageLimit'] = el}
+                    id="totalUsageLimit"
+                    ref={el => { fieldRefs.current['totalUsageLimit'] = el; }}
                     type="number"
                     className={inputClass('totalUsageLimit')}
                     value={formData.totalUsageLimit ?? ''}
                     onChange={(e) => {
-                        setFormData({...formData, totalUsageLimit: parseInt(e.target.value)});
+                        setFormData({...formData, totalUsageLimit: e.target.value === '' ? '' as any : Number.parseInt(e.target.value)});
                          if(e.target.value) setErrors(prev => ({...prev, totalUsageLimit: false}));
                     }}
                     />
@@ -971,71 +1378,81 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                     type="number"
                     disabled={true} 
                     className="mt-1 block w-full rounded-md border-gray-300 bg-gray-100 shadow-sm p-2 border text-gray-500 cursor-not-allowed"
-                    value={formData.userLimit}
+                    value={formData.userLimit || 1}
                     title="Strictly single use per user for Platform coupons"
                     />
                     <p className="text-[10px] text-gray-500 mt-1">Platform coupons are strictly 1 use per user.</p>
                 </div>
                 </div>
 
-            </div>
-            
-            <div className="mt-8 flex justify-end gap-3">
-                <button 
-                onClick={onClose}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium"
-                >
-                Cancel
-                </button>
-                <button 
-                onClick={handleSaveClick}
-                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-md"
-                >
-                {couponToEdit ? 'Update Coupon' : 'Create Coupon'}
-                </button>
-            </div>
-            </div>
-
-            {/* Right Side: Preview */}
-            <div className="w-1/3 bg-gray-50 border-l border-gray-200 p-8 flex flex-col items-center justify-center relative">
-            <button 
-                onClick={onClose}
-                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-                >
-                <X size={24} />
-                </button>
-
-                <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-6">Live Preview</h3>
-
-                {/* The Coupon Card */}
-                <div className="bg-white w-full max-w-xs rounded-2xl shadow-xl overflow-hidden border border-gray-100">
-                <div className="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 text-white text-center">
-                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3 backdrop-blur-sm">
-                    <Eye className="text-white" size={24} />
-                    </div>
-                    <h2 className="text-2xl font-bold tracking-tight">
-                    {formData.mode === 'PERCENTAGE' ? `${formData.config?.discountValue || 0}% OFF` : `₹${formData.config?.discountValue || 0} OFF`}
-                    </h2>
-                    <p className="text-blue-100 text-xs mt-1">
-                    {formData.mode === 'PERCENTAGE' ? `Up to ₹${formData.config?.maxDiscount || 'Unlimited'}` : 'Flat Discount'}
-                    </p>
                 </div>
-                <div className="p-6">
-                    <div className="text-center mb-6">
-                    <p className="text-gray-500 text-sm leading-relaxed min-h-[40px]">
-                        {formData.description || 'Description will appear here...'}
-                    </p>
+                                
+                {/* 🎨 Coupon Design Customization */}
+                <div className="border-t border-gray-200 mt-8 pt-6">
+                    <h3 className="text-xs font-black text-gray-900 uppercase tracking-widest mb-6 flex items-center gap-2">
+                        <div className="w-1 h-3 bg-purple-500 rounded-full"></div> Coupon Design
+                    </h3>
+                    <CouponCustomization
+                        styling={formData.config?.styling || DEFAULT_COUPON_STYLING}
+                        onStylingChange={(newStyling) => setFormData({
+                            ...formData, 
+                            config: { ...(formData.config || (DEFAULT_COUPON_CONFIG as any)), styling: newStyling }
+                        })}
+                        couponCode={formData.code || 'CODE'}
+                        discountValue={formData.config?.discountValue || 0}
+                        discountMode={formData.mode || 'PERCENTAGE'}
+                    />
+                </div>
+            </div>
+
+            {/* Fixed Footer for Actions */}
+            <div className="p-6 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3 shrink-0 rounded-bl-2xl">
+                <button 
+                    onClick={onClose}
+                    className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 text-sm font-medium transition-colors"
+                >
+                    Cancel
+                </button>
+                <button 
+                    onClick={handleSaveClick}
+                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-md transition-all active:scale-95"
+                >
+                    {couponToEdit ? 'Update Coupon' : 'Create Coupon'}
+                </button>
+            </div>
+        </div>
+
+            {/* Right Side: Design Preview Sidebar (Sticky-ish / Scrollable) */}
+            <div className="w-full lg:w-[400px] h-full bg-gray-50 flex flex-col min-h-0 border-l border-gray-100 shrink-0">
+                <div className="p-8 flex-1 overflow-y-auto pt-16 flex flex-col items-center custom-scrollbar">
+
+                <div className="w-full flex flex-col items-center">
+                    <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-8">Live Design Preview</h3>
+
+                {/* Live Ticket Preview — uses CouponPreview so design changes reflect instantly */}
+                <div className="bg-gray-900 rounded-2xl p-6 w-full flex items-center justify-center overflow-hidden mb-6 shadow-inner">
+                    <div className="transform scale-[0.75] sm:scale-[0.85] lg:scale-[0.85] origin-top transition-transform">
+                        <CouponPreview
+                            styling={previewStyling}
+                            couponCode={formData.code || 'CODE'}
+                            discountValue={formData.config?.discountValue || 0}
+                            discountMode={formData.mode || 'PERCENTAGE'}
+                            imageUrl={previewStyling.imageUrl}
+                        />
                     </div>
-                    
+                </div>
+
+                {/* Code copy + meta */}
+                <div className="w-full space-y-3">
                     <div className="relative group">
-                        <div className="bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 p-3 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
-                            <span className="text-xs text-gray-500 font-medium mb-1">COUPON CODE</span>
-                            <span className="text-lg font-mono font-bold text-gray-800 tracking-wider">
+                        <div className="rounded-lg border-2 border-dashed border-gray-200 p-2.5 flex flex-col items-center bg-white">
+                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-0.5">Coupon Code</span>
+                            <span className="text-base font-mono font-bold tracking-wider text-gray-900">
                                 {formData.code || 'CODE'}
                             </span>
                         </div>
                         {formData.code && (
-                             <button 
+                            <button
                                 onClick={handleCopyCode}
                                 className="absolute top-1/2 -translate-y-1/2 right-2 p-1.5 bg-white shadow-sm border border-gray-200 rounded hover:bg-gray-50 text-gray-500 hover:text-blue-600 transition-colors"
                                 title="Copy Code"
@@ -1044,33 +1461,33 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                             </button>
                         )}
                         {copied && (
-                            <div className="absolute top-0 right-0 -mt-8 bg-black text-white text-xs px-2 py-1 rounded shadow-lg animate-bounce">
+                            <div className="absolute top-0 right-0 -mt-7 bg-black text-white text-xs px-2 py-1 rounded shadow-lg">
                                 Copied!
                             </div>
                         )}
                     </div>
-
-                    <div className="mt-6 space-y-2">
-                    <div className="flex items-start text-xs text-gray-500">
-                        <Check size={14} className="mr-2 text-green-500 mt-0.5" />
-                        <span>Valid for {scope === 'SPECIAL' ? `${selectedVendors.length} selected vendors` : 'all eligible adventures'}</span>
-                    </div>
-                    {formData.totalUsageLimit && (
+                    <p className="text-gray-400 text-xs text-center leading-relaxed">
+                        {formData.description || 'Description will appear here...'}
+                    </p>
+                    <div className="space-y-1">
                         <div className="flex items-start text-xs text-gray-500">
-                            <AlertCircle size={14} className="mr-2 text-orange-500 mt-0.5" />
-                            <span>Limited to first {formData.totalUsageLimit} redemptions</span>
+                            <Check size={12} className="mr-2 text-green-500 mt-0.5 shrink-0" />
+                            <span>Valid for {scope === 'SPECIAL' ? `${selectedVendors.length} selected vendors` : 'all eligible adventures'}</span>
                         </div>
-                    )}
-                    {formData.validTill && (
-                        <div className="flex items-start text-xs text-gray-500">
-                            <Clock size={14} className="mr-2 text-blue-500 mt-0.5" />
-                            <span>Expires: {new Date(formData.validTill).toLocaleDateString()}</span>
-                        </div>
-                    )}
+                        {formData.totalUsageLimit && (
+                            <div className="flex items-start text-xs text-gray-500">
+                                <AlertCircle size={12} className="mr-2 text-orange-500 mt-0.5 shrink-0" />
+                                <span>Limited to first {formData.totalUsageLimit} redemptions</span>
+                            </div>
+                        )}
+                        {formData.validTill && (
+                            <div className="flex items-start text-xs text-gray-500">
+                                <Clock size={12} className="mr-2 text-blue-500 mt-0.5 shrink-0" />
+                                <span>Expires: {new Date(formData.validTill).toLocaleDateString()}</span>
+                            </div>
+                        )}
                     </div>
                 </div>
-                </div>
-
                 {/* Influencer Summary Block */}
                 {scope === 'INFLUENCER' && (
                     <div className="mt-4 w-full max-w-xs bg-indigo-50 border border-indigo-100 p-4 rounded-xl">
@@ -1092,14 +1509,16 @@ const CouponModal: React.FC<CouponModalProps> = ({ isOpen, onClose, scope, coupo
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-indigo-500">Lock-in:</span>
-                                <span className="font-bold">{formData.config?.payoutRules?.lockInDays} Days</span>
+                                <span className="font-bold">{formData.config?.payoutRules?.lockInDays || 7} Days</span>
                             </div>
                         </div>
                     </div>
                 )}
+                    </div>
+                </div>
             </div>
         </div>
-        </div>
+    </div>
         <ConfirmationModal 
             isOpen={showConfirm}
             title={couponToEdit ? "Update Coupon?" : "Create New Coupon?"}

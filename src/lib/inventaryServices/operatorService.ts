@@ -2,11 +2,20 @@ import { api } from './api';
 
 export const operatorService = {
     getOperators: async () => {
-        const response = await api.get<any>('/operators');
-        // Support both paginated and flat responses
-        if (response && response.rows && Array.isArray(response.rows)) {
-            return response.rows;
-        }
-        return Array.isArray(response) ? response : [];
+        // Fixed: Use new endpoint that only returns vendors with TBRs
+        // This prevents showing operators in dropdown that have no TBRs to filter
+        const response = await api.get<any>('/vendors/with-tbrs');
+        
+        // The api.ts handleResponse returns the data directly for this endpoint
+        const operators = response || [];
+        
+        console.log('operatorService.getOperators - response:', response);
+        console.log('operatorService.getOperators - operators:', operators);
+        
+        // The backend already formats the data correctly, just return it
+        // Each operator has: { id, name, businessName }
+        
+        console.log('operatorService.getOperators - final operators:', operators);
+        return operators;
     },
 };

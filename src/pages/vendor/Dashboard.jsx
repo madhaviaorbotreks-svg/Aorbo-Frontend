@@ -36,6 +36,7 @@ import {
     User,
 } from "lucide-react";
 import { apiVendor } from "@/lib/api";
+import { safeFormatDate } from "@/utils/dateUtils";
 
 const VendorDashboard = () => {
     // State for dashboard data
@@ -54,6 +55,20 @@ const VendorDashboard = () => {
 
             if (response.success) {
                 console.log("Dashboard data received:", response.data);
+                
+                // Debug upcoming treks dates
+                if (response.data.upcoming_treks) {
+                    console.log("Upcoming treks dates debug:");
+                    response.data.upcoming_treks.forEach((trek, index) => {
+                        console.log(`Trek ${index + 1}:`, {
+                            title: trek.title,
+                            start_date: trek.start_date,
+                            start_date_type: typeof trek.start_date,
+                            formatted: formatDateIndian(trek.start_date)
+                        });
+                    });
+                }
+                
                 setDashboardData(response.data);
             } else {
                 throw new Error(
@@ -104,14 +119,32 @@ const VendorDashboard = () => {
         }).format(amount);
     };
 
-    // Function to format date
+    // Function to format date using safe date utilities with Indian locale
     const formatDate = (dateString) => {
+        return safeFormatDate(dateString, 'date', 'TBD');
+    };
+
+    // Enhanced date formatter with Indian locale
+    const formatDateIndian = (dateString) => {
         if (!dateString) return "TBD";
-        return new Date(dateString).toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-        });
+        
+        try {
+            const date = new Date(dateString);
+            
+            // Check if the date is valid
+            if (isNaN(date.getTime())) {
+                return "TBD";
+            }
+            
+            return date.toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+            });
+        } catch (error) {
+            console.error("Date formatting error:", error, "for date:", dateString);
+            return "TBD";
+        }
     };
 
     // Loading state
@@ -325,7 +358,7 @@ const VendorDashboard = () => {
                                                             {trek.title}
                                                         </TableCell>
                                                         <TableCell>
-                                                            {formatDate(
+                                                            {formatDateIndian(
                                                                 trek.start_date
                                                             )}
                                                         </TableCell>
@@ -488,7 +521,7 @@ const VendorDashboard = () => {
                                                     </Badge>
                                                 </TableCell>
                                                 <TableCell>
-                                                    {formatDate(
+                                                    {formatDateIndian(
                                                         booking.created_at
                                                     )}
                                                 </TableCell>
@@ -542,7 +575,7 @@ const VendorDashboard = () => {
                                                             )}
                                                         </div>
                                                         <span className="text-sm text-muted-foreground">
-                                                            {formatDate(
+                                                            {formatDateIndian(
                                                                 review.created_at
                                                             )}
                                                         </span>

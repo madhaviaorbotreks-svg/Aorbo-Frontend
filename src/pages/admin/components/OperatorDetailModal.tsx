@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ApplicationStatus, Operator, ActionType, BusinessEntity } from '../../../../types';
-import { X, FileText, CreditCard, User, Building2, AlertCircle, History, ExternalLink, ArrowRightLeft, CheckCircle2 } from 'lucide-react';
+import { X, FileText, CreditCard, User, Building2, AlertCircle, History, ExternalLink, ArrowRightLeft, CheckCircle2, Eye } from 'lucide-react';
 import Avatar from './Avatar';
+import { ImageViewerModal } from '../../../components/ImageViewerModal';
 
 interface OperatorDetailModalProps {
   isOpen: boolean;
@@ -16,6 +17,12 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
   operator,
   onAction
 }) => {
+  const [imageViewer, setImageViewer] = useState<{ isOpen: boolean; url: string | null; title: string }>({
+    isOpen: false,
+    url: null,
+    title: ''
+  });
+
   if (!isOpen || !operator) return null;
 
   const extractReason = (html?: string | null) => {
@@ -101,11 +108,18 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
           <div className={`relative flex-1 bg-gray-100 flex items-center justify-center overflow-hidden ${isChanged ? 'border-r border-gray-200' : ''}`}>
              {isUploaded ? (
               <>
-                <img src={doc.url} alt={title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
-                  <a href={doc.url} target="_blank" rel="noreferrer" className="bg-white text-gray-900 text-xs px-4 py-2 rounded-full font-bold shadow-lg flex items-center hover:bg-gray-50 transform translate-y-2 group-hover:translate-y-0 transition-all">
-                    <ExternalLink className="w-3 h-3 mr-2" />
+                <img src={doc.url || ''} alt={title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px] space-x-2">
+                  <button
+                    onClick={() => setImageViewer({ isOpen: true, url: doc.url || null, title })}
+                    className="bg-white text-gray-900 text-xs px-4 py-2 rounded-full font-bold shadow-lg flex items-center hover:bg-gray-50 transform translate-y-2 group-hover:translate-y-0 transition-all"
+                  >
+                    <Eye className="w-3 h-3 mr-2" />
                     View Full
+                  </button>
+                  <a href={doc.url} target="_blank" rel="noreferrer" className="bg-indigo-600 text-white text-xs px-4 py-2 rounded-full font-bold shadow-lg flex items-center hover:bg-indigo-700 transform translate-y-2 group-hover:translate-y-0 transition-all">
+                    <ExternalLink className="w-3 h-3 mr-2" />
+                    Open
                   </a>
                 </div>
               </>
@@ -120,13 +134,16 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
 
           {/* Old Document (Only if changed) */}
           {isChanged && doc.oldUrl && (
-             <div className="relative flex-1 bg-red-50 flex items-center justify-center overflow-hidden border-l-4 border-red-100">
+             <div className="relative flex-1 bg-red-50 flex items-center justify-center overflow-hidden border-l-4 border-red-100 group/old">
                 <img src={doc.oldUrl} alt="Old Version" className="w-full h-full object-cover opacity-80 grayscale hover:grayscale-0 transition-all duration-300" />
                  <div className="absolute top-2 right-2 bg-red-600 text-white px-2 py-1 text-[10px] font-bold rounded shadow-sm">PREVIOUS</div>
-                 <div className="absolute bottom-4">
-                     <a href={doc.oldUrl} target="_blank" rel="noreferrer" className="text-[10px] bg-white border border-red-200 text-red-600 px-3 py-1 rounded-full shadow-sm hover:bg-red-50 flex items-center font-bold">
-                        <History className="w-3 h-3 mr-1" /> View Old
-                     </a>
+                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/old:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[1px]">
+                     <button
+                       onClick={() => setImageViewer({ isOpen: true, url: doc.oldUrl || null, title: `${title} (Previous)` })}
+                       className="text-xs bg-white border border-red-200 text-red-600 px-3 py-1.5 rounded-full shadow-sm hover:bg-red-50 flex items-center font-bold"
+                     >
+                        <Eye className="w-3 h-3 mr-1" /> View Old
+                     </button>
                  </div>
              </div>
           )}
@@ -159,13 +176,29 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
   };
 
   // Button Visibility Logic
-  const showReverify = operator.status === ApplicationStatus.NEW;
-  const showReject = operator.status === ApplicationStatus.APPROVED || operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
-  const showApprove = operator.status === ApplicationStatus.APPROVED || operator.status === ApplicationStatus.NEW || operator.status === ApplicationStatus.REVERIFICATION || operator.status === ApplicationStatus.REJECTED || operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  console.log('Operator Status:', operator.status, 'Type:', typeof operator.status);
+  console.log('ApplicationStatus.NEW:', ApplicationStatus.NEW);
+  console.log('Status Match:', operator.status === ApplicationStatus.NEW);
+  
+  // Backend sends 'KYC_SUBMITTED' for new applications, frontend expects 'NEW'
+  const isNewApplication = operator.status === ApplicationStatus.NEW || operator.status === 'NEW' || operator.status === 'KYC_SUBMITTED';
+  const isReverificationUpdated = operator.status === ApplicationStatus.REVERIFICATION_UPDATED || operator.status === 'REVERIFICATION_UPDATED';
+  const isApproved = operator.status === ApplicationStatus.APPROVED || operator.status === 'APPROVED';
+  const isRejected = operator.status === ApplicationStatus.REJECTED || operator.status === 'REJECTED';
+  const isReverification = operator.status === ApplicationStatus.REVERIFICATION || operator.status === 'REVERIFY';
+  const isKycUpdatePending = operator.status === ApplicationStatus.KYC_UPDATE_PENDING || operator.status === 'KYC_UPDATE_PENDING';
+  
+  const showReverify = isNewApplication || isReverificationUpdated;
+  const showReject = isApproved || isNewApplication || isReverification || isReverificationUpdated || isKycUpdatePending;
+  const showApprove = isApproved || isNewApplication || isReverification || isReverificationUpdated || isRejected || isKycUpdatePending;
+  
+  console.log('Button Visibility:', { showReverify, showReject, showApprove });
   
   // Pending State
   const isPending = operator.status === ApplicationStatus.REVERIFICATION_PENDING;
-  const isKycUpdate = operator.status === ApplicationStatus.KYC_UPDATE_PENDING;
+  const isKycUpdate = isKycUpdatePending;
+  
+  console.log('Pending States:', { isPending, isKycUpdate });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 bg-opacity-50 backdrop-blur-sm p-4 transition-all duration-300 py-8">
@@ -288,7 +321,11 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
                 <div>
                    <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Entity Verification ({operator.businessEntity})</h4>
                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {entityDocs.map((doc) => renderDocumentCard(doc, doc==="Board Resolution" ? false: true))}
+                      {entityDocs.map((doc) => (
+                        <React.Fragment key={doc}>
+                          {renderDocumentCard(doc, doc === "Board Resolution" ? false : true)}
+                        </React.Fragment>
+                      ))}
                    </div>
                 </div>
                    }
@@ -359,7 +396,7 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
               Close
             </button>
 
-            {/* Action Buttons based on Logic - VIBRANT COLORS */}
+            {/* Action Buttons - Show for all except REVERIFICATION_PENDING */}
             {!isPending && (
               <>
                 {showReverify && (
@@ -395,6 +432,14 @@ const OperatorDetailModal: React.FC<OperatorDetailModalProps> = ({
             )}
           </div>
         </div>
+        
+        {/* Image Viewer Modal */}
+        <ImageViewerModal
+          isOpen={imageViewer.isOpen}
+          imageUrl={imageViewer.url}
+          title={imageViewer.title}
+          onClose={() => setImageViewer({ isOpen: false, url: null, title: '' })}
+        />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -885,51 +885,97 @@ export default function Customers() {
                                                                     {/* Collapsible traveler details row for grouped view */}
                                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
                                                                         <tr className="bg-muted/20">
-                                                                            <td colSpan="5" className="p-3">
-                                                                                <div className="bg-white rounded-lg border p-3">
-                                                                                    <h4 className="font-medium text-sm mb-3 text-muted-foreground">
-                                                                                        Traveler Details
-                                                                                    </h4>
+                                                                            <td colSpan="5" className="p-4">
+                                                                                <div className="bg-white rounded-lg border p-4 space-y-4">
+                                                                                    
+                                                                                    {/* Primary Customer Details */}
+                                                                                    <div className="border-b pb-3">
+                                                                                        <h4 className="font-semibold text-sm mb-3 text-primary flex items-center gap-2">
+                                                                                            <Users className="h-4 w-4" />
+                                                                                            Primary Customer
+                                                                                        </h4>
+                                                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                                                            <div>
+                                                                                                <p className="text-xs text-muted-foreground">Name</p>
+                                                                                                <p className="font-medium text-sm">{customer.name}</p>
+                                                                                            </div>
+                                                                                            <div>
+                                                                                                <p className="text-xs text-muted-foreground">Contact</p>
+                                                                                                <p className="font-medium text-sm">{customer.phone}</p>
+                                                                                                <p className="text-xs text-muted-foreground">{customer.email}</p>
+                                                                                            </div>
+                                                                                            <div>
+                                                                                                <p className="text-xs text-muted-foreground">Age</p>
+                                                                                                <p className="font-medium text-sm">{travelerData[customer.bookingId]?.[0]?.age || 'N/A'}</p>
+                                                                                            </div>
+                                                                                            <div>
+                                                                                                <p className="text-xs text-muted-foreground">Gender</p>
+                                                                                                <p className="font-medium text-sm">{travelerData[customer.bookingId]?.[0]?.gender || 'N/A'}</p>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    </div>
+
+                                                                                    {/* Sub-Travelers */}
                                                                                     {loadingTravelers.has(customer.bookingId) ? (
                                                                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                                                                             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                                                                                             Loading travelers...
                                                                                         </div>
-                                                                                    ) : travelerData[customer.bookingId]?.length > 0 ? (
-                                                                                        <div className="space-y-2">
-                                                                                            {travelerData[customer.bookingId].map((traveler, index) => (
-                                                                                                <div key={`traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
-                                                                                                    <div className="flex items-center gap-2">
-                                                                                                        <div className="w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center">
-                                                                                                            <span className="text-xs font-medium text-primary">
-                                                                                                                {index + 1}
-                                                                                                            </span>
-                                                                                                        </div>
-                                                                                                        <div>
-                                                                                                            <p className="font-medium text-sm">{traveler.name}</p>
-                                                                                                            <p className="text-xs text-muted-foreground">
-                                                                                                                ID: {traveler.id}
-                                                                                                            </p>
+                                                                                    ) : travelerData[customer.bookingId]?.length > 1 ? (
+                                                                                        <div className="border-b pb-3">
+                                                                                            <h4 className="font-semibold text-sm mb-3 text-primary">
+                                                                                                Sub-Travelers ({travelerData[customer.bookingId].length - 1})
+                                                                                            </h4>
+                                                                                            <div className="space-y-2">
+                                                                                                {travelerData[customer.bookingId].slice(1).map((traveler, index) => (
+                                                                                                    <div key={`sub-traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                                                                                                        <span className="font-medium text-sm">{traveler.name}</span>
+                                                                                                        <div className="flex gap-4 text-sm text-muted-foreground">
+                                                                                                            <span>Age: {traveler.age || 'N/A'}</span>
+                                                                                                            <span>Gender: {traveler.gender || 'N/A'}</span>
                                                                                                         </div>
                                                                                                     </div>
-                                                                                                    <div className="flex items-center gap-3 text-sm">
-                                                                                                        <div className="text-center">
-                                                                                                            <p className="font-medium">{traveler.age || 'N/A'}</p>
-                                                                                                            <p className="text-xs text-muted-foreground">Age</p>
-                                                                                                        </div>
-                                                                                                        <div className="text-center">
-                                                                                                            <p className="font-medium">{traveler.gender || 'N/A'}</p>
-                                                                                                            <p className="text-xs text-muted-foreground">Gender</p>
-                                                                                                        </div>
-                                                                                                    </div>
-                                                                                                </div>
-                                                                                            ))}
+                                                                                                ))}
+                                                                                            </div>
                                                                                         </div>
-                                                                                    ) : (
-                                                                                        <p className="text-sm text-muted-foreground">
-                                                                                            No traveler details available
-                                                                                        </p>
-                                                                                    )}
+                                                                                    ) : null}
+
+                                                                                    {/* Booking Details */}
+                                                                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                                                        <div>
+                                                                                            <p className="text-xs text-muted-foreground">Total Slots</p>
+                                                                                            <p className="font-medium text-sm">{customer.totalTravelers || customer.slotsBooked}</p>
+                                                                                        </div>
+                                                                                        
+                                                                                        {/* Coupon Details */}
+                                                                                        {customer.coupon ? (
+                                                                                            <>
+                                                                                                <div>
+                                                                                                    <p className="text-xs text-muted-foreground">Coupon Code</p>
+                                                                                                    <p className="font-medium text-sm text-orange-600">{customer.coupon.code}</p>
+                                                                                                </div>
+                                                                                                <div>
+                                                                                                    <p className="text-xs text-muted-foreground">Discount</p>
+                                                                                                    <p className="font-medium text-sm text-green-600">
+                                                                                                        ₹{customer.coupon.discountValue?.toLocaleString('en-IN')}
+                                                                                                    </p>
+                                                                                                </div>
+                                                                                            </>
+                                                                                        ) : (
+                                                                                            <div>
+                                                                                                <p className="text-xs text-muted-foreground">Coupon</p>
+                                                                                                <p className="font-medium text-sm text-muted-foreground">No coupon applied</p>
+                                                                                            </div>
+                                                                                        )}
+                                                                                        
+                                                                                        {/* Vendor Share */}
+                                                                                        <div>
+                                                                                            <p className="text-xs text-muted-foreground">Vendor Share</p>
+                                                                                            <p className="font-medium text-sm text-blue-600">
+                                                                                                ₹{customer.vendorShare?.toLocaleString('en-IN') || '0'}
+                                                                                            </p>
+                                                                                        </div>
+                                                                                    </div>
                                                                                 </div>
                                                                             </td>
                                                                         </tr>
@@ -1011,9 +1057,8 @@ export default function Customers() {
                                                 const hasDispute =
                                                     !!meta && meta.total > 0;
                                                 return (
-                                                    <>
+                                                    <React.Fragment key={`${customer.id}-${customer.bookingId}`}>
                                                         <tr
-                                                            key={customer.id}
                                                             className={`${
                                                                 hasDispute
                                                                     ? "bg-red-50 "
@@ -1030,6 +1075,14 @@ export default function Customers() {
                                                                     <p className="text-sm text-muted-foreground">
                                                                         ID: {customer.id}
                                                                     </p>
+                                                                    {/* Display Age and Gender from first traveler */}
+                                                                    {travelerData[customer.bookingId]?.[0] && (
+                                                                        <p className="text-xs text-primary font-medium mt-1">
+                                                                            {travelerData[customer.bookingId][0].gender === 'Male' ? 'M' : 
+                                                                             travelerData[customer.bookingId][0].gender === 'Female' ? 'F' : 
+                                                                             travelerData[customer.bookingId][0].gender || 'N/A'}, {travelerData[customer.bookingId][0].age || 'N/A'}
+                                                                        </p>
+                                                                    )}
                                                                 </div>
                                                                 <div className="h-8 w-8 flex items-center justify-center">
                                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) ? (
@@ -1154,6 +1207,10 @@ export default function Customers() {
                                                                         Coupon Discount: ₹{customer.couponDiscount.toLocaleString('en-IN')}
                                                                     </p>
                                                                 )}
+                                                                {/* Vendor Share - prominently displayed */}
+                                                                <p className="text-sm font-semibold text-blue-600 mt-2 pt-2 border-t">
+                                                                    Your Share: ₹{(customer.vendorShare ?? 0).toLocaleString('en-IN')}
+                                                                </p>
                                                             </div>
                                                         </td>
 {/* Actions column - Hidden as per user request */}
@@ -1163,55 +1220,107 @@ export default function Customers() {
                                                     {expandedRows.has(`${customer.id}-${customer.bookingId}`) && (
                                                         <tr className="bg-muted/20">
                                                             <td colSpan="6" className="p-4">
-                                                                <div className="bg-white rounded-lg border p-4">
-                                                                    <h4 className="font-medium text-sm mb-3 text-muted-foreground">
-                                                                        Traveler Details
-                                                                    </h4>
+                                                                <div className="bg-white rounded-lg border p-4 space-y-4">
+                                                                    
+                                                                    {/* Primary Customer Details */}
+                                                                    <div className="border-b pb-3">
+                                                                        <h4 className="font-semibold text-sm mb-3 text-primary flex items-center gap-2">
+                                                                            <Users className="h-4 w-4" />
+                                                                            Primary Customer
+                                                                        </h4>
+                                                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                                            <div>
+                                                                                <p className="text-xs text-muted-foreground">Name</p>
+                                                                                <p className="font-medium text-sm">{customer.name}</p>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className="text-xs text-muted-foreground">Contact</p>
+                                                                                <p className="font-medium text-sm">{customer.phone}</p>
+                                                                                <p className="text-xs text-muted-foreground">{customer.email}</p>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className="text-xs text-muted-foreground">Age</p>
+                                                                                <p className="font-medium text-sm">{travelerData[customer.bookingId]?.[0]?.age || 'N/A'}</p>
+                                                                            </div>
+                                                                            <div>
+                                                                                <p className="text-xs text-muted-foreground">Gender</p>
+                                                                                <p className="font-medium text-sm">{travelerData[customer.bookingId]?.[0]?.gender || 'N/A'}</p>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* Sub-Travelers */}
                                                                     {loadingTravelers.has(customer.bookingId) ? (
                                                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                                                             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                                                                             Loading travelers...
                                                                         </div>
-                                                                    ) : travelerData[customer.bookingId]?.length > 0 ? (
-                                                                        <div className="space-y-2">
-                                                                            {travelerData[customer.bookingId].map((traveler, index) => (
-                                                                                <div key={`traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
-                                                                                    <div className="flex items-center gap-3">
-                                                                                        <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
-                                                                                            <span className="text-xs font-medium text-primary">
-                                                                                                {index + 1}
-                                                                                            </span>
-                                                                                        </div>
-                                                                                        <div>
-                                                                                            <p className="font-medium text-sm">{traveler.name}</p>
-                                                                                            <p className="text-xs text-muted-foreground">
-                                                                                                ID: {traveler.id}
-                                                                                            </p>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                    <div className="flex items-center gap-4 text-sm">
-                                                                                        <div className="text-center">
-                                                                                            <p className="font-medium">{traveler.age || 'N/A'}</p>
-                                                                                            <p className="text-xs text-muted-foreground">Age</p>
-                                                                                        </div>
-                                                                                        <div className="text-center">
-                                                                                            <p className="font-medium">{traveler.gender || 'N/A'}</p>
-                                                                                            <p className="text-xs text-muted-foreground">Gender</p>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </div>
-                                                                            ))}
-                                                                        </div>
                                                                     ) : (
-                                                                        <p className="text-sm text-muted-foreground">
-                                                                            No traveler details available
-                                                                        </p>
+                                                                        <div className="border-b pb-3">
+                                                                            <h4 className="font-semibold text-sm mb-3 text-primary">
+                                                                                Sub-Travelers ({travelerData[customer.bookingId]?.length > 1 ? travelerData[customer.bookingId].length - 1 : 0})
+                                                                            </h4>
+                                                                            {travelerData[customer.bookingId]?.length > 1 ? (
+                                                                                <div className="space-y-2">
+                                                                                    {travelerData[customer.bookingId].slice(1).map((traveler, index) => (
+                                                                                        <div key={`sub-traveler-${customer.bookingId}-${traveler.id || index}`} className="flex items-center justify-between p-2 bg-muted/30 rounded">
+                                                                                            <span className="font-medium text-sm">{traveler.name}</span>
+                                                                                            <div className="flex gap-4 text-sm text-muted-foreground">
+                                                                                                <span>Age: {traveler.age || 'N/A'}</span>
+                                                                                                <span>Gender: {traveler.gender || 'N/A'}</span>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            ) : (
+                                                                                <p className="text-sm text-muted-foreground">
+                                                                                    No additional travelers
+                                                                                </p>
+                                                                            )}
+                                                                        </div>
                                                                     )}
+
+                                                                    {/* Booking Details */}
+                                                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                                        <div>
+                                                                            <p className="text-xs text-muted-foreground">Total Slots</p>
+                                                                            <p className="font-medium text-sm">{customer.totalTravelers || customer.slotsBooked}</p>
+                                                                        </div>
+                                                                        
+                                                                        {/* Coupon Details */}
+                                                                        {customer.coupon ? (
+                                                                            <>
+                                                                                <div>
+                                                                                    <p className="text-xs text-muted-foreground">Coupon Code</p>
+                                                                                    <p className="font-medium text-sm text-orange-600">{customer.coupon.code}</p>
+                                                                                </div>
+                                                                                <div>
+                                                                                    <p className="text-xs text-muted-foreground">Discount</p>
+                                                                                    <p className="font-medium text-sm text-green-600">
+                                                                                        ₹{customer.coupon.discountValue?.toLocaleString('en-IN')}
+                                                                                    </p>
+                                                                                </div>
+                                                                            </>
+                                                                        ) : (
+                                                                            <div>
+                                                                                <p className="text-xs text-muted-foreground">Coupon</p>
+                                                                                <p className="font-medium text-sm text-muted-foreground">No coupon applied</p>
+                                                                            </div>
+                                                                        )}
+                                                                        
+                                                                        {/* Vendor Share */}
+                                                                        <div>
+                                                                            <p className="text-xs text-muted-foreground">Vendor Share</p>
+                                                                            <p className="font-medium text-sm text-blue-600">
+                                                                                ₹{customer.vendorShare?.toLocaleString('en-IN') || '0'}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
                                                                 </div>
                                                             </td>
                                                         </tr>
                                                     )}
-                                                    </>
+                                                </React.Fragment>
                                                 );
                                             })
                                         )}

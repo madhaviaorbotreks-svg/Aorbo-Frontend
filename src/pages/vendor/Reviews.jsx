@@ -41,7 +41,7 @@ import {
     ChevronLeft,
     ChevronRight,
 } from "lucide-react";
-import { apiVendor } from "@/lib/api";
+import { apiCall } from "@/lib/api";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DashboardHeader } from "@/components/ui/dashboard-header";
@@ -285,12 +285,13 @@ const Reviews = () => {
                 ...(status !== "all" && { status }),
                 ...(trekId !== "all" && { trekId }),
             };
-
-            const response = await apiVendor.getVendorRatingsUnlimited(params);
+            const queryString = new URLSearchParams(params).toString();
+            const response = await apiCall(`/api/vendor/reviews/ratings/unlimited${queryString ? `?${queryString}` : ""}`);
 
             if (response && response.success) {
-                setReviews(response.reviews || []);
-                setTotalCount(response.totalCount || response.reviews?.length || 0);
+                // Map the new review layout to what the frontend expects
+                setReviews(response.data || []);
+                setTotalCount(response.totalCount || response.data?.length || 0);
             }
         } catch (error) {
             console.error("Error fetching vendor ratings:", error);
@@ -303,7 +304,7 @@ const Reviews = () => {
     const fetchAnalytics = async () => {
         try {
             setAnalyticsLoading(true);
-            const response = await apiVendor.getReviewAnalytics();
+            const response = await apiCall("/api/vendor/reviews/analytics");
 
             if (response && response.success && response.data) {
                 setAnalytics(response.data);
@@ -318,7 +319,7 @@ const Reviews = () => {
     // Fetch treks for filter
     const fetchTreks = async () => {
         try {
-            const response = await apiVendor.getTreks();
+            const response = await apiCall("/api/vendor/treks");
             if (response && response.success) {
                 setTreks(response.treks || []);
             }
@@ -330,10 +331,10 @@ const Reviews = () => {
     // Update review status
     const updateReviewStatus = async (reviewId, newStatus) => {
         try {
-            const response = await apiVendor.updateReviewStatus(
-                reviewId,
-                newStatus
-            );
+            const response = await apiCall(`/api/vendor/reviews/${reviewId}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: newStatus }),
+            });
             if (response && response.success) {
                 // Refresh reviews
                 fetchReviews(currentPage, searchTerm, statusFilter, trekFilter);
@@ -427,7 +428,9 @@ const Reviews = () => {
             // Extract the actual rating ID from the formatted ID (REV-123 -> 123)
             const actualRatingId = reviewToReport.replace('REV-', '');
             
-            const response = await apiVendor.reportRating(actualRatingId);
+            const response = await apiCall(`/api/vendor/reviews/${actualRatingId}/report`, {
+                method: "POST"
+            });
             if (response && response.success) {
                 const next = new Set(flaggedReviews);
                 next.add(reviewToReport);
@@ -860,7 +863,7 @@ const Reviews = () => {
                                         <TableHead className="bg-white sticky top-0 z-10">Service</TableHead>
                                         <TableHead className="bg-white sticky top-0 z-10">Customer</TableHead>
                                         <TableHead className="bg-white sticky top-0 z-10">Date</TableHead>
-                                        <TableHead className="bg-white sticky top-0 z-10">Place Rating</TableHead>
+                                        <TableHead className="bg-white sticky top-0 z-10">User Rating</TableHead>{/* FIX: was "Place Rating" — renamed to "User Rating" as per requirement */}
                                         <TableHead className="bg-white sticky top-0 z-10 min-w-[300px]">Feedback</TableHead>
                                         <TableHead className="bg-white sticky top-0 z-10">Status</TableHead>
                                         <TableHead className="bg-white sticky top-0 z-10">Actions</TableHead>
@@ -882,7 +885,7 @@ const Reviews = () => {
                                             )}
                                         >
                                             <TableCell className="font-mono text-sm">{String(review.id)}</TableCell>
-                                            <TableCell className="font-mono text-sm">{String(review.booking || "N/A")}</TableCell>
+                                            <TableCell className="font-mono text-sm">{String(review.booking?.id || review.booking || "N/A")}</TableCell>{/* FIX: review.booking is an object {id:"BOOK-1234"}, String({...}) was rendering "[object Object]" — now correctly extracts .id property */}
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-medium">{String(review.trek?.title || "Unknown Trek")}</span>
@@ -954,7 +957,16 @@ const Reviews = () => {
                                                 {(flaggedReviews.has(review.id) || review.flagged) ? (
                                                     <Badge className="bg-red-100 text-red-800 border-red-200">Flagged</Badge>
                                                 ) : (
-                                                    <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200">OK</Badge>
+                                                    // FIX: was hardcoded "OK" — not reading review.status at all, so all non-flagged rows showed "OK"
+                                                    // Now shows the actual status value from the data (e.g. approved, pending, rejected)
+                                                    <Badge className={
+                                                        review.status === "approved" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
+                                                        review.status === "pending"  ? "bg-yellow-100 text-yellow-800 border-yellow-200" :
+                                                        review.status === "rejected" ? "bg-red-100 text-red-800 border-red-200" :
+                                                        "bg-gray-100 text-gray-800 border-gray-200" // FIX: fallback for any other status value
+                                                    }>
+                                                        {review.status || "Unknown"}{/* FIX: show actual status, fallback to "Unknown" if missing */}
+                                                    </Badge>
                                                 )}
                                             </TableCell>
                                             <TableCell>

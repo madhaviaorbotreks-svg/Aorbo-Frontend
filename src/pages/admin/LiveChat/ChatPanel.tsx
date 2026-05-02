@@ -193,7 +193,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
           };
           setupListeners();
 
-          const chatId = ticket.id || generateChatId();
+          const chatId = ticket.ticket_id || ticket.id || generateChatId();
           console.log('ChatPanel - Joining chat room with ID:', chatId);
           setTimeout(() => {
             if (socketService.isConnected()) {
@@ -263,39 +263,23 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
 
   // Handle incoming messages
   const handleNewMessage = useCallback((data: any) => {
-    console.log('📨 ChatPanel - Received socket event:', {
-      event: 'new_message', data: data
-    });
-    
     try {
-      let messageData, chatId;
-      if (data.message) {
-        messageData = data.message;
-        chatId = data.chat_id || data.chatId;
-      } else if (data.text || data.message) {
-        messageData = data;
-        chatId = data.chat_id || data.chatId || data.roomId;
-      } else {
-        console.warn('Unknown message structure:', data);
-        return;
-      }
+      // Backend emits flat: { id, sender_id, receiver_id, message, sender_type, message_type, createdAt }
+      // socketService now passes this through unchanged
+      const messageData = data;
+      const chatId = data.chat_id || data.chatId;
+
       const senderId = String(messageData.sender_id);
       const receiverId = String(messageData.receiver_id);
       const userIdStr = String(user?.id);
       const vendorIdStr = String(ticket.vendorId);
-      
+
       const isMessageForThisChat = (
         (senderId === vendorIdStr && receiverId === userIdStr) ||
         (receiverId === vendorIdStr && senderId === userIdStr)
       );
-      if (!isMessageForThisChat) {
-        console.log('❌ Message not for this chat:', {
-          reason: `Expected chat between ${userIdStr} and ${vendorIdStr}, got ${senderId} to ${receiverId}`
-        });
-        return;
-      }
-      
-      const messageId = `socket_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      if (!isMessageForThisChat) return;
+
       const now = Date.now();
       const isDuplicate = messages.some(msg => {
         const isSameText = msg.text === (messageData.message || messageData.text);
@@ -303,61 +287,50 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
         const timeDiff = Math.abs(msg.timestamp.getTime() - now);
         return isSameText && isSameSender && timeDiff < 5000;
       });
-      if (isDuplicate) {
-        console.log('⏭️ Skipping duplicate socket message');
-        return;
-      }
+      if (isDuplicate) return;
 
       const isFromCurrentUser = senderId === userIdStr;
       const sender: SenderType = isFromCurrentUser ? SenderType.AGENT : SenderType.VENDOR;
-      console.log('Creating new message:', {
-        isFromCurrentUser,
-        sender,
-        text: messageData.message || messageData.text
-      });
+
       const newMessage: Message = {
-        id: messageId,
+        id: `socket_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         text: messageData.message || messageData.text || '',
         sender: sender,
-        timestamp: new Date(messageData.timestamp || Date.now()),
+        timestamp: new Date(messageData.createdAt || messageData.timestamp || Date.now()),
         sender_id: senderId,
         receiver_id: receiverId,
         sender_type: messageData.sender_type || (isFromCurrentUser ? role : 'vendor'),
         message_type: messageData.message_type || 'text',
         chat_id: chatId,
         is_read: isFromCurrentUser,
-        read_at: isFromCurrentUser ? new Date() : undefined
+        read_at: isFromCurrentUser ? new Date() : undefined,
+        file_url: messageData.file_url || messageData.attachment_url || undefined,
       };
 
-      console.log('➕ Adding new socket message to state:', newMessage);
       setMessages(prev => {
-        const newMessages = [...prev, newMessage];
-        newMessages.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-        return newMessages;
+        const updated = [...prev, newMessage];
+        updated.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+        return updated;
       });
-      
-      if (!isFromCurrentUser) {
-        setVendorTyping(false);
-      }
-      
+
+      if (!isFromCurrentUser) setVendorTyping(false);
+
       try {
         const chatHistoryKey = `chat_${user?.id}_${ticket.vendorId}`;
         const existingHistory = JSON.parse(localStorage.getItem(chatHistoryKey) || '[]');
-        existingHistory.push(newMessage);
-        localStorage.setItem(chatHistoryKey, JSON.stringify(existingHistory));
-      } catch (storageError) {
-        console.warn('Failed to save message to local storage:', storageError);
-      }
+        existingHistory.push({ sender_id: senderId, message: messageData.message || messageData.text, createdAt: new Date() });
+        localStorage.setItem(chatHistoryKey, JSON.stringify(existingHistory.slice(-100)));
+      } catch { /* storage errors are non-fatal */ }
     } catch (error) {
       console.error('❌ Error processing incoming message:', error, data);
     }
   }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
 
   const handleReceiveAttachment = useCallback((data: any) => {
-    console.log('📎 ChatPanel - Received attachment:', data);
     try {
-      const attachment = data.rawData || data;
-      const chatId = attachment.chat_id || data.chat_id || ticket.id;
+      // socketService now passes raw data directly
+      const attachment = data;
+      const chatId = attachment.chat_id || ticket.id;
       const senderId = String(attachment.sender_id);
       const receiverId = String(attachment.receiver_id);
       const userIdStr = String(user?.id);
@@ -417,7 +390,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   }, [ticket.id, ticket.vendorId, user?.id, messages, role]);
 
   const handleTyping = (data: any) => {
-    if (data.chat_id === ticket.id && data.sender_id === ticket.vendorId) {
+    const chatId = ticket.ticket_id || ticket.id;
+    if (data.chat_id === chatId && data.sender_id === ticket.vendorId) {
       setVendorTyping(data.is_typing);
     }
   };
@@ -516,7 +490,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
       return;
     }
     const messageToSend = inputText.trim();
-    const chatId = ticket.id || generateChatId();
+    const chatId = ticket.ticket_id || ticket.id || generateChatId();
     console.log('ChatPanel - Sending message:', { sender_id: user?.id, receiver_id: ticket.vendorId, chat_id: chatId, message: messageToSend });
     const success = socketService.sendMessage({
       sender_id: user?.id || '',
@@ -537,8 +511,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   };
 
   const sendTypingIndicator = (isTyping: boolean) => {
-    if (socketService.isConnected() && user?.id && ticket.id) {
-      socketService.sendTyping(ticket.id, user.id, isTyping);
+    const chatId = ticket.ticket_id || ticket.id;
+    if (socketService.isConnected() && user?.id && chatId) {
+      socketService.sendTyping(chatId, user.id, isTyping);
     }
   };
 
@@ -556,15 +531,29 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
   }, [inputText]);
 
   const handleQuickReply = (reply: string) => {
-    setInputText(reply);
-    setTimeout(() => {
-      handleSendMessage();
-    }, 100);
+    if (!socketService.isConnected()) {
+      toast.error('Not connected to chat server');
+      return;
+    }
+    const chatId = ticket.ticket_id || ticket.id || generateChatId();
+    const success = socketService.sendMessage({
+      sender_id: user?.id || '',
+      receiver_id: ticket.vendorId || '',
+      sender_type: role,
+      message: reply,
+      message_type: 'text',
+    });
+    if (success) {
+      setInputText('');
+    } else {
+      toast.error('Failed to send message');
+    }
   };
 
   const handleEndChat = () => {
-    if (ticket.id) {
-      socketService.leaveRoom(ticket.id);
+    const chatId = ticket.ticket_id || ticket.id;
+    if (chatId) {
+      socketService.leaveRoom(chatId);
     }
     onEndChat();
   };
@@ -582,8 +571,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     }
   };
 
+  // Use ticket_id (the same room ID the vendor joins) so messages are in the same room
   const generateChatId = () => {
-    return ticket?.id || `chat_${ticket.vendorId}_${user?.id}_${ticket?.id}`;
+    return ticket?.ticket_id || ticket?.id || `chat_${ticket.vendorId}_${user?.id}_${ticket?.id}`;
   };
 
   const resetChat = useCallback(() => {
@@ -594,10 +584,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ ticket, onEndChat, onDockChat, on
     setIsTyping(false);
     setIsSending(false);
     sentMessageIds.current.clear();
-    if (ticket.id) {
-      socketService.leaveRoom(ticket.id);
+    const chatId = ticket.ticket_id || ticket.id;
+    if (chatId) {
+      socketService.leaveRoom(chatId);
     }
-  }, [ticket.id]);
+  }, [ticket.ticket_id, ticket.id]);
 
   useEffect(() => {
     resetChat();

@@ -10,7 +10,7 @@ interface FilterBarProps {
   activeView: AppView;
   onViewChange: (view: AppView) => void;
   requestCount: number;
-  operators: { id: string, name: string }[];
+  operators: { id: string, name: string, businessName?: string }[];
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
 }
@@ -84,12 +84,12 @@ const FilterBar: React.FC<FilterBarProps> = ({
             {/* Search Filter */}
             <div className="flex-1 min-w-[150px]">
               <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
-                Search ID
+                Search TBR ID / Trek Name
               </label>
               <input
                 type="text"
                 className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
-                placeholder="TBR-1000"
+                placeholder="TBR-1000 or Trek Name"
                 value={filters.tbrIdSearch || ''}
                 onChange={(e) =>
                   handleChange('tbrIdSearch', e.target.value)
@@ -112,7 +112,7 @@ const FilterBar: React.FC<FilterBarProps> = ({
                 <option value="">All Operators</option>
                 {operators.map(op => (
                   <option key={op.id} value={op.id}>
-                    {op.name}
+                    {op.businessName || op.name}
                   </option>
                 ))}
               </select>

@@ -529,32 +529,22 @@ const Wallets = () => {
                 }))
             });
 
-            // Update wallet balance with real locked, available, total earnings & pending refunds amounts
+            // Update wallet balance with real data from all APIs
             const updatedWalletBalance = {
-                ...mockWalletBalance,
                 lockedBalance: lockedBalanceResponse.data.totalLockedAmount,
-                availableBalance: adjustedAvailableBalance, // Adjusted balance minus completed withdrawals
+                availableBalance: adjustedAvailableBalance,
                 totalEarnings: totalEarningsResponse.data.totalEarningsAmount,
                 pendingRefunds: pendingRefundsResponse.data.totalPendingRefunds,
             };
-            
-            console.log("Updated Wallet Balance:", updatedWalletBalance);
-            console.log("Pending Refunds Data:", pendingRefundsResponse.data);
-            
+
             setWalletBalance(updatedWalletBalance);
-            
-            // Keep mock data for other sections for now
-            setWithdrawals(mockWithdrawals);
-            
+            // Use the already-fetched real withdrawal data for next-withdrawal-date calculation
+            setWithdrawals(allWithdrawals || []);
+
         } catch (error) {
             console.error("Wallet data fetch error:", error);
             setError(error.message);
             toast.error("Failed to load wallet data");
-            
-            // Fallback to mock data on error
-            setWalletBalance(mockWalletBalance);
-            setWithdrawals(mockWithdrawals);
-            setTransactions(mockTransactions);
         } finally {
             setIsLoading(false);
         }

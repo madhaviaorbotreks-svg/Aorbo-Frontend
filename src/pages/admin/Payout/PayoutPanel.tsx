@@ -6,6 +6,7 @@ import {
   getEndOfCycle,
   getNextWednesday
 } from '../../../lib/util/formatters';
+import { apiAdmin } from '../../../lib/api';
 
 interface PayoutPanelProps {
   tbrs: TBR[];
@@ -50,17 +51,21 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
   const cycleEnd = useMemo(() => getEndOfCycle(cycleStart), [cycleStart]);
   const nextPayout = useMemo(() => getNextWednesday(now), [now]);
 
+  // Safe array guards in case API returns non-array
+  const safeTbrs = Array.isArray(tbrs) ? tbrs : [];
+  const safeVendors = Array.isArray(vendors) ? vendors : [];
+
   const stats = useMemo(() => {
     return {
-      locked: tbrs.filter(t => t.booking_status === TBRStatus.FINANCIALLY_LOCKED).reduce((s, t) => s + t.vendor_share_final, 0),
-      available: tbrs.filter(t => t.booking_status === TBRStatus.SETTLEMENT_READY || t.booking_status === TBRStatus.SETTLEMENT_FAILED).reduce((s, t) => s + (t.vendor_share_final - t.tds_final), 0),
-      disputed: tbrs.filter(t => t.booking_status === TBRStatus.DISPUTED).reduce((s, t) => s + t.vendor_share_final, 0),
-      processing: tbrs.filter(t => t.booking_status === TBRStatus.SETTLEMENT_PROCESSING).reduce((s, t) => s + (t.vendor_share_final - t.tds_final), 0),
+      locked: safeTbrs.filter(t => t.booking_status === TBRStatus.FINANCIALLY_LOCKED).reduce((s, t) => s + t.vendor_share_final, 0),
+      available: safeTbrs.filter(t => t.booking_status === TBRStatus.SETTLEMENT_READY || t.booking_status === TBRStatus.SETTLEMENT_FAILED).reduce((s, t) => s + (t.vendor_share_final - t.tds_final), 0),
+      disputed: safeTbrs.filter(t => t.booking_status === TBRStatus.DISPUTED).reduce((s, t) => s + t.vendor_share_final, 0),
+      processing: safeTbrs.filter(t => t.booking_status === TBRStatus.SETTLEMENT_PROCESSING).reduce((s, t) => s + (t.vendor_share_final - t.tds_final), 0),
     };
-  }, [tbrs]);
+  }, [safeTbrs]);
 
   const upcomingAggregated = useMemo(() => {
-    const pool = tbrs.filter(t =>
+    const pool = safeTbrs.filter(t =>
       t.booking_status === TBRStatus.SETTLEMENT_READY ||
       t.booking_status === TBRStatus.DISPUTED ||
       t.booking_status === TBRStatus.SETTLEMENT_FAILED ||
@@ -77,14 +82,13 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
       grossReady: number;
       fareGstReady: number;
       tdsReady: number;
-      tcsReady: number;
       commissionReady: number;
       platformFeeReady: number;
     }> = {};
 
     pool.forEach(tbr => {
       if (!data[tbr.vendor_id]) {
-        const vendor = vendors.find(v => v.id === tbr.vendor_id);
+        const vendor = safeVendors.find(v => v.id === tbr.vendor_id);
         if (vendor) {
           data[tbr.vendor_id] = {
             vendor,
@@ -96,7 +100,6 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
             grossReady: 0,
             fareGstReady: 0,
             tdsReady: 0,
-            tcsReady: 0,
             commissionReady: 0,
             platformFeeReady: 0
           };
@@ -113,7 +116,6 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
         vData.grossReady += tbr.base_fare_final;
         vData.fareGstReady += tbr.gst_final;
         vData.tdsReady += tbr.tds_final;
-        vData.tcsReady += tbr.tcs_final;
         vData.commissionReady += tbr.commission_final;
         vData.platformFeeReady += tbr.platform_fee_final;
         vData.netReady += share;
@@ -138,11 +140,12 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
       if (pendingFilter === 'DISPUTED') return item.disputedTbrs.length > 0;
       return true;
     });
-  }, [tbrs, vendors, pendingFilter]);
+  }, [safeTbrs, safeVendors, pendingFilter]);
 
   const filteredPayoutHistory = useMemo(() => {
-    if (payoutLogFilter === 'ALL') return payoutHistory;
-    return payoutHistory.filter(p => {
+    const safeHistory = Array.isArray(payoutHistory) ? payoutHistory : [];
+    if (payoutLogFilter === 'ALL') return safeHistory;
+    return safeHistory.filter(p => {
       if (payoutLogFilter === 'SUCCESS') return p.status === PayoutStatus.SUCCESS;
       if (payoutLogFilter === 'FAILED') return p.status === PayoutStatus.FAILED;
       if (payoutLogFilter === 'PROCESSING') return p.status === PayoutStatus.PENDING;
@@ -156,13 +159,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
     setIsProcessing(true);
 
     try {
-      // Updated by Krishna - Use correct admin API endpoint
-      const response = await fetch('/api/admin/payouts/run-cycle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
-      });
-
-      const result = await response.json();
+      const result = await apiAdmin.runPayoutCycle();
       if (result.success) {
         alert("Payout cycle executed successfully!");
         await reloadData();
@@ -180,7 +177,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
   };
 
   const resolveDispute = (tbrId: string, resolution: 'APPROVE' | 'REJECT', immediate: boolean = false) => {
-    const targetTbr = tbrs.find(t => t.id === tbrId);
+    const targetTbr = safeTbrs.find(t => t.id === tbrId);
     if (!targetTbr) return;
 
     if (resolution === 'APPROVE') {
@@ -207,7 +204,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
       return;
     }
 
-    const targetTbr = tbrs.find(t => t.id === instantPayoutPopup.tbrId);
+    const targetTbr = safeTbrs.find(t => t.id === instantPayoutPopup.tbrId);
     if (!targetTbr) return;
 
     const newPayout: PayoutRecord = {
@@ -217,7 +214,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
       payout_cycle_start: new Date().toISOString(),
       payout_cycle_end: new Date().toISOString(),
       gross_amount: targetTbr.base_fare_final + targetTbr.gst_final,
-      tds_total: targetTbr.tds_final + targetTbr.tcs_final,
+      tds_total: targetTbr.tds_final,
       net_amount: targetTbr.vendor_share_final - targetTbr.tds_final,
       payout_reference_id: `BANK-INSTANT-${Math.floor(100000 + Math.random() * 900000)}`,
       status: PayoutStatus.SUCCESS,
@@ -402,7 +399,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
                       </td>
                       <td className="px-6 py-6 text-right">
                         <p className="text-[10px] font-bold text-slate-600">₹{item.grossReady.toLocaleString()} Gross</p>
-                        <p className="text-[9px] text-rose-400 font-medium">-₹{(item.tdsReady + item.tcsReady).toLocaleString()} Tax Pool</p>
+                        <p className="text-[9px] text-rose-400 font-medium">-₹{item.tdsReady.toLocaleString()} TDS</p>
                         <p className="text-[9px] text-indigo-400 font-medium">-₹{(item.commissionReady + item.platformFeeReady).toLocaleString()} Platform</p>
                       </td>
                       <td className="px-6 py-6 text-right">
@@ -518,7 +515,7 @@ const PayoutPanel: React.FC<PayoutPanelProps> = ({
                       </div>
                       <div className="flex justify-between items-center text-[11px]">
                         <span className="opacity-60">Taxes (Deducted)</span>
-                        <span className="font-bold text-rose-300">-₹{(selectedVendorData.tdsReady + selectedVendorData.tcsReady).toLocaleString()}</span>
+                        <span className="font-bold text-rose-300">-₹{selectedVendorData.tdsReady.toLocaleString()}</span>
                       </div>
                     </div>
                   </div>

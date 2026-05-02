@@ -31,6 +31,7 @@ import { getBookingTravelers } from "@/services/bookingService";
 import { formatINR } from "@/lib/currency";
 import { formatDateSafe } from "@/lib/date-utils";
 import { apiVendor } from "@/lib/api";
+import TbrEditRequestModal from "@/components/vendor/TbrEditRequestModal";
 
 const BookingDetails = () => {
     const { id, batchId } = useParams();
@@ -67,6 +68,9 @@ const BookingDetails = () => {
     const [expandedCancellationRows, setExpandedCancellationRows] = useState(new Set());
     const [cancellationTravelerData, setCancellationTravelerData] = useState({});
     const [loadingCancellationTravelers, setLoadingCancellationTravelers] = useState(new Set());
+    
+    // TBR Edit Request Modal state
+    const [showTbrEditModal, setShowTbrEditModal] = useState(false);
     
 
     const fetchDetails = async () => {
@@ -615,6 +619,20 @@ const BookingDetails = () => {
                                                         </p>
                                                     </div>
                                                 </div>
+                
+                {/* Action Buttons */}
+                {isBatchView && (
+                    <div className="flex gap-2">
+                        <Button 
+                            onClick={() => setShowTbrEditModal(true)}
+                            variant="outline"
+                            size="sm"
+                        >
+                            <Edit className="h-4 w-4 mr-2" />
+                            Request Changes
+                        </Button>
+                    </div>
+                )}
                                                     </div>
 
             {/* Summary Cards */}
@@ -1341,9 +1359,22 @@ const BookingDetails = () => {
                                     </>
                                 )}
                             </Button>
+                        </div>
+                    </div>
                 </div>
-            </div>
-                </div>
+            )}
+
+            {/* TBR Edit Request Modal */}
+            {isBatchView && (
+                <TbrEditRequestModal
+                    isOpen={showTbrEditModal}
+                    onOpenChange={setShowTbrEditModal}
+                    batchData={mainData}
+                    onSuccess={() => {
+                        // Optionally refresh data or show success message
+                        console.log("TBR change request submitted successfully");
+                    }}
+                />
             )}
         </div>
     );

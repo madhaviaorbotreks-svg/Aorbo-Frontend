@@ -1,11 +1,11 @@
-
 import React, { useState, useEffect } from 'react';
 import PayoutPanel from './Payout/PayoutPanel';
 import ManualRequests from './Payout/ManualRequests';
 import DisputeManagement from './Payout/DisputeManagement';
 import TBRManagement from './Payout/TBRManagement';
 import { TBR, ManualWithdrawalRequest, PayoutRecord, Vendor } from '../../Type/PayoutTypes';
-import { useSearchParams, useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { apiAdmin } from '../../lib/api';
 
 const AdminPayout: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -24,33 +24,56 @@ const AdminPayout: React.FC = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const endPoint = import.meta.env.VITE_API_BASE_URL;
 
-      const [vendorsRes, tbrsRes, payoutsRes, requestsRes] = await Promise.all([
-        fetch(`${endPoint}/api/admin/vendors`),
-        fetch(`${endPoint}/api/admin/tbrs`),
-        fetch(`${endPoint}/api/admin/payouts`),
-        fetch(`${endPoint}/api/admin/withdrawals`)
+      const [vendorsRes, tbrsRes, payoutsRes, requestsRes] = await Promise.allSettled([
+        apiAdmin.getVendors(),
+        apiAdmin.getTBRs(),
+        apiAdmin.getPayouts(),
+        apiAdmin.getWithdrawals(),
       ]);
 
-      if (vendorsRes.ok) {
-        const json = await vendorsRes.json();
-        setVendors(Array.isArray(json) ? json : json.data || []);
+      if (vendorsRes.status === 'fulfilled') {
+        const json = vendorsRes.value;
+        const vendorsData = Array.isArray(json) ? json : (json.data?.vendors || json.data || []);
+        setVendors(Array.isArray(vendorsData) ? vendorsData : []);
+      } else {
+        console.error("❌ Failed to fetch vendors:", vendorsRes.reason);
+        setVendors([]);
       }
-      if (tbrsRes.ok) {
-        const json = await tbrsRes.json();
-        setTbrs(Array.isArray(json) ? json : json.data?.tbrs || []);
+
+      if (tbrsRes.status === 'fulfilled') {
+        const json = tbrsRes.value;
+        const tbrsData = json.data?.tbrs || json.data || json;
+        setTbrs(Array.isArray(tbrsData) ? tbrsData : []);
+      } else {
+        console.error("❌ Failed to fetch TBRs:", tbrsRes.reason);
+        setTbrs([]);
       }
-      if (payoutsRes.ok) {
-        const json = await payoutsRes.json();
-        setPayoutHistory(Array.isArray(json) ? json : json.data?.batches || []);
+
+      if (payoutsRes.status === 'fulfilled') {
+        const json = payoutsRes.value;
+        const payoutsData = json.data?.batches || json.data || json;
+        setPayoutHistory(Array.isArray(payoutsData) ? payoutsData : []);
+      } else {
+        console.error("❌ Failed to fetch payouts:", payoutsRes.reason);
+        setPayoutHistory([]);
       }
-      if (requestsRes.ok) {
-        const json = await requestsRes.json();
-        setManualRequests(Array.isArray(json) ? json : json.data || []);
+
+      if (requestsRes.status === 'fulfilled') {
+        const json = requestsRes.value;
+        const withdrawalsData = json.data?.withdrawals || json.data || json;
+        setManualRequests(Array.isArray(withdrawalsData) ? withdrawalsData : []);
+      } else {
+        console.error("❌ Failed to fetch withdrawals:", requestsRes.reason);
+        setManualRequests([]);
       }
     } catch (error) {
       console.error("Failed to fetch initial data:", error);
+      // Ensure all states are arrays even on error
+      setVendors([]);
+      setTbrs([]);
+      setPayoutHistory([]);
+      setManualRequests([]);
     } finally {
       setLoading(false);
     }

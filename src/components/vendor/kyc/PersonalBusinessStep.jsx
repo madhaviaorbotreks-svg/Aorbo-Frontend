@@ -12,9 +12,20 @@ import { toast } from "sonner";
 const PersonalBusinessStep = ({ data, updateData, onNext }) => {
     const [personalData, setPersonalData] = useState({
         fullName: data.personal?.fullName || "",
-        mobile: localStorage.getItem("verifiedPhone") || "+91 98765 43210", // From OTP verification
+        // FIX: Read phone from both localStorage keys — "verifiedPhone" is set by the SignupForm
+        // (landing page OTP flow) and by VendorOTPVerification after our VR-1 fix.
+        // "registrationPhone" is the fallback set by VendorRegistration.jsx.
+        // Previously only "verifiedPhone" was read with a fake "+91 98765 43210" fallback,
+        // which caused the backend to search for a vendor with a non-existent phone number.
+        mobile: localStorage.getItem("verifiedPhone") || localStorage.getItem("registrationPhone") || "",
         email: data.personal?.email || "",
         address: data.personal?.address || "",
+        // BUGFIX [VR-2]: Added city, state, pincode fields missing from registration.
+        // Backend kycController.js expects personal.city, personal.state, personal.pincode
+        // but these were never collected in the form, causing them to be saved as null.
+        city: data.personal?.city || "",
+        state: data.personal?.state || "",
+        pincode: data.personal?.pincode || "",
     });
 
     const [businessData, setBusinessData] = useState({
@@ -67,6 +78,10 @@ const PersonalBusinessStep = ({ data, updateData, onNext }) => {
         personalData.fullName &&
         personalData.email &&
         personalData.address &&
+        // BUGFIX [VR-2]: city, state, pincode are now required fields — added to validation check
+        personalData.city &&
+        personalData.state &&
+        /^\d{6}$/.test(personalData.pincode) &&
         businessData.businessName &&
         businessData.businessType &&
         businessData.businessEntity &&
@@ -93,11 +108,11 @@ const PersonalBusinessStep = ({ data, updateData, onNext }) => {
     ];
 
     const businessEntities = [
-        "Sole Proprietorship",
-        "Partnership",
-        "Private Limited Company",
-        "Public Limited Company",
-        "LLP"
+        "Individual/Freelancer",
+        "Proprietorship Firm",
+        "Partnership Firm",
+        "LLP",
+        "Private Limited Company"
     ];
 
     return (
@@ -165,6 +180,71 @@ const PersonalBusinessStep = ({ data, updateData, onNext }) => {
                                     placeholder="Enter your complete address"
                                     className="min-h-32 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 resize-none text-lg"
                                 />
+                            </div>
+
+                            {/* BUGFIX [VR-2]: Added city, state, pincode fields missing from registration.
+                                Backend kycController expects personal.city, personal.state, personal.pincode.
+                                city and state accept letters + spaces only; pincode must be exactly 6 digits. */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="city" className="text-lg font-bold text-green-100 mb-3 block">
+                                        City *
+                                    </Label>
+                                    <Input
+                                        id="city"
+                                        value={personalData.city}
+                                        onChange={(e) => {
+                                            // BUGFIX [VR-2]: Only allow letters and spaces for city
+                                            const val = e.target.value;
+                                            if (/^[a-zA-Z\s]*$/.test(val)) handlePersonalChange("city", val);
+                                        }}
+                                        placeholder="Enter your city"
+                                        className="h-14 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-base"
+                                    />
+                                    {personalData.city && !/^[a-zA-Z\s]+$/.test(personalData.city) && (
+                                        <p className="text-red-400 text-xs mt-1">City must contain letters and spaces only.</p>
+                                    )}
+                                </div>
+                                <div>
+                                    <Label htmlFor="state" className="text-lg font-bold text-green-100 mb-3 block">
+                                        State *
+                                    </Label>
+                                    <Input
+                                        id="state"
+                                        value={personalData.state}
+                                        onChange={(e) => {
+                                            // BUGFIX [VR-2]: Only allow letters and spaces for state
+                                            const val = e.target.value;
+                                            if (/^[a-zA-Z\s]*$/.test(val)) handlePersonalChange("state", val);
+                                        }}
+                                        placeholder="Enter your state"
+                                        className="h-14 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-base"
+                                    />
+                                    {personalData.state && !/^[a-zA-Z\s]+$/.test(personalData.state) && (
+                                        <p className="text-red-400 text-xs mt-1">State must contain letters and spaces only.</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div>
+                                <Label htmlFor="pincode" className="text-lg font-bold text-green-100 mb-3 block">
+                                    Pincode *
+                                </Label>
+                                <Input
+                                    id="pincode"
+                                    value={personalData.pincode}
+                                    onChange={(e) => {
+                                        // BUGFIX [VR-2]: Only allow digits, max 6 characters for pincode
+                                        const val = e.target.value.replace(/\D/g, '').slice(0, 6);
+                                        handlePersonalChange("pincode", val);
+                                    }}
+                                    placeholder="Enter 6-digit pincode"
+                                    maxLength={6}
+                                    className="h-14 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-base"
+                                />
+                                {personalData.pincode && !/^\d{6}$/.test(personalData.pincode) && (
+                                    <p className="text-red-400 text-xs mt-1">Pincode must be exactly 6 digits.</p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -254,12 +334,27 @@ const PersonalBusinessStep = ({ data, updateData, onNext }) => {
                                 <Input
                                     id="gstin"
                                     value={businessData.gstin}
-                                    onChange={(e) => handleBusinessChange("gstin", e.target.value.toUpperCase())}
+                                    onChange={(e) => {
+                                        // Only allow alphanumeric characters, max 15
+                                        const val = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 15);
+                                        handleBusinessChange("gstin", val);
+                                    }}
                                     placeholder="22AAAAA0000A1Z5"
                                     className="h-16 rounded-2xl border-2 border-green-600/50 focus:border-emerald-400 bg-green-900/50 text-white placeholder-green-300 text-lg"
                                     maxLength={15}
                                 />
-                                <p className="text-sm text-green-200 mt-2">15-character alphanumeric code</p>
+                                {businessData.gstin && businessData.gstin.length > 0 && businessData.gstin.length !== 15 && (
+                                    <p className="text-red-400 text-sm mt-2">GSTIN must be exactly 15 characters</p>
+                                )}
+                                {businessData.gstin && businessData.gstin.length === 15 && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(businessData.gstin) && (
+                                    <p className="text-red-400 text-sm mt-2">Invalid GSTIN format</p>
+                                )}
+                                {businessData.gstin && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(businessData.gstin) && (
+                                    <p className="text-emerald-300 text-sm mt-2">✓ Valid GSTIN format</p>
+                                )}
+                                {!businessData.gstin && (
+                                    <p className="text-sm text-green-200 mt-2">15-character alphanumeric code (Format: 22AAAAA0000A1Z5)</p>
+                                )}
                             </div>
                         </div>
                     </div>

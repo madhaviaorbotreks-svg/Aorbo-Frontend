@@ -4,10 +4,6 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 // Helper function to get auth headers
 const getAuthHeaders = () => {
     const token = localStorage.getItem("aorboToken");
-    console.log(
-        "Token from localStorage:",
-        token ? `${token.substring(0, 20)}...` : "NO TOKEN FOUND"
-    );
 
     if (!token || token === "null" || token === "undefined") {
         console.error("No authentication token found in localStorage");
@@ -30,8 +26,6 @@ export const isAuthenticated = () => {
 export const checkApiHealth = async () => {
     try {
         const healthUrl = `${API_BASE_URL}/health`;
-        console.log("API Health Check URL:", healthUrl);
-        console.log("API Base URL:", API_BASE_URL);
 
         const response = await fetch(healthUrl, {
             method: "GET",
@@ -57,8 +51,6 @@ export const checkApiHealth = async () => {
 export const getDashboardOverview = async () => {
     try {
         const url = `${API_BASE_URL}/api/vendor/bookings/overview`;
-        console.log("Dashboard Overview URL:", url);
-        console.log("Auth Headers:", getAuthHeaders());
 
         const response = await fetch(url, {
             headers: getAuthHeaders(),

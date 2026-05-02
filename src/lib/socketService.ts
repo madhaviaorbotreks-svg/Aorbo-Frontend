@@ -34,7 +34,7 @@ interface TicketAssignedData {
 }
 
 type EventCallback<T> = (data: T) => void;
-const API_BASE_URL = "http://72.61.239.111:3001/";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
 type Socket = ReturnType<typeof io>;
 class SocketService {
   private socket: Socket | null = null;
@@ -49,7 +49,7 @@ class SocketService {
       console.log('Socket already connected, reusing connection');
       return;
     }
-    
+
     if (this.isConnecting) {
       console.log('⏳ Socket is already connecting...');
       return;
@@ -171,26 +171,10 @@ class SocketService {
 
   private processIncomingMessage(data: any) {
     try {
-      console.log(`🔄 Processing chat_message data:`, data);
-      
-      // Handle different data structures from server
-      let processedData = {
-        message: {
-          message: data.message || data.text || data.content || '',
-          sender_type: data.sender_type || data.senderType || 'unknown',
-          sender_id: data.sender_id || data.senderId || data.from,
-          receiver_id: data.receiver_id || data.receiverId || data.to,
-          message_type: data.message_type || data.type || 'text',
-          timestamp: data.timestamp || new Date().toISOString(),
-          original_id: data.id || data.message_id
-        },
-        chat_id: data.chat_id || data.roomId || data.chatId || data.room,
-        attachments: data.attachments || [],
-        rawData: data
-      };
-
-      console.log('✅ Processed message:', processedData);
-      this.emitToListeners('chat_message', processedData);
+      // Emit the raw data directly — consumers handle their own field mapping.
+      // Previously this wrapped data in { message: {...}, chat_id, rawData }
+      // which broke both ChatPanel and LiveChatModal since they expected flat data.
+      this.emitToListeners('chat_message', data);
     } catch (error) {
       console.error('❌ Error processing message:', error, data);
     }
@@ -241,7 +225,7 @@ class SocketService {
   // Add this method to subscribe to connection status changes
   onConnectionStatusChange(callback: (connected: boolean) => void) {
     this.connectionStatusCallbacks.add(callback);
-    
+
     // Return cleanup function
     return () => {
       this.connectionStatusCallbacks.delete(callback);
@@ -298,7 +282,7 @@ class SocketService {
         ...messageData,
         chat_id: this.roomId
       };
-      
+
       this.socket.emit('chat_message', enhancedData);
       return true;
     }
@@ -332,7 +316,7 @@ class SocketService {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
     }
-    
+
     const eventListeners = this.listeners.get(event);
     if (eventListeners && !eventListeners.has(callback)) {
       eventListeners.add(callback);

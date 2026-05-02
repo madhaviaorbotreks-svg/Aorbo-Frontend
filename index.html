@@ -8,7 +8,6 @@
     <meta name="description" content="Arobo Web Application" />
     <meta name="author" content="Aorbo" />
     <link rel="icon" href="/favicon.ico" type="image/x-icon" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" />
 
     <meta property="og:title" content="trek-hub-control-panel" />
     <meta property="og:description" content="Trek Hub Control Panel" />
@@ -22,12 +21,9 @@
 
 <body>
     <div id="root"></div>
-    <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
-    <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
     <script type="module" src="/src/main.jsx"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Razorpay SDK -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <!-- Razorpay SDK - loaded only when needed -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
 </body>
 
 </html>

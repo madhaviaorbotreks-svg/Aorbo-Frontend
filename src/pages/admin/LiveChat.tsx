@@ -144,9 +144,10 @@ const AdminLiveChat: React.FC = ({role}:any) => {
     }
 
     setActiveChatId(id);
-    
-    // Join socket room for this chat
-    socketService.joinRoom(id);
+
+    // Join socket room using ticket_id (same ID the vendor uses)
+    const roomId = selectedTicket.ticket_id || id;
+    socketService.joinRoom(roomId);
     
     setIsChatDocked(false);
     setCurrentView('dashboard');
@@ -163,8 +164,9 @@ const AdminLiveChat: React.FC = ({role}:any) => {
         reason: data.reason,
       });
       
-      // 2. Leave socket room
-      socketService.leaveRoom(activeChatId);
+      // 2. Leave socket room (use ticket_id to match the room the vendor is in)
+      const roomId = activeTicket?.ticket_id || activeChatId;
+      socketService.leaveRoom(roomId);
       
       // 3. Update Local State and Calculate Next Ticket
       setTickets(prevTickets => {
@@ -180,8 +182,8 @@ const AdminLiveChat: React.FC = ({role}:any) => {
         // Update active ID immediately based on current state calculation
         if (remainingActive) {
           setActiveChatId(remainingActive.id);
-          // Join socket room for the new active chat
-          socketService.joinRoom(remainingActive.id);
+          // Join socket room for the new active chat (use ticket_id to match vendor)
+          socketService.joinRoom(remainingActive.ticket_id || remainingActive.id);
         } else {
           setActiveChatId(null);
         }

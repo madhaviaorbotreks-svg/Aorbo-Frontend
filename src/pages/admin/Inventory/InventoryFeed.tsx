@@ -30,21 +30,32 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
 }) => {
   // Calculate week date range based on weekOffset
   const getWeekDateRange = (weekOffset: number) => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() + (weekOffset * 7));
+    const now = new Date();
+    const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, etc.
+    const daysToMonday = currentDay === 0 ? 6 : currentDay - 1; // Days to subtract to get to Monday
     
+    // Calculate Monday of current week
+    const mondayOfCurrentWeek = new Date(now);
+    mondayOfCurrentWeek.setDate(now.getDate() - daysToMonday);
+    mondayOfCurrentWeek.setHours(0, 0, 0, 0);
+    
+    // Add week offset
+    const start = new Date(mondayOfCurrentWeek);
+    start.setDate(mondayOfCurrentWeek.getDate() + (weekOffset * 7));
+    
+    // Calculate Sunday of that week
     const end = new Date(start);
-    end.setDate(end.getDate() + 7);
+    end.setDate(start.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
     
     return { start, end };
   };
 
   // Calculate current week offset from filters
   const currentWeekOffset = useMemo(() => {
-    if (!filters.date_from) return 0;
+    if (!filters.startDate) return 0;
     
-    const fromDate = new Date(filters.date_from);
+    const fromDate = new Date(filters.startDate);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
@@ -52,7 +63,7 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
     const diffTime = fromDate.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return Math.floor(diffDays / 7);
-  }, [filters.date_from]);
+  }, [filters.startDate]);
 
   const dateRange = getWeekDateRange(currentWeekOffset);
 
@@ -61,8 +72,8 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
     
     // Update filters with new date range for API call
     const newFilters: Partial<Filters> = {
-      date_from: newDateRange.start.toISOString().split('T')[0], // YYYY-MM-DD format
-      date_to: newDateRange.end.toISOString().split('T')[0], // YYYY-MM-DD format
+      startDate: newDateRange.start.toISOString().split('T')[0], // YYYY-MM-DD format
+      endDate: newDateRange.end.toISOString().split('T')[0], // YYYY-MM-DD format
     };
     
     onFilterChange(newFilters);
@@ -79,7 +90,7 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
       apiFilters.status = newLocalFilters.status;
     }
     if (newLocalFilters.operator !== undefined && newLocalFilters.operator !== 'All Operators') {
-      apiFilters.vendor_name = newLocalFilters.operator;
+      apiFilters.operatorId = newLocalFilters.operator;
     }
     if (newLocalFilters.fromDate) {
       apiFilters.date_from = newLocalFilters.fromDate;
@@ -92,14 +103,15 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
   };
 
   const handleClearFilters = () => {
-    // Clear all filters including date range
+    // Clear all filters and reset to current week
     const clearedFilters = {
       search: '',
       status: '',
-      vendor_name: '',
-      date_from: '',
-      date_to: '',
+      operatorId: '',
+      startDate: '',
+      endDate: '',
       destination_id: '',
+      showAll: '',
     };
     
     onFilterChange(clearedFilters);
@@ -112,7 +124,7 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
   // Convert API filters to local filter format for FilterBar display
   const localFilters = useMemo(() => ({
     searchId: filters.search || '',
-    operator: filters.vendor_name || 'All Operators',
+    operator: filters.operatorId || 'All Operators',
     status: filters.status || 'Any',
     fromDate: filters.date_from || '',
     toDate: filters.date_to || ''
@@ -151,6 +163,18 @@ const InventoryFeed: React.FC<InventoryFeedProps> = ({
 
         <button onClick={() => handleWeekChange(currentWeekOffset + 1)} className="p-2 hover:bg-gray-100 rounded-full text-gray-600 transition">
           <i className="fas fa-chevron-right"></i>
+        </button>
+        
+        {/* Show All Button */}
+        <button 
+          onClick={() => {
+            const allFilters: Partial<Filters> = { showAll: 'true', startDate: '', endDate: '' };
+            onFilterChange(allFilters);
+            onPageChange(1);
+          }}
+          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-lg transition-colors"
+        >
+          SHOW ALL
         </button>
       </div>
 

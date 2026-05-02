@@ -9,9 +9,12 @@ interface PendingRequestsProps {
 }
 
 const PendingRequests: React.FC<PendingRequestsProps> = ({ requests, onApprove, onReject }) => {
+  // Filter out invalid requests (e.g., vendor registration requests that don't have trek data)
+  const validRequests = requests.filter(req => req.vendor && req.tbrId && req.serviceName);
+  
   return (
     <div className="space-y-4">
-      {requests.map(req => (
+      {validRequests.map(req => (
         <div key={req.id} className="bg-white border rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row animate-in fade-in slide-in-from-bottom-2 duration-300">
           {/* Metadata */}
           <div className="bg-gray-50 p-6 md:w-80 border-b md:border-b-0 md:border-r">
@@ -128,28 +131,21 @@ const PendingRequests: React.FC<PendingRequestsProps> = ({ requests, onApprove, 
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="p-6 md:w-48 bg-gray-50 flex flex-col justify-center space-y-3 border-t md:border-t-0 md:border-l">
-            <button 
-              onClick={() => onApprove(req.id)}
-              className="w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-indigo-700 transition shadow-lg shadow-indigo-100"
-            >
-              Approve
-            </button>
-            <button 
-              onClick={() => onReject(req.id, "")}
-              className="w-full py-2.5 bg-white text-red-600 border border-red-200 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-red-50 transition"
-            >
-              Reject
-            </button>
-          </div>
         </div>
       ))}
-      {requests.length === 0 && (
+      {validRequests.length === 0 && requests.length === 0 && (
         <div className="p-12 text-center bg-white border border-dashed rounded-2xl text-gray-400">
           <i className="fas fa-check-circle text-4xl mb-3 text-emerald-200"></i>
           <p className="font-medium text-lg">No pending requests!</p>
           <p className="text-sm">All vendor requested changes have been processed.</p>
+        </div>
+      )}
+      {validRequests.length === 0 && requests.length > 0 && (
+        <div className="p-12 text-center bg-white border border-yellow-200 rounded-2xl text-yellow-600">
+          <i className="fas fa-exclamation-triangle text-4xl mb-3"></i>
+          <p className="font-medium text-lg">Data Format Mismatch</p>
+          <p className="text-sm">The API is returning vendor registration requests instead of trek change requests.</p>
+          <p className="text-xs mt-2 text-gray-500">This component displays trek/batch change requests. Vendor registration approvals need a separate interface.</p>
         </div>
       )}
     </div>

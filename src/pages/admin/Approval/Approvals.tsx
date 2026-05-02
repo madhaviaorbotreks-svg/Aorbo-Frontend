@@ -15,29 +15,54 @@ export const Approvals = ({setIsLoading}:any ) => {
   const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>('pending');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDestination, setSelectedDestination] = useState<string>('all');
+  // BUGFIX [TL-4]: Added destinations list state for destination filter dropdown.
+  const [destinations, setDestinations] = useState<{id: number; name: string}[]>([]);
   const [selectedTrek, setSelectedTrek] = useState<Trek | null>(null);
+  
+  // Debug: Log whenever selectedTrek changes
+  useEffect(() => {
+    console.log('🔄 selectedTrek state changed:', selectedTrek ? { id: selectedTrek.id, title: (selectedTrek as any).title } : null);
+  }, [selectedTrek]);
+  
   const [pending, setPending] = useState<ExampleResponse | null>(null);
   const [rejected, setRejected] = useState<ExampleResponse | null>(null);
   const [loading, setLoading] = useState<{ pending: boolean; rejected: boolean }>({ pending: true, rejected: true,});
   const [currentPage, setCurrentPage] = useState(1);
 
-const fetchTrekByStatus = async (status: 'pending' | 'rejected', page: number = 1) => {
+const fetchTrekByStatus = async (status: 'pending' | 'rejected', page: number = 1, destOverride?: string, queryOverride?: string) => {
   setLoading(prev => ({ ...prev, [status]: true }));
+  // Use overrides if provided (to avoid stale closure), otherwise use current state
+  const dest = destOverride !== undefined ? destOverride : selectedDestination;
+  const query = queryOverride !== undefined ? queryOverride : searchQuery;
+  
   try {
+    // Add timeout and better error handling
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+    
     const res = await fetchVendors({
       trek_status: status,
-      name: searchQuery || undefined,
+      name: query || undefined,
+      destination_id: dest !== 'all' ? dest : undefined,
       page,
       limit: PAGE_SIZE,
-    });
+    }, { signal: controller.signal });
+    
+    clearTimeout(timeoutId);
+    
     if (status === 'rejected') {
       setRejected(res);
     } else {
       setPending(res);
     }
     setCurrentPage(page);
-  } catch (e) {
-    console.error(`Failed to fetch ${status} vendors:`, e);
+  } catch (e: any) {
+    if (e.name === 'AbortError') {
+      console.error('Request timed out');
+      // Show user-friendly timeout message
+    } else {
+      console.error(`Failed to fetch ${status} vendors:`, e);
+    }
   } finally {
     setLoading(prev => ({ ...prev, [status]: false }));
   }
@@ -46,18 +71,111 @@ const fetchTrekByStatus = async (status: 'pending' | 'rejected', page: number = 
 // Reset to page 1 when tab or search changes
 useEffect(() => {
   setCurrentPage(1);
-}, [searchQuery, activeTab]);
+// BUGFIX [TL-4]: Reset page when destination filter changes.
+}, [searchQuery, activeTab, selectedDestination]);
 
-// Fetch whenever page, tab or search changes
+// BUGFIX [TL-4]: Fetch destinations list on mount.
+// BUG FIX #22: Fetch only destinations that have pending treks
 useEffect(() => {
+  const fetchDestinations = async () => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/treks/pending-destinations`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('aorboToken')}` }
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setDestinations(data.data);
+      }
+    } catch (e) {
+      // Fallback to all destinations if endpoint doesn't exist
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/admin/locations/destinations`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('aorboToken')}` }
+        });
+        const data = await res.json();
+        if (data.success && data.data) {
+          setDestinations(data.data);
+        }
+      } catch (e2) {
+        console.error('Failed to fetch destinations:', e2);
+      }
+    }
+  };
+  fetchDestinations();
+}, []);
+
+// Fetch whenever page, tab, search or destination changes
+// BUG FIX #22: Added selectedDestination to dependency array — was missing, causing filter to not trigger refetch
+useEffect(() => {
+  // Debounce search queries, immediate for other changes
+  const delay = searchQuery ? 600 : 0;
   const timer = setTimeout(() => {
-    fetchTrekByStatus(activeTab, currentPage);
-  }, searchQuery ? 400 : 0);
+    // Pass current filter values directly to avoid stale closure issues
+    fetchTrekByStatus(activeTab, currentPage, selectedDestination, searchQuery);
+  }, delay);
   return () => clearTimeout(timer);
-}, [activeTab, currentPage, searchQuery]);
+}, [activeTab, currentPage, searchQuery, selectedDestination]);
 
   const treksToRender = activeTab === 'pending' ? pending?.data ?? [] : rejected?.data ?? [];
   const isCurrentTabLoading = loading[activeTab];
+
+  // Fetch full trek details when a trek is selected
+  const fetchTrekDetails = async (trekId: string | number) => {
+    try {
+      setIsLoading(true);
+      console.log('🔄 Fetching trek details for ID:', trekId);
+      
+      // Use the numeric ID directly in search param — getAllTreks supports numeric ID search
+      const numericId = typeof trekId === 'string' ? parseInt(trekId, 10) : trekId;
+      const url = `${import.meta.env.VITE_API_BASE_URL}/api/admin/treks?search=${numericId}`;
+      console.log('📡 API URL:', url);
+      
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('aorboToken')}` }
+      });
+      
+      const data = await res.json();
+      console.log('✅ API Response:', {
+        success: data.success,
+        dataCount: data.data?.length,
+        firstTrek: data.data?.[0] ? {
+          id: data.data[0].id,
+          title: data.data[0].title,
+          trek_stages: data.data[0].trek_stages?.length,
+          itinerary_items: data.data[0].itinerary_items?.length,
+          accommodations: data.data[0].accommodations?.length,
+          captain: !!data.data[0].captain,
+          batches: data.data[0].batches?.length
+        } : null
+      });
+      
+      if (data.success && data.data && data.data.length > 0) {
+        console.log('🎯 Setting selected trek...');
+        console.log('📦 Trek data:', data.data[0]);
+        const trekData = data.data[0];
+        console.log('🔍 Trek data type:', typeof trekData, 'is object:', trekData !== null && typeof trekData === 'object');
+        console.log('🔍 Trek data keys:', Object.keys(trekData).slice(0, 10));
+        setSelectedTrek(trekData);
+        console.log('✅ setSelectedTrek called with:', { id: trekData.id, title: trekData.title });
+        
+        // Force a small delay to ensure state update
+        setTimeout(() => {
+          console.log('⏰ After timeout - checking if modal should be visible');
+        }, 100);
+      } else {
+        console.warn('⚠️ No trek data found');
+      }
+    } catch (e) {
+      console.error('❌ Failed to fetch trek details:', e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleTrekClick = (trek: Trek) => {
+    // Fetch full details instead of using the minimal list data
+    fetchTrekDetails(trek.id);
+  };
 
   const handleApprove = async (id: string, updatedData?: Partial<Trek>) => {
     try {
@@ -72,6 +190,8 @@ useEffect(() => {
       if (response.success) {
         setSelectedTrek(null);
         alert('Trek approved successfully!');
+        // BUGFIX [AV-15]: Refresh trek list after approve/reject action.
+        fetchTrekByStatus(activeTab, 1, selectedDestination, searchQuery);
         return response;
       } else {
         throw new Error(response.message || 'Failed to approve trek');
@@ -99,6 +219,8 @@ useEffect(() => {
       if (response.success) {
         setSelectedTrek(null);
         alert('Trek rejected successfully!');
+        // BUGFIX [AV-15]: Refresh trek list after approve/reject action.
+        fetchTrekByStatus(activeTab, 1, selectedDestination, searchQuery);
         return response;
       } else {
         throw new Error(response.message || 'Failed to reject trek');
@@ -125,7 +247,7 @@ useEffect(() => {
         </div>
         <div className="flex space-x-3">
             <button className="flex items-center space-x-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 font-bold rounded-xl hover:bg-slate-50 transition-colors shadow-sm"
-              onClick={() => { fetchTrekByStatus('pending'); fetchTrekByStatus('rejected'); }}
+              onClick={() => { fetchTrekByStatus('pending', 1, selectedDestination, searchQuery); fetchTrekByStatus('rejected', 1, selectedDestination, searchQuery); }}
             >
                 <RefreshCcw size={18} />
                 <span>Sync</span>
@@ -168,9 +290,10 @@ useEffect(() => {
                     style={{ minWidth: '160px' }}
                  >
                      <option value="all">All Destinations</option>
-                     {/* {destinations.map(dest => (
-                         <option key={dest} value={dest}>{dest}</option>
-                     ))} */}
+                     {/* BUGFIX [TL-4]: Uncommented destination options and wired to API. */}
+                     {destinations.map(dest => (
+                         <option key={dest.id} value={dest.id}>{dest.name}</option>
+                     ))}
                  </select>
                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                      <Filter size={12} className="text-slate-400" />
@@ -193,12 +316,12 @@ useEffect(() => {
       </div>
 
       {/* Table Headers */}
-      <div className="grid grid-cols-12 gap-4 px-8 py-4 bg-indigo-50/50 border-y border-indigo-100 text-[11px] font-black text-indigo-400 uppercase tracking-widest rounded-t-2xl mt-2">
+      <div className="grid grid-cols-12 gap-4 px-8 py-4 bg-indigo-50/50 border-y border-indigo-100 text-xs font-extrabold text-indigo-600 uppercase tracking-wide rounded-t-2xl mt-2">
         {activeTab === 'pending' ? (
           <>
             <div className="col-span-2">Vendor</div>
             <div className="col-span-2">Service Details</div>
-            <div className="col-span-1">TBR ID</div>
+            <div className="col-span-1">Policy</div>
             <div className="col-span-1">Destination</div>
             <div className="col-span-1">Duration</div>
             <div className="col-span-2">Schedule</div>
@@ -210,7 +333,7 @@ useEffect(() => {
           <>
             <div className="col-span-2">Vendor</div>
             <div className="col-span-2">Service Details</div>
-            <div className="col-span-1">TBR ID</div>
+            <div className="col-span-1">Policy</div>
             <div className="col-span-1">Destination</div>
             <div className="col-span-2">Schedule</div>
             <div className="col-span-1">Price</div>
@@ -221,8 +344,18 @@ useEffect(() => {
       </div>
 
       {/* List Content - Enhanced Visibility */}
-      <div className="flex-1 overflow-y-auto pb-20 bg-white border-x border-b border-slate-200 rounded-b-2xl shadow-sm">
-        {isCurrentTabLoading && (
+      <div className="flex-1 overflow-y-auto pb-20 bg-white border-x border-b border-slate-200 rounded-b-2xl shadow-sm relative">
+        {/* Loading overlay for pagination */}
+        {isCurrentTabLoading && treksToRender.length > 0 && (
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center">
+            <div className="flex items-center space-x-3 bg-white px-6 py-3 rounded-xl shadow-lg border border-slate-200">
+              <div className="animate-spin w-5 h-5 border-2 border-indigo-600 border-t-transparent rounded-full"></div>
+              <span className="text-sm font-medium text-slate-600">Loading page {currentPage}...</span>
+            </div>
+          </div>
+        )}
+        
+        {isCurrentTabLoading && treksToRender.length === 0 && (
           <div className="divide-y divide-slate-100">
             {Array.from({ length: 6 }).map((_, i) => (
               <SkeletonRow key={i} />
@@ -234,9 +367,9 @@ useEffect(() => {
           <div className="divide-y divide-slate-100">
             {treksToRender.map((trek) =>
               activeTab === 'pending' ? (
-                <TrekListItem key={trek.id} trek={trek} onClick={setSelectedTrek} />
+                <TrekListItem key={trek.id} trek={trek} onClick={handleTrekClick} />
               ) : (
-                <RejectedTrekListItem key={trek.id} trek={trek} onClick={setSelectedTrek} />
+                <RejectedTrekListItem key={trek.id} trek={trek} onClick={handleTrekClick} />
               )
             )}
           </div>
@@ -264,8 +397,8 @@ useEffect(() => {
     <div className="flex items-center gap-1">
       <button
         onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-        disabled={currentPage === 1}
-        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50"
+        disabled={currentPage === 1 || isCurrentTabLoading}
+        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         ‹
       </button>
@@ -276,13 +409,14 @@ useEffect(() => {
           <button
             key={page}
             onClick={() => setCurrentPage(page)}
-            className={`w-8 h-8 rounded-lg text-xs font-bold border ${
+            disabled={isCurrentTabLoading}
+            className={`w-8 h-8 rounded-lg text-xs font-bold border transition-all ${
               currentPage === page
                 ? 'bg-indigo-600 text-white border-indigo-600'
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed'
             }`}
           >
-            {page}
+            {isCurrentTabLoading && currentPage === page ? '...' : page}
           </button>
         ))}
 
@@ -290,8 +424,8 @@ useEffect(() => {
         onClick={() =>
           setCurrentPage(p => Math.min(totalPages, p + 1))
         }
-        disabled={currentPage === totalPages}
-        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50"
+        disabled={currentPage === totalPages || isCurrentTabLoading}
+        className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed"
       >
         ›
       </button>

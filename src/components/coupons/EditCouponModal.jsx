@@ -131,12 +131,37 @@ export function EditCouponModal({ open, onOpenChange, coupon, onSuccess }) {
     
     if (!formData.valid_from) {
       newErrors.valid_from = "Valid from date is required";
+    } else {
+      const validFromDate = new Date(formData.valid_from);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      // Check if it's today or a future date
+      if (validFromDate < today) {
+        newErrors.valid_from = "Valid from date must be today or a future date";
+      }
+      
+      // Check year range
+      const currentYear = new Date().getFullYear();
+      if (validFromDate.getFullYear() < currentYear || validFromDate.getFullYear() > 2030) {
+        newErrors.valid_from = "Year must be between current year and 2030";
+      }
     }
     
     if (!formData.valid_until) {
       newErrors.valid_until = "Valid until date is required";
-    } else if (formData.valid_from && formData.valid_until && new Date(formData.valid_until) <= new Date(formData.valid_from)) {
-      newErrors.valid_until = "Valid until date must be after valid from date";
+    } else if (formData.valid_from && formData.valid_until) {
+      const validFromDate = new Date(formData.valid_from);
+      const validUntilDate = new Date(formData.valid_until);
+      
+      if (validUntilDate <= validFromDate) {
+        newErrors.valid_until = "Valid until date must be after valid from date";
+      }
+      
+      // Check year range
+      if (validUntilDate.getFullYear() > 2030) {
+        newErrors.valid_until = "Year must not exceed 2030";
+      }
     }
     
     if (!formData.reason.trim()) {
@@ -361,11 +386,48 @@ export function EditCouponModal({ open, onOpenChange, coupon, onSuccess }) {
               <Input
                 id="valid_from"
                 type="date"
+                min={new Date().toISOString().split('T')[0]}
+                max="2030-12-31"
                 value={formData.valid_from}
-                onChange={(e) => handleInputChange("valid_from", e.target.value)}
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value);
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  
+                  // Validate future date
+                  if (selectedDate < today) {
+                    setErrors(prev => ({...prev, valid_from: "Valid from date must be today or a future date"}));
+                    return;
+                  }
+                  
+                  // Validate year range
+                  const selectedYear = selectedDate.getFullYear();
+                  const currentYear = new Date().getFullYear();
+                  if (selectedYear < currentYear || selectedYear > 2030) {
+                    setErrors(prev => ({...prev, valid_from: "Year must be between current year and 2030"}));
+                    return;
+                  }
+                  
+                  handleInputChange("valid_from", e.target.value);
+                }}
+                onBlur={(e) => {
+                  // Additional validation on blur for manual input
+                  const value = e.target.value;
+                  if (value) {
+                    const selectedDate = new Date(value);
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    
+                    if (selectedDate < today || selectedDate.getFullYear() > 2030) {
+                      setErrors(prev => ({...prev, valid_from: "Invalid date: must be today or future date (current year to 2030)"}));
+                      e.target.focus();
+                    }
+                  }
+                }}
                 className={errors.valid_from ? "border-red-500" : ""}
               />
               {errors.valid_from && <p className="text-sm text-red-500">{errors.valid_from}</p>}
+              <p className="text-xs text-gray-400">Must be today or a future date (current year to 2030)</p>
             </div>
             
             <div className="space-y-2">
@@ -373,11 +435,45 @@ export function EditCouponModal({ open, onOpenChange, coupon, onSuccess }) {
               <Input
                 id="valid_until"
                 type="date"
+                min={formData.valid_from || new Date().toISOString().split('T')[0]}
+                max="2030-12-31"
                 value={formData.valid_until}
-                onChange={(e) => handleInputChange("valid_until", e.target.value)}
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value);
+                  const startDate = formData.valid_from ? new Date(formData.valid_from) : new Date();
+                  
+                  // Validate that end date is after start date
+                  if (selectedDate <= startDate) {
+                    setErrors(prev => ({...prev, valid_until: "Valid until date must be after valid from date"}));
+                    return;
+                  }
+                  
+                  // Validate year range
+                  const selectedYear = selectedDate.getFullYear();
+                  if (selectedYear > 2030) {
+                    setErrors(prev => ({...prev, valid_until: "Year must not exceed 2030"}));
+                    return;
+                  }
+                  
+                  handleInputChange("valid_until", e.target.value);
+                }}
+                onBlur={(e) => {
+                  // Additional validation on blur for manual input
+                  const value = e.target.value;
+                  if (value) {
+                    const selectedDate = new Date(value);
+                    const startDate = formData.valid_from ? new Date(formData.valid_from) : new Date();
+                    
+                    if (selectedDate <= startDate || selectedDate.getFullYear() > 2030) {
+                      setErrors(prev => ({...prev, valid_until: "Invalid date: must be after start date and not exceed year 2030"}));
+                      e.target.focus();
+                    }
+                  }
+                }}
                 className={errors.valid_until ? "border-red-500" : ""}
               />
               {errors.valid_until && <p className="text-sm text-red-500">{errors.valid_until}</p>}
+              <p className="text-xs text-gray-400">Must be after start date (not exceeding year 2030)</p>
             </div>
           </div>
 

@@ -26,6 +26,7 @@ import {
     MoreHorizontal,
     RefreshCw,
     RotateCcw,
+    User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,9 +79,8 @@ import { Label } from "@/components/ui/label";
 import { apiVendor } from "@/lib/api";
 import { getTrekImageUrl } from "@/lib/trekUtils";
 import { cn } from "@/lib/utils";
-import LimitedTrekEdit from "@/components/trek/LimitedTrekEdit";
-import BookingDetailsPopup from "@/components/trek/BookingDetailsPopup";
 import BatchCancellationRequestModal from "@/components/trek/BatchCancellationRequestModal";
+import TbrEditRequestModal from "@/components/vendor/TbrEditRequestModal";
 import PendingBalanceCollection from "@/components/trek/PendingBalanceCollection";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -92,6 +92,20 @@ import {
     startOfDayIST,
     endOfDayIST
 } from "@/lib/istDateUtils";
+
+// BUG FIX: Removed getBatchStatus function - use backend-provided status instead
+// Backend correctly calculates status based on approval status AND dates
+// Frontend was overriding this with date-only logic, causing incorrect status display
+
+const getStatusColor = (status) => {
+    switch(status) {
+        case "Pending":   return "bg-yellow-100 text-yellow-700"; // Pending approval
+        case "Completed": return "bg-gray-100 text-gray-600";
+        case "Ongoing":   return "bg-green-100 text-green-700";
+        case "Upcoming":  return "bg-blue-100 text-blue-700";
+        default:          return "bg-gray-100 text-gray-600";
+    }
+};
 
 // Helper function to format dates in dd-mm-yyyy format
 const formatDateDDMMYYYY = (dateString) => {
@@ -276,6 +290,7 @@ const Treks = () => {
         useState("all");
     const [bookingSearchTerm, setBookingSearchTerm] = useState("");
     const [bookingSlotStatus, setBookingSlotStatus] = useState("all");
+    const [bookingApprovalStatus, setBookingApprovalStatus] = useState("all");
 
     // Dynamic data states for Trek Booking Records
     const [bookingRecords, setBookingRecords] = useState([]);
@@ -290,13 +305,10 @@ const Treks = () => {
     const [hasMoreRecords, setHasMoreRecords] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-    // Limited edit popup state
-    const [isLimitedEditOpen, setIsLimitedEditOpen] = useState(false);
-    const [selectedTrekForEdit, setSelectedTrekForEdit] = useState(null);
+    // TBR Edit Request modal state
+    const [isTbrEditRequestOpen, setIsTbrEditRequestOpen] = useState(false);
+    const [selectedRecordForEdit, setSelectedRecordForEdit] = useState(null);
 
-    // Booking details popup state
-    const [isBookingDetailsOpen, setIsBookingDetailsOpen] = useState(false);
-    const [selectedTbrForBookings, setSelectedTbrForBookings] = useState(null);
     const [isBatchCancellationOpen, setIsBatchCancellationOpen] = useState(false);
     const [selectedRecordForCancellation, setSelectedRecordForCancellation] = useState(null);
     
@@ -417,6 +429,7 @@ const Treks = () => {
                 destinationGroup: bookingDestinationGroup,
                 searchTerm: bookingSearchTerm,
                 slotStatus: bookingSlotStatus,
+                approvalStatus: bookingApprovalStatus,
                 page: page,
                 limit: 20,
             };
@@ -513,6 +526,9 @@ const Treks = () => {
             case "slotStatus":
                 setBookingSlotStatus(value);
                 break;
+            case "approvalStatus":
+                setBookingApprovalStatus(value);
+                break;
             default:
                 break;
         }
@@ -528,6 +544,7 @@ const Treks = () => {
         setBookingDestinationGroup("all");
         setBookingSearchTerm("");
         setBookingSlotStatus("all");
+        setBookingApprovalStatus("all");
         setBookingPagination((prev) => ({ ...prev, page: 1 }));
         setHasMoreRecords(true);
         // Reset initialization flag to allow fresh data load
@@ -609,6 +626,7 @@ const Treks = () => {
         bookingToDate,
         bookingDestinationGroup,
         bookingSlotStatus,
+        bookingApprovalStatus,
         bookingSearchTerm,
     ]);
 
@@ -627,8 +645,24 @@ const Treks = () => {
             }
             return;
         }
-        setSelectedTrekForEdit(trek);
-        setIsLimitedEditOpen(true);
+        
+        // Convert trek to batch format for TBR Edit Request Modal
+        const batchData = {
+            id: trek.batches?.[0]?.id,
+            tbr_id: trek.batches?.[0]?.tbr_id,
+            start_date: trek.batches?.[0]?.start_date,
+            end_date: trek.batches?.[0]?.end_date,
+            captain_id: trek.captain?.id,
+            captain: trek.captain,
+            trek: {
+                id: trek.id,
+                title: trek.title,
+                mtr_id: trek.mtr_id
+            }
+        };
+        
+        setSelectedRecordForEdit(batchData);
+        setIsTbrEditRequestOpen(true);
     };
 
 
@@ -645,33 +679,23 @@ const Treks = () => {
 
             const response = await apiVendor.getTrekById(trekId);
 
+            let assignedBadges = [];
+            try {
+                const badgeResponse = await apiVendor.getTrekBadge(trekId);
+                if (badgeResponse.success && badgeResponse.data) {
+                    assignedBadges = badgeResponse.data;
+                }
+            } catch (badgeErr) {
+                console.error("Failed to fetch trek badges", badgeErr);
+            }
+
             if (response.success && response.data) {
                 const trek = response.data;
 
-                // Filter trek_stages and accommodations to show only batch-specific data
-                // We'll match based on the batch dates or tbr_id
-                const batchStartDate = record.departure;
-                const batchEndDate = record.arrival;
-                const batchTbrId = record.tbrId;
-
-                // Filter trek stages for this specific batch
-                let filteredTrekStages = [];
-                if (trek.trek_stages && trek.trek_stages.length > 0) {
-                    filteredTrekStages = trek.trek_stages.filter(stage => {
-                        // Match by date range or batch association
-                        if (stage.batch_id) {
-                            // If there's a direct batch_id reference
-                            return stage.batch_id === record.id;
-                        } else if (stage.date_time) {
-                            // Match by date range - stage date should be within batch dates
-                            const stageDate = new Date(stage.date_time);
-                            const startDate = new Date(batchStartDate);
-                            const endDate = new Date(batchEndDate);
-                            return stageDate >= startDate && stageDate <= endDate;
-                        }
-                        return false;
-                    });
-                }
+                // BUG FIX #16.6: Trek route map should show ALL stages, not filtered by batch
+                // The trek route itself doesn't change per batch - only dates and accommodations change
+                // Keep all trek stages for route map display
+                const allTrekStages = trek.trek_stages || [];
 
                 // Filter accommodations for this specific batch
                 let filteredAccommodations = [];
@@ -691,9 +715,17 @@ const Treks = () => {
                     ...trek,
                     inclusions: Array.isArray(trek.inclusions) ? trek.inclusions : [],
                     exclusions: Array.isArray(trek.exclusions) ? trek.exclusions : [],
-                    // Override with batch-specific data
-                    trek_stages: filteredTrekStages,
+                    // BUG FIX #16.6: Use all trek stages for route map (route doesn't change per batch)
+                    trek_stages: allTrekStages,
+                    // Only accommodations are batch-specific
                     accommodations: filteredAccommodations,
+                    badges: assignedBadges,
+                    // FIX: Deduplicate itinerary items by id to prevent repeating entries
+                    itinerary_items: Array.isArray(trek.itinerary_items) 
+                        ? trek.itinerary_items.filter((item, index, self) => 
+                            index === self.findIndex(t => t.id === item.id)
+                          )
+                        : [],
                     // Add batch-specific information from the record
                     selectedBatch: {
                         tbr_id: record.tbrId,
@@ -763,7 +795,7 @@ const Treks = () => {
     // Handle edit record click
     const handleEditRecord = async (record) => {
         try {
-            // Fetch complete trek details
+            // Fetch complete trek details to get captain information
             const trekId = record.trekId;
             if (!trekId) {
                 throw new Error("Trek ID not found in record");
@@ -772,16 +804,25 @@ const Treks = () => {
             const response = await apiVendor.getTrekById(trekId);
 
             if (response.success && response.data) {
-                setSelectedTrekForEdit({
-                    ...response.data,
-                    batchInfo: {
-                        tbrId: record.tbrId,
-                        departure: record.departure,
-                        arrival: record.arrival,
-                        batchId: record.id,
+                const trek = response.data;
+                
+                // Convert record to batch format for TBR Edit Request Modal
+                const batchData = {
+                    id: record.id,
+                    tbr_id: record.tbrId,
+                    start_date: record.departure,
+                    end_date: record.arrival,
+                    captain_id: trek.captain?.id,
+                    captain: trek.captain,
+                    trek: {
+                        id: trek.id,
+                        title: trek.title,
+                        mtr_id: trek.mtr_id
                     }
-                });
-                setIsLimitedEditOpen(true);
+                };
+                
+                setSelectedRecordForEdit(batchData);
+                setIsTbrEditRequestOpen(true);
             } else {
                 throw new Error(response.message || "Failed to fetch trek details");
             }
@@ -791,10 +832,10 @@ const Treks = () => {
         }
     };
 
-    // Handle booking details click
+    // Handle booking details click - navigate to separate page
     const handleBookingDetails = (record) => {
-        setSelectedTbrForBookings(record.tbrId);
-        setIsBookingDetailsOpen(true);
+        // The batch ID is stored in record.id
+        navigate(`/vendor/bookings/batch/${record.id}`);
     };
 
     // Handle batch cancellation request
@@ -1181,8 +1222,9 @@ const Treks = () => {
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-4 text-sm">
+                                    {/* BUGFIX [TBR-8]: Show server total from pagination, not loaded array length. */}
                                     <div className="text-green-600 font-medium">
-                                        Total Records: {bookingRecords.length}
+                                        Total Records: {bookingPagination?.total || bookingRecords.length}
                                     </div>
                                     <div className="text-blue-600 font-medium">
                                         Days:{" "}
@@ -1210,7 +1252,7 @@ const Treks = () => {
                             </CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <div className="space-y-2">
                                     <Label className="text-sm font-medium">
                                         Group by Destination
@@ -1235,7 +1277,7 @@ const Treks = () => {
                                                 (destination) => (
                                                     <SelectItem
                                                         key={destination.id}
-                                                        value={destination.name}
+                                                        value={String(destination.id)}
                                                     >
                                                         {destination.name}
                                                     </SelectItem>
@@ -1307,6 +1349,36 @@ const Treks = () => {
                                             </SelectItem>
                                             <SelectItem value="full">
                                                 Full
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label className="text-sm font-medium">
+                                        Approval Status
+                                    </Label>
+                                    <Select
+                                        value={bookingApprovalStatus}
+                                        onValueChange={(value) =>
+                                            handleFilterChange(
+                                                "approvalStatus",
+                                                value
+                                            )
+                                        }
+                                    >
+                                        <SelectTrigger className="h-10">
+                                            <SelectValue placeholder="Select approval status" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">
+                                                All Status
+                                            </SelectItem>
+                                            <SelectItem value="pending">
+                                                Pending
+                                            </SelectItem>
+                                            <SelectItem value="approved">
+                                                Approved/Upcoming
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
@@ -1468,13 +1540,8 @@ const Treks = () => {
                                                     </TableCell>
                                                     <TableCell>
                                                         <Badge
-                                                            variant={
-                                                                record.status ===
-                                                                "Active"
-                                                                    ? "default"
-                                                                    : "destructive"
-                                                            }
-                                                            className="text-xs"
+                                                            variant="outline"
+                                                            className={`text-xs ${getStatusColor(record.status)}`}
                                                         >
                                                             {record.status}
                                                         </Badge>
@@ -1517,6 +1584,15 @@ const Treks = () => {
                                                                 >
                                                                     <Users className="h-4 w-4" />
                                                                     Booking Details
+                                                                </DropdownMenuItem>
+                                                                <DropdownMenuItem
+                                                                    onClick={() => navigate(`/vendor/treks/${record.trek_id}/coupons`)}
+                                                                    className="flex items-center gap-2"
+                                                                >
+                                                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                                                    </svg>
+                                                                    Manage Coupons
                                                                 </DropdownMenuItem>
                                                                 <DropdownMenuSeparator />
                                                                 <DropdownMenuItem
@@ -1569,29 +1645,17 @@ const Treks = () => {
 
             </Tabs>
 
-            {/* Limited Edit Dialog */}
-            <LimitedTrekEdit
-                trek={selectedTrekForEdit}
-                isOpen={isLimitedEditOpen}
-                onClose={() => {
-                    setIsLimitedEditOpen(false);
-                    setSelectedTrekForEdit(null);
-                }}
+            {/* TBR Edit Request Modal */}
+            <TbrEditRequestModal
+                isOpen={isTbrEditRequestOpen}
+                onOpenChange={setIsTbrEditRequestOpen}
+                batchData={selectedRecordForEdit}
                 onSuccess={() => {
-                    setIsLimitedEditOpen(false);
-                    setSelectedTrekForEdit(null);
+                    toast.success("Change request submitted successfully! Admin will review your request.");
+                    setIsTbrEditRequestOpen(false);
+                    setSelectedRecordForEdit(null);
                     // Reload booking records to reflect any changes
                     loadBookingRecords(1);
-                }}
-            />
-
-            {/* Booking Details Dialog */}
-            <BookingDetailsPopup
-                tbrId={selectedTbrForBookings}
-                isOpen={isBookingDetailsOpen}
-                onClose={() => {
-                    setIsBookingDetailsOpen(false);
-                    setSelectedTbrForBookings(null);
                 }}
             />
 
@@ -1635,11 +1699,30 @@ const Treks = () => {
                                         </div>
                                         <div className="flex items-center gap-1">
                                             <span className="text-lg font-semibold">₹</span>
-                                            {selectedTrek.base_price}
+                                            {selectedTrek.base_price || 'Not set'}
                                         </div>
+                                        {selectedTrek.has_discount && selectedTrek.discount_value && (
+                                            <div className="flex items-center gap-1 text-green-600 text-sm">
+                                                <span>🏷️</span>
+                                                {selectedTrek.discount_type === 'percentage' 
+                                                    ? `${selectedTrek.discount_value}% off` 
+                                                    : `₹${selectedTrek.discount_value} off`}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
+                                    {selectedTrek.badge && (
+                                        <Badge 
+                                            key={selectedTrek.badge.id} 
+                                            variant="outline"
+                                            style={{ backgroundColor: `${selectedTrek.badge.color}20`, color: selectedTrek.badge.color, borderColor: selectedTrek.badge.color }}
+                                            className="px-2 py-1"
+                                        >
+                                            {selectedTrek.badge.icon && <span className="mr-1">{selectedTrek.badge.icon}</span>}
+                                            {selectedTrek.badge.name}
+                                        </Badge>
+                                    )}
                                     <Badge
                                         variant={
                                             selectedTrek.status === "active"
@@ -1703,23 +1786,31 @@ const Treks = () => {
                                 </div>
                             )}
 
-                            {/* Trek Image */}
+                            {/* Trek Images Gallery - BUG FIX #16: Display all images instead of just one */}
                             {selectedTrek.images &&
                                 selectedTrek.images.length > 0 && (
-                                    <div className="relative h-64 rounded-lg overflow-hidden">
-                                        <img
-                                            src={getTrekImageUrl(
-                                                getBestTrekImage(
-                                                    selectedTrek.images
-                                                )
-                                            )}
-                                            alt={selectedTrek.title}
-                                            className="w-full h-full object-cover"
-                                            onError={(e) => {
-                                                e.target.src =
-                                                    "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
-                                            }}
-                                        />
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-3">Trek Images</h3>
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                            {selectedTrek.images.map((image, index) => (
+                                                <div key={index} className="relative h-48 rounded-lg overflow-hidden border hover:border-blue-500 transition-colors">
+                                                    <img
+                                                        src={getTrekImageUrl(image.url || image)}
+                                                        alt={`${selectedTrek.title} - Image ${index + 1}`}
+                                                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-200"
+                                                        onError={(e) => {
+                                                            e.target.src =
+                                                                "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?q=80&w=500&auto=format&fit=crop";
+                                                        }}
+                                                    />
+                                                    {image.is_cover && (
+                                                        <div className="absolute top-2 left-2">
+                                                            <Badge className="bg-blue-600 text-white text-xs">Cover</Badge>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
                                 )}
 
@@ -1735,7 +1826,7 @@ const Treks = () => {
                                 </div>
                             )}
 
-                            {/* Source Cities */}
+                            {/* BUG FIX #16: SECTION 1 - Source Cities */}
                             {selectedTrek.cityDetails &&
                                 selectedTrek.cityDetails.length > 0 && (
                                     <div>
@@ -1759,74 +1850,203 @@ const Treks = () => {
                                     </div>
                                 )}
 
-                            {/* Inclusions */}
-                            {selectedTrek.inclusions &&
-                                selectedTrek.inclusions.length > 0 && (
-                                    <div>
-                                        <h3 className="text-lg font-semibold mb-2">
-                                            Inclusions
-                                        </h3>
-                                        <ul className="space-y-1">
-                                            {selectedTrek.inclusions.map(
-                                                (inclusion, index) => (
-                                                    <li
-                                                        key={index}
-                                                        className="flex items-center gap-2"
-                                                    >
-                                                        <Check className="h-4 w-4 text-green-600" />
-                                                        <span className="text-muted-foreground">
-                                                            {resolveInclusionName(inclusion)}
-                                                        </span>
-                                                    </li>
-                                                )
-                                            )}
-                                        </ul>
+                            {/* BUG FIX #16: SECTION 2 - Day-wise Itineraries */}
+                            {selectedTrek.itinerary_items && selectedTrek.itinerary_items.length > 0 && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                                        <Calendar className="h-5 w-5 text-green-600" />
+                                        Day-wise Itinerary
+                                    </h3>
+                                    <div className="space-y-3">
+                                        {selectedTrek.itinerary_items.map((item, index) => (
+                                            <div key={item.id || index} className="border rounded-lg p-4 bg-green-50/20">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-100 text-green-700 flex items-center justify-center font-bold text-sm">
+                                                        {index + 1}
+                                                    </div>
+                                                    <div className="flex-1">
+                                                        {item.activities && (
+                                                            <p className="text-sm text-muted-foreground leading-relaxed">
+                                                                {(() => {
+                                                                    // Parse and filter activities similar to the main activities section
+                                                                    let activitiesData = item.activities;
+                                                                    
+                                                                    // If it's a string, try to parse it
+                                                                    if (typeof activitiesData === 'string') {
+                                                                        try {
+                                                                            activitiesData = JSON.parse(activitiesData);
+                                                                        } catch {
+                                                                            // If parsing fails, treat as comma-separated string
+                                                                            activitiesData = activitiesData.split(',').map(s => s.trim()).filter(Boolean);
+                                                                        }
+                                                                    }
+                                                                    
+                                                                    // Handle different data structures
+                                                                    if (typeof activitiesData === 'object' && !Array.isArray(activitiesData)) {
+                                                                        // If it's an object, try to extract values
+                                                                        try {
+                                                                            activitiesData = Object.values(activitiesData).flat();
+                                                                        } catch {
+                                                                            activitiesData = [];
+                                                                        }
+                                                                    }
+                                                                    
+                                                                    // Ensure it's an array
+                                                                    if (!Array.isArray(activitiesData)) {
+                                                                        activitiesData = [];
+                                                                    }
+                                                                    
+                                                                    // Filter out numeric values and only keep strings
+                                                                    const validActivities = activitiesData.filter(item => 
+                                                                        typeof item === 'string' && 
+                                                                        item.trim() !== '' && 
+                                                                        isNaN(Number(item))
+                                                                    );
+                                                                    
+                                                                    return validActivities.length > 0 ? validActivities.join(', ') : 'No activities specified';
+                                                                })()}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
                                     </div>
-                                )}
+                                </div>
+                            )}
 
-                            {/* Exclusions */}
-                            {selectedTrek.exclusions &&
-                                selectedTrek.exclusions.length > 0 && (
-                                    <div>
-                                        <h3 className="text-lg font-semibold mb-2">
-                                            Exclusions
-                                        </h3>
-                                        <ul className="space-y-1">
-                                            {selectedTrek.exclusions.map(
-                                                (exclusion, index) => (
-                                                    <li
-                                                        key={index}
-                                                        className="flex items-center gap-2"
-                                                    >
-                                                        <X className="h-4 w-4 text-red-600" />
-                                                        <span className="text-muted-foreground">
-                                                            {resolveExclusionName(exclusion)}
-                                                        </span>
-                                                    </li>
-                                                )
-                                            )}
-                                        </ul>
-                                    </div>
-                                )}
 
-                            {/* Batch-Specific Trek Stages */}
+                            {/* BUG FIX #16: SECTION 3 - Trek Stages and Routes (Filtered by Selected Batch) */}
                             {selectedTrek.trek_stages && selectedTrek.trek_stages.length > 0 && (
                                 <div>
                                     <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                                         <MapPin className="h-5 w-5 text-blue-600" />
                                         Trek Stages
+                                        {selectedTrek.selectedBatch && (
+                                            <span className="text-sm text-muted-foreground font-normal">
+                                                ({formatDateDDMMYYYY(selectedTrek.selectedBatch.departure)} - {formatDateDDMMYYYY(selectedTrek.selectedBatch.arrival)})
+                                            </span>
+                                        )}
                                     </h3>
                                     <div className="space-y-4">
-                                        {/* Group stages by type */}
+                                        {/* Group stages by type - Filter by selected batch if available */}
                                         {(() => {
-                                            const groupedStages = selectedTrek.trek_stages.reduce((acc, stage) => {
+                                            // Filter stages by selected batch if batch information is available
+                                            let stagesToShow = selectedTrek.trek_stages;
+                                            
+                                            // If we have selected batch information, filter stages by batch dates
+                                            if (selectedTrek.selectedBatch) {
+                                                // Normalize dates to start of day for accurate comparison
+                                                const batchStartDate = new Date(selectedTrek.selectedBatch.departure);
+                                                batchStartDate.setHours(0, 0, 0, 0);
+                                                
+                                                const batchEndDate = new Date(selectedTrek.selectedBatch.arrival);
+                                                batchEndDate.setHours(23, 59, 59, 999);
+                                                
+                                                // First, filter stages within batch range
+                                                const stagesInRange = selectedTrek.trek_stages.filter(stage => {
+                                                    if (!stage.date_time) return false;
+                                                    const stageDate = new Date(stage.date_time);
+                                                    return stageDate >= batchStartDate && stageDate <= batchEndDate;
+                                                });
+                                                
+                                                // Group by stage type and keep only first occurrence of each type
+                                                const stagesByType = {};
+                                                
+                                                stagesInRange.forEach(stage => {
+                                                    const stageDate = new Date(stage.date_time);
+                                                    const stageDateOnly = new Date(stageDate);
+                                                    stageDateOnly.setHours(0, 0, 0, 0);
+                                                    
+                                                    const stageType = stage.stage_name || 'other';
+                                                    
+                                                    // For BOARDING: only departure date
+                                                    if (stageType === 'boarding' || stage.is_boarding_point) {
+                                                        if (stageDateOnly.getTime() === batchStartDate.getTime()) {
+                                                            if (!stagesByType['boarding']) {
+                                                                stagesByType['boarding'] = [];
+                                                            }
+                                                            stagesByType['boarding'].push(stage);
+                                                        }
+                                                    }
+                                                    // For MEETING: only first date occurrence
+                                                    else if (stageType === 'meeting') {
+                                                        if (!stagesByType['meeting']) {
+                                                            stagesByType['meeting'] = [];
+                                                        }
+                                                        // Check if we already have a stage from this date
+                                                        const hasDateAlready = stagesByType['meeting'].some(s => {
+                                                            const existingDate = new Date(s.date_time);
+                                                            existingDate.setHours(0, 0, 0, 0);
+                                                            return existingDate.getTime() === stageDateOnly.getTime();
+                                                        });
+                                                        if (!hasDateAlready) {
+                                                            stagesByType['meeting'].push(stage);
+                                                        }
+                                                    }
+                                                    // For DESTINATION: show all within batch range (trek destinations)
+                                                    else if (stageType === 'destination') {
+                                                        if (!stagesByType['destination']) {
+                                                            stagesByType['destination'] = [];
+                                                        }
+                                                        // Check if we already have a stage from this date
+                                                        const hasDateAlready = stagesByType['destination'].some(s => {
+                                                            const existingDate = new Date(s.date_time);
+                                                            existingDate.setHours(0, 0, 0, 0);
+                                                            return existingDate.getTime() === stageDateOnly.getTime();
+                                                        });
+                                                        if (!hasDateAlready) {
+                                                            stagesByType['destination'].push(stage);
+                                                        }
+                                                    }
+                                                    // For RETURN: only return date (last date)
+                                                    else if (stageType === 'return') {
+                                                        if (stageDateOnly.getTime() === batchEndDate.getTime()) {
+                                                            if (!stagesByType['return']) {
+                                                                stagesByType['return'] = [];
+                                                            }
+                                                            stagesByType['return'].push(stage);
+                                                        }
+                                                    }
+                                                    // For other types: include all
+                                                    else {
+                                                        if (!stagesByType[stageType]) {
+                                                            stagesByType[stageType] = [];
+                                                        }
+                                                        stagesByType[stageType].push(stage);
+                                                    }
+                                                });
+                                                
+                                                // Flatten back to array
+                                                stagesToShow = Object.values(stagesByType).flat();
+                                            }
+                                            
+                                            const groupedStages = stagesToShow.reduce((acc, stage) => {
                                                 const type = stage.stage_name || 'other';
                                                 if (!acc[type]) acc[type] = [];
                                                 acc[type].push(stage);
                                                 return acc;
                                             }, {});
 
-                                            return Object.entries(groupedStages).map(([stageType, stages]) => (
+                                            // Define display order: BOARDING → MEETING → DESTINATION → RETURN → others
+                                            const stageOrder = ['boarding', 'meeting', 'destination', 'return'];
+                                            const orderedEntries = [];
+                                            
+                                            // Add stages in defined order
+                                            stageOrder.forEach(type => {
+                                                if (groupedStages[type]) {
+                                                    orderedEntries.push([type, groupedStages[type]]);
+                                                }
+                                            });
+                                            
+                                            // Add any remaining types not in the order
+                                            Object.entries(groupedStages).forEach(([type, stages]) => {
+                                                if (!stageOrder.includes(type)) {
+                                                    orderedEntries.push([type, stages]);
+                                                }
+                                            });
+
+                                            return orderedEntries.map(([stageType, stages]) => (
                                                 <div key={stageType} className="border rounded-lg p-4">
                                                     <h4 className="font-semibold mb-2 text-sm uppercase tracking-wide text-muted-foreground">
                                                         {stageType.replace('_', ' ')}
@@ -1874,7 +2094,146 @@ const Treks = () => {
                                 </div>
                             )}
 
-                            {/* Batch-Specific Accommodations */}
+                            {/* Trek Route Map - Styled Timeline (matching inventory panel) */}
+                            {selectedTrek.trek_stages && selectedTrek.trek_stages.length > 0 && (
+                                <div className="bg-[#111827] rounded-3xl p-8 text-white shadow-2xl border border-white/5">
+                                    <div className="flex items-center justify-between mb-8 border-b border-white/10 pb-4">
+                                        <h2 className="text-lg font-bold flex items-center space-x-3 text-blue-400 uppercase tracking-tight">
+                                            <MapPin size={22} />
+                                            <span>Route Map</span>
+                                        </h2>
+                                    </div>
+                                    
+                                    {/* Batch Information */}
+                                    {selectedTrek.selectedBatch && (
+                                        <div className="mb-6 p-4 bg-white/5 border border-white/10 rounded-2xl">
+                                            <div className="text-xs text-blue-400 font-bold mb-2">Selected Batch:</div>
+                                            <div className="text-white font-semibold">
+                                                {formatDateDDMMYYYY(selectedTrek.selectedBatch.departure)} - {formatDateDDMMYYYY(selectedTrek.selectedBatch.arrival)}
+                                            </div>
+                                            <div className="text-xs text-slate-400 mt-1">
+                                                TBR ID: {selectedTrek.selectedBatch.tbr_id} | 
+                                                Slots: {selectedTrek.selectedBatch.bookedSlots}/{selectedTrek.selectedBatch.totalSlots}
+                                            </div>
+                                        </div>
+                                    )}
+                                    
+                                    {/* Route Timeline */}
+                                    <div className="w-full max-w-xl bg-white/5 border border-white/10 rounded-[2rem] p-8">
+                                        {(() => {
+                                            // Get stages from the selected batch only (to avoid cross-batch duplicates)
+                                            // If no batch is selected, use the first batch's stages
+                                            const selectedBatchId = selectedTrek.selectedBatch?.id;
+                                            
+                                            // Filter stages for the selected batch
+                                            let batchStages = selectedTrek.trek_stages.filter(stage => 
+                                                stage.batch_id === selectedBatchId
+                                            );
+                                            
+                                            // If no stages found for selected batch, take first batch's stages
+                                            if (batchStages.length === 0 && selectedTrek.trek_stages.length > 0) {
+                                                const firstBatchId = selectedTrek.trek_stages[0].batch_id;
+                                                batchStages = selectedTrek.trek_stages.filter(stage => 
+                                                    stage.batch_id === firstBatchId
+                                                );
+                                            }
+                                            
+                                            // Remove exact duplicates based on stage_id (should not happen, but safety check)
+                                            const uniqueStageIds = new Set();
+                                            batchStages = batchStages.filter(stage => {
+                                                if (uniqueStageIds.has(stage.id)) {
+                                                    return false;
+                                                }
+                                                uniqueStageIds.add(stage.id);
+                                                return true;
+                                            });
+                                            
+                                            // Sort stages: boarding first, then trek/meeting points in order, then return last
+                                            batchStages.sort((a, b) => {
+                                                const aIsBoarding = a.is_boarding_point || a.stage_name === 'boarding';
+                                                const bIsBoarding = b.is_boarding_point || b.stage_name === 'boarding';
+                                                const aIsReturn = a.stage_name === 'return';
+                                                const bIsReturn = b.stage_name === 'return';
+                                                
+                                                if (aIsBoarding && !bIsBoarding) return -1;
+                                                if (!aIsBoarding && bIsBoarding) return 1;
+                                                if (aIsReturn && !bIsReturn) return 1;
+                                                if (!aIsReturn && bIsReturn) return -1;
+                                                // For trek/meeting points, maintain original order (by id)
+                                                return (a.id || 0) - (b.id || 0);
+                                            });
+                                            
+                                            // Find boarding point to use for return destination
+                                            const boardingStage = batchStages.find(s => s.is_boarding_point || s.stage_name === 'boarding');
+                                            const boardingCity = boardingStage?.city?.cityName || boardingStage?.cityName || boardingStage?.destination;
+                                            
+                                            return batchStages.map((stage, sIdx) => {
+                                                const isLast = sIdx === batchStages.length - 1;
+                                                const isBoardingPoint = stage.is_boarding_point || stage.stage_name === 'boarding';
+                                                const isReturnPoint = stage.stage_name === 'return' || isLast;
+                                                
+                                                // Get city name from various possible sources
+                                                const cityName = stage.city?.cityName || stage.city?.city_name || stage.cityName;
+                                                
+                                                // Get transport icon
+                                                const transport = stage.means_of_transport || stage.transport || 'none';
+                                                const transportIcons = {
+                                                    train: '🚂',
+                                                    bus: '🚌',
+                                                    'mini bus': '🚌',
+                                                    car: '🚗',
+                                                    trekking: '🥾',
+                                                    walking: '🚶',
+                                                    flight: '✈️',
+                                                    none: null
+                                                };
+                                                
+                                                return (
+                                                    <div key={stage.id || sIdx} className="flex flex-col">
+                                                        <div className="relative flex items-start space-x-4 animate-in fade-in slide-in-from-left-2 duration-300">
+                                                            <div className={`mt-2 w-2.5 h-2.5 rounded-full shrink-0 ${
+                                                                isBoardingPoint ? 'bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.5)]' :
+                                                                isReturnPoint ? 'bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.5)]' :
+                                                                'bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.5)]'
+                                                            }`}></div>
+                                                            <div className="flex-1">
+                                                                <div className="flex items-center justify-between">
+                                                                    <div className="flex items-center space-x-2">
+                                                                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                                                                            {isBoardingPoint ? 'Boarding' : isReturnPoint ? 'Return' : 'Trek Point'}
+                                                                        </p>
+                                                                        {transport && transport !== 'none' && (
+                                                                            <div className="flex items-center space-x-1 bg-white/5 px-1.5 py-0.5 rounded text-[8px] font-bold text-slate-400 uppercase">
+                                                                                <span>{transportIcons[transport] || transport}</span>
+                                                                                <span>{transport}</span>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                                <div className="mt-1 space-y-1">
+                                                                    <p className="text-sm font-bold text-white leading-tight">
+                                                                        {isReturnPoint && (!stage.destination || stage.destination === 'Home Location' || stage.destination === 'Return Location')
+                                                                            ? (boardingCity || cityName || 'Return to Boarding Point')
+                                                                            : stage.destination}
+                                                                        {cityName && !isReturnPoint && <span className="text-slate-400 font-medium">, {cityName}</span>}
+                                                                        {isReturnPoint && boardingCity && <span className="text-slate-400 font-medium">, {boardingCity}</span>}
+                                                                    </p>
+                                                                    <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                                                                        {stage.date_time || stage.dateTime || stage.stage_name || stage.stageName || ''}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        {!isReturnPoint && <div className="h-10 border-l border-dashed border-white/20 ml-1.25 my-2"></div>}
+                                                    </div>
+                                                );
+                                            });
+                                        })()}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* BUG FIX #16: SECTION 4 - Accommodations */}
                             {selectedTrek.accommodations && selectedTrek.accommodations.length > 0 && (
                                 <div>
                                     <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
@@ -1922,6 +2281,126 @@ const Treks = () => {
                                 </div>
                             )}
 
+                            {/* BUG FIX #16: SECTION 5 - Inclusions and Exclusions */}
+                            {selectedTrek.inclusions &&
+                                selectedTrek.inclusions.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Inclusions
+                                        </h3>
+                                        <ul className="space-y-1">
+                                            {selectedTrek.inclusions.map(
+                                                (inclusion, index) => (
+                                                    <li
+                                                        key={index}
+                                                        className="flex items-center gap-2"
+                                                    >
+                                                        <Check className="h-4 w-4 text-green-600" />
+                                                        <span className="text-muted-foreground">
+                                                            {resolveInclusionName(inclusion)}
+                                                        </span>
+                                                    </li>
+                                                )
+                                            )}
+                                        </ul>
+                                    </div>
+                                )}
+
+                            {selectedTrek.exclusions &&
+                                selectedTrek.exclusions.length > 0 && (
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-2">
+                                            Exclusions
+                                        </h3>
+                                        <ul className="space-y-1">
+                                            {selectedTrek.exclusions.map(
+                                                (exclusion, index) => (
+                                                    <li
+                                                        key={index}
+                                                        className="flex items-center gap-2"
+                                                    >
+                                                        <X className="h-4 w-4 text-red-600" />
+                                                        <span className="text-muted-foreground">
+                                                            {resolveExclusionName(exclusion)}
+                                                        </span>
+                                                    </li>
+                                                )
+                                            )}
+                                        </ul>
+                                    </div>
+                                )}
+
+                            {/* BUG FIX #16: SECTION 6 - Activities (NEW) - Production Ready */}
+                            {(selectedTrek.activityDetails && selectedTrek.activityDetails.length > 0) && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-2">
+                                        Activities
+                                    </h3>
+                                    <div className="space-y-4">
+                                        {(() => {
+                                            // Use the resolved activity details from backend
+                                            const activitiesData = selectedTrek.activityDetails;
+                                            
+                                            // Backend returns resolved activity details with id, name, category_name
+                                            if (Array.isArray(activitiesData) && activitiesData.length > 0) {
+                                                return (
+                                                    <div className="bg-white p-4 rounded-lg border border-slate-100 shadow-sm">
+                                                        <p className="text-xs font-bold text-blue-600 uppercase tracking-wide mb-2">Activities</p>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {activitiesData.map((activity, idx) => (
+                                                                <Badge key={idx} variant="outline" className="text-sm bg-slate-100 text-slate-600">
+                                                                    {activity.name || activity}
+                                                                </Badge>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                            
+                                            // If no valid activities found, don't show anything
+                                            return null;
+                                        })()}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* BUG FIX #16: SECTION 7 - Trek Captain */}
+                            {selectedTrek.captain && (
+                                <div>
+                                    <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
+                                        <User className="h-5 w-5 text-purple-600" />
+                                        Trek Captain
+                                    </h3>
+                                    <div className="border rounded-lg p-4 bg-purple-50/30">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <div>
+                                                <p className="text-sm font-medium text-purple-700">Name</p>
+                                                <p className="text-sm">{selectedTrek.captain.name}</p>
+                                            </div>
+                                            {selectedTrek.captain.email && (
+                                                <div>
+                                                    <p className="text-sm font-medium text-purple-700">Email</p>
+                                                    <p className="text-sm">{selectedTrek.captain.email}</p>
+                                                </div>
+                                            )}
+                                            {selectedTrek.captain.phone && (
+                                                <div>
+                                                    <p className="text-sm font-medium text-purple-700">Phone</p>
+                                                    <p className="text-sm">{selectedTrek.captain.phone}</p>
+                                                </div>
+                                            )}
+                                            {selectedTrek.captain.status && (
+                                                <div>
+                                                    <p className="text-sm font-medium text-purple-700">Status</p>
+                                                    <Badge variant={selectedTrek.captain.status === 'active' ? 'default' : 'secondary'} className="text-xs">
+                                                        {selectedTrek.captain.status}
+                                                    </Badge>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
 
                         </div>
                     )}

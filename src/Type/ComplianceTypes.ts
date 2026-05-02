@@ -2,7 +2,8 @@ export interface SummaryStats {
   totalGst: number;
   totalPlatformFeeGst: number;
   totalCommissionGst: number;
-  totalTcs: number;
+  totalCancelGst: number;   // 5% on cancellation deduction (0 when 100% deduction)
+  totalTcs: number;         // Always 0 — TCS not applicable (CBIC Circular 194/06/2023)
   totalTds: number;
   totalLiability: number;
 }

@@ -1,7 +1,7 @@
 import { Badge, AuditLog } from '../Type/BadgeTypes';
 
 
-const API_BASE_URL = process.env.VITE_API_URL || 'http://72.61.239.111:3003/api';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL + '/api';
 
 interface ApiResponse<T> {
   data?: T;
@@ -22,10 +22,14 @@ class ApiClient {
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
 
+    const token = localStorage.getItem('aorboToken') || localStorage.getItem('token');
+    const tempToken = localStorage.getItem('tempToken');
+    
     const config: RequestInit = {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : (tempToken ? { Authorization: 'Bearer ' + tempToken } : {})),
         ...options.headers,
       },
     };
@@ -226,9 +230,19 @@ export class BadgeService {
 export const badgeApi = {
   // Get all badges
   getAll: async (): Promise<Badge[]> => {
-    const badges = await apiClient.get<any[]>('/admin/badges');
+    const response = await apiClient.get<any>('/admin/badges');
+    // Backend returns { success: true, data: [...], pagination: {...} } OR it might return the array directly
+    // Also handle Case where data might be nested or transformed
+    const rawData = response.data !== undefined ? response.data : response;
+    const badges = Array.isArray(rawData) ? rawData : (Array.isArray(rawData?.badges) ? rawData.badges : []);
+
+    if (!Array.isArray(badges)) {
+      console.error('Expected badges to be an array, but got:', typeof badges);
+      return [];
+    }
+
     // Transform and parse JSON fields
-    return badges.map(badge => {
+    return badges.map((badge: any) => {
       // Parse styling or create from color field
       let styling = null;
       if (badge.styling) {
@@ -255,26 +269,37 @@ export const badgeApi = {
         };
       }
 
+      // Correctly map status from boolean flags if status is missing
+      let status = badge.status;
+      if (!status) {
+        if (badge.isDeleted) status = 'DELETED';
+        else if (badge.isExpired || (badge.expiryDate && new Date(badge.expiryDate) < new Date())) status = 'EXPIRED';
+        else if (badge.isActive === false) status = 'INACTIVE';
+        else status = 'ACTIVE';
+      }
+
       return {
         ...badge,
         id: badge.id?.toString() || badge.id,
+        status,
         styling,
         goldLimits: badge.goldLimits ? (typeof badge.goldLimits === 'string' ? JSON.parse(badge.goldLimits) : badge.goldLimits) : null,
         platinumLimits: badge.platinumLimits ? (typeof badge.platinumLimits === 'string' ? JSON.parse(badge.platinumLimits) : badge.platinumLimits) : null,
         usageCount: {
-          gold: badge.usageCountGold || 0,
-          platinum: badge.usageCountPlatinum || 0
+          gold: badge.usageCountGold || badge.usageCount?.gold || 0,
+          platinum: badge.usageCountPlatinum || badge.usageCount?.platinum || 0
         },
-        creatorName: badge.createdByName || badge.creatorName || 'System',
-        createdById: badge.createdById || badge.createdById
+        creatorName: badge.createdByName || badge.creatorName || (badge.user?.name) || 'System',
+        createdById: badge.createdById || (badge.user?.id?.toString()) || 'SYSTEM'
       };
     });
   },
 
   // Get badge by ID
   getById: async (id: string): Promise<Badge> => {
-    const badge = await apiClient.get<any>(`/admin/badges/${id}`);
-    
+    const response = await apiClient.get<any>(`/admin/badges/${id}`);
+    const badge = response.data || response;
+
     // Parse styling or create from color field
     let styling = null;
     if (badge.styling) {
@@ -301,30 +326,42 @@ export const badgeApi = {
       };
     }
 
+    // Correctly map status from boolean flags if status is missing
+    let status = badge.status;
+    if (!status) {
+      if (badge.isDeleted) status = 'DELETED';
+      else if (badge.isExpired || (badge.expiryDate && new Date(badge.expiryDate) < new Date())) status = 'EXPIRED';
+      else if (badge.isActive === false) status = 'INACTIVE';
+      else status = 'ACTIVE';
+    }
+
     // Transform and parse JSON fields
     return {
       ...badge,
       id: badge.id?.toString() || badge.id,
+      status,
       styling,
       goldLimits: badge.goldLimits ? (typeof badge.goldLimits === 'string' ? JSON.parse(badge.goldLimits) : badge.goldLimits) : null,
       platinumLimits: badge.platinumLimits ? (typeof badge.platinumLimits === 'string' ? JSON.parse(badge.platinumLimits) : badge.platinumLimits) : null,
       usageCount: {
-        gold: badge.usageCountGold || 0,
-        platinum: badge.usageCountPlatinum || 0
+        gold: badge.usageCountGold || badge.usageCount?.gold || 0,
+        platinum: badge.usageCountPlatinum || badge.usageCount?.platinum || 0
       },
-      creatorName: badge.createdByName || badge.creatorName || 'System',
-      createdById: badge.createdById || badge.createdById
+      creatorName: badge.createdByName || badge.creatorName || (badge.user?.name) || 'System',
+      createdById: badge.createdById || (badge.user?.id?.toString()) || 'SYSTEM'
     };
   },
 
   // Create badge
   create: async (badge: Partial<Badge>): Promise<{ message: string; id: string }> => {
-    return apiClient.post('/admin/badges', badge);
+    const payload = transformToSnakeCase(badge);
+    return apiClient.post('/admin/badges', payload);
   },
 
   // Update badge
   update: async (id: string, badge: Partial<Badge>): Promise<{ message: string }> => {
-    return apiClient.put(`/admin/badges/${id}`, badge);
+    const payload = transformToSnakeCase(badge);
+    return apiClient.put(`/admin/badges/${id}`, payload);
   },
 
   // Toggle status
@@ -352,14 +389,39 @@ export function transformToCamelCase<T>(obj: any): T {
   return obj;
 }
 
+// Utility to transform camelCase to snake_case
+export function transformToSnakeCase(obj: any): any {
+  if (Array.isArray(obj)) {
+    return obj.map(v => transformToSnakeCase(v));
+  } else if (obj !== null && obj.constructor === Object) {
+    return Object.keys(obj).reduce((result, key) => {
+      // Map specific fields that don't follow standard camelCase to snake_case pattern if needed
+      let snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+      
+      // Special mappings for specific badge fields
+      if (key === 'isActive') snakeKey = 'is_active';
+      if (key === 'goldLimits') snakeKey = 'gold_limits';
+      if (key === 'platinumLimits') snakeKey = 'platinum_limits';
+      if (key === 'expiryDate') snakeKey = 'expiry_date';
+      if (key === 'sortOrder') snakeKey = 'sort_order';
+
+      result[snakeKey] = transformToSnakeCase(obj[key]);
+      return result;
+    }, {} as any);
+  }
+  return obj;
+}
+
 export const auditApi = {
   // Get all audit logs (filtered for badges only in CTA Badge Admin)
   getAll: async (): Promise<AuditLog[]> => {
-    const response = await apiClient.get<any>('/audit-logs?module=BADGE');
-    // Backend returns { logs: [...], pagination: {...} }
-    const logs = response.logs || [];
+    const response = await apiClient.get<any>('/admin/audit-logs?module=BADGE');
+    // Backend returns { success: true, message: '...', data: { logs: [...], pagination: {...} } }
+    // After transformToCamelCase, it's { success: true, message: '...', data: { logs: [...], pagination: {...} } }
+    const logs = response.data?.logs || response.logs || [];
+    
     // Transform backend field names to frontend field names
-    return logs.map((log:any) => ({
+    return logs.map((log: any) => ({
       id: log.id,
       timestamp: log.timestamp,
       action: log.action,
@@ -373,11 +435,11 @@ export const auditApi = {
 
   // Get audit logs by entity
   getByEntity: async (entityId: string, module: string): Promise<AuditLog[]> => {
-    const response = await apiClient.get<any>(`/audit-logs?entityId=${entityId}&module=${module}`);
-    // Backend returns { logs: [...], pagination: {...} }
-    const logs = response.logs || [];
+    const response = await apiClient.get<any>(`/admin/audit-logs?entityId=${entityId}&module=${module}`);
+    const logs = response.data?.logs || response.logs || [];
+    
     // Transform backend field names to frontend field names
-    return logs.map((log:any) => ({
+    return logs.map((log: any) => ({
       id: log.id,
       timestamp: log.timestamp,
       action: log.action,

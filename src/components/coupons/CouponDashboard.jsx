@@ -12,15 +12,11 @@ import { BarChart3, TrendingUp, Clock, CheckCircle, AlertCircle, Crown } from "l
 import { useAuth } from "@/contexts/AuthContext";
 import { apiVendor } from "@/lib/api";
 
-// Mock vendor data - in production, this would come from authentication
-const MOCK_VENDOR = {
-  id: 1,
-  name: "Mountain Adventures",
-  vendor_type: "premium", // "normal" | "premium"
-};
-
 export function CouponDashboard() {
-  const { user } = useAuth();
+  const { user, vendorProfile } = useAuth();
+  const vendorType = vendorProfile?.vendor_type || 'normal';
+  const vendorId = user?.vendorId || user?.id;
+
   const normalCouponTableRef = useRef();
   const premiumCouponTableRef = useRef();
   const expiredCouponTableRef = useRef();
@@ -41,8 +37,13 @@ export function CouponDashboard() {
     try {
       setLoading(true);
       
-      // Use centralized API configuration
-      const data = await apiVendor.get(`/api/vendor/coupons/vendor/${user.vendorId}`);
+      // Use /api/vendor/coupons/ (no vendorId needed — uses JWT auth)
+      const effectiveVendorId = user?.vendorId || user?.id;
+      console.log('[CouponDashboard] user:', user, 'effectiveVendorId:', effectiveVendorId);
+      const statsEndpoint = effectiveVendorId && effectiveVendorId !== 'undefined'
+        ? `/api/vendor/coupons/vendor/${effectiveVendorId}`
+        : `/api/vendor/coupons/`;
+      const data = await apiVendor.get(statsEndpoint);
       const coupons = data.data || data;
       
       // Calculate stats from actual coupon data
@@ -161,7 +162,7 @@ export function CouponDashboard() {
         <Tabs defaultValue="coupons" className="space-y-6">
           <TabsList className="grid w-full max-w-2xl grid-cols-4">
             <TabsTrigger value="coupons">Coupon Management</TabsTrigger>
-            <TabsTrigger value="premium" disabled={MOCK_VENDOR.vendor_type !== "premium"}>
+            <TabsTrigger value="premium" disabled={vendorType !== "premium"}>
               Premium Features
             </TabsTrigger>
             <TabsTrigger value="audit">Audit Log</TabsTrigger>
@@ -174,7 +175,7 @@ export function CouponDashboard() {
               <div className="flex items-center justify-between">
                 <TabsList className="grid w-full max-w-md grid-cols-3">
                   <TabsTrigger value="normal">Normal Coupons</TabsTrigger>
-                  <TabsTrigger value="premium" disabled={MOCK_VENDOR.vendor_type !== "premium"}>
+                  <TabsTrigger value="premium" disabled={vendorType !== "premium"}>
                     Premium Coupons
                   </TabsTrigger>
                   <TabsTrigger value="expired">Expired</TabsTrigger>
@@ -183,8 +184,8 @@ export function CouponDashboard() {
                   <Button onClick={refreshData} variant="outline" size="sm">
                     Refresh Data
                   </Button>
-                  {MOCK_VENDOR.vendor_type === "premium" && (
-                    <CustomCouponRequest vendorId={MOCK_VENDOR.id} onSuccess={refreshData} />
+                  {vendorType === "premium" && (
+                    <CustomCouponRequest vendorId={vendorId} onSuccess={refreshData} />
                   )}
                 </div>
               </div>
@@ -195,14 +196,14 @@ export function CouponDashboard() {
                     <CardTitle className="text-lg">Normal Coupons</CardTitle>
                     <CardDescription>
                       Standard coupons (3-5 per vendor, seasonal).{" "}
-                      {MOCK_VENDOR.vendor_type === "normal" && "Maximum 1 coupon per trek."}
+                      {vendorType === "normal" && "Maximum 1 coupon per trek."}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <CouponTable
                       ref={normalCouponTableRef}
-                      vendorId={MOCK_VENDOR.id}
-                      vendorType={MOCK_VENDOR.vendor_type}
+                      vendorId={vendorId}
+                      vendorType={vendorType}
                       category="normal"
                       onDataChange={refreshData}
                     />
@@ -221,8 +222,8 @@ export function CouponDashboard() {
                   <CardContent>
                     <CouponTable
                       ref={premiumCouponTableRef}
-                      vendorId={MOCK_VENDOR.id}
-                      vendorType={MOCK_VENDOR.vendor_type}
+                      vendorId={vendorId}
+                      vendorType={vendorType}
                       category="premium"
                       onDataChange={refreshData}
                     />
@@ -241,8 +242,8 @@ export function CouponDashboard() {
                   <CardContent>
                     <CouponTable
                       ref={expiredCouponTableRef}
-                      vendorId={MOCK_VENDOR.id}
-                      vendorType={MOCK_VENDOR.vendor_type}
+                      vendorId={vendorId}
+                      vendorType={vendorType}
                       category="all"
                       status="expired"
                       readonly={true}
@@ -255,15 +256,15 @@ export function CouponDashboard() {
           </TabsContent>
 
           <TabsContent value="premium" className="space-y-6">
-            <PremiumVendorDashboard vendorId={MOCK_VENDOR.id} onRefreshData={refreshData} />
+            <PremiumVendorDashboard vendorId={vendorId} onRefreshData={refreshData} />
           </TabsContent>
 
           <TabsContent value="audit" className="space-y-6">
-            <AuditLogViewer vendorId={MOCK_VENDOR.id} />
+            <AuditLogViewer vendorId={vendorId} />
           </TabsContent>
 
           <TabsContent value="security" className="space-y-6">
-            <SecuritySafeguards vendorId={MOCK_VENDOR.id} vendorType={MOCK_VENDOR.vendor_type} />
+            <SecuritySafeguards vendorId={vendorId} vendorType={vendorType} />
           </TabsContent>
         </Tabs>
     </div>

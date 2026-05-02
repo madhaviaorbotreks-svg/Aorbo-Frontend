@@ -17,12 +17,15 @@ export default defineConfig({
     },
     server: {
         port: 8080,
-        host: true,
+        host: "0.0.0.0",
         proxy: {
             "/api": {
-                target: "http://localhost:5050",
+                // FIX: Use localhost for proxy target — always works on host machine regardless of network IP
+                // For team access: teammates' browsers hit 192.168.29.113:8080, Vite proxy on host forwards to localhost:3001
+                target: "http://localhost:3001",
                 changeOrigin: true,
                 secure: false,
+                ws: true,
             },
         },
     },

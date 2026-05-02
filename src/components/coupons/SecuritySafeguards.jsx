@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, Lock, AlertTriangle, CheckCircle, Clock, Eye, EyeOff } from "lucide-react";
+import { Shield, Lock, AlertTriangle, CheckCircle, Clock, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { apiVendor } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 export function SecuritySafeguards({ vendorId, vendorType }) {
   const [securitySettings, setSecuritySettings] = useState({
@@ -17,6 +19,7 @@ export function SecuritySafeguards({ vendorId, vendorType }) {
   });
   const [recentActivity, setRecentActivity] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchSecurityData();
@@ -25,44 +28,27 @@ export function SecuritySafeguards({ vendorId, vendorType }) {
   const fetchSecurityData = async () => {
     try {
       setLoading(true);
-      // Mock data - replace with actual API call
-      const mockActivity = [
-        {
-          id: 1,
-          action: "Login",
-          timestamp: "2025-01-15T10:30:00Z",
-          ip: "192.168.1.1",
-          location: "Mumbai, India",
-          status: "success",
-        },
-        {
-          id: 2,
-          action: "Coupon Assignment",
-          timestamp: "2025-01-15T09:15:00Z",
-          ip: "192.168.1.1",
-          location: "Mumbai, India",
-          status: "success",
-        },
-        {
-          id: 3,
-          action: "Failed Login",
-          timestamp: "2025-01-14T22:45:00Z",
-          ip: "203.0.113.1",
-          location: "Unknown",
-          status: "failed",
-        },
-        {
-          id: 4,
-          action: "Password Change",
-          timestamp: "2025-01-14T15:20:00Z",
-          ip: "192.168.1.1",
-          location: "Mumbai, India",
-          status: "success",
-        },
-      ];
-      setRecentActivity(mockActivity);
+      const response = await apiVendor.get("/api/vendor/coupons/audit?limit=5");
+      const logs = response.data || [];
+      
+      // Map audit logs to the expected security activity format
+      const formattedActivity = logs.map(log => ({
+        id: log.id,
+        action: log.action.charAt(0).toUpperCase() + log.action.slice(1).replace(/_/g, ' '),
+        timestamp: log.timestamp,
+        ip: log.details?.ip_address || "System",
+        location: log.details?.location || "Internal",
+        status: "success", // Audit logs are usually successful actions
+      }));
+
+      setRecentActivity(formattedActivity);
     } catch (error) {
       console.error("Error fetching security data:", error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch recent security activity",
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -140,8 +126,10 @@ export function SecuritySafeguards({ vendorId, vendorType }) {
             <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <Lock className="h-5 w-5 text-blue-600" />
               <div>
-                <div className="font-medium text-blue-800">Last Login</div>
-                <div className="text-sm text-blue-600">2 hours ago</div>
+                <div className="font-medium text-blue-800">Last Activity</div>
+                <div className="text-sm text-blue-600">
+                  {recentActivity.length > 0 ? formatDate(recentActivity[0].timestamp) : "No recent activity"}
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg">
@@ -295,9 +283,14 @@ export function SecuritySafeguards({ vendorId, vendorType }) {
             <Eye className="h-5 w-5" />
             Recent Activity
           </CardTitle>
-          <CardDescription>
-            Monitor recent account activity and security events
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <CardDescription>
+              Monitor recent account activity and security events
+            </CardDescription>
+            <Button variant="ghost" size="sm" onClick={fetchSecurityData} className="h-8 w-8 p-0">
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-3">

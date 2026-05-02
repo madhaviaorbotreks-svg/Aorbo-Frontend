@@ -25,6 +25,24 @@ const BatchCancellationRequestModal = ({
     const [reason, setReason] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    // BUG FIX #30: Check if trek is within 7 days of departure
+    const canRequestCancellation = () => {
+        if (!record?.startDate) return false;
+        
+        const now = new Date();
+        const departureDate = new Date(record.startDate);
+        const daysUntilDeparture = Math.ceil((departureDate - now) / (1000 * 60 * 60 * 24));
+        
+        return daysUntilDeparture > 7;
+    };
+
+    const getDaysUntilDeparture = () => {
+        if (!record?.startDate) return 0;
+        const now = new Date();
+        const departureDate = new Date(record.startDate);
+        return Math.ceil((departureDate - now) / (1000 * 60 * 60 * 24));
+    };
+
     const handleSubmit = async () => {
         if (!reason.trim()) {
             toast.error("Please provide a reason for the cancellation request");
@@ -117,8 +135,19 @@ const BatchCancellationRequestModal = ({
                             </AlertDescription>
                         </Alert>
 
-                        {/* Reason Input */}
+                        {/* BUG FIX #30: Show warning if trek is within 7 days */}
+                        {!canRequestCancellation() && (
+                            <Alert className="border-red-200 bg-red-50">
+                                <AlertTriangle className="h-4 w-4 text-red-600" />
+                                <AlertDescription className="text-red-800">
+                                    Batch cancellation cannot be requested within 7 days of departure. Days remaining: {getDaysUntilDeparture()}
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                            {/* Reason Input */}
                         <div className="space-y-2">
+                            {/* BUGFIX [TBR-6]: Added maxLength={500} enforcement on cancellation reason textarea. */}
                             <Label htmlFor="cancellation-reason" className="text-sm font-medium">
                                 Cancellation Reason <span className="text-red-500">*</span>
                             </Label>
@@ -130,6 +159,7 @@ const BatchCancellationRequestModal = ({
                                 rows={4}
                                 disabled={isSubmitting}
                                 className="resize-none"
+                                maxLength={500}
                             />
                             <div className="flex justify-between text-xs text-gray-500">
                                 <span>Minimum 10 characters required</span>
@@ -149,14 +179,17 @@ const BatchCancellationRequestModal = ({
                     </Button>
                     <Button
                         onClick={handleSubmit}
-                        disabled={isSubmitting || !reason.trim() || reason.trim().length < 10}
-                        className="bg-red-600 hover:bg-red-700 text-white"
+                        disabled={isSubmitting || !reason.trim() || reason.trim().length < 10 || !canRequestCancellation()}
+                        className="bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={!canRequestCancellation() ? `Cannot cancel within 7 days of departure (${getDaysUntilDeparture()} days remaining)` : ""}
                     >
                         {isSubmitting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 Submitting...
                             </>
+                        ) : !canRequestCancellation() ? (
+                            "Cannot Cancel (Within 7 Days)"
                         ) : (
                             "Submit Request"
                         )}

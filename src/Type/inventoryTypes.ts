@@ -151,8 +151,9 @@ export enum CancellationPolicy {
 
 export interface Booking {
   id: string;
+  bookingNumber?: string;       // Human-readable: BI{YEAR}{4-digit-seq} e.g. BI20260001
   date: string;
-  status: 'Active' | 'Cancelled';
+  status: 'Active' | 'Cancelled' | 'confirmed' | 'pending' | 'cancelled' | 'completed';
   travellerName: string;
   travellerDetails: string;
   subTravellerDetails?: string;
@@ -169,8 +170,6 @@ export interface Booking {
   fcPolicyId?: string;
   comm10?: number;
   getComm18: number;
-  getPF5: number;
-  tcs1: number;
   tds1: number;
   taxes: number;
   pendingAmount?: number;
@@ -188,6 +187,8 @@ export interface Booking {
   /* Fix: Added missing couponDetails property */
   couponDetails?: string;
   transactionIds?: string;
+  razorpayPaymentId?: string;   // Razorpay payment_id — actual transaction ID
+  razorpayOrderId?: string;     // Razorpay order_id — payment intent reference
   travellerId?: string;
   supportTicketId?: string;
   supportTicketDate?: string;
@@ -243,9 +244,7 @@ export interface TBR {
     totalComm?: number;
     totalPF?: number;
     gstComm?: number;
-    gstPF?: number;
     gstBase?: number;
-    tcs?: number;
     tds?: number;
     cancelledVendorShare?: number;
   };

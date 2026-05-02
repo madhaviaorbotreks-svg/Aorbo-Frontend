@@ -1,22 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Operator, ActionType, ApplicationStatus } from '../../../types';
 import OperatorDetailModal from './components/OperatorDetailModal';
 import ActionModal from './components/ActionModal';
 import Avatar from './components/Avatar';
 import SkeletonLoader from './components/SkeletonLoader';
 import AuditLogsTab from './components/AuditLogsTab';
-import { useDashboardLogic } from './hooks/useDashboardLogic';
-import { LayoutDashboard, Users, Eye, Search, RefreshCw, XCircle, UserCheck, WifiOff, Wifi, ClipboardList, Verified } from 'lucide-react';
+import { useDashboardLogic, Tab } from './hooks/useDashboardLogic';
+import { Users, Eye, Search, RefreshCw, XCircle, UserCheck, ClipboardList, Verified } from 'lucide-react';
 
 const AdminVendors = () => {
   // Use Custom Hook for all Logic
   const {
     activeTab, setActiveTab,
-    searchTerm, setSearchTerm,
-    loading, apiError,
+    loading,
     filteredOperators,
     groupedLogs, stats, uniqueAdmins, logFilters, setLogFilters,
-    handleAction, refetch
+    handleAction, refetch,
+    // BUG FIX #7: Destructure pagination state and controls
+    currentPage, setCurrentPage, itemsPerPage, setItemsPerPage, pagination,
+    // BUG FIX #8.3: Destructure tab counts
+    tabCounts, fetchAllTabCounts
   } = useDashboardLogic();
 
   // Local Modal State
@@ -44,7 +47,11 @@ const AdminVendors = () => {
     if (!actionModal.operator || !actionModal.type) return;
     const success = await handleAction(actionModal.operator.userId, actionModal.type, payload);
     setActionModal({ isOpen: false, type: null, operator: null });
-    if (success) { await refetch();}
+    if (success) { 
+      await refetch();
+      // BUG FIX #8.3: Refresh tab counts after action
+      await fetchAllTabCounts();
+    }
   };
 
   const closeActionModal = async () => {
@@ -68,11 +75,17 @@ const AdminVendors = () => {
     </button>
   );
 
-  const TabButton = ({ id, label, icon: Icon, colorClass, activeColorClass, count }: any)=> {
+  const TabButton = ({ id, label, icon: Icon, activeColorClass, count }: {
+    id: string;
+    label: string;
+    icon: React.ComponentType<any>;
+    activeColorClass: string;
+    count: number;
+  }) => {
     const isActive = activeTab === id;
     return (
       <button
-        onClick={() => setActiveTab(id)}
+        onClick={() => setActiveTab(id as Tab)}
         className={`relative flex items-center px-6 py-4 text-sm font-bold transition-all duration-200 border-b-2 whitespace-nowrap
           ${isActive ? `${activeColorClass} bg-gray-50` : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
       >
@@ -108,18 +121,19 @@ const AdminVendors = () => {
                    placeholder={activeTab === 'AUDIT_LOGS' ? "Search activity..." : "Search operators..."}
                    className="block w-full md:w-64 pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all text-sm"
                    value={localSearch}
-                   onChange={(e) => setLocalSearch(e.target.value)}
+                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLocalSearch(e.target.value)}
                  />
                </div>
            </div>
 
            <div className="flex px-4 border-t border-gray-100 overflow-x-auto scrollbar-hide">
-             <TabButton id="NEW" label="New Applications" icon={Users} activeColorClass="text-blue-600 border-blue-600" count={0} />
-             <TabButton id="REVERIFICATION" label="Re-verification" icon={RefreshCw} activeColorClass="text-amber-600 border-amber-600" count={0} />
-             <TabButton id="KYC_UPDATES" label="KYC Updates" icon={UserCheck} activeColorClass="text-teal-600 border-teal-600" count={0} />
-             <TabButton id="REJECTIONS" label="Rejections" icon={XCircle} activeColorClass="text-red-600 border-red-600" count={0} />
-             <TabButton id="AUDIT_LOGS" label="Audit Logs" icon={ClipboardList} activeColorClass="text-indigo-600 border-indigo-600" count={0} />
-             <TabButton id="VERIFICATION" label="Verification" icon={Verified} activeColorClass="text-amber-600 border-amber-600" count={0} />
+             {/* BUG FIX #8.3: Use pre-calculated tabCounts instead of filteredOperators.length */}
+             <TabButton id="NEW" label="New Applications" icon={Users} activeColorClass="text-blue-600 border-blue-600" count={tabCounts.NEW} />
+             <TabButton id="REVERIFICATION" label="Re-verification" icon={RefreshCw} activeColorClass="text-amber-600 border-amber-600" count={tabCounts.REVERIFICATION} />
+             <TabButton id="KYC_UPDATES" label="KYC Updates" icon={UserCheck} activeColorClass="text-teal-600 border-teal-600" count={tabCounts.KYC_UPDATES} />
+             <TabButton id="REJECTIONS" label="Rejections" icon={XCircle} activeColorClass="text-red-600 border-red-600" count={tabCounts.REJECTIONS} />
+             <TabButton id="AUDIT_LOGS" label="Audit Logs" icon={ClipboardList} activeColorClass="text-indigo-600 border-indigo-600" count={tabCounts.AUDIT_LOGS} />
+             <TabButton id="VERIFICATION" label="Verification" icon={Verified} activeColorClass="text-amber-600 border-amber-600" count={tabCounts.VERIFICATION} />
            </div>
         </div>
 
@@ -219,8 +233,9 @@ const AdminVendors = () => {
                               {/* {activeTab === 'REVERIFICATION' && <td><span className="text-gray-400 italic">{op?.status_reason || "NA"}</span></td>} */}
                               {activeTab != 'VERIFICATION' &&
                               <td className="px-6 py-4 whitespace-nowrap text-right">
+                                {/* BUGFIX [AV-21]: Removed [Simulate Update] debug button. */}
                                 {activeTab === 'REVERIFICATION' && op.status === ApplicationStatus.REVERIFICATION_PENDING ? (
-                                   <button className="text-blue-500 text-[10px] font-bold hover:underline">[Simulate Update]</button>
+                                   <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Awaiting Vendor Update</span>
                                 ) : (
                                    <ActionButton onClick={() => handleOpenDetail(op)} />
                                 )}
@@ -232,6 +247,62 @@ const AdminVendors = () => {
                           )}
                         </tbody>
                       </table>
+                      
+                      {/* BUG FIX #7: Pagination Controls */}
+                      {pagination.total_pages > 1 && (
+                        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-sm text-gray-600">
+                            <span>Showing</span>
+                            <select
+                              value={itemsPerPage}
+                              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                              className="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            >
+                              <option value={10}>10</option>
+                              <option value={25}>25</option>
+                              <option value={50}>50</option>
+                              <option value={100}>100</option>
+                            </select>
+                            <span>of {pagination.total_count} results</span>
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => setCurrentPage(1)}
+                              disabled={!pagination.has_prev}
+                              className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              First
+                            </button>
+                            <button
+                              onClick={() => setCurrentPage(currentPage - 1)}
+                              disabled={!pagination.has_prev}
+                              className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Previous
+                            </button>
+                            
+                            <span className="px-3 py-1 text-sm text-gray-700">
+                              Page {pagination.current_page} of {pagination.total_pages}
+                            </span>
+                            
+                            <button
+                              onClick={() => setCurrentPage(currentPage + 1)}
+                              disabled={!pagination.has_next}
+                              className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Next
+                            </button>
+                            <button
+                              onClick={() => setCurrentPage(pagination.total_pages)}
+                              disabled={!pagination.has_next}
+                              className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Last
+                            </button>
+                          </div>
+                        </div>
+                      )}
                    </div>
                 )}
                 </>

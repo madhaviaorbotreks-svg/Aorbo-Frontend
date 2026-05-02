@@ -28,10 +28,9 @@ const ReviewPublishSection = () => {
 
     // Get Basic Info Status
     const getBasicInfoStatus = () => {
-        const requiredFields = ["title", "destination_id"];
+        const requiredFields = ["title", "destination_id", "captain_id"];
         const optionalFields = [
             "short_description",
-            "captain_id",
             "selectedCities",
         ];
 
@@ -47,23 +46,24 @@ const ReviewPublishSection = () => {
                     : formData[field].toString().trim() !== "")
         ).length;
 
-        // Calculate percentage based on required fields (80%) + optional fields (20%)
-        const requiredPercentage =
-            (completedRequired / requiredFields.length) * 80;
-        const optionalPercentage =
-            (completedOptional / optionalFields.length) * 20;
-        const totalPercentage = Math.round(
-            requiredPercentage + optionalPercentage
+        // If all required fields are complete, it's 100%
+        // Optional fields don't affect completion percentage
+        if (completedRequired === requiredFields.length) {
+            return {
+                status: "Completed",
+                percentage: 100,
+            };
+        }
+
+        // Calculate percentage based only on required fields
+        const percentage = Math.round(
+            (completedRequired / requiredFields.length) * 100
         );
 
         return {
             status:
-                completedRequired === requiredFields.length
-                    ? totalPercentage >= 80
-                        ? "Completed"
-                        : "In Progress"
-                    : "Not Started",
-            percentage: totalPercentage,
+                percentage > 0 ? "In Progress" : "Not Started",
+            percentage,
         };
     };
 
@@ -71,45 +71,40 @@ const ReviewPublishSection = () => {
     const getDatesPricingStatus = () => {
         const requiredFields = [
             "duration_days",
+            "duration_nights",
             "base_price",
             "max_participants",
-        ];
-        const optionalFields = [
-            "discount_type",
-            "discount_value",
-            "badge_id",
             "selectedServiceDays",
         ];
 
-        const completedRequired = requiredFields.filter(
-            (field) =>
-                formData[field] && formData[field].toString().trim() !== ""
-        ).length;
-        const completedOptional = optionalFields.filter(
-            (field) =>
-                formData[field] &&
-                (Array.isArray(formData[field])
-                    ? formData[field].length > 0
-                    : formData[field].toString().trim() !== "")
-        ).length;
+        const completedRequired = requiredFields.filter((field) => {
+            if (field === "selectedServiceDays") {
+                return Array.isArray(formData[field]) && formData[field].length > 0;
+            }
+            if (field === "duration_nights") {
+                // duration_nights can be 0 for single-day treks
+                return formData[field] !== undefined && formData[field] !== null && formData[field] !== "";
+            }
+            return formData[field] && formData[field].toString().trim() !== "" && formData[field] > 0;
+        }).length;
 
-        // Calculate percentage based on required fields (80%) + optional fields (20%)
-        const requiredPercentage =
-            (completedRequired / requiredFields.length) * 80;
-        const optionalPercentage =
-            (completedOptional / optionalFields.length) * 20;
-        const totalPercentage = Math.round(
-            requiredPercentage + optionalPercentage
+        // If all required fields are complete, it's 100%
+        if (completedRequired === requiredFields.length) {
+            return {
+                status: "Completed",
+                percentage: 100,
+            };
+        }
+
+        // Calculate percentage based only on required fields
+        const percentage = Math.round(
+            (completedRequired / requiredFields.length) * 100
         );
 
         return {
             status:
-                completedRequired === requiredFields.length
-                    ? totalPercentage >= 80
-                        ? "Completed"
-                        : "In Progress"
-                    : "Not Started",
-            percentage: totalPercentage,
+                percentage > 0 ? "In Progress" : "Not Started",
+            percentage,
         };
     };
 
@@ -120,14 +115,21 @@ const ReviewPublishSection = () => {
         }
 
         const completedStages = formData.trekStages.filter((stage) => {
-            // Check if date_time has both date and time components
-            const hasDateTime =
-                stage.date_time && stage.date_time.trim() !== "";
             const hasDestination =
                 stage.destination && stage.destination.trim() !== "";
             const hasTransport =
                 stage.transport && stage.transport.trim() !== "";
 
+            // For boarding stages, be more lenient - they're auto-generated
+            if (stage.type === "boarding") {
+                // Boarding stages are complete if they have destination and transport
+                // Date/time is auto-generated and may not be explicitly set
+                return hasDestination && hasTransport;
+            }
+
+            // For other stages (meeting, return), require date_time as well
+            const hasDateTime =
+                stage.date_time && stage.date_time.trim() !== "";
             return hasDateTime && hasDestination && hasTransport;
         }).length;
 

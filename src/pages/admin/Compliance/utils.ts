@@ -29,10 +29,8 @@ export interface TaxBreakdown {
   gst?: number;
   sgst?: number;
   platformFee?: number;
-  platformFeeGst?: number;
   commissionGst: number;
   cancelGst: number;
-  tcs: number;
   tds: number;
   totalLiability: number;
 }
@@ -51,21 +49,16 @@ export const calculateActiveBookingValues = (
   const TOTAL_PLATFORM_FEE = PLATFORM_FEE_PER_USER * USER_COUNT;
 
   const gst = BASE * 0.05;
-  const platformFeeGst = TOTAL_PLATFORM_FEE * 0.05;
   const commissionGst = BASE * 0.18;
-  const tcs = BASE * 0.01;
-  const tds = BASE * 0.01;
+  const tds = (BASE - BASE * 0.10 - BASE * 0.10 * 0.18) * 0.01; // TDS at TBR level
 
-  const totalLiability =
-    gst + platformFeeGst + commissionGst + tcs + tds;
+  const totalLiability = gst + commissionGst + tds;
 
   return {
     gst,
-    platformFee: TOTAL_PLATFORM_FEE,
-    platformFeeGst,
+    platformFee: TOTAL_PLATFORM_FEE, // ₹10 flat all-in
     commissionGst,
     cancelGst: 0,
-    tcs,
     tds,
     totalLiability,
   };
@@ -85,18 +78,15 @@ export const calculateCancelledBookingValues = (
   const TOTAL_PLATFORM_FEE = PLATFORM_FEE_PER_USER * USER_COUNT;
 
   const cancelGst = 0; // Explicit business rule
-  const pfGstTotal = TOTAL_PLATFORM_FEE * 0.05;
   const commissionGst = BASE * 0.18;
 
   return {
     gst: 0,
     sgst: 0,
-    platformFeeGst: pfGstTotal,
     commissionGst,
     cancelGst,
-    tcs: 0,
     tds: 0,
-    totalLiability: cancelGst + pfGstTotal + commissionGst,
+    totalLiability: cancelGst + commissionGst,
   };
 };
 

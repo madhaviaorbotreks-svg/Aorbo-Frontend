@@ -12,11 +12,26 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
   const vendor = trek.vendor || { name: 'Unknown', id: 0 };
   const vendorInfo = trek?.vendor?.company_info ? JSON.parse(trek?.vendor.company_info) : {};
 
-  // Time calculations
-  const departureDate = new Date(trek?.trek_stages?.[0]?.date_time || Date.now());
-  const returnDate = new Date(trek?.trek_stages?.[trek.trek_stages.length - 1]?.date_time || Date.now());
+  // Time calculations — trek_stages not included in pending list response, fall back to batch dates
+  const firstBatch = trek?.batches?.[0];
+  const lastBatch = trek?.batches?.[(trek?.batches?.length ?? 0) - 1];
+  const departureDate = trek?.trek_stages?.[0]?.date_time
+    ? new Date(trek.trek_stages[0].date_time)
+    : firstBatch?.start_date
+      ? new Date(firstBatch.start_date)
+      : new Date();
+  const returnDate = trek?.trek_stages && trek.trek_stages.length > 0 && trek.trek_stages[trek.trek_stages.length - 1]?.date_time
+    ? new Date(trek.trek_stages[trek.trek_stages.length - 1].date_time)
+    : lastBatch?.end_date
+      ? new Date(lastBatch.end_date)
+      : new Date();
   const formatTime = (date: Date) =>
-    new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date);
+    new Intl.DateTimeFormat('en-IN', { 
+      hour: '2-digit', 
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true 
+    }).format(date);
   const formatDateShort = (date: Date) =>
     new Intl.DateTimeFormat('en-IN', { month: 'short', day: 'numeric' }).format(date);
   const calculateDuration = (start: Date, end: Date) => {
@@ -47,17 +62,26 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
       {/* Col 1-2: Vendor */}
       <div className="col-span-2 flex items-center space-x-3">
         <div className="relative flex-shrink-0">
-          {/* You can add vendor image if available */}
           <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold overflow-hidden">
-            {vendor?.business_logo ? ( <img src={normalizeImagePath(vendor.business_logo)} alt={vendor?.business_name || "Vendor"} className="w-full h-full object-cover" /> )
-            : ( vendor?.business_name?.charAt(0)?.toUpperCase() || "V" )}
+            {vendor?.business_logo ? (
+              <img 
+                src={normalizeImagePath(vendor.business_logo)} 
+                alt={vendor?.business_name || "Vendor"} 
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  // Fallback to initials if image fails
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : null}
+            {!vendor?.business_logo && (vendor?.business_name?.charAt(0)?.toUpperCase() || "V")}
           </div>
         </div>
         <div className="min-w-0">
           <h4 className="font-bold text-slate-800 truncate text-sm group-hover:text-indigo-700 transition-colors">
-            {vendor?.business_name}
+            {vendor?.business_name || 'Unknown Vendor'}
           </h4>
-          <span className="text-[10px] text-slate-400 font-mono">({vendor.vin_id})</span>
+          <span className="text-[10px] text-slate-400 font-mono">({vendor?.vin_id || 'N/A'})</span>
         </div>
       </div>
 
@@ -71,25 +95,21 @@ export const TrekListItem: React.FC<TrekListItemProps> = ({ trek, onClick }) => 
         </h3>
       </div>
 
-      {/* Col 5: Trek ID */}
+      {/* Col 5: Policy */}
       <div className="col-span-1">
-        <div className="flex flex-col items-start gap-1.5">
-            {isRecurring ? (
-                <span className="text-[9px] font-black uppercase text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded w-fit">
-                    Recurring
-                </span>
-            ) : (
-                <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded group-hover:bg-white group-hover:border-indigo-200 transition-colors">
-                    {trek?.batches[0]?.tbr_id}
-                </span>
-            )}
+        <div className="flex flex-col items-start gap-1">
             <span className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded w-fit border ${
-                trek?.cancellation_policy_id === 1 
+                (trek as any)?.cancellation_policy?.title?.toLowerCase().includes('flexible') || trek?.cancellation_policy_id === 1
                 ? 'text-blue-600 bg-blue-50 border-blue-100' 
                 : 'text-slate-500 bg-slate-50 border-slate-200'
             }`}>
-                {trek?.cancellation_policy_id == 1 ? 'flexible' : 'standard'}
+                {(trek as any)?.cancellation_policy?.title || (trek?.cancellation_policy_id == 1 ? 'Flexible' : 'Standard')}
             </span>
+            {isRecurring && (
+                <span className="text-[9px] font-black uppercase text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded w-fit">
+                    Recurring
+                </span>
+            )}
         </div>
       </div>
 
